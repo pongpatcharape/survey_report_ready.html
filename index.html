@@ -2206,7 +2206,8 @@
         };
         renderEsriBasemapMarkup('map-basemap-root', projData, proj, mapView, vpBounds);
         const invK = 1 / mapView.k;
-        const rendered = renderAllLayersMarkup(projData, proj, invK, selectedFeatureRef);
+        const visualScale = Math.min(2.0, Math.max(0.45, 1 / Math.sqrt(Math.max(0.25, mapView.k))));
+        const rendered = renderAllLayersMarkup(projData, proj, visualScale, selectedFeatureRef);
         document.getElementById('map-layers-root').innerHTML = rendered.pathsHtml;
         document.getElementById('map-labels-root').innerHTML = rendered.labelsHtml;
         if (actLyr) {
@@ -3571,6 +3572,28 @@
         return [proj.toLon(worldX), proj.toLat(worldY)];
       }
 
+
+      let basemapRenderTimer = null;
+
+      function renderMapTransformOnly() {
+        const projData = currentProject();
+        const world = document.getElementById('map-world');
+        if (world) {
+          world.setAttribute('transform', `translate(${mapView.tx.toFixed(1)}, ${mapView.ty.toFixed(1)}) scale(${mapView.k.toFixed(3)})`);
+        }
+        if (basemapRenderTimer) clearTimeout(basemapRenderTimer);
+        basemapRenderTimer = setTimeout(() => {
+          const proj = getEditorProjection(projData);
+          const vpBounds = {
+            minLon: Math.min(proj.toLon((0 - mapView.tx) / mapView.k), proj.toLon((900 - mapView.tx) / mapView.k)),
+            maxLon: Math.max(proj.toLon((0 - mapView.tx) / mapView.k), proj.toLon((900 - mapView.tx) / mapView.k)),
+            minLat: Math.min(proj.toLat((720 - mapView.ty) / mapView.k), proj.toLat((0 - mapView.ty) / mapView.k)),
+            maxLat: Math.max(proj.toLat((720 - mapView.ty) / mapView.k), proj.toLat((0 - mapView.ty) / mapView.k))
+          };
+          renderEsriBasemapMarkup('map-basemap-root', projData, proj, mapView, vpBounds);
+        }, 90);
+      }
+
       function zoomMapAround(svgX, svgY, factor) {
         const nextK = Math.min(50, Math.max(0.25, mapView.k * factor));
         mapView.tx = svgX - (svgX - mapView.tx) * (nextK / mapView.k);
@@ -3646,7 +3669,7 @@
               mapView.k = nextK;
               p.moved = true;
               o.moved = true;
-              renderMapPage();
+              renderMapTransformOnly();
             }
           }
         } else if (mapDrag && mapDrag.kind === 'vertex' && selectedFeatureRef) {
@@ -3677,7 +3700,7 @@
           if (p.moved) {
             mapView.tx += sx - p.sx;
             mapView.ty += sy - p.sy;
-            renderMapPage();
+            renderMapTransformOnly();
           }
         }
 
@@ -3711,6 +3734,9 @@
           return;
         }
 
+        if (mapPointers.size === 0 && p.moved) {
+          renderMapPage();
+        }
         if (!p.moved && (e.type === 'pointerup' || e.pointerType === 'touch')) {
           handleMapTap(p.sx, p.sy, p.target);
         }

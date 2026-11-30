@@ -550,6 +550,89 @@
       border-color: var(--accent);
       background-color: var(--bg-panel);
     }
+
+    /* Compact iPad & Tablet Layout Optimization */
+    .topbar {
+      padding: 5px 8px;
+      gap: 5px;
+      min-height: 48px;
+    }
+    .topbar .touch-btn {
+      min-height: 36px;
+      padding: 5px 9px;
+      font-size: 14px;
+    }
+    .topbar select {
+      min-height: 36px !important;
+      padding: 4px 8px !important;
+      font-size: 15px !important;
+    }
+
+    #page-map.split-dock-layout {
+      padding: 6px;
+      gap: 6px;
+      grid-template-columns: 265px minmax(0, 1fr) 315px;
+      height: calc(100dvh - 48px);
+    }
+
+    #page-layout.app {
+      padding: 6px;
+      gap: 8px;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      height: calc(100dvh - 48px);
+    }
+
+    .panel-card {
+      padding: 9px 10px;
+      border-radius: 10px;
+    }
+    .card-title {
+      font-size: 15px;
+    }
+    .toolbar-card {
+      padding: 5px 7px;
+      gap: 4px;
+      border-radius: 10px;
+    }
+    .toolbar-card .touch-btn {
+      min-height: 34px;
+      padding: 4px 8px;
+      font-size: 13.5px;
+    }
+
+    #page-map.split-dock-layout .map-floating-top {
+      top: 6px;
+      left: 6px;
+      right: 6px;
+      gap: 4px;
+    }
+
+    @media (max-width: 1100px) {
+      #page-map.split-dock-layout {
+        grid-template-columns: 245px minmax(0, 1fr) 295px;
+      }
+    }
+
+    @media (max-width: 900px) {
+      .app,
+      #page-map.split-dock-layout,
+      #page-layout.app {
+        grid-template-columns: 1fr;
+        grid-template-rows: 48dvh minmax(0, 1fr);
+        padding: 6px;
+        gap: 6px;
+      }
+      .stage-col {
+        height: 48dvh;
+        max-height: 48dvh;
+      }
+      aside.left-dock,
+      aside.sidebar {
+        height: 100%;
+        max-height: 100%;
+      }
+    }
+
   </style>
 </head>
 <body>
@@ -2253,13 +2336,14 @@
                 for (let i = 0; i < ring.length - 1; i++) {
                   const mx = (proj.px(ring[i][0]) + proj.px(ring[i + 1][0])) / 2;
                   const my = (proj.py(ring[i][1]) + proj.py(ring[i + 1][1])) / 2;
-                  handlesHtml += `<circle data-mid="${pi},${ri},${i}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${6.5 * invK}" fill="#ffffff" stroke="#0f172a" stroke-width="${1.6 * invK}"/>`;
+                  handlesHtml += `<circle data-mid="${pi},${ri},${i}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${8 * invK}" fill="#ffffff" stroke="#0f172a" stroke-width="${1.8 * invK}"/>`;
                 }
                 for (let i = 0; i < ring.length - 1; i++) {
                   const vx = proj.px(ring[i][0]);
                   const vy = proj.py(ring[i][1]);
                   const isAct = selectedVertex && selectedVertex[0] === pi && selectedVertex[1] === ri && selectedVertex[2] === i;
-                  handlesHtml += `<circle data-vtx="${pi},${ri},${i}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${(isAct ? 10.5 : 8.5) * invK}" fill="${isAct ? '#dc2626' : '#ffffff'}" stroke="#dc2626" stroke-width="${2.4 * invK}"/>`;
+                  handlesHtml += `<circle data-vtx="${pi},${ri},${i}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${18 * invK}" fill="transparent" stroke="none"/>`;
+                  handlesHtml += `<circle data-vtx="${pi},${ri},${i}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${(isAct ? 12 : 9.5) * invK}" fill="${isAct ? '#dc2626' : '#ffffff'}" stroke="#dc2626" stroke-width="${2.6 * invK}"/>`;
                 }
               });
             });
@@ -3587,7 +3671,7 @@
             }
           }
         } else {
-          if (!p.moved && Math.hypot(e.clientX - p.clientX, e.clientY - p.clientY) >= 6) {
+          if (!p.moved && Math.hypot(e.clientX - p.clientX, e.clientY - p.clientY) >= 9) {
             p.moved = true;
           }
           if (p.moved) {
@@ -3627,7 +3711,7 @@
           return;
         }
 
-        if (!p.moved && mapPointers.size === 0 && e.type === 'pointerup') {
+        if (!p.moved && (e.type === 'pointerup' || e.pointerType === 'touch')) {
           handleMapTap(p.sx, p.sy, p.target);
         }
       }

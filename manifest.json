@@ -1,0 +1,25 @@
+{
+  "name": "TGIS \u2014 GeoStudio Minimal Workspace",
+  "short_name": "TGIS Studio",
+  "description": "Mobile & Tablet GIS Mapping, Geodetic Area & Print Layout Studio",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#edf3f7",
+  "theme_color": "#2457a7",
+  "icons": [
+    {
+      "src": "./logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

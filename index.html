@@ -82,8 +82,9 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
+      gap: 6px;
+      flex-wrap: nowrap;
+      overflow: hidden;
     }
 
     .topbar-group {
@@ -372,7 +373,7 @@
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
-    @media (min-width: 1025px) and (pointer: fine) {
+    @media (min-width: 981px) {
       input[type="text"],
       input[type="number"],
       input[type="date"],
@@ -380,19 +381,18 @@
       textarea {
         font-size: 13px;
       }
+      input[type="date"] {
+        font-size: 12px;
+        padding: 5px 6px;
+      }
     }
 
     @media (pointer: coarse) {
       .touch-btn.sm {
-        min-height: 33px;
+        min-height: 32px;
       }
       input[type="color"] {
-        height: 36px;
-      }
-      input[data-lyr-name],
-      table.attr-grid tbody input[type="text"],
-      table.attr-grid tbody select {
-        font-size: 16px !important;
+        height: 35px;
       }
     }
 
@@ -402,13 +402,101 @@
       border-color: var(--bd-hairline) !important;
     }
 
-    /* iPad Landscape (981px - 1200px) balanced dock widths */
-    @media (min-width: 981px) and (max-width: 1200px) {
+    /* iPad 810x1080 px (@2x) Landscape (981px - 1220px) & Compact Desktop */
+    @media (min-width: 981px) and (max-width: 1220px) {
+      :root {
+        --topbar-h: 48px;
+      }
+      .topbar {
+        padding: 4px 10px;
+        gap: 4px;
+      }
+      .topbar .crs-pill {
+        display: none;
+      }
+      .topbar .lbl-long {
+        display: none;
+      }
+      .topbar .lbl-short {
+        display: inline;
+      }
+      .topbar-group {
+        gap: 4px;
+      }
+      .topbar-divider {
+        gap: 4px;
+        padding-left: 6px;
+      }
+      .brand-link {
+        padding-right: 6px;
+      }
+      #project-select {
+        min-width: 112px !important;
+        max-width: 144px !important;
+        min-height: 30px !important;
+        padding: 3px 6px !important;
+        font-size: 12px !important;
+      }
+      .topbar .touch-btn.sm {
+        min-height: 30px;
+        padding: 3px 7px;
+        font-size: 11.5px;
+        gap: 4px;
+      }
+
+      /* Balanced 3-dock & 2-dock widths for 1080x810 iPad viewport */
       #page-map.split-dock-layout {
-        grid-template-columns: 244px minmax(0, 1fr) 288px;
+        grid-template-columns: 246px minmax(0, 1fr) 286px;
       }
       #page-layout.app {
-        grid-template-columns: minmax(0, 1fr) 304px;
+        grid-template-columns: minmax(0, 1fr) 298px;
+        gap: 8px;
+        padding: 8px;
+      }
+      aside.left-dock,
+      aside.sidebar {
+        padding: 8px;
+        gap: 8px;
+      }
+      aside.left-dock .panel-card,
+      aside.sidebar .panel-card {
+        padding: 10px;
+      }
+      aside.left-dock .layer-item {
+        padding: 7px;
+      }
+      aside.left-dock input[data-lyr-name] {
+        font-size: 13px;
+        padding: 3px 4px;
+      }
+
+      /* Single-row toolbars on 1080px iPad landscape */
+      .map-floating-top {
+        top: 8px;
+        left: 8px;
+        right: 58px;
+        gap: 5px;
+      }
+      .map-floating-top .toolbar-card,
+      #page-layout .toolbar-card {
+        padding: 4px 6px;
+        gap: 4px;
+      }
+      .map-floating-top .toolbar-card .touch-btn.sm,
+      #page-layout .toolbar-card .touch-btn.sm {
+        min-height: 29px;
+        padding: 3px 6px;
+        font-size: 11.5px;
+        gap: 3px;
+      }
+      .hud-north-arrow {
+        top: 8px;
+        right: 8px;
+        padding: 5px 7px;
+      }
+      .hud-scale-bar {
+        bottom: 38px;
+        left: 10px;
       }
     }
 
@@ -545,6 +633,16 @@
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 8px;
+    }
+
+    .grid-2 > *,
+    .grid-3 > * {
+      min-width: 0;
+    }
+
+    input[type="date"] {
+      min-width: 0;
+      max-width: 100%;
     }
 
     .hidden {
@@ -707,6 +805,10 @@
       #btn-menu { display: inline-flex; }
       .topbar-divider,
       .topbar > .topbar-group:last-child { display: none; }
+      .topbar.open {
+        flex-wrap: wrap;
+        overflow: visible;
+      }
       .topbar.open .topbar-divider,
       .topbar.open > .topbar-group:last-child {
         display: flex;
@@ -714,6 +816,20 @@
         width: 100%;
         border-left: 0;
         padding-left: 0;
+      }
+
+      @media (min-width: 600px) and (max-width: 980px) {
+        aside.left-dock,
+        aside.sidebar {
+          left: 50%;
+          right: auto;
+          width: min(680px, 94vw);
+          transform: translate(-50%, 115%);
+        }
+        body.sheet-left #page-map aside.left-dock,
+        body.sheet-right aside.sidebar {
+          transform: translate(-50%, 0);
+        }
       }
 
       .app,
@@ -929,13 +1045,13 @@
         <span class="ms-icon" style="font-size:15px;">cloud_sync</span>
         <span>Drive &amp; Repo</span>
       </button>
-      <button id="btn-export-json" type="button" class="touch-btn sm">
+      <button id="btn-export-json" type="button" class="touch-btn sm" title="Export Project JSON">
         <span class="ms-icon" style="font-size:15px;">download</span>
-        <span>Export JSON</span>
+        <span class="lbl-long">Export JSON</span><span class="lbl-short">JSON</span>
       </button>
-      <button id="btn-export-png" type="button" class="touch-btn sm">
+      <button id="btn-export-png" type="button" class="touch-btn sm" title="Export Layout PNG">
         <span class="ms-icon" style="font-size:15px;">image</span>
-        <span>Export PNG</span>
+        <span class="lbl-long">Export PNG</span><span class="lbl-short">PNG</span>
       </button>
       <input id="file-json-input" type="file" multiple class="hidden">
     </div>

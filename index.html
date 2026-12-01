@@ -389,6 +389,17 @@
       input[type="color"] {
         height: 36px;
       }
+      input[data-lyr-name],
+      table.attr-grid tbody input[type="text"],
+      table.attr-grid tbody select {
+        font-size: 16px !important;
+      }
+    }
+
+    input[data-lyr-name]:hover,
+    input[data-lyr-name]:focus {
+      background-color: var(--bg-panel) !important;
+      border-color: var(--bd-hairline) !important;
     }
 
     /* iPad Landscape (981px - 1200px) balanced dock widths */
@@ -1951,7 +1962,7 @@
       }
 
       function convertRingIfUtm(ring) {
-        return ring.map((pt) => {
+        const out = ring.map((pt) => {
           const x = Number(pt[0]);
           const y = Number(pt[1]);
           if (Math.abs(x) > 100000 || Math.abs(y) > 500000 || Math.abs(x) > 180 || Math.abs(y) > 90) {
@@ -1959,6 +1970,14 @@
           }
           return [x, y];
         });
+        if (out.length >= 3) {
+          const first = out[0];
+          const last = out[out.length - 1];
+          if (first[0] !== last[0] || first[1] !== last[1]) {
+            out.push([first[0], first[1]]);
+          }
+        }
+        return out;
       }
 
       function normalizeGeometry(geom) {
@@ -2612,12 +2631,31 @@
         }
       }
 
-      function renderLayoutVisualsOnly() {
-        const projData = currentProject();
+      function renderLayoutSvgCanvas(projData) {
         const pc = projData.pageConfig || { preset: 'a4_portrait', w: 830, h: 1170, margin: 48 };
         const pageW = Math.max(300, Number(pc.w) || 830);
         const pageH = Math.max(300, Number(pc.h) || 1170);
         const margin = Math.max(16, Math.min(240, Number(pc.margin) || 48));
+
+        const reportSvgEl = document.getElementById('report-svg');
+        reportSvgEl.setAttribute('viewBox', `0 0 ${pageW} ${pageH}`);
+        reportSvgEl.style.fontFamily = (projData.reportOptions && projData.reportOptions.fontFamily) || "'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
+
+        const paperBg = document.getElementById('report-paper-bg');
+        paperBg.setAttribute('width', String(pageW));
+        paperBg.setAttribute('height', String(pageH));
+
+        const frameW = pageW - margin * 2;
+        const frameH = pageH - margin * 2;
+
+        ['report-clip-rect', 'report-map-hitarea', 'report-frame-rect'].forEach((id) => {
+          const el = document.getElementById(id);
+          el.setAttribute('x', String(margin));
+          el.setAttribute('y', String(margin));
+          el.setAttribute('width', String(frameW));
+          el.setAttribute('height', String(frameH));
+        });
+
         const proj = getReportProjection(projData);
         const repBounds = {
           minLon: Math.min(proj.toLon(margin), proj.toLon(pageW - margin)),
@@ -2626,15 +2664,64 @@
           maxLat: Math.max(proj.toLat(pageH - margin), proj.toLat(margin))
         };
         renderEsriBasemapMarkup('report-basemap-root', projData, proj, { tx: 0, ty: 0, k: 1 }, repBounds);
+
         const opts = projData.reportOptions || {};
         const fscale = Number(opts.fscale) || 1.15;
         const vars = buildPlaceholderMap(projData);
+
         const rendered = renderAllLayersMarkup(projData, proj, fscale, null);
         document.getElementById('report-layers-root').innerHTML = rendered.pathsHtml;
         document.getElementById('report-labels-root').innerHTML = rendered.labelsHtml;
 
+        const gridEl = document.getElementById('report-grid-ticks');
+        if (opts.showDmsGrid === false) {
+          gridEl.innerHTML = '';
+        } else {
+          const stepDeg = Math.max(0.0005, Number(projData.dmsStepDeg) || 0.5);
+          const leftEdge = margin;
+          const rightEdge = pageW - margin;
+          const topEdge = margin;
+          const bottomEdge = pageH - margin;
+
+          let ticksHtml = '';
+          const lonMin = proj.toLon(leftEdge);
+          const lonMax = proj.toLon(rightEdge);
+          const firstLon = Math.ceil((Math.min(lonMin, lonMax) - 1e-9) / stepDeg) * stepDeg;
+          const lastLon = Math.max(lonMin, lonMax) + 1e-9;
+
+          for (let lo = firstLon; lo <= lastLon; lo += stepDeg) {
+            const x = proj.px(lo);
+            if (x >= leftEdge + 14 && x <= rightEdge - 14) {
+              const dmsText = formatDms(lo, 'lon');
+              ticksHtml += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${bottomEdge}" y2="${bottomEdge + 7}" stroke="#0f172a" stroke-width="1.4"/>`;
+              ticksHtml += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${topEdge - 7}" y2="${topEdge}" stroke="#0f172a" stroke-width="1.4"/>`;
+              ticksHtml += `<text x="${x.toFixed(1)}" y="${bottomEdge + 22}" text-anchor="middle" fill="#0f172a" font-size="${12 * fscale}" font-weight="700">${escapeXml(dmsText)}</text>`;
+            }
+          }
+
+          const latA = proj.toLat(bottomEdge);
+          const latB = proj.toLat(topEdge);
+          const latMin = Math.min(latA, latB);
+          const latMax = Math.max(latA, latB);
+          const firstLat = Math.ceil((latMin - 1e-9) / stepDeg) * stepDeg;
+
+          for (let la = firstLat; la <= latMax + 1e-9; la += stepDeg) {
+            const y = proj.py(la);
+            if (y >= topEdge + 16 && y <= bottomEdge - 16) {
+              const dmsText = formatDms(la, 'lat');
+              ticksHtml += `<line x1="${leftEdge - 7}" x2="${leftEdge}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#0f172a" stroke-width="1.4"/>`;
+              ticksHtml += `<line x1="${rightEdge}" x2="${rightEdge + 7}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#0f172a" stroke-width="1.4"/>`;
+              ticksHtml += `<text x="0" y="0" transform="translate(${Math.max(16, leftEdge - 22)}, ${y.toFixed(1)}) rotate(-90)" text-anchor="middle" fill="#0f172a" font-size="${12 * fscale}" font-weight="700">${escapeXml(dmsText)}</text>`;
+            }
+          }
+          gridEl.innerHTML = ticksHtml;
+        }
+
+        if (!selectedElementId && projData.layoutElements && projData.layoutElements[0]) {
+          selectedElementId = projData.layoutElements[0].id;
+        }
+
         const boxModeActive = reportInteractionMode === 'box';
-        const elPointerAttr = boxModeActive ? 'pointer-events="all"' : 'pointer-events="none"';
         let elsHtml = '';
         (projData.layoutElements || []).forEach((el) => {
           const isSel = el.id === selectedElementId;
@@ -2668,9 +2755,9 @@
             });
             if (isSel && boxModeActive) {
               inner += `<rect x="${el.x - 3}" y="${el.y - 3}" width="${el.w + 6}" height="${computedH + 6}" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-dasharray="6 4"/>`;
-              inner += `<circle data-resize-el="${escapeXml(el.id)}" cx="${el.x + el.w}" cy="${el.y + computedH}" r="10" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>`;
+              inner += `<circle data-resize-el="${escapeXml(el.id)}" cx="${el.x + el.w}" cy="${el.y + computedH}" r="12" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>`;
             }
-            elsHtml += `<g data-layout-el="${escapeXml(el.id)}" ${elPointerAttr}>${inner}</g>`;
+            elsHtml += `<g data-layout-el="${escapeXml(el.id)}" pointer-events="all" style="cursor:move;">${inner}</g>`;
           } else {
             const hVal = Number(el.h) || 84;
             const txt = fillPlaceholders(el.text || '', vars);
@@ -2685,12 +2772,22 @@
             });
             if (isSel && boxModeActive) {
               inner += `<rect x="${el.x - 3}" y="${el.y - 3}" width="${el.w + 6}" height="${hVal + 6}" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-dasharray="6 4"/>`;
-              inner += `<circle data-resize-el="${escapeXml(el.id)}" cx="${el.x + el.w}" cy="${el.y + hVal}" r="10" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>`;
+              inner += `<circle data-resize-el="${escapeXml(el.id)}" cx="${el.x + el.w}" cy="${el.y + hVal}" r="12" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>`;
             }
-            elsHtml += `<g data-layout-el="${escapeXml(el.id)}" ${elPointerAttr}>${inner}</g>`;
+            elsHtml += `<g data-layout-el="${escapeXml(el.id)}" pointer-events="all" style="cursor:move;">${inner}</g>`;
           }
         });
         document.getElementById('report-elements').innerHTML = elsHtml;
+        return vars;
+      }
+
+      function renderLayoutVisualsOnly() {
+        const projData = currentProject();
+        renderLayoutSvgCanvas(projData);
+        const view = projData.reportMapView || { zoom: 1, panX: 0, panY: 0 };
+        document.getElementById('rep-zoom-badge').textContent = `${(Number(view.zoom) || 1).toFixed(2)}x`;
+        const opts = projData.reportOptions || {};
+        document.getElementById('report-fscale-val').textContent = Number(opts.fscale || 1.15).toFixed(2);
       }
 
       function renderMapPage() {
@@ -2721,7 +2818,17 @@
         document.getElementById('map-layers-root').innerHTML = rendered.pathsHtml;
         document.getElementById('map-labels-root').innerHTML = rendered.labelsHtml;
 
-        // Vertex & Drawing Handles
+        renderMapHandlesOnly(projData, actLyr, proj);
+        renderMapReticleOnly();
+        renderMapSidebar(projData, actLyr);
+      }
+
+      function renderMapHandlesOnly(projDataArg, actLyrArg, projArg) {
+        const projData = projDataArg || currentProject();
+        const actLyr = actLyrArg || activeLayer(projData);
+        const proj = projArg || getEditorProjection(projData);
+        const invK = 1 / mapView.k;
+
         let handlesHtml = '';
         if (selectedFeatureRef && mapMode === 'select') {
           const selLyr = projData.layers.find((l) => l.id === selectedFeatureRef.layerId);
@@ -2730,12 +2837,17 @@
             const polys = selFeat.geometry.type === 'Polygon' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
             polys.forEach((poly, pi) => {
               poly.forEach((ring, ri) => {
-                for (let i = 0; i < ring.length - 1; i++) {
-                  const mx = (proj.px(ring[i][0]) + proj.px(ring[i + 1][0])) / 2;
-                  const my = (proj.py(ring[i][1]) + proj.py(ring[i + 1][1])) / 2;
+                const segCount = (ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1])
+                  ? ring.length - 1
+                  : ring.length;
+                for (let i = 0; i < segCount; i++) {
+                  const nextIdx = (i + 1) % ring.length;
+                  const mx = (proj.px(ring[i][0]) + proj.px(ring[nextIdx][0])) / 2;
+                  const my = (proj.py(ring[i][1]) + proj.py(ring[nextIdx][1])) / 2;
+                  handlesHtml += `<circle data-mid="${pi},${ri},${i}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${18 * invK}" fill="transparent" stroke="none"/>`;
                   handlesHtml += `<circle data-mid="${pi},${ri},${i}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${8 * invK}" fill="#ffffff" stroke="#0f172a" stroke-width="${1.8 * invK}"/>`;
                 }
-                for (let i = 0; i < ring.length - 1; i++) {
+                for (let i = 0; i < segCount; i++) {
                   const vx = proj.px(ring[i][0]);
                   const vy = proj.py(ring[i][1]);
                   const isAct = selectedVertex && selectedVertex[0] === pi && selectedVertex[1] === ri && selectedVertex[2] === i;
@@ -2768,8 +2880,6 @@
         }
 
         document.getElementById('map-handles').innerHTML = handlesHtml;
-        renderMapReticleOnly();
-        renderMapSidebar(projData, actLyr);
       }
 
       function populateFieldSelect(selectEl, keys, currentVal, emptyOptionText) {
@@ -3080,8 +3190,8 @@
                 if (!Number.isNaN(v)) {
                   cats[Number(e.target.getAttribute('data-cat-op'))].fillOpacity = Math.max(0, Math.min(1, v));
                   saveStore();
-                  renderMapPage();
-                  renderLayoutPage();
+                  renderMapVisualsOnly();
+                  renderLayoutVisualsOnly();
                 }
               });
             });
@@ -3435,172 +3545,8 @@
 
       function renderLayoutPage() {
         const projData = currentProject();
-        const pc = projData.pageConfig || { preset: 'a4_portrait', w: 830, h: 1170, margin: 48 };
-        const pageW = Math.max(300, Number(pc.w) || 830);
-        const pageH = Math.max(300, Number(pc.h) || 1170);
-        const margin = Math.max(16, Math.min(240, Number(pc.margin) || 48));
-
-        const reportSvg = document.getElementById('report-svg');
-        reportSvg.setAttribute('viewBox', `0 0 ${pageW} ${pageH}`);
-        reportSvg.style.fontFamily = (projData.reportOptions && projData.reportOptions.fontFamily) || "'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
-
-        const paperBg = document.getElementById('report-paper-bg');
-        paperBg.setAttribute('width', String(pageW));
-        paperBg.setAttribute('height', String(pageH));
-
-        const frameW = pageW - margin * 2;
-        const frameH = pageH - margin * 2;
-
-        ['report-clip-rect', 'report-map-hitarea', 'report-frame-rect'].forEach((id) => {
-          const el = document.getElementById(id);
-          el.setAttribute('x', String(margin));
-          el.setAttribute('y', String(margin));
-          el.setAttribute('width', String(frameW));
-          el.setAttribute('height', String(frameH));
-        });
-
         syncBasemapControlsUI(projData);
-        const proj = getReportProjection(projData);
-        const repBounds = {
-          minLon: Math.min(proj.toLon(margin), proj.toLon(pageW - margin)),
-          maxLon: Math.max(proj.toLon(margin), proj.toLon(pageW - margin)),
-          minLat: Math.min(proj.toLat(pageH - margin), proj.toLat(margin)),
-          maxLat: Math.max(proj.toLat(pageH - margin), proj.toLat(margin))
-        };
-        renderEsriBasemapMarkup('report-basemap-root', projData, proj, { tx: 0, ty: 0, k: 1 }, repBounds);
-
-        const opts = projData.reportOptions || {};
-        const fscale = Number(opts.fscale) || 1.15;
-        const vars = buildPlaceholderMap(projData);
-
-        // Render all visible GIS layers identically to Map View
-        const rendered = renderAllLayersMarkup(projData, proj, fscale, null);
-        document.getElementById('report-layers-root').innerHTML = rendered.pathsHtml;
-        document.getElementById('report-labels-root').innerHTML = rendered.labelsHtml;
-
-        // DMS Border Coordinate Grid
-        const gridEl = document.getElementById('report-grid-ticks');
-        if (opts.showDmsGrid === false) {
-          gridEl.innerHTML = '';
-        } else {
-          const stepDeg = Math.max(0.05, Number(projData.dmsStepDeg) || 0.5);
-          const leftEdge = margin;
-          const rightEdge = pageW - margin;
-          const topEdge = margin;
-          const bottomEdge = pageH - margin;
-
-          let ticksHtml = '';
-          const lonMin = proj.toLon(leftEdge);
-          const lonMax = proj.toLon(rightEdge);
-          const firstLon = Math.ceil((Math.min(lonMin, lonMax) - 1e-9) / stepDeg) * stepDeg;
-          const lastLon = Math.max(lonMin, lonMax) + 1e-9;
-
-          for (let lo = firstLon; lo <= lastLon; lo += stepDeg) {
-            const x = proj.px(lo);
-            if (x >= leftEdge + 14 && x <= rightEdge - 14) {
-              const dmsText = formatDms(lo, 'lon');
-              ticksHtml += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${bottomEdge}" y2="${bottomEdge + 7}" stroke="#0f172a" stroke-width="1.4"/>`;
-              ticksHtml += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${topEdge - 7}" y2="${topEdge}" stroke="#0f172a" stroke-width="1.4"/>`;
-              ticksHtml += `<text x="${x.toFixed(1)}" y="${bottomEdge + 22}" text-anchor="middle" fill="#0f172a" font-size="${12 * fscale}" font-weight="700">${escapeXml(dmsText)}</text>`;
-            }
-          }
-
-          const latA = proj.toLat(bottomEdge);
-          const latB = proj.toLat(topEdge);
-          const latMin = Math.min(latA, latB);
-          const latMax = Math.max(latA, latB);
-          const firstLat = Math.ceil((latMin - 1e-9) / stepDeg) * stepDeg;
-
-          for (let la = firstLat; la <= latMax + 1e-9; la += stepDeg) {
-            const y = proj.py(la);
-            if (y >= topEdge + 16 && y <= bottomEdge - 16) {
-              const dmsText = formatDms(la, 'lat');
-              ticksHtml += `<line x1="${leftEdge - 7}" x2="${leftEdge}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#0f172a" stroke-width="1.4"/>`;
-              ticksHtml += `<line x1="${rightEdge}" x2="${rightEdge + 7}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#0f172a" stroke-width="1.4"/>`;
-              ticksHtml += `<text x="0" y="0" transform="translate(${Math.max(16, leftEdge - 22)}, ${y.toFixed(1)}) rotate(-90)" text-anchor="middle" fill="#0f172a" font-size="${12 * fscale}" font-weight="700">${escapeXml(dmsText)}</text>`;
-            }
-          }
-          gridEl.innerHTML = ticksHtml;
-        }
-
-        // Report Elements (Text & Legend boxes)
-        if (!selectedElementId && projData.layoutElements && projData.layoutElements[0]) {
-          selectedElementId = projData.layoutElements[0].id;
-        }
-
-        const boxModeActive = reportInteractionMode === 'box';
-        const elPointerAttr = boxModeActive ? 'pointer-events="all"' : 'pointer-events="none"';
-
-        let elsHtml = '';
-        (projData.layoutElements || []).forEach((el) => {
-          const isSel = el.id === selectedElementId;
-          const sz = (Number(el.fontSize) || 15) * fscale;
-          const lineH = sz * 1.28;
-          const fillBg = el.fill || '#ffffff';
-          const strokeCol = el.border !== false ? '#1e293b' : 'none';
-
-          if (el.type === 'legend') {
-            const items = Array.isArray(el.items) ? el.items : [];
-            const titleStr = fillPlaceholders(el.title || 'Legend', vars);
-            const rowH = Math.max(30, lineH + 10);
-            const computedH = Math.max(Number(el.h) || 140, 50 + items.length * rowH + 14);
-            el.h = computedH;
-
-            let inner = `<rect x="${el.x}" y="${el.y}" width="${el.w}" height="${computedH}" fill="${fillBg}" stroke="${strokeCol}" stroke-width="1.4"/>`;
-            inner += `<text x="${el.x + el.w / 2}" y="${el.y + 30}" text-anchor="middle" fill="#0f172a" font-size="${sz * 1.15}" font-weight="700">${escapeXml(titleStr)}</text>`;
-
-            let curY = el.y + 46;
-            items.forEach((item) => {
-              const txt = fillPlaceholders(item.text || '', vars);
-              const lines = txt.split('\n');
-              const sym = item.symbol || 'fill';
-              const col = item.color || '#2563eb';
-              const sc = item.strokeColor || col;
-
-              if (sym === 'outline') {
-                inner += `<rect x="${el.x + 16}" y="${curY + 5}" width="32" height="18" fill="none" stroke="${sc}" stroke-width="2.6"/>`;
-              } else if (sym === 'line') {
-                inner += `<line x1="${el.x + 16}" x2="${el.x + 48}" y1="${curY + 14}" y2="${curY + 14}" stroke="${sc}" stroke-width="3"/>`;
-              } else if (sym === 'fill') {
-                inner += `<rect x="${el.x + 16}" y="${curY + 5}" width="32" height="18" fill="${col}" fill-opacity="${item.fillOpacity ?? 0.85}" stroke="${sc}" stroke-width="1.2"/>`;
-              }
-
-              const textStartX = sym === 'none' ? el.x + 16 : el.x + 58;
-              lines.forEach((ln, lIdx) => {
-                inner += `<text x="${textStartX}" y="${curY + 18 + lIdx * lineH}" fill="#0f172a" font-size="${sz}" font-weight="${item.bold ? '700' : '400'}">${escapeXml(ln)}</text>`;
-              });
-
-              curY += Math.max(rowH, lines.length * lineH + 6);
-            });
-
-            if (isSel && boxModeActive) {
-              inner += `<rect x="${el.x - 3}" y="${el.y - 3}" width="${el.w + 6}" height="${computedH + 6}" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-dasharray="6 4"/>`;
-              inner += `<circle data-resize-el="${escapeXml(el.id)}" cx="${el.x + el.w}" cy="${el.y + computedH}" r="10" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>`;
-            }
-            elsHtml += `<g data-layout-el="${escapeXml(el.id)}" ${elPointerAttr}>${inner}</g>`;
-          } else {
-            const hVal = Number(el.h) || 84;
-            const txt = fillPlaceholders(el.text || '', vars);
-            const lines = txt.split('\n');
-            const anchor = el.align === 'center' ? 'middle' : (el.align === 'right' ? 'end' : 'start');
-            const tx = el.align === 'center' ? el.x + el.w / 2 : (el.align === 'right' ? el.x + el.w - 14 : el.x + 14);
-            const blockH = lines.length * lineH;
-            const startY = el.y + (hVal - blockH) / 2 + sz * 0.85;
-
-            let inner = `<rect x="${el.x}" y="${el.y}" width="${el.w}" height="${hVal}" fill="${fillBg}" stroke="${strokeCol}" stroke-width="1.4"/>`;
-            lines.forEach((ln, idx) => {
-              inner += `<text x="${tx}" y="${startY + idx * lineH}" text-anchor="${anchor}" fill="#0f172a" font-size="${sz}" font-weight="${el.bold ? '700' : '400'}">${escapeXml(ln)}</text>`;
-            });
-
-            if (isSel && boxModeActive) {
-              inner += `<rect x="${el.x - 3}" y="${el.y - 3}" width="${el.w + 6}" height="${hVal + 6}" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-dasharray="6 4"/>`;
-              inner += `<circle data-resize-el="${escapeXml(el.id)}" cx="${el.x + el.w}" cy="${el.y + hVal}" r="10" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>`;
-            }
-            elsHtml += `<g data-layout-el="${escapeXml(el.id)}" ${elPointerAttr}>${inner}</g>`;
-          }
-        });
-        document.getElementById('report-elements').innerHTML = elsHtml;
-
+        const vars = renderLayoutSvgCanvas(projData);
         renderLayoutSidebar(projData, vars);
       }
 
@@ -3650,7 +3596,10 @@
           customDmsInp.value = projData.dmsCustomRaw || String(curStep);
         }
         document.getElementById('report-date-input').value = projData.reportDate || '';
-        document.getElementById('report-fscale-input').value = Number(opts.fscale || 1.15).toFixed(2);
+        const fscaleInp = document.getElementById('report-fscale-input');
+        if (document.activeElement !== fscaleInp) {
+          fscaleInp.value = Number(opts.fscale || 1.15).toFixed(2);
+        }
         document.getElementById('report-fscale-val').textContent = Number(opts.fscale || 1.15).toFixed(2);
         document.getElementById('report-font-select').value = opts.fontFamily || "'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
         document.getElementById('opt-show-dms').checked = opts.showDmsGrid !== false;
@@ -3780,11 +3729,12 @@
             const node = document.getElementById(id);
             if (!node) return;
             node.addEventListener('input', (e) => {
+              if (e.target.value === '' || e.target.value === '-') return;
               const v = Number(e.target.value);
               if (!Number.isNaN(v)) {
                 selEl[key] = v;
                 saveStore();
-                renderLayoutPage();
+                renderLayoutVisualsOnly();
               }
             });
           };
@@ -3820,7 +3770,7 @@
           bindDirect('el-prop-align', 'change', 'align', (e) => e.target.value);
           bindDirect('el-prop-bold', 'change', 'bold', (e) => e.target.checked);
           bindDirect('el-prop-border', 'change', 'border', (e) => e.target.checked);
-          bindDirect('el-legend-title', 'input', 'title', (e) => e.target.value);
+          bindVisualDirect('el-legend-title', 'input', 'title', (e) => e.target.value);
 
           const syncLgBtn = document.getElementById('btn-lg-sync-layer');
           if (syncLgBtn) {
@@ -4200,7 +4150,8 @@
           renderMapPage();
           renderMapReticleOnly(ll);
         } else if (mapDrag && mapDrag.kind === 'vertex' && selectedFeatureRef) {
-          if (Math.hypot(e.clientX - p.clientX, e.clientY - p.clientY) >= 3) {
+          const dragThresh = e.pointerType !== 'mouse' ? 8 : 3;
+          if (mapDrag.moved || Math.hypot(e.clientX - p.clientX, e.clientY - p.clientY) >= dragThresh) {
             mapDrag.moved = true;
             p.moved = true;
             const selLyr = projData.layers.find((l) => l.id === selectedFeatureRef.layerId);
@@ -4214,10 +4165,12 @@
               const ring = polys[pi] && polys[pi][ri];
               if (ring && ring[vi]) {
                 const newPt = [+snapped.coord[0].toFixed(6), +snapped.coord[1].toFixed(6)];
+                const isClosed = ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1];
                 ring[vi] = newPt;
-                if (vi === 0) ring[ring.length - 1] = [...newPt];
+                if (vi === 0 && isClosed) ring[ring.length - 1] = [...newPt];
                 selFeat.properties.updated = new Date().toISOString();
-                renderMapPage();
+                renderMapVisualsOnly();
+                renderMapHandlesOnly(projData, activeLayer(projData), proj);
                 renderMapReticleOnly(ll);
               }
             }
@@ -4502,34 +4455,34 @@
 
         repPointers.set(e.pointerId, { sx, sy });
 
-        if (reportInteractionMode === 'box') {
-          const resizeId = e.target && e.target.getAttribute && e.target.getAttribute('data-resize-el');
-          if (resizeId) {
-            const el = (projData.layoutElements || []).find((item) => item.id === resizeId);
-            if (el) {
-              try { reportSvg.setPointerCapture(e.pointerId); } catch (_) {}
-              selectedElementId = el.id;
-              repDrag = { kind: 'resize-box', el, startX: sx, startY: sy, origW: Number(el.w) || 220, origH: Number(el.h) || 100 };
-              renderLayoutPage();
-            }
-            return;
+        const resizeId = e.target && e.target.getAttribute && e.target.getAttribute('data-resize-el');
+        if (resizeId) {
+          const el = (projData.layoutElements || []).find((item) => item.id === resizeId);
+          if (el) {
+            try { reportSvg.setPointerCapture(e.pointerId); } catch (_) {}
+            selectedElementId = el.id;
+            reportInteractionMode = 'box';
+            syncReportModeButtons();
+            repDrag = { kind: 'resize-box', el, startX: sx, startY: sy, origW: Number(el.w) || 220, origH: Number(el.h) || 100 };
           }
-
-          const elGroup = e.target && e.target.closest && e.target.closest('[data-layout-el]');
-          if (elGroup) {
-            const elId = elGroup.getAttribute('data-layout-el');
-            const el = (projData.layoutElements || []).find((item) => item.id === elId);
-            if (el) {
-              try { reportSvg.setPointerCapture(e.pointerId); } catch (_) {}
-              selectedElementId = el.id;
-              repDrag = { kind: 'move-box', el, startX: sx, startY: sy, origX: Number(el.x) || 0, origY: Number(el.y) || 0 };
-              renderLayoutPage();
-            }
-            return;
-          }
+          return;
         }
 
-        if (repPointers.size === 1 && reportInteractionMode === 'map') {
+        const elGroup = e.target && e.target.closest && e.target.closest('[data-layout-el]');
+        if (elGroup) {
+          const elId = elGroup.getAttribute('data-layout-el');
+          const el = (projData.layoutElements || []).find((item) => item.id === elId);
+          if (el) {
+            try { reportSvg.setPointerCapture(e.pointerId); } catch (_) {}
+            selectedElementId = el.id;
+            reportInteractionMode = 'box';
+            syncReportModeButtons();
+            repDrag = { kind: 'move-box', el, startX: sx, startY: sy, origX: Number(el.x) || 0, origY: Number(el.y) || 0 };
+          }
+          return;
+        }
+
+        if (repPointers.size === 1) {
           try { reportSvg.setPointerCapture(e.pointerId); } catch (_) {}
           const view = projData.reportMapView || (projData.reportMapView = { zoom: 1, panX: 0, panY: 0 });
           repDrag = { kind: 'pan-map', startX: sx, startY: sy, origPanX: Number(view.panX) || 0, origPanY: Number(view.panY) || 0 };
@@ -4571,15 +4524,15 @@
           const view = projData.reportMapView;
           view.panX = Math.round(repDrag.origPanX + dx);
           view.panY = Math.round(repDrag.origPanY + dy);
-          renderLayoutPage();
+          renderLayoutVisualsOnly();
         } else if (repDrag.kind === 'move-box') {
           repDrag.el.x = Math.round(Math.max(8, Math.min(pc.w - repDrag.el.w - 8, repDrag.origX + dx)));
           repDrag.el.y = Math.round(Math.max(8, Math.min(pc.h - (repDrag.el.h || 80) - 8, repDrag.origY + dy)));
-          renderLayoutPage();
+          renderLayoutVisualsOnly();
         } else if (repDrag.kind === 'resize-box') {
           repDrag.el.w = Math.round(Math.max(120, Math.min(pc.w - 40, repDrag.origW + dx)));
           repDrag.el.h = Math.round(Math.max(50, Math.min(pc.h - 40, repDrag.origH + dy)));
-          renderLayoutPage();
+          renderLayoutVisualsOnly();
         }
 
         p.sx = sx;
@@ -5884,27 +5837,29 @@
           if (!Number.isNaN(v) && v >= 0.2) {
             p.reportMapView.zoom = v;
             saveStore();
-            renderLayoutPage();
+            renderLayoutVisualsOnly();
           }
         });
 
         document.getElementById('rep-pan-x-input').addEventListener('input', (e) => {
+          if (e.target.value === '' || e.target.value === '-') return;
           const p = currentProject();
           const v = Number(e.target.value);
           if (!Number.isNaN(v)) {
             p.reportMapView.panX = v;
             saveStore();
-            renderLayoutPage();
+            renderLayoutVisualsOnly();
           }
         });
 
         document.getElementById('rep-pan-y-input').addEventListener('input', (e) => {
+          if (e.target.value === '' || e.target.value === '-') return;
           const p = currentProject();
           const v = Number(e.target.value);
           if (!Number.isNaN(v)) {
             p.reportMapView.panY = v;
             saveStore();
-            renderLayoutPage();
+            renderLayoutVisualsOnly();
           }
         });
 
@@ -5927,7 +5882,7 @@
           if (!Number.isNaN(v) && v >= 300) {
             p.pageConfig.w = v;
             saveStore();
-            renderLayoutPage();
+            renderLayoutVisualsOnly();
           }
         });
 
@@ -5937,7 +5892,7 @@
           if (!Number.isNaN(v) && v >= 300) {
             p.pageConfig.h = v;
             saveStore();
-            renderLayoutPage();
+            renderLayoutVisualsOnly();
           }
         });
 
@@ -5947,7 +5902,7 @@
           if (!Number.isNaN(v) && v >= 16) {
             p.pageConfig.margin = v;
             saveStore();
-            renderLayoutPage();
+            renderLayoutVisualsOnly();
           }
         });
 
@@ -5975,7 +5930,7 @@
           if (parsed && parsed >= 0.0005 && parsed <= 90) {
             p.dmsStepDeg = parsed;
             saveStore();
-            renderLayoutPage();
+            renderLayoutVisualsOnly();
           }
         });
 
@@ -5994,7 +5949,7 @@
           if (!Number.isNaN(v) && v >= 0.4) {
             p.reportOptions.fscale = v;
             saveStore();
-            renderLayoutPage();
+            renderLayoutVisualsOnly();
           }
         });
 
@@ -6123,7 +6078,16 @@
         ['tab-map', 'tab-layout'].forEach((id) => document.getElementById(id).addEventListener('click', () => setTimeout(syncNav, 0)));
         document.addEventListener('pointerdown', (e) => {
           if (cur() !== 'none' && e.target.closest && e.target.closest('.stage-col')) setSheet('none');
+          if (topbar.classList.contains('open') && e.target.closest && !e.target.closest('.topbar')) {
+            topbar.classList.remove('open');
+            if (menu) menu.setAttribute('aria-expanded', 'false');
+          }
         }, true);
+        document.addEventListener('click', (e) => {
+          if (cur() !== 'none' && e.target.closest && e.target.closest('[data-lyr-zoom], [data-tbl-focus]')) {
+            setSheet('none');
+          }
+        });
         if (menu) menu.addEventListener('click', () => {
           const o = topbar.classList.toggle('open');
           menu.setAttribute('aria-expanded', String(o));

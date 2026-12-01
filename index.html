@@ -1,41 +1,29 @@
 <!doctype html>
-<html lang="th">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="color-scheme" content="light dark">
-  <title>Survey Map &amp; Report Layout Studio</title>
+  <meta name="color-scheme" content="light">
+  <title>TGIS — GeoStudio Minimal Workspace</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg-app: #eef1f5;
+      --bg-app: #edf3f7;
       --bg-panel: #ffffff;
-      --bg-subtle: #f8fafc;
-      --fg-main: #0f172a;
-      --fg-muted: #475569;
-      --bd-hairline: #cbd5e1;
-      --accent: #1d4ed8;
-      --accent-soft: #eff6ff;
-      --danger: #dc2626;
-      --success: #15803d;
-      --topbar-h: 56px;
-    }
-
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg-app: #0d1117;
-        --bg-panel: #161b22;
-        --bg-subtle: #1f2630;
-        --fg-main: #f1f5f9;
-        --fg-muted: #94a3b8;
-        --bd-hairline: #30363d;
-        --accent: #3b82f6;
-        --accent-soft: #172554;
-        --danger: #f87171;
-        --success: #4ade80;
-      }
+      --bg-subtle: #f7f9fb;
+      --bg-low: #eef4f8;
+      --fg-main: #182536;
+      --fg-muted: #8290a0;
+      --bd-hairline: #e2e8f0;
+      --accent: #2457a7;
+      --accent-deep: #003f8a;
+      --accent-soft: #edf3fc;
+      --danger: #c2414b;
+      --success: #16805d;
+      --topbar-h: 52px;
+      --nav-h: 56px;
     }
 
     *, *::before, *::after {
@@ -50,10 +38,11 @@
       padding: 0;
       background-color: var(--bg-app);
       color: var(--fg-main);
-      font-family: 'Sarabun', 'Inter', 'TH Sarabun New', Tahoma, sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-feature-settings: "tnum" 1;
       overflow: hidden;
       overscroll-behavior: none;
-      -webkit-text-size-adjust: 100%;
+      -webkit-font-smoothing: antialiased;
     }
 
     body {
@@ -61,114 +50,148 @@
       flex-direction: column;
     }
 
-    /* Sticky Top Global Bar */
+    .ms-icon {
+      font-family: 'Material Symbols Outlined';
+      font-weight: normal;
+      font-style: normal;
+      font-size: 18px;
+      line-height: 1;
+      letter-spacing: normal;
+      text-transform: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Bar — GeoStudio Minimal Glass */
     .topbar {
       position: sticky;
       top: 0;
-      z-index: 30;
+      z-index: 40;
       flex: 0 0 auto;
       min-height: var(--topbar-h);
+      height: var(--topbar-h);
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--bd-hairline);
-      background-color: var(--bg-panel);
-      padding: 6px 10px;
+      box-shadow: 0 1px 8px rgba(24, 37, 54, 0.04);
+      padding: 6px max(12px, env(safe-area-inset-right, 0px)) 6px max(12px, env(safe-area-inset-left, 0px));
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .topbar-group {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       gap: 6px;
+      min-width: 0;
     }
 
     .topbar-divider {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       gap: 6px;
       padding-left: 8px;
       border-left: 1px solid var(--bd-hairline);
     }
 
-    /* Non-blocking Status Banner */
-    .status-banner {
-      flex: 0 0 auto;
-      padding: 6px 10px 0 10px;
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      padding-right: 8px;
+      border-right: 1px solid var(--bd-hairline);
+      flex-shrink: 0;
     }
 
+    .crs-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 8px;
+      background: var(--bg-low);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--fg-main);
+      white-space: nowrap;
+    }
+    .crs-pill span.k {
+      color: var(--fg-muted);
+      font-size: 10.5px;
+      letter-spacing: 0.03em;
+    }
+
+    .mode-switcher {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-low);
+      padding: 2px;
+      border-radius: 8px;
+      border: 1px solid var(--bd-hairline);
+      gap: 2px;
+    }
+
+    /* Status Banner */
+    .status-banner {
+      position: fixed;
+      top: calc(var(--topbar-h) + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 55;
+      max-width: min(680px, 92vw);
+      width: auto;
+    }
     .status-banner-inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
       border-radius: 10px;
       border: 1px solid var(--bd-hairline);
-      background-color: var(--bg-panel);
-      padding: 6px 12px;
-      font-size: 14px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      padding: 7px 12px;
+      font-size: 13px;
+      box-shadow: 0 6px 20px rgba(24, 37, 54, 0.12);
     }
 
-    /* Main Locked Workspace */
+    /* Main Workspaces */
     .app {
+      position: relative;
       flex: 1 1 auto;
       min-height: 0;
       height: calc(100dvh - var(--topbar-h));
       width: 100%;
       overflow: hidden;
-      padding: 10px;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 400px;
-      gap: 10px;
+      background: var(--bg-app);
     }
 
     #page-map.split-dock-layout {
-      padding: 8px;
-      gap: 8px;
-      grid-template-columns: 315px minmax(0, 1fr) 365px;
+      display: grid;
+      grid-template-columns: 268px minmax(0, 1fr) 316px;
+      gap: 0;
     }
 
-    #page-map.split-dock-layout .stage-col {
-      position: relative;
-      border-radius: 14px;
-      border: 1px solid var(--bd-hairline);
-      overflow: hidden;
+    #page-layout.app {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 332px;
+      gap: 12px;
+      padding: 12px;
     }
 
-    #page-map.split-dock-layout .canvas-stage {
-      height: 100%;
-      width: 100%;
-      border: none;
-      border-radius: 0;
-      background-color: #ffffff;
+    .app.hidden {
+      display: none !important;
     }
 
-    #page-map.split-dock-layout .canvas-stage.has-basemap {
-      background-color: #0b1120;
-    }
-
-    #page-map.split-dock-layout .map-floating-top {
-      position: absolute;
-      top: 10px;
-      left: 10px;
-      right: 10px;
-      z-index: 12;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      pointer-events: none;
-    }
-
-    #page-map.split-dock-layout .map-floating-top .toolbar-card {
-      pointer-events: auto;
-      background-color: color-mix(in srgb, var(--bg-panel) 92%, transparent);
-      backdrop-filter: blur(8px);
-      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
-    }
-
+    /* Left Dock — Layers & Basemap */
     aside.left-dock {
       min-width: 0;
       min-height: 0;
@@ -176,20 +199,18 @@
       overflow-y: auto;
       overflow-x: hidden;
       -webkit-overflow-scrolling: touch;
-      overscroll-behavior: contain;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--bd-hairline);
+      padding: 12px;
       display: flex;
       flex-direction: column;
       gap: 10px;
-      padding-right: 2px;
-      padding-bottom: 28px;
+      z-index: 20;
     }
 
-    .app.hidden {
-      display: none !important;
-    }
-
-    /* Locked Left Canvas Stage */
+    /* Center Stage */
     .stage-col {
+      position: relative;
       min-width: 0;
       min-height: 0;
       height: 100%;
@@ -199,28 +220,69 @@
       overflow: hidden;
     }
 
+    #page-map.split-dock-layout .stage-col {
+      gap: 0;
+    }
+
     .canvas-stage {
       flex: 1 1 auto;
       min-height: 0;
       height: 100%;
-      background-color: #cfd6e0;
-      border-radius: 14px;
-      border: 1px solid var(--bd-hairline);
-      overflow: hidden;
+      width: 100%;
+      background-color: #e8edf2;
       position: relative;
       display: flex;
       align-items: center;
       justify-content: center;
+      overflow: hidden;
       touch-action: none;
     }
 
-    @media (prefers-color-scheme: dark) {
-      .canvas-stage {
-        background-color: #0b0f14;
-      }
+    .canvas-stage.has-basemap {
+      background-color: #0b1120;
     }
 
-    /* Independently Scrollable Right Sidebar */
+    #page-layout .canvas-stage {
+      border-radius: 12px;
+      border: 1px solid var(--bd-hairline);
+      background-color: #e3e9ed;
+      padding: 12px;
+    }
+
+    /* Floating Glass Toolbar over Map */
+    .map-floating-top {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 64px;
+      z-index: 18;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .map-floating-top .toolbar-card {
+      pointer-events: auto;
+      max-width: 100%;
+    }
+
+    .toolbar-card {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--bd-hairline);
+      border-radius: 10px;
+      padding: 5px 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 2px 12px rgba(32, 55, 76, 0.08);
+    }
+
+    /* Right Dock — Inspector & Stats */
     aside.sidebar {
       min-width: 0;
       min-height: 0;
@@ -228,37 +290,70 @@
       overflow-y: auto;
       overflow-x: hidden;
       -webkit-overflow-scrolling: touch;
-      overscroll-behavior: contain;
+      background: var(--bg-subtle);
+      border-left: 1px solid var(--bd-hairline);
+      padding: 12px;
       display: flex;
       flex-direction: column;
       gap: 10px;
-      padding-right: 2px;
-      padding-bottom: 32px;
+      padding-bottom: 28px;
+      z-index: 20;
     }
 
-    /* Portrait Tablet / Mobile Split */
-    @media (max-width: 980px) {
-      .app,
-      #page-map.split-dock-layout {
-        grid-template-columns: 1fr;
-        grid-template-rows: 46dvh minmax(0, 1fr);
-        padding: 8px;
-        gap: 8px;
-      }
-
-      .stage-col {
-        height: 46dvh;
-        max-height: 46dvh;
-      }
-
-      aside.left-dock,
-      aside.sidebar {
-        height: 100%;
-        max-height: 100%;
-      }
+    #page-layout aside.sidebar {
+      background: transparent;
+      border-left: none;
+      padding: 0 2px 24px 0;
     }
 
-    /* Minimum 16px inputs to avoid iPad Safari auto-zoom */
+    /* Cartographic HUD Overlays (North Arrow & Scale Bar) */
+    .hud-north-arrow {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 15;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--bd-hairline);
+      border-radius: 10px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      box-shadow: 0 2px 10px rgba(24, 37, 54, 0.08);
+      pointer-events: none;
+    }
+
+    .hud-scale-bar {
+      position: absolute;
+      bottom: 44px;
+      left: 14px;
+      z-index: 15;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--bd-hairline);
+      border-radius: 8px;
+      padding: 5px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--fg-main);
+      box-shadow: 0 2px 10px rgba(24, 37, 54, 0.07);
+      pointer-events: none;
+    }
+
+    .scale-ticks {
+      width: 68px;
+      height: 6px;
+      border-radius: 2px;
+      border: 1px solid var(--fg-main);
+      background: linear-gradient(90deg, var(--fg-main) 0 50%, #ffffff 50% 100%);
+    }
+
+    /* Inputs & Controls (16px minimum on mobile to prevent iOS zoom) */
     input[type="text"],
     input[type="number"],
     input[type="date"],
@@ -270,17 +365,46 @@
       background-color: var(--bg-subtle);
       color: var(--fg-main);
       border: 1px solid var(--bd-hairline);
-      border-radius: 10px;
-      padding: 7px 10px;
+      border-radius: 8px;
+      padding: 6px 9px;
       width: 100%;
       outline: none;
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
+    @media (min-width: 1025px) and (pointer: fine) {
+      input[type="text"],
+      input[type="number"],
+      input[type="date"],
+      select,
+      textarea {
+        font-size: 13px;
+      }
+    }
+
+    @media (pointer: coarse) {
+      .touch-btn.sm {
+        min-height: 33px;
+      }
+      input[type="color"] {
+        height: 36px;
+      }
+    }
+
+    /* iPad Landscape (981px - 1200px) balanced dock widths */
+    @media (min-width: 981px) and (max-width: 1200px) {
+      #page-map.split-dock-layout {
+        grid-template-columns: 244px minmax(0, 1fr) 288px;
+      }
+      #page-layout.app {
+        grid-template-columns: minmax(0, 1fr) 304px;
+      }
+    }
+
     input[type="range"] {
       width: 100%;
       accent-color: var(--accent);
-      height: 28px;
+      height: 24px;
       cursor: pointer;
     }
 
@@ -290,28 +414,28 @@
     select:focus,
     textarea:focus {
       border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+      box-shadow: 0 0 0 3px rgba(36, 87, 167, 0.12);
     }
 
     input[type="color"] {
       width: 100%;
-      height: 38px;
+      height: 34px;
       padding: 2px;
       border-radius: 8px;
       border: 1px solid var(--bd-hairline);
-      background: transparent;
+      background: var(--bg-panel);
       cursor: pointer;
     }
 
     .touch-btn {
-      min-height: 40px;
-      padding: 6px 11px;
-      border-radius: 10px;
+      min-height: 36px;
+      padding: 5px 10px;
+      border-radius: 8px;
       border: 1px solid var(--bd-hairline);
       background-color: var(--bg-panel);
       color: var(--fg-main);
       font-family: inherit;
-      font-size: 15px;
+      font-size: 12.5px;
       font-weight: 600;
       display: inline-flex;
       align-items: center;
@@ -341,19 +465,21 @@
 
     .touch-btn.soft-active {
       background-color: var(--accent-soft);
-      border-color: var(--accent);
+      border-color: rgba(36, 87, 167, 0.22);
       color: var(--accent);
     }
 
     .touch-btn.danger {
       color: var(--danger);
-      border-color: color-mix(in srgb, var(--danger) 45%, var(--bd-hairline));
+      border-color: rgba(194, 65, 75, 0.28);
+      background-color: #ffffff;
     }
 
     .touch-btn.sm {
-      min-height: 34px;
-      padding: 4px 9px;
-      font-size: 13.5px;
+      min-height: 31px;
+      padding: 4px 8px;
+      font-size: 11.5px;
+      border-radius: 7px;
     }
 
     .panel-card {
@@ -361,20 +487,8 @@
       border: 1px solid var(--bd-hairline);
       border-radius: 12px;
       padding: 12px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
       flex-shrink: 0;
-    }
-
-    .toolbar-card {
-      flex: 0 0 auto;
-      background-color: var(--bg-panel);
-      border: 1px solid var(--bd-hairline);
-      border-radius: 12px;
-      padding: 7px 9px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
     }
 
     .interactive-svg {
@@ -396,13 +510,15 @@
 
     .card-title {
       margin: 0;
-      font-size: 16px;
+      font-size: 13.5px;
       font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--fg-main);
     }
 
     .field-label {
       display: block;
-      font-size: 13px;
+      font-size: 11.5px;
       font-weight: 600;
       color: var(--fg-muted);
       margin-bottom: 3px;
@@ -429,8 +545,8 @@
     }
 
     .badge {
-      font-size: 12px;
-      padding: 2px 8px;
+      font-size: 11px;
+      padding: 2px 7px;
       border-radius: 6px;
       background-color: var(--accent-soft);
       color: var(--accent);
@@ -438,15 +554,15 @@
     }
 
     .muted-hint {
-      margin: 6px 0 0 0;
-      font-size: 12.5px;
+      margin: 5px 0 0 0;
+      font-size: 11.5px;
       color: var(--fg-muted);
-      line-height: 1.4;
+      line-height: 1.45;
     }
 
     .layer-item {
       border: 1px solid var(--bd-hairline);
-      border-radius: 10px;
+      border-radius: 9px;
       padding: 8px;
       background-color: var(--bg-subtle);
       display: flex;
@@ -456,8 +572,9 @@
     }
 
     .layer-item.is-active {
-      border-color: var(--accent);
+      border-color: rgba(36, 87, 167, 0.25);
       background-color: var(--accent-soft);
+      box-shadow: inset 3px 0 0 var(--accent);
     }
 
     code {
@@ -465,32 +582,35 @@
       border: 1px solid var(--bd-hairline);
       padding: 1px 5px;
       border-radius: 5px;
-      font-size: 12px;
+      font-size: 11px;
+      color: var(--accent);
     }
 
-    /* Attribute Table Modal */
+    /* Modals */
     .attr-modal-backdrop {
       position: fixed;
       inset: 0;
       z-index: 60;
-      background-color: rgba(15, 23, 42, 0.58);
-      backdrop-filter: blur(2px);
+      background-color: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(4px);
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 12px;
     }
+
     .attr-modal-card {
       width: min(1120px, 98vw);
       height: min(86dvh, 840px);
       background-color: var(--bg-panel);
       border: 1px solid var(--bd-hairline);
       border-radius: 14px;
-      box-shadow: 0 18px 44px rgba(15, 23, 42, 0.28);
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.2);
       display: flex;
       flex-direction: column;
       overflow: hidden;
     }
+
     .attr-modal-header {
       flex: 0 0 auto;
       padding: 10px 14px;
@@ -502,6 +622,7 @@
       justify-content: space-between;
       gap: 8px;
     }
+
     .attr-modal-body {
       flex: 1 1 auto;
       min-height: 0;
@@ -509,11 +630,13 @@
       -webkit-overflow-scrolling: touch;
       background-color: var(--bg-panel);
     }
+
     table.attr-grid {
       width: 100%;
       border-collapse: collapse;
-      font-size: 14.5px;
+      font-size: 13px;
     }
+
     table.attr-grid thead th {
       position: sticky;
       top: 0;
@@ -527,175 +650,211 @@
       border-right: 1px solid var(--bd-hairline);
       white-space: nowrap;
     }
+
     table.attr-grid tbody td {
       padding: 4px 6px;
       border-bottom: 1px solid var(--bd-hairline);
       border-right: 1px solid var(--bd-hairline);
       vertical-align: middle;
     }
+
     table.attr-grid tbody tr.is-row-selected {
       background-color: var(--accent-soft);
     }
+
     table.attr-grid tbody input[type="text"],
     table.attr-grid tbody select {
-      min-width: 120px;
+      min-width: 110px;
       padding: 5px 8px;
       border-radius: 7px;
       border: 1px solid transparent;
       background-color: transparent;
-      font-size: 16px;
     }
+
     table.attr-grid tbody input[type="text"]:focus,
     table.attr-grid tbody select:focus {
       border-color: var(--accent);
       background-color: var(--bg-panel);
     }
 
-    /* Compact iPad & Tablet Layout Optimization */
-    .topbar {
-      padding: 5px 8px;
-      gap: 5px;
-      min-height: 48px;
-    }
-    .topbar .touch-btn {
-      min-height: 36px;
-      padding: 5px 9px;
-      font-size: 14px;
-    }
-    .topbar select {
-      min-height: 36px !important;
-      padding: 4px 8px !important;
-      font-size: 15px !important;
-    }
-
-    #page-map.split-dock-layout {
-      padding: 6px;
-      gap: 6px;
-      grid-template-columns: 265px minmax(0, 1fr) 315px;
-      height: calc(100dvh - 48px);
-    }
-
-    #page-layout.app {
-      padding: 6px;
-      gap: 8px;
-      grid-template-columns: minmax(0, 1fr) 340px;
-      height: calc(100dvh - 48px);
-    }
-
-    .panel-card {
-      padding: 9px 10px;
-      border-radius: 10px;
-    }
-    .card-title {
-      font-size: 15px;
-    }
-    .toolbar-card {
-      padding: 5px 7px;
-      gap: 4px;
-      border-radius: 10px;
-    }
-    .toolbar-card .touch-btn {
-      min-height: 34px;
-      padding: 4px 8px;
-      font-size: 13.5px;
-    }
-
-    #page-map.split-dock-layout .map-floating-top {
-      top: 6px;
-      left: 6px;
-      right: 6px;
-      gap: 4px;
-    }
-
-    @media (max-width: 1100px) {
-      #page-map.split-dock-layout {
-        grid-template-columns: 245px minmax(0, 1fr) 295px;
-      }
-    }
-
-    @media (max-width: 900px) {
-      .app,
-      #page-map.split-dock-layout,
-      #page-layout.app {
-        grid-template-columns: 1fr;
-        grid-template-rows: 48dvh minmax(0, 1fr);
-        padding: 6px;
-        gap: 6px;
-      }
-      .stage-col {
-        height: 48dvh;
-        max-height: 48dvh;
-      }
-      aside.left-dock,
-      aside.sidebar {
-        height: 100%;
-        max-height: 100%;
-      }
-    }
-
-    /* ===== Mobile / tablet-portrait: bottom tab bar + bottom sheets, safe-area ===== */
+    /* Tablet / Mobile Responsive Bottom Sheets */
     .lbl-short { display: none; }
     #btn-menu { display: none; }
     #mobile-nav { display: none; }
     .nav-hide { display: none !important; }
-    .topbar {
-      padding-top: max(6px, env(safe-area-inset-top, 0px));
-      padding-left: max(10px, env(safe-area-inset-left, 0px));
-      padding-right: max(10px, env(safe-area-inset-right, 0px));
-    }
+    .hidden-lg-only { display: inline-flex; }
+
     @media (max-width: 980px) {
-      :root { --nav-h: 58px; }
-      .topbar { gap: 4px; padding-bottom: 4px; }
+      .topbar {
+        min-height: 48px;
+        height: auto;
+        padding: 5px max(8px, env(safe-area-inset-right, 0px)) 5px max(8px, env(safe-area-inset-left, 0px));
+      }
       .topbar .lbl-long { display: none; }
       .topbar .lbl-short { display: inline; }
+      .crs-pill { display: none; }
       #btn-menu { display: inline-flex; }
-      .topbar-divider, .topbar > .topbar-group:last-child { display: none; }
+      .topbar-divider,
+      .topbar > .topbar-group:last-child { display: none; }
       .topbar.open .topbar-divider,
-      .topbar.open > .topbar-group:last-child { display: flex; width: 100%; border-left: 0; padding-left: 0; }
+      .topbar.open > .topbar-group:last-child {
+        display: flex;
+        flex-wrap: wrap;
+        width: 100%;
+        border-left: 0;
+        padding-left: 0;
+      }
 
-      .app, #page-map.split-dock-layout, #page-layout.app {
+      .app,
+      #page-map.split-dock-layout,
+      #page-layout.app {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: minmax(0, 1fr);
-        flex: 1 1 0; height: auto; gap: 0;
-        padding: 6px max(6px, env(safe-area-inset-right, 0px)) 6px max(6px, env(safe-area-inset-left, 0px));
+        padding: 0;
+        gap: 0;
+        flex: 1 1 0;
+        height: auto;
       }
-      .stage-col { height: 100%; max-height: none; }
-      .toolbar-card { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-      .toolbar-card > * { flex: 0 0 auto; }
 
-      aside.left-dock, aside.sidebar {
-        position: fixed; left: 0; right: 0;
+      #page-layout.app {
+        padding: 8px;
+      }
+
+      .sheet-mobile-bar {
+        display: flex !important;
+        align-items: center;
+        justify-content: space-between;
+        padding-bottom: 6px;
+        border-bottom: 1px solid var(--bd-hairline);
+        margin-bottom: 2px;
+        flex-shrink: 0;
+      }
+
+      aside.left-dock,
+      aside.sidebar {
+        position: fixed;
+        left: 0;
+        right: 0;
         bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
-        height: auto; max-height: 64dvh;
-        padding: 12px max(10px, env(safe-area-inset-right, 0px)) 24px max(10px, env(safe-area-inset-left, 0px));
-        background: var(--bg-app);
-        border: 1px solid var(--bd-hairline); border-bottom: 0;
+        height: auto;
+        max-height: 68dvh;
+        padding: 10px max(12px, env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+        background: var(--bg-subtle);
+        border: 1px solid var(--bd-hairline);
+        border-bottom: 0;
         border-radius: 16px 16px 0 0;
-        box-shadow: 0 -8px 28px rgba(15, 23, 42, .28);
-        z-index: 25;
-        transform: translateY(115%); visibility: hidden;
-        transition: transform .22s ease, visibility 0s linear .22s;
+        box-shadow: 0 -10px 28px rgba(15, 23, 42, 0.14);
+        z-index: 30;
+        transform: translateY(115%);
+        visibility: hidden;
+        transition: transform 0.22s ease, visibility 0s linear 0.22s;
       }
-      aside.left-dock::before, aside.sidebar::before {
-        content: ''; flex: 0 0 auto; align-self: center; width: 44px; height: 5px; border-radius: 3px;
-        background: var(--bd-hairline); margin-bottom: 2px;
+
+      aside.left-dock::before,
+      aside.sidebar::before {
+        content: '';
+        flex: 0 0 auto;
+        align-self: center;
+        width: 44px;
+        height: 5px;
+        border-radius: 999px;
+        background: #cbd5e1;
+        margin-bottom: 4px;
       }
+
       body.sheet-left #page-map aside.left-dock,
-      body.sheet-right aside.sidebar { transform: none; visibility: visible; transition: transform .22s ease; }
+      body.sheet-right aside.sidebar {
+        transform: none;
+        visibility: visible;
+        transition: transform 0.22s ease;
+      }
 
       #mobile-nav {
-        display: flex; flex: 0 0 auto; z-index: 30;
+        display: flex;
+        flex: 0 0 auto;
+        z-index: 40;
         height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
         padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
-        background: var(--bg-panel); border-top: 1px solid var(--bd-hairline);
+        background: rgba(255, 255, 255, 0.96);
+        backdrop-filter: blur(12px);
+        border-top: 1px solid var(--bd-hairline);
       }
+
       #mobile-nav button {
-        flex: 1; border: 0; background: none; color: var(--fg-muted); font: inherit; font-size: 13px;
-        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-        min-height: var(--nav-h); cursor: pointer; -webkit-tap-highlight-color: transparent;
+        flex: 1;
+        border: 0;
+        background: none;
+        color: var(--fg-muted);
+        font: inherit;
+        font-size: 11.5px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        min-height: var(--nav-h);
+        cursor: pointer;
       }
-      #mobile-nav button .ni { font-size: 20px; line-height: 1; }
-      #mobile-nav button.on { color: var(--accent); font-weight: 700; box-shadow: inset 0 3px 0 var(--accent); }
+
+      #mobile-nav button.on {
+        color: var(--accent);
+        font-weight: 700;
+        box-shadow: inset 0 2.5px 0 var(--accent);
+      }
+    }
+  
+    /* Left Dock Reference Polish */
+    aside.left-dock {
+      background: var(--bg-subtle);
+      border-right: 1px solid var(--bd-hairline);
+      padding: 12px;
+      gap: 10px;
+    }
+    aside.left-dock .panel-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--bd-hairline);
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+    aside.left-dock .layer-item {
+      background: var(--bg-panel);
+      border: 1px solid var(--bd-hairline);
+      border-radius: 9px;
+      padding: 8px 9px;
+    }
+    aside.left-dock .layer-item.is-active {
+      background: var(--accent-soft);
+      border-color: rgba(36, 87, 167, 0.28);
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+
+  
+    /* GeoStudio Minimal Left Dock Harmony */
+    aside.left-dock {
+      background: #eef4f8;
+      border-right: 1px solid #e2e8f0;
+      padding: 12px;
+      gap: 10px;
+    }
+    aside.left-dock .panel-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+    aside.left-dock .layer-item {
+      background: #f7f9fb;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 8px;
+      gap: 6px;
+    }
+    aside.left-dock .layer-item.is-active {
+      background: #edf3fc;
+      border-color: rgba(36, 87, 167, 0.25);
+      box-shadow: inset 3px 0 0 #2457a7;
     }
 
   </style>
@@ -704,40 +863,68 @@
   <!-- Global Top Navigation Bar -->
   <header class="topbar">
     <div class="topbar-group">
-      <button id="tab-map" type="button" class="touch-btn active" aria-pressed="true">
-        <span>🗺️</span>
-        <span class="lbl-long">หน้าแผนที่ (Layers &amp; Map)</span><span class="lbl-short">แผนที่</span>
-      </button>
-      <button id="tab-layout" type="button" class="touch-btn" aria-pressed="false">
-        <span>📄</span>
-        <span class="lbl-long">หน้า Layout รีพอร์ท (Print Layout)</span><span class="lbl-short">Layout</span>
+      <a href="#top" class="brand-link" title="TGIS GeoStudio Minimal">
+        <img src="./logo.png" alt="TGIS Logo" style="height:24px;width:auto;display:block;object-fit:contain;" onerror="this.style.display='none';this.nextElementSibling.style.display='block';">
+        <svg style="display:none;height:22px;width:auto;flex-shrink:0;" viewBox="0 0 220 56" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="TGIS Logo">
+          <rect x="4" y="6" width="44" height="10" fill="#061b4b"/>
+          <rect x="21" y="16" width="10" height="34" fill="#061b4b"/>
+          <rect x="11" y="20" width="10" height="12" fill="#00a8e8"/>
+          <polygon points="11,50 38,16 47,16 20,50" fill="#00a8e8"/>
+          <path d="M58 6H98V16H68V40H88V31H76V22H98V50H58V6Z" fill="#061b4b"/>
+          <polygon points="78,50 103,18 109,23 86,50" fill="#00a8e8"/>
+          <rect x="113" y="6" width="10" height="44" fill="#061b4b"/>
+          <polygon points="108,45 129,18 135,23 115,48" fill="#00a8e8"/>
+          <path d="M142 6H182V16H152V23H182V50H142V40H172V33H142V6Z" fill="#061b4b"/>
+          <polygon points="148,40 176,10 182,16 154,46" fill="#00a8e8"/>
+        </svg>
+      </a>
+
+      <div class="crs-pill">
+        <span class="k">CRS</span>
+        <span>WGS84 / UTM 47N</span>
+      </div>
+
+      <div class="mode-switcher">
+        <button id="tab-map" type="button" class="touch-btn sm active" aria-pressed="true">
+          <span class="ms-icon" style="font-size:15px;">map</span>
+          <span class="lbl-long">Map View</span><span class="lbl-short">Map</span>
+        </button>
+        <button id="tab-layout" type="button" class="touch-btn sm" aria-pressed="false">
+          <span class="ms-icon" style="font-size:15px;">grid_view</span>
+          <span class="lbl-long">Layout Studio</span><span class="lbl-short">Layout</span>
+        </button>
+      </div>
+
+      <button id="btn-menu" type="button" class="touch-btn sm" aria-expanded="false" aria-controls="project-select">
+        <span class="ms-icon" style="font-size:16px;">menu</span>
+        <span>Menu</span>
       </button>
 
-      <button id="btn-menu" type="button" class="touch-btn sm" aria-expanded="false" aria-controls="project-select">☰ เมนู</button>
       <div class="topbar-divider">
-        <select id="project-select" aria-label="เลือกโปรเจค" style="width:auto;min-width:145px;max-width:215px;min-height:40px;padding:6px 10px;font-weight:600;"></select>
-        <button id="btn-new-project" type="button" class="touch-btn sm" title="สร้างโปรเจคใหม่">＋ โปรเจค</button>
-        <button id="btn-dup-project" type="button" class="touch-btn sm" title="ทำสำเนาโปรเจค">📋 สำเนา</button>
-        <button id="btn-del-project" type="button" class="touch-btn danger sm" title="ลบโปรเจคปัจจุบัน">🗑️</button>
+        <select id="project-select" aria-label="Select Project" style="width:auto;min-width:140px;max-width:210px;min-height:32px;padding:4px 8px;font-weight:600;"></select>
+        <button id="btn-new-project" type="button" class="touch-btn sm" title="New Project">+ Project</button>
+        <button id="btn-rename-project" type="button" class="touch-btn sm" title="Rename Project">Rename</button>
+        <button id="btn-dup-project" type="button" class="touch-btn sm" title="Duplicate Project">Clone</button>
+        <button id="btn-del-project" type="button" class="touch-btn danger sm" title="Delete Project" aria-label="Delete Project"><span class="ms-icon" style="font-size:15px;">delete</span></button>
       </div>
     </div>
 
     <div class="topbar-group">
-      <button id="btn-upload-json" type="button" class="touch-btn active" title="เลือกไฟล์จากเครื่อง หรือแอป Files (Google Drive / iCloud)">
-        <span>⬆</span>
-        <span>เพิ่มเลเยอร์ JSON</span>
+      <button id="btn-upload-json" type="button" class="touch-btn sm active" title="Import GeoJSON / JSON Layers">
+        <span class="ms-icon" style="font-size:15px;">upload_file</span>
+        <span>Add Layer</span>
       </button>
-      <button id="btn-gdrive-import" type="button" class="touch-btn soft-active" title="นำเข้าจาก Google Drive (ผ่านแอป Files หรือวางลิงก์แชร์)">
-        <span>☁️</span>
-        <span>Google Drive</span>
+      <button id="btn-gdrive-import" type="button" class="touch-btn sm soft-active" title="Import from Google Drive or GitHub">
+        <span class="ms-icon" style="font-size:15px;">cloud_sync</span>
+        <span>Drive &amp; Repo</span>
       </button>
-      <button id="btn-export-json" type="button" class="touch-btn">
-        <span>⬇</span>
-        <span>ส่งออกโปรเจค JSON</span>
+      <button id="btn-export-json" type="button" class="touch-btn sm">
+        <span class="ms-icon" style="font-size:15px;">download</span>
+        <span>Export JSON</span>
       </button>
-      <button id="btn-export-png" type="button" class="touch-btn">
-        <span>🖼</span>
-        <span>ส่งออก PNG</span>
+      <button id="btn-export-png" type="button" class="touch-btn sm">
+        <span class="ms-icon" style="font-size:15px;">image</span>
+        <span>Export PNG</span>
       </button>
       <input id="file-json-input" type="file" multiple class="hidden">
     </div>
@@ -747,83 +934,110 @@
   <div id="status-banner" class="status-banner hidden">
     <div class="status-banner-inner">
       <span id="status-text" style="font-weight:600;"></span>
-      <button id="status-close" type="button" class="touch-btn sm">ปิด</button>
+      <button id="status-close" type="button" class="touch-btn sm">Dismiss</button>
     </div>
   </div>
 
   <!-- =====================================================================
-       PAGE 1: หน้าแผนที่ (Layers & Map)
+       PAGE 1: MAP VIEW (Layers, Floating Tools, Map Canvas, Inspector)
        ===================================================================== -->
   <main id="page-map" class="app split-dock-layout">
-    <!-- Left Dock: ชั้นข้อมูล & Basemap -->
+    <!-- Left Dock: Layers & Basemap -->
     <aside class="left-dock">
-      <!-- 1. Free-form QGIS-style Layers Panel -->
+      <div class="sheet-mobile-bar hidden"><span class="card-title">Layers &amp; Basemap</span><button type="button" class="touch-btn sm" data-close-sheet>Close</button></div>
       <div class="panel-card">
         <div class="card-header">
-          <h2 class="card-title">🗂️ ชั้นข้อมูล / Layers (<span id="layers-total-count">0</span>)</h2>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            <button id="btn-open-attr-active" type="button" class="touch-btn sm" title="เปิดตาราง Attribute ของเลเยอร์ที่กำลังทำงาน">📊 ตาราง</button>
-            <button id="btn-new-empty-layer" type="button" class="touch-btn soft-active sm">＋ สร้างเลเยอร์</button>
+          <h2 class="card-title">Layers (<span id="layers-total-count">0</span>)</h2>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;">
+            <button id="btn-open-attr-active" type="button" class="touch-btn sm" title="Open Active Layer Attribute Table">Table</button>
+            <button id="btn-new-empty-layer" type="button" class="touch-btn soft-active sm">+ Layer</button>
           </div>
         </div>
         <p class="muted-hint" style="margin-top:0;margin-bottom:8px;">
-          ชั้นบนอยู่ทับชั้นล่าง · กด <b>✏️</b> เพื่อเลือกชั้นทำงาน
+          Top layers draw above lower layers · Click <b>Edit</b> to set active layer
         </p>
-        <div id="layers-panel-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+        <div id="layers-panel-list" style="display:flex;flex-direction:column;gap:7px;"></div>
       </div>
 
-      <!-- 2. Esri Satellite Basemap Control -->
-      <div class="panel-card">
+      <div class="panel-card" style="margin-top:auto;">
         <div class="card-header">
-          <h2 class="card-title">🛰️ ภาพดาวเทียมฐาน (Basemap)</h2>
-          <label class="touch-btn sm" style="min-height:30px;padding:3px 8px;">
-            <input id="map-basemap-enabled" type="checkbox" style="width:16px;height:16px;accent-color:var(--accent);">
-            <span>เปิดใช้</span>
+          <h2 class="card-title">Basemap</h2>
+          <label class="touch-btn sm" style="min-height:28px;padding:2px 7px;">
+            <input id="map-basemap-enabled" type="checkbox" style="width:15px;height:15px;accent-color:var(--accent);">
+            <span>Enable</span>
           </label>
         </div>
-        <div id="map-basemap-controls" style="display:flex;flex-direction:column;gap:6px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;font-size:13px;">
-            <span class="field-label" style="margin:0;">ความโปร่งใส / ความทึบของภาพดาวเทียม</span>
+        <div id="map-basemap-controls" style="display:flex;flex-direction:column;gap:4px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <span class="field-label" style="margin:0;">Esri World Imagery Opacity</span>
             <span id="map-basemap-opacity-val" class="badge tabular-stat">65%</span>
           </div>
           <input id="map-basemap-opacity" type="range" min="0" max="1" step="0.05" value="0.65">
         </div>
-        <p class="muted-hint">ปิด Basemap จะเป็นพื้นขาวล้วนเต็มพื้นที่แผนที่</p>
+        <p class="muted-hint">Turn off basemap for a clean white cartographic canvas.</p>
       </div>
     </aside>
 
-    <!-- Center: Full-bleed Map Canvas (No white card border around map) -->
+    <!-- Center: Map Canvas + Floating Toolbars + HUD Overlays -->
     <div class="stage-col">
       <div class="map-floating-top">
-        <!-- Map Interactive Toolbar -->
         <div class="toolbar-card">
-          <button type="button" class="touch-btn active" data-map-mode="select">👆 เลือก/แก้จุด</button>
-          <button type="button" class="touch-btn" data-map-mode="draw">✏️ วาดพื้นที่</button>
-          <button type="button" class="touch-btn" data-map-mode="copy">📋 คัดลอกรูปทรงจากชั้นอื่น</button>
+          <button type="button" class="touch-btn sm active" data-map-mode="select">
+            <span class="ms-icon" style="font-size:15px;">near_me</span>
+            <span>Select / Edit</span>
+          </button>
+          <button type="button" class="touch-btn sm" data-map-mode="draw">
+            <span class="ms-icon" style="font-size:15px;">polyline</span>
+            <span>Draw Polygon</span>
+          </button>
+          <button type="button" class="touch-btn sm" data-map-mode="copy">
+            <span class="ms-icon" style="font-size:15px;">content_copy</span>
+            <span>Copy Feature</span>
+          </button>
 
-          <div id="draw-submodes" class="hidden" style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding-left:6px;border-left:1px solid var(--bd-hairline);">
-            <button type="button" class="touch-btn soft-active sm" data-draw-shape="poly">⬠ หลายเหลี่ยม</button>
-            <button type="button" class="touch-btn sm" data-draw-shape="rect2">▭ 2 จุด</button>
-            <button type="button" class="touch-btn sm" data-draw-shape="rect3">▱ 3 จุด</button>
-            <button id="btn-finish-poly" type="button" class="touch-btn active sm">✔ จบเส้น</button>
-            <button id="btn-cancel-poly" type="button" class="touch-btn danger sm">✖ ยกเลิก</button>
+          <div id="draw-submodes" class="hidden" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding-left:6px;border-left:1px solid var(--bd-hairline);">
+            <button type="button" class="touch-btn soft-active sm" data-draw-shape="poly">Polygon</button>
+            <button type="button" class="touch-btn sm" data-draw-shape="rect2">2-Pt Rect</button>
+            <button type="button" class="touch-btn sm" data-draw-shape="rect3">3-Pt Rect</button>
+            <button id="btn-finish-poly" type="button" class="touch-btn active sm">Finish</button>
+            <button id="btn-cancel-poly" type="button" class="touch-btn danger sm">Cancel</button>
           </div>
 
-          <div style="display:flex;align-items:center;gap:5px;margin-left:auto;flex-wrap:wrap;">
-            <button id="btn-snap" type="button" class="touch-btn active sm" title="ดูดจุดยอด">🧲 Snap</button>
-            <button id="btn-undo" type="button" class="touch-btn sm" title="ย้อนกลับ">↶ ย้อนกลับ</button>
-            <button id="btn-zoom-in" type="button" class="touch-btn sm" title="ซูมเข้า">＋</button>
-            <button id="btn-zoom-out" type="button" class="touch-btn sm" title="ซูมออก">－</button>
-            <button id="btn-zoom-fit" type="button" class="touch-btn sm" title="พอดีทุกชั้นข้อมูล">⌂ พอดีชั้นข้อมูล</button>
-          </div>
+          <div style="width:1px;height:20px;background:var(--bd-hairline);margin:0 2px;"></div>
+
+          <button id="btn-snap" type="button" class="touch-btn sm active" title="Vertex & Edge Snap">
+            <span>Snap</span>
+          </button>
+          <button id="btn-undo" type="button" class="touch-btn sm" title="Undo">
+            <span class="ms-icon" style="font-size:15px;">undo</span>
+            <span>Undo</span>
+          </button>
+          <button id="btn-zoom-in" type="button" class="touch-btn sm" title="Zoom In">+</button>
+          <button id="btn-zoom-out" type="button" class="touch-btn sm" title="Zoom Out">-</button>
+          <button id="btn-zoom-fit" type="button" class="touch-btn sm" title="Fit All Layers">Fit All</button>
         </div>
 
-        <!-- Active Layer Context & Quick Category/Default Bar -->
-        <div class="toolbar-card" style="padding:5px 10px;">
-          <span style="font-size:13px;font-weight:700;color:var(--fg-muted);">ชั้นทำงาน (Active):</span>
-          <span id="active-layer-pill" class="badge">ยังไม่มีเลเยอร์</span>
-          <div id="active-category-chips" style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-left:4px;"></div>
+        <div class="toolbar-card" style="padding:4px 9px;">
+          <span style="font-size:11.5px;font-weight:700;color:var(--fg-muted);">Active Layer:</span>
+          <span id="active-layer-pill" class="badge">No Active Layer</span>
+          <div id="active-category-chips" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-left:4px;"></div>
         </div>
+      </div>
+
+      <!-- North Arrow HUD -->
+      <div class="hud-north-arrow" aria-hidden="true">
+        <svg width="24" height="28" viewBox="0 0 32 38">
+          <polygon fill="#2457a7" points="16,2 24,22 16,17"/>
+          <polygon fill="#cbd5e1" points="16,2 8,22 16,17"/>
+          <polygon fill="#8290a0" points="16,35 24,22 16,25"/>
+        </svg>
+        <span style="font-size:10px;font-weight:700;letter-spacing:0.08em;">N</span>
+      </div>
+
+      <!-- Scale Bar HUD -->
+      <div class="hud-scale-bar" aria-hidden="true">
+        <div class="scale-ticks"></div>
+        <span>Scale</span>
       </div>
 
       <!-- Locked Full-Bleed Map Stage -->
@@ -838,237 +1052,231 @@
             <g id="map-reticle" pointer-events="none"></g>
           </g>
           <g id="map-hud" transform="translate(14, 686)">
-            <rect x="0" y="0" width="440" height="24" rx="6" fill="#0f172a" fill-opacity="0.80"/>
-            <text id="map-coord-readout" x="10" y="16" fill="#f8fafc" font-size="12" font-family="Inter, Sarabun, sans-serif">
-              พิกัด: รอแตะหรือเลื่อนบนแผนที่
+            <rect x="0" y="0" width="440" height="24" rx="6" fill="#182536" fill-opacity="0.88"/>
+            <text id="map-coord-readout" x="10" y="16" fill="#ffffff" font-size="11.5" font-family="Inter, sans-serif">
+              Coords: Move or tap on map
             </text>
           </g>
         </svg>
       </div>
     </div>
 
-    <!-- Right Dock: เมนูการตั้งค่าต่างๆ (Symbology, Attributes, Area Stats, Project) -->
+    <!-- Right Dock: Symbology, Labels, Feature Inspector, Area Stats & Project -->
     <aside class="sidebar">
+      <div class="sheet-mobile-bar hidden"><span class="card-title">Inspector &amp; Symbology</span><button type="button" class="touch-btn sm" data-close-sheet>Close</button></div>
       <!-- 1. Per-Layer Symbology & Labels Editor -->
       <div id="layer-style-card" class="panel-card hidden">
         <div class="card-header">
-          <h2 class="card-title">🎨 สัญลักษณ์ &amp; ป้ายชื่อ</h2>
+          <h2 class="card-title">Symbology &amp; Labels</h2>
           <span id="style-target-layer-badge" class="badge">-</span>
         </div>
 
-        <!-- Symbology Mode -->
         <div style="margin-bottom:8px;">
-          <label class="field-label" for="layer-sym-mode">รูปแบบสัญลักษณ์ (Symbology Mode)</label>
+          <label class="field-label" for="layer-sym-mode">Symbology Mode</label>
           <select id="layer-sym-mode">
-            <option value="single">Single Symbol (สัญลักษณ์เดียวทั้งชั้น)</option>
-            <option value="categorized">Categorized (แบ่งสีตามคอลัมน์ข้อมูล)</option>
+            <option value="single">Single Symbol</option>
+            <option value="categorized">Categorized</option>
           </select>
         </div>
 
-        <!-- Single Symbol Controls -->
-        <div id="sym-single-panel" style="display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);margin-bottom:8px;">
+        <div id="sym-single-panel" style="display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:9px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);margin-bottom:8px;">
           <div class="grid-3">
             <div>
-              <label class="field-label" for="single-fill-color">สีพื้น (Fill)</label>
-              <input id="single-fill-color" type="color" value="#3b82f6">
+              <label class="field-label" for="single-fill-color">Fill Color</label>
+              <input id="single-fill-color" type="color" value="#2457a7">
             </div>
             <div>
-              <label class="field-label" for="single-fill-opacity">ความทึบ (0=โปร่ง)</label>
+              <label class="field-label" for="single-fill-opacity">Fill Opacity</label>
               <input id="single-fill-opacity" type="number" step="0.05" min="0" max="1" value="0.35">
             </div>
             <div>
-              <label class="field-label" for="single-stroke-color">สีเส้นขอบ</label>
-              <input id="single-stroke-color" type="color" value="#1d4ed8">
+              <label class="field-label" for="single-stroke-color">Stroke Color</label>
+              <input id="single-stroke-color" type="color" value="#003f8a">
             </div>
           </div>
           <div class="grid-2">
             <div>
-              <label class="field-label" for="single-stroke-width">ความหนาเส้น (px)</label>
+              <label class="field-label" for="single-stroke-width">Stroke Width</label>
               <input id="single-stroke-width" type="number" step="0.2" min="0" max="10" value="1.8">
             </div>
             <div>
-              <label class="field-label" for="single-stroke-dash">รูปแบบเส้นขอบ</label>
+              <label class="field-label" for="single-stroke-dash">Line Style</label>
               <select id="single-stroke-dash">
-                <option value="solid">ทึบ (Solid)</option>
-                <option value="dashed">ประ (Dashed)</option>
-                <option value="dotted">จุดไข่ปลา (Dotted)</option>
+                <option value="solid">Solid</option>
+                <option value="dashed">Dashed</option>
+                <option value="dotted">Dotted</option>
               </select>
             </div>
           </div>
         </div>
 
-        <!-- Categorized Symbol Controls -->
-        <div id="sym-cat-panel" class="hidden" style="display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);margin-bottom:8px;">
+        <div id="sym-cat-panel" class="hidden" style="display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:9px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);margin-bottom:8px;">
           <div>
-            <label class="field-label" for="cat-field-select">คอลัมน์แบ่งกลุ่มข้อมูล (Value Field)</label>
+            <label class="field-label" for="cat-field-select">Category Field</label>
             <select id="cat-field-select"></select>
           </div>
           <div class="grid-2">
             <div>
-              <label class="field-label" for="cat-stroke-width">ความหนาเส้นขอบ</label>
+              <label class="field-label" for="cat-stroke-width">Stroke Width</label>
               <input id="cat-stroke-width" type="number" step="0.2" min="0" max="8" value="1.5">
             </div>
             <div>
-              <label class="field-label" for="cat-stroke-dash">รูปแบบเส้นขอบ</label>
+              <label class="field-label" for="cat-stroke-dash">Line Style</label>
               <select id="cat-stroke-dash">
-                <option value="solid">ทึบ (Solid)</option>
-                <option value="dashed">ประ (Dashed)</option>
-                <option value="dotted">จุดไข่ปลา (Dotted)</option>
+                <option value="solid">Solid</option>
+                <option value="dashed">Dashed</option>
+                <option value="dotted">Dotted</option>
               </select>
             </div>
           </div>
           <div class="grid-2">
-            <button id="btn-classify-values" type="button" class="touch-btn soft-active sm">🔄 ดึงค่าไม่ซ้ำ (Classify)</button>
-            <button id="btn-add-category" type="button" class="touch-btn sm">＋ เพิ่มหมวดหมู่เอง</button>
+            <button id="btn-classify-values" type="button" class="touch-btn soft-active sm">Classify Values</button>
+            <button id="btn-add-category" type="button" class="touch-btn sm">+ Add Category</button>
           </div>
           <div id="cat-list-container" style="display:flex;flex-direction:column;gap:6px;"></div>
         </div>
 
-        <!-- Labels Section -->
         <details open style="border-top:1px solid var(--bd-hairline);padding-top:8px;margin-bottom:8px;">
-          <summary style="font-weight:700;font-size:14.5px;cursor:pointer;padding:4px 0;">🏷️ ป้ายชื่อ / Labels</summary>
-          <div style="display:flex;flex-direction:column;gap:8px;padding-top:6px;">
+          <summary style="font-weight:700;font-size:13px;cursor:pointer;padding:2px 0;">Labels</summary>
+          <div style="display:flex;flex-direction:column;gap:7px;padding-top:6px;">
             <label class="touch-btn sm" style="justify-content:flex-start;">
-              <input id="lbl-enabled-chk" type="checkbox" style="width:18px;height:18px;accent-color:var(--accent);">
-              <span>เปิดแสดงป้ายชื่อ</span>
+              <input id="lbl-enabled-chk" type="checkbox" style="width:16px;height:16px;accent-color:var(--accent);">
+              <span>Enable Labels</span>
             </label>
 
             <div>
-              <label class="field-label" for="lbl-field-select">คอลัมน์ป้ายชื่อ (Label Field)</label>
+              <label class="field-label" for="lbl-field-select">Label Field</label>
               <select id="lbl-field-select"></select>
             </div>
 
             <div class="grid-3">
               <div>
-                <label class="field-label" for="lbl-size-input">ขนาด (px)</label>
+                <label class="field-label" for="lbl-size-input">Font Size</label>
                 <input id="lbl-size-input" type="number" min="8" max="36" value="13">
               </div>
               <div>
-                <label class="field-label" for="lbl-color-input">สีตัวอักษร</label>
-                <input id="lbl-color-input" type="color" value="#0f172a">
+                <label class="field-label" for="lbl-color-input">Text Color</label>
+                <input id="lbl-color-input" type="color" value="#182536">
               </div>
               <div>
-                <label class="field-label" for="lbl-halo-color">สีขอบ (Halo)</label>
+                <label class="field-label" for="lbl-halo-color">Halo Color</label>
                 <input id="lbl-halo-color" type="color" value="#ffffff">
               </div>
             </div>
 
             <div class="grid-2">
               <div>
-                <label class="field-label" for="lbl-halo-width">ความหนาขอบ</label>
+                <label class="field-label" for="lbl-halo-width">Halo Width</label>
                 <input id="lbl-halo-width" type="number" step="0.5" min="0" max="8" value="2.5">
               </div>
               <div style="display:flex;align-items:flex-end;">
                 <label class="touch-btn sm" style="width:100%;justify-content:flex-start;">
-                  <input id="lbl-bold-chk" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--accent);">
-                  <span>ตัวหนา</span>
+                  <input id="lbl-bold-chk" type="checkbox" checked style="width:15px;height:15px;accent-color:var(--accent);">
+                  <span>Bold</span>
                 </label>
               </div>
             </div>
 
             <label class="touch-btn sm" style="justify-content:flex-start;">
-              <input id="lbl-autohide-chk" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--accent);">
-              <span>ซ่อนป้ายอัตโนมัติเมื่อซูมออกไกล</span>
+              <input id="lbl-autohide-chk" type="checkbox" checked style="width:15px;height:15px;accent-color:var(--accent);">
+              <span>Auto-hide labels when zoomed out</span>
             </label>
           </div>
         </details>
 
-        <!-- Attribute Inspector -->
         <details style="border-top:1px solid var(--bd-hairline);padding-top:8px;">
-          <summary style="font-weight:700;font-size:14px;cursor:pointer;padding:4px 0;">🔍 ดูโครงสร้างคอลัมน์ในเลเยอร์นี้</summary>
-          <div id="layer-attr-schema" style="margin-top:6px;overflow-x:auto;font-size:12.5px;"></div>
+          <summary style="font-weight:700;font-size:12.5px;cursor:pointer;padding:2px 0;">Attribute Schema</summary>
+          <div id="layer-attr-schema" style="margin-top:6px;overflow-x:auto;font-size:12px;"></div>
         </details>
       </div>
 
-      <!-- 2. Selected Feature Dynamic Attribute & Geometry Inspector -->
+      <!-- 2. Selected Feature Inspector -->
       <div id="selected-feature-card" class="panel-card hidden">
         <div class="card-header">
-          <h2 class="card-title">✏️ แก้ไขข้อมูลพื้นที่ที่เลือก</h2>
-          <span id="sel-feat-area-badge" class="badge tabular-stat">0.00 ตร.กม.</span>
+          <h2 class="card-title">Feature Inspector</h2>
+          <span id="sel-feat-area-badge" class="badge tabular-stat">0.00 km²</span>
         </div>
-        <div id="sel-feat-layer-info" style="font-size:12.5px;color:var(--fg-muted);margin-bottom:8px;"></div>
+        <div id="sel-feat-layer-info" style="font-size:12px;color:var(--fg-muted);margin-bottom:8px;"></div>
 
         <div id="sel-feat-props-list" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;"></div>
 
-        <div style="display:grid;grid-template-columns:5fr 5fr 2fr;gap:5px;margin-bottom:10px;">
-          <input id="new-prop-key" type="text" placeholder="ชื่อฟิลด์ใหม่">
-          <input id="new-prop-val" type="text" placeholder="ค่าข้อมูล">
-          <button id="btn-add-prop" type="button" class="touch-btn sm">＋</button>
+        <div style="display:grid;grid-template-columns:5fr 5fr 2fr;gap:5px;margin-bottom:8px;">
+          <input id="new-prop-key" type="text" placeholder="New field">
+          <input id="new-prop-val" type="text" placeholder="Value">
+          <button id="btn-add-prop" type="button" class="touch-btn sm">+</button>
         </div>
 
         <div class="grid-2">
-          <button id="btn-del-vertex" type="button" class="touch-btn sm">ลบจุดที่เลือก</button>
-          <button id="btn-del-feature" type="button" class="touch-btn danger sm">ลบพื้นที่นี้</button>
+          <button id="btn-del-vertex" type="button" class="touch-btn sm">Delete Vertex</button>
+          <button id="btn-del-feature" type="button" class="touch-btn danger sm">Delete Feature</button>
         </div>
         <p class="muted-hint">
-          ลากจุดแดงเพื่อย้าย · แตะจุดขาวกลางขอบเพื่อเพิ่มจุด · แตะจุดแดงแล้วกด "ลบจุดที่เลือก" เพื่อลบจุด
+          Drag red nodes to move · Tap white midpoints to insert · Select red node &amp; click Delete Vertex to remove
         </p>
       </div>
 
       <!-- 3. Dynamic Geodetic Area Summary -->
       <div class="panel-card">
         <div class="card-header">
-          <h2 class="card-title">📐 สรุปเนื้อที่ (Geodetic Area)</h2>
-          <span class="badge">ตร.กม. / ไร่</span>
+          <h2 class="card-title">Geodetic Area Summary</h2>
+          <span class="badge">km² / Rai</span>
         </div>
 
         <div class="grid-2" style="margin-bottom:8px;">
           <div>
-            <label class="field-label" for="stats-target-layer">เลเยอร์วิเคราะห์หลัก</label>
+            <label class="field-label" for="stats-target-layer">Target Layer</label>
             <select id="stats-target-layer"></select>
           </div>
           <div>
-            <label class="field-label" for="stats-ref-layer">เทียบกับเลเยอร์อ้างอิง (%)</label>
+            <label class="field-label" for="stats-ref-layer">Reference Layer (%)</label>
             <select id="stats-ref-layer"></select>
           </div>
         </div>
 
-        <div id="area-summary-output" class="tabular-stat" style="display:flex;flex-direction:column;gap:5px;font-size:14px;"></div>
+        <div id="area-summary-output" class="tabular-stat" style="display:flex;flex-direction:column;gap:4px;font-size:13px;"></div>
       </div>
 
-      <!-- 4. Project Info & Features List -->
+      <!-- 4. Project & Features List -->
       <div class="panel-card">
         <div class="card-header">
-          <h2 class="card-title">📁 ข้อมูลโปรเจค &amp; รายการพื้นที่</h2>
+          <h2 class="card-title">Project &amp; Features</h2>
         </div>
-        <label class="field-label" for="project-name-input">ชื่อโปรเจค</label>
-        <input id="project-name-input" type="text" placeholder="เช่น โครงการสำรวจรังวัด..." style="margin-bottom:8px;">
-        <div id="active-layer-feature-list" style="max-height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
+        <label class="field-label" for="project-name-input">Project Name</label>
+        <input id="project-name-input" type="text" placeholder="Project title..." style="margin-bottom:8px;">
+        <div id="active-layer-feature-list" style="max-height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
       </div>
     </aside>
   </main>
 
   <!-- =====================================================================
-       PAGE 2: หน้า Layout รีพอร์ท (Print Layout)
+       PAGE 2: LAYOUT STUDIO (Print Layout)
        ===================================================================== -->
   <main id="page-layout" class="app hidden">
     <div class="stage-col">
-      <!-- Report Floating Toolbar -->
       <div class="toolbar-card">
-        <button id="btn-rep-mode-map" type="button" class="touch-btn active sm">
-          <span>🗺️</span>
-          <span>เลื่อน/ซูมแผนที่ในกรอบ</span>
+        <button id="btn-rep-mode-map" type="button" class="touch-btn sm active">
+          <span class="ms-icon" style="font-size:15px;">zoom_in_map</span>
+          <span>Pan / Zoom Map</span>
         </button>
         <button id="btn-rep-mode-box" type="button" class="touch-btn sm">
-          <span>↔</span>
-          <span>ลากย้ายกล่องบนกระดาษ</span>
+          <span class="ms-icon" style="font-size:15px;">pan_tool</span>
+          <span>Move / Resize Boxes</span>
         </button>
 
-        <div style="display:flex;align-items:center;gap:5px;padding-left:6px;border-left:1px solid var(--bd-hairline);flex-wrap:wrap;">
-          <button id="btn-rep-zoom-in" type="button" class="touch-btn sm">＋</button>
-          <button id="btn-rep-zoom-out" type="button" class="touch-btn sm">－</button>
-          <button id="btn-rep-fit" type="button" class="touch-btn sm">⌂ พอดีกรอบ (Fit)</button>
-          <button id="btn-rep-center" type="button" class="touch-btn sm">🎯 จัดกึ่งกลางข้อมูล</button>
+        <div style="display:flex;align-items:center;gap:4px;padding-left:6px;border-left:1px solid var(--bd-hairline);flex-wrap:wrap;">
+          <button id="btn-rep-zoom-in" type="button" class="touch-btn sm">+</button>
+          <button id="btn-rep-zoom-out" type="button" class="touch-btn sm">-</button>
+          <button id="btn-rep-fit" type="button" class="touch-btn sm">Fit Frame</button>
+          <button id="btn-rep-center" type="button" class="touch-btn sm">Center Map</button>
         </div>
 
-        <div style="display:flex;align-items:center;gap:5px;margin-left:auto;flex-wrap:wrap;">
-          <button id="btn-add-text-box" type="button" class="touch-btn sm">＋ กล่องข้อความ</button>
-          <button id="btn-add-legend-box" type="button" class="touch-btn sm">＋ Legend</button>
-          <button id="btn-layout-export-png" type="button" class="touch-btn active sm">🖼 บันทึก PNG</button>
+        <div style="display:flex;align-items:center;gap:4px;margin-left:auto;flex-wrap:wrap;">
+          <button id="btn-add-text-box" type="button" class="touch-btn sm">+ Text Box</button>
+          <button id="btn-add-legend-box" type="button" class="touch-btn sm">+ Legend</button>
+          <button id="btn-layout-export-png" type="button" class="touch-btn sm active">Export PNG</button>
         </div>
       </div>
 
-      <!-- Locked Print Sheet Stage -->
       <div id="repStage" class="canvas-stage">
         <svg id="report-svg" class="interactive-svg" viewBox="0 0 830 1170" preserveAspectRatio="xMidYMid meet">
           <defs>
@@ -1084,145 +1292,146 @@
               <g id="report-layers-root"></g>
               <g id="report-labels-root"></g>
             </g>
-            <rect id="report-frame-rect" x="48" y="48" width="734" height="1074" fill="none" stroke="#0f172a" stroke-width="1.6"/>
+            <rect id="report-frame-rect" x="48" y="48" width="734" height="1074" fill="none" stroke="#182536" stroke-width="1.6"/>
             <g id="report-grid-ticks"></g>
             <g id="report-elements"></g>
-            <text id="report-attrib" text-anchor="end" font-size="8.5" fill="#0f172a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke" style="display:none">ภาพดาวเทียม: Esri, Maxar, Earthstar Geographics, and the GIS User Community</text>
+            <text id="report-attrib" text-anchor="end" font-size="8.5" fill="#182536" stroke="#ffffff" stroke-width="2.6" paint-order="stroke" style="display:none">Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community</text>
           </g>
         </svg>
       </div>
     </div>
 
-    <!-- Report Right Scrollable Sidebar -->
     <aside class="sidebar">
-      <!-- Esri Satellite Basemap Control in Layout -->
+      <div class="sheet-mobile-bar hidden"><span class="card-title">Layout Settings</span><button type="button" class="touch-btn sm" data-close-sheet>Close</button></div>
       <div class="panel-card">
         <div class="card-header">
-          <h2 class="card-title">🛰️ ภาพดาวเทียมฐานในหน้ารีพอร์ท</h2>
-          <label class="touch-btn sm" style="min-height:30px;padding:3px 8px;">
-            <input id="rep-basemap-enabled" type="checkbox" style="width:16px;height:16px;accent-color:var(--accent);">
-            <span>เปิดใช้</span>
+          <h2 class="card-title">Layout Basemap</h2>
+          <label class="touch-btn sm" style="min-height:28px;padding:2px 7px;">
+            <input id="rep-basemap-enabled" type="checkbox" style="width:15px;height:15px;accent-color:var(--accent);">
+            <span>Enable</span>
           </label>
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;font-size:13px;">
-          <span class="field-label" style="margin:0;">ความโปร่งใส / ความทึบของภาพดาวเทียม</span>
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <span class="field-label" style="margin:0;">Basemap Opacity</span>
           <span id="rep-basemap-opacity-val" class="badge tabular-stat">65%</span>
         </div>
         <input id="rep-basemap-opacity" type="range" min="0" max="1" step="0.05" value="0.65">
       </div>
 
-      <!-- Map Frame Zoom & Pan Controls -->
       <div class="panel-card">
         <div class="card-header">
-          <h2 class="card-title">🔭 ตำแหน่งและมาตราส่วนแผนที่</h2>
+          <h2 class="card-title">Map Frame Scale &amp; Pan</h2>
           <span id="rep-zoom-badge" class="badge tabular-stat">1.00x</span>
         </div>
 
-        <label class="field-label" for="rep-zoom-slider">ระดับการซูม (Zoom / Scale)</label>
+        <label class="field-label" for="rep-zoom-slider">Zoom Level</label>
         <input id="rep-zoom-slider" type="range" min="0.2" max="15" step="0.05" value="1">
 
         <div class="grid-2" style="margin-top:6px;margin-bottom:8px;">
           <div>
-            <label class="field-label" for="rep-pan-x-input">เลื่อน X (px)</label>
+            <label class="field-label" for="rep-pan-x-input">Pan X (px)</label>
             <input id="rep-pan-x-input" type="number" step="5" value="0">
           </div>
           <div>
-            <label class="field-label" for="rep-pan-y-input">เลื่อน Y (px)</label>
+            <label class="field-label" for="rep-pan-y-input">Pan Y (px)</label>
             <input id="rep-pan-y-input" type="number" step="5" value="0">
           </div>
         </div>
 
         <div class="grid-2">
-          <button id="btn-side-rep-fit" type="button" class="touch-btn sm">⌂ พอดีกรอบ (Fit)</button>
-          <button id="btn-side-rep-center" type="button" class="touch-btn sm">🎯 จัดกึ่งกลางข้อมูล</button>
+          <button id="btn-side-rep-fit" type="button" class="touch-btn sm">Fit Frame</button>
+          <button id="btn-side-rep-center" type="button" class="touch-btn sm">Center Map</button>
         </div>
       </div>
 
-      <!-- Page Setup & DMS Coordinate Grid -->
       <div class="panel-card">
         <div class="card-header">
-          <h2 class="card-title">📐 ตั้งค่าหน้ากระดาษและกริด DMS</h2>
+          <h2 class="card-title">Page Setup &amp; DMS Grid</h2>
         </div>
 
         <div class="grid-2" style="margin-bottom:8px;">
           <div>
-            <label class="field-label" for="page-preset-select">ขนาดหน้ากระดาษ</label>
+            <label class="field-label" for="page-preset-select">Paper Size</label>
             <select id="page-preset-select">
-              <option value="a4_portrait">A4 แนวตั้ง (830×1170)</option>
-              <option value="a4_landscape">A4 แนวนอน (1170×830)</option>
-              <option value="a3_portrait">A3 แนวตั้ง (1170×1654)</option>
-              <option value="a3_landscape">A3 แนวนอน (1654×1170)</option>
-              <option value="custom">กำหนดเอง (Custom)</option>
+              <option value="a4_portrait">A4 Portrait (830×1170)</option>
+              <option value="a4_landscape">A4 Landscape (1170×830)</option>
+              <option value="a3_portrait">A3 Portrait (1170×1654)</option>
+              <option value="a3_landscape">A3 Landscape (1654×1170)</option>
+              <option value="custom">Custom</option>
             </select>
           </div>
           <div>
-            <label class="field-label" for="dms-step-select">ระยะห่างกริด DMS</label>
+            <label class="field-label" for="dms-step-select">DMS Grid Step</label>
             <select id="dms-step-select">
-              <option value="1">1°00'00" (ห่างมาก)</option>
-              <option value="0.5">0°30'00" (ปานกลาง)</option>
-              <option value="0.25">0°15'00" (ละเอียดขึ้น)</option>
-              <option value="0.125">0°07'30" (ละเอียดมาก)</option>
+              <option value="1">1°00'00" (Coarse)</option>
+              <option value="0.5">0°30'00" (Medium)</option>
+              <option value="0.25">0°15'00" (Fine)</option>
+              <option value="0.125">0°07'30" (Extra Fine)</option>
+              <option value="custom">Custom (Deg / Min / Sec)</option>
             </select>
           </div>
         </div>
 
+        <div id="custom-dms-box" class="hidden" style="margin-bottom:8px;padding:8px;border-radius:9px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);">
+          <label class="field-label" for="dms-custom-input">Custom Grid Step (e.g. 0.1, 0°05'00", 10m)</label>
+          <input id="dms-custom-input" type="text" placeholder="e.g. 0.1 or 0°05'00&quot; or 10m">
+        </div>
+
         <div id="custom-page-dims" class="grid-3 hidden" style="margin-bottom:8px;">
           <div>
-            <label class="field-label" for="page-w-input">กว้าง (px)</label>
+            <label class="field-label" for="page-w-input">Width (px)</label>
             <input id="page-w-input" type="number" min="300" max="3000" value="830">
           </div>
           <div>
-            <label class="field-label" for="page-h-input">สูง (px)</label>
+            <label class="field-label" for="page-h-input">Height (px)</label>
             <input id="page-h-input" type="number" min="300" max="3000" value="1170">
           </div>
           <div>
-            <label class="field-label" for="page-margin-input">ขอบกรอบ</label>
+            <label class="field-label" for="page-margin-input">Margin (px)</label>
             <input id="page-margin-input" type="number" min="20" max="240" value="48">
           </div>
         </div>
 
         <div class="grid-2" style="margin-bottom:8px;">
           <div>
-            <label class="field-label" for="report-date-input">วันที่รายงาน</label>
+            <label class="field-label" for="report-date-input">Report Date</label>
             <input id="report-date-input" type="date">
           </div>
           <div>
-            <label class="field-label" for="report-fscale-input">ตัวคูณขนาดอักษร (<span id="report-fscale-val">1.15</span>x)</label>
+            <label class="field-label" for="report-fscale-input">Font Scale (<span id="report-fscale-val">1.15</span>x)</label>
             <input id="report-fscale-input" type="number" step="0.05" min="0.5" max="2.5" value="1.15">
           </div>
         </div>
 
         <div class="grid-2">
           <div>
-            <label class="field-label" for="report-font-select">ฟอนต์รายงาน</label>
+            <label class="field-label" for="report-font-select">Report Font</label>
             <select id="report-font-select">
+              <option value="'Inter', -apple-system, BlinkMacSystemFont, sans-serif">Inter</option>
               <option value="'Sarabun', 'TH Sarabun New', sans-serif">Sarabun / TH Sarabun New</option>
-              <option value="'Inter', 'Sarabun', sans-serif">Inter / Sarabun</option>
-              <option value="Tahoma, 'Sarabun', sans-serif">Tahoma</option>
+              <option value="Tahoma, 'Inter', sans-serif">Tahoma</option>
             </select>
           </div>
           <div style="display:flex;align-items:flex-end;">
             <label class="touch-btn sm" style="width:100%;justify-content:flex-start;">
-              <input id="opt-show-dms" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--accent);">
-              <span>แสดงกริด DMS</span>
+              <input id="opt-show-dms" type="checkbox" checked style="width:15px;height:15px;accent-color:var(--accent);">
+              <span>Show DMS Grid</span>
             </label>
           </div>
         </div>
       </div>
 
-      <!-- Selected Layout Box Inspector -->
       <div class="panel-card">
         <div class="card-header">
-          <h2 class="card-title">✏️ แก้ไขกล่องที่เลือก</h2>
-          <button id="btn-delete-element" type="button" class="touch-btn danger sm">ลบกล่อง</button>
+          <h2 class="card-title">Selected Box</h2>
+          <button id="btn-delete-element" type="button" class="touch-btn danger sm">Delete</button>
         </div>
-        <div id="layout-inspector-body" style="display:flex;flex-direction:column;gap:8px;font-size:14px;"></div>
+        <div id="layout-inspector-body" style="display:flex;flex-direction:column;gap:8px;font-size:13px;"></div>
       </div>
 
-      <!-- Stack Order & Dynamic Variables Reference -->
       <div class="panel-card">
         <div class="card-header">
-          <h2 class="card-title">📚 ลำดับชั้นกล่องบนหน้า</h2>
+          <h2 class="card-title">Layout Stack Order</h2>
         </div>
         <div id="layout-element-list" style="display:flex;flex-direction:column;gap:6px;"></div>
         <div id="placeholder-help-box" class="muted-hint" style="margin-top:8px;"></div>
@@ -1230,118 +1439,118 @@
     </aside>
   </main>
 
-
   <!-- =====================================================================
-       ATTRIBUTE TABLE MODAL (ตารางจัดการข้อมูลและคำนวณเนื้อที่)
+       ATTRIBUTE TABLE MODAL
        ===================================================================== -->
   <div id="attr-modal" class="attr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="attr-modal-title">
     <div class="attr-modal-card">
       <div class="attr-modal-header">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <h2 id="attr-modal-title" class="card-title" style="margin:0;">📊 ตารางข้อมูล (Attribute Table)</h2>
+          <h2 id="attr-modal-title" class="card-title" style="margin:0;">Attribute Table</h2>
           <span id="attr-modal-layer-badge" class="badge">-</span>
-          <span id="attr-modal-count-badge" class="badge tabular-stat">0 แถว</span>
+          <span id="attr-modal-count-badge" class="badge tabular-stat">0 rows</span>
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <button id="btn-attr-calc-area" type="button" class="touch-btn soft-active sm">📏 คำนวณเนื้อที่ (ตร.กม. / ไร่)</button>
-          <button id="btn-attr-add-col" type="button" class="touch-btn sm">＋ เพิ่มคอลัมน์</button>
-          <button id="btn-attr-del-col" type="button" class="touch-btn danger sm">－ ลบคอลัมน์</button>
-          <button id="btn-attr-close" type="button" class="touch-btn sm">✖ ปิดตาราง</button>
+          <button id="btn-attr-calc-area" type="button" class="touch-btn soft-active sm">Calculate Area (km² / Rai)</button>
+          <button id="btn-attr-add-col" type="button" class="touch-btn sm">+ Column</button>
+          <button id="btn-attr-del-col" type="button" class="touch-btn danger sm">- Column</button>
+          <button id="btn-attr-close" type="button" class="touch-btn sm">Close</button>
         </div>
       </div>
 
       <div id="attr-add-col-bar" class="hidden" style="padding:8px 14px;border-bottom:1px solid var(--bd-hairline);background:var(--bg-panel);display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
-        <input id="attr-new-col-name" type="text" placeholder="ชื่อคอลัมน์ใหม่ (เช่น Status, หมายเหตุ, ผู้สำรวจ)" style="flex:1;min-width:180px;">
-        <input id="attr-new-col-default" type="text" placeholder="ค่าเริ่มต้น (เว้นว่างได้)" style="flex:1;min-width:150px;">
-        <button id="btn-attr-confirm-col" type="button" class="touch-btn active sm">✔ สร้างคอลัมน์</button>
-        <button id="btn-attr-cancel-col" type="button" class="touch-btn sm">ยกเลิก</button>
+        <input id="attr-new-col-name" type="text" placeholder="New column name (e.g. Status, Notes)" style="flex:1;min-width:180px;">
+        <input id="attr-new-col-default" type="text" placeholder="Default value (optional)" style="flex:1;min-width:150px;">
+        <button id="btn-attr-confirm-col" type="button" class="touch-btn active sm">Add Column</button>
+        <button id="btn-attr-cancel-col" type="button" class="touch-btn sm">Cancel</button>
       </div>
 
       <div id="attr-del-col-bar" class="hidden" style="padding:8px 14px;border-bottom:1px solid var(--bd-hairline);background:var(--bg-panel);display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
-        <span style="font-size:13.5px;font-weight:700;color:var(--danger);">เลือกคอลัมน์ที่ต้องการลบ:</span>
+        <span style="font-size:13px;font-weight:700;color:var(--danger);">Select column to remove:</span>
         <select id="attr-del-col-select" style="flex:1;min-width:180px;"></select>
-        <button id="btn-attr-confirm-del-col" type="button" class="touch-btn danger sm">🗑️ ยืนยันลบคอลัมน์</button>
-        <button id="btn-attr-cancel-del-col" type="button" class="touch-btn sm">ยกเลิก</button>
+        <button id="btn-attr-confirm-del-col" type="button" class="touch-btn danger sm">Confirm Delete</button>
+        <button id="btn-attr-cancel-del-col" type="button" class="touch-btn sm">Cancel</button>
       </div>
 
       <div style="padding:6px 14px;border-bottom:1px solid var(--bd-hairline);background:var(--bg-panel);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-        <input id="attr-search-input" type="text" placeholder="🔍 ค้นหาข้อความในตาราง..." style="max-width:340px;padding:6px 10px;">
-        <span style="font-size:12.5px;color:var(--fg-muted);">แก้ไขค่าในตารางได้ทันที · กด <b>🎯 เลือก</b> เพื่อไฮไลต์พื้นที่บนแผนที่</span>
+        <input id="attr-search-input" type="text" placeholder="Search attributes..." style="max-width:340px;padding:6px 10px;">
+        <span style="font-size:12px;color:var(--fg-muted);">Edit cells inline · Click <b>Select</b> to zoom &amp; highlight on map</span>
       </div>
 
       <div id="attr-table-body" class="attr-modal-body"></div>
     </div>
   </div>
 
-
   <!-- =====================================================================
-       GOOGLE DRIVE IMPORT MODAL (นำเข้าไฟล์ JSON/GeoJSON จาก Google Drive บน iPad)
+       DRIVE & REPO IMPORT MODAL
        ===================================================================== -->
   <div id="gdrive-modal" class="attr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gdrive-modal-title">
     <div class="attr-modal-card" style="width:min(620px, 96vw);height:auto;max-height:88dvh;">
       <div class="attr-modal-header">
         <div style="display:flex;align-items:center;gap:8px;">
-          <h2 id="gdrive-modal-title" class="card-title" style="margin:0;">☁️ เพิ่มไฟล์ JSON / GeoJSON จาก Google Drive</h2>
+          <h2 id="gdrive-modal-title" class="card-title" style="margin:0;">Import JSON / GeoJSON</h2>
         </div>
-        <button id="btn-gdrive-close" type="button" class="touch-btn sm">✖ ปิด</button>
+        <button id="btn-gdrive-close" type="button" class="touch-btn sm">Close</button>
       </div>
 
-      <div class="attr-modal-body" style="padding:14px;display:flex;flex-direction:column;gap:14px;">
-        <!-- Method 1: iPad Files App -> Google Drive -->
-        <div style="padding:12px;border-radius:12px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
-          <div style="font-weight:700;font-size:15.5px;">วิธีที่ 1: เลือกผ่านแอป "ไฟล์ (Files)" บน iPad (แนะนำ · ใช้ออฟไลน์ได้)</div>
+      <div class="attr-modal-body" style="padding:14px;display:flex;flex-direction:column;gap:12px;">
+        <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
+          <div style="font-weight:700;font-size:14px;">1. Local / Files App (iPad &amp; Desktop)</div>
           <p class="muted-hint" style="margin:0;">
-            กดปุ่มด้านล่าง → เลือก <b>"เลือกไฟล์ (Choose File)"</b> → แตะ <b>"เลือกหา (Browse)"</b> มุมซ้ายบน → เลือก <b>Google Drive</b> แล้วจิ้มไฟล์ <code>.json</code> หรือ <code>.geojson</code> ได้เลย (ปลดล็อกนามสกุลไฟล์ให้เลือกจาก Drive ได้ทุกไฟล์แล้ว)
+            Pick <code>.json</code> or <code>.geojson</code> files directly from your device or Google Drive via the Files picker.
           </p>
           <button id="btn-gdrive-browse-files" type="button" class="touch-btn active" style="width:100%;">
-            <span>📂</span>
-            <span>เปิดหน้าต่างเลือกไฟล์ (Google Drive / ในเครื่อง)</span>
+            <span>Choose File(s)</span>
           </button>
         </div>
 
-        <!-- Method 2: Paste Google Drive Share Link or Direct GeoJSON URL -->
-        <div style="padding:12px;border-radius:12px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
-          <div style="font-weight:700;font-size:15.5px;">วิธีที่ 2: วางลิงก์แชร์จาก Google Drive (Share Link)</div>
+        <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
+          <div style="font-weight:700;font-size:14px;">2. Google Drive Share Link</div>
           <p class="muted-hint" style="margin:0;">
-            ในแอป Google Drive กด <b>⋯</b> ที่ไฟล์ → <b>แชร์ (Share)</b> → ตั้งสิทธิ์เป็น <b>"ทุกคนที่มีลิงก์ (Anyone with the link)"</b> → คัดลอกลิงก์มาวางด้านล่าง:
+            Set file sharing to <b>Anyone with the link</b> in Google Drive, then paste the share URL below:
           </p>
           <input id="gdrive-url-input" type="text" placeholder="https://drive.google.com/file/d/1A2B3C.../view?usp=sharing">
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <input id="gdrive-layer-name" type="text" placeholder="ตั้งชื่อเลเยอร์ (เว้นว่างจะใช้ชื่ออัตโนมัติ)" style="flex:1;min-width:180px;">
+            <input id="gdrive-layer-name" type="text" placeholder="Layer name (optional)" style="flex:1;min-width:180px;">
             <button id="btn-gdrive-fetch" type="button" class="touch-btn soft-active">
-              <span>⬇️</span>
-              <span>ดึงข้อมูลเข้าแผนที่</span>
+              <span>Fetch from Drive</span>
             </button>
           </div>
-          <div id="gdrive-modal-status" style="font-size:13px;color:var(--fg-muted);min-height:18px;"></div>
+          <div id="gdrive-modal-status" style="font-size:12.5px;color:var(--fg-muted);min-height:18px;"></div>
         </div>
-      </div>
 
-        <!-- Method 3: Fetch index_l7018.json & province.json from GitHub Repo -->
-        <div style="padding:12px;border-radius:12px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
-          <div style="font-weight:700;font-size:15.5px;">วิธีที่ 3: ดึงไฟล์ที่อัปโหลดไว้บน GitHub Repo โดยตรง</div>
+        <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
+          <div style="font-weight:700;font-size:14px;">3. GitHub Repository Layers</div>
           <p class="muted-hint" style="margin:0;">
-            ดึงไฟล์ <code>index_l7018.json</code> และ <code>province.json</code> จากโฟลเดอร์เดียวกับหน้าเว็บบน GitHub เข้าเป็นชั้นข้อมูลทันที:
+            Load <code>index_l7018.json</code> and <code>province.json</code> directly from the repository root:
           </p>
           <div class="grid-2">
             <button id="btn-fetch-gh-l7018" type="button" class="touch-btn soft-active">
-              <span>🗺️</span>
-              <span>ดึง index_l7018.json</span>
+              <span>Load index_l7018.json</span>
             </button>
             <button id="btn-fetch-gh-province" type="button" class="touch-btn soft-active">
-              <span>🏛️</span>
-              <span>ดึง province.json</span>
+              <span>Load province.json</span>
             </button>
           </div>
         </div>
-
+      </div>
     </div>
   </div>
 
-  <nav id="mobile-nav" aria-label="เมนูล่าง">
-    <button type="button" data-sheet="none" class="on"><span class="ni">🗺️</span><span class="nl">แผนที่</span></button>
-    <button type="button" data-sheet="left"><span class="ni">🗂️</span><span class="nl">ชั้นข้อมูล</span></button>
-    <button type="button" data-sheet="right"><span class="ni">🎨</span><span class="nl">สไตล์ &amp; ผลลัพธ์</span></button>
+  <!-- Mobile Bottom Bar -->
+  <nav id="mobile-nav" aria-label="Bottom Navigation">
+    <button type="button" data-sheet="none" class="on">
+      <span class="ms-icon">map</span>
+      <span class="nl">Map</span>
+    </button>
+    <button type="button" data-sheet="left">
+      <span class="ms-icon">layers</span>
+      <span class="nl">Layers</span>
+    </button>
+    <button type="button" data-sheet="right">
+      <span class="ms-icon">tune</span>
+      <span class="nl">Inspector</span>
+    </button>
   </nav>
 
   <script>
@@ -1371,7 +1580,7 @@
         const o = opts || {};
         return {
           id,
-          name: name || 'เลเยอร์ใหม่',
+          name: name || 'New Layer',
           visible: true,
           features: Array.isArray(features) ? features : [],
           symbology: {
@@ -1413,7 +1622,7 @@
           {
             id: 'el_title',
             type: 'text',
-            label: 'กล่องหัวข้อรายงาน',
+            label: 'Report Title Box',
             x: Math.round((pageW - titleW) / 2),
             y: margin + 16,
             w: titleW,
@@ -1423,12 +1632,12 @@
             align: 'center',
             fill: '#ffffff',
             border: true,
-            text: 'รายงานแผนที่แสดงผลการดำเนินงาน\nณ วันที่ {date}'
+            text: 'Survey & Spatial Report\nDate: {date}'
           },
           {
             id: 'el_legend',
             type: 'legend',
-            label: 'กล่อง Legend',
+            label: 'Legend Box',
             x: margin + 14,
             y: legY,
             w: legW,
@@ -1436,9 +1645,9 @@
             fontSize: 14,
             fill: '#ffffff',
             border: true,
-            title: 'คำอธิบายสัญลักษณ์ ({date})',
+            title: 'Legend ({date})',
             items: [
-              { symbol: 'fill', color: '#2563eb', strokeColor: '#1e3a8a', text: 'พื้นที่ดำเนินการ ({total} ตร.กม.)' }
+              { symbol: 'fill', color: '#2563eb', strokeColor: '#1e3a8a', text: 'Operation Area ({total} km²)' }
             ]
           }
         ];
@@ -1453,7 +1662,7 @@
 
         return {
           id: 'proj_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
-          name: name || 'โปรเจค GIS ใหม่',
+          name: name || 'New GIS Project',
           reportDate: new Date().toISOString().slice(0, 10),
           dmsStepDeg: 0.5,
           activeLayerId: null,
@@ -1469,7 +1678,7 @@
           reportOptions: {
             showDmsGrid: true,
             fscale: 1.15,
-            fontFamily: "'Sarabun', 'TH Sarabun New', sans-serif"
+            fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif"
           },
           layers: [],
           layoutElements: createDefaultLayoutElements(pageW, pageH, margin)
@@ -1477,7 +1686,7 @@
       }
 
       function defaultRootStore() {
-        const p = createProject('โปรเจคหลัก — GIS & Report');
+        const p = createProject('TGIS Workspace');
         return {
           activePage: 'map',
           activeProjectId: p.id,
@@ -1515,7 +1724,7 @@
       function currentProject() {
         let found = store.projects.find((p) => p.id === store.activeProjectId);
         if (!found) {
-          found = store.projects[0] || createProject('โปรเจคหลัก');
+          found = store.projects[0] || createProject('Main Project');
           if (!store.projects.length) store.projects.push(found);
           store.activeProjectId = found.id;
         }
@@ -1551,9 +1760,19 @@
             p.pageConfig = { preset: 'a4_portrait', w: 830, h: 1170, margin: 48, ...(p.pageConfig || {}) };
             p.reportMapView = { zoom: 1, panX: 0, panY: 0, ...(p.reportMapView || {}) };
             p.basemap = { enabled: false, opacity: 0.65, ...(p.basemap || {}) };
-            p.reportOptions = { showDmsGrid: true, fscale: 1.15, fontFamily: "'Sarabun', 'TH Sarabun New', sans-serif", ...(p.reportOptions || {}) };
+            p.reportOptions = { showDmsGrid: true, fscale: 1.15, fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif", ...(p.reportOptions || {}) };
             if (!Array.isArray(p.layoutElements) || !p.layoutElements.length) {
               p.layoutElements = createDefaultLayoutElements(p.pageConfig.w, p.pageConfig.h, p.pageConfig.margin);
+            } else {
+              p.layoutElements.forEach((el) => {
+                if (el.label === 'กล่องหัวข้อรายงาน') el.label = 'Report Title Box';
+                if (el.label === 'กล่อง Legend') el.label = 'Legend Box';
+                if (Array.isArray(el.items)) {
+                  el.items.forEach((it) => {
+                    if (it.text === 'พื้นที่ดำเนินการ ({total} km²)') it.text = 'Operation Area ({total} km²)';
+                  });
+                }
+              });
             }
           });
           return {
@@ -1585,14 +1804,14 @@
               localStorage.setItem(STORAGE_KEY, JSON.stringify(slimStore));
               if (!quotaWarnedThisSession) {
                 quotaWarnedThisSession = true;
-                showStatus('ข้อมูลใหญ่เกินโควตาพื้นที่เก็บถาวรของเบราว์เซอร์ (~5 MB) — แสดงผลบนหน้าจอได้ครบ แต่แนะนำกด "ส่งออกโปรเจค JSON" เพื่อสำรองไฟล์เก็บไว้ครับ', true);
+                showStatus('Project exceeds browser storage limit (~5 MB). Use "Export JSON" to back up your work.', true);
               }
               return;
             } catch (_) {}
           }
           if (!quotaWarnedThisSession) {
             quotaWarnedThisSession = true;
-            showStatus('บันทึกข้อมูลไม่สำเร็จ (พื้นที่เต็ม): ' + err.message, true);
+            showStatus('Failed to save data (storage full): ' + err.message, true);
           }
         }
       }
@@ -1642,6 +1861,34 @@
           minimumFractionDigits: d,
           maximumFractionDigits: d
         });
+      }
+
+
+      function parseDmsSpacingInput(raw) {
+        const s = String(raw || '').trim();
+        if (!s) return null;
+        // Support shorthand minutes/seconds like "5m", "10min", "30s"
+        const mMin = s.match(/^([0-9]+(?:\.[0-9]+)?)\s*(?:m|min|ลิปดา)$/i);
+        if (mMin) {
+          const val = Number(mMin[1]) / 60;
+          return val > 0 ? val : null;
+        }
+        const mSec = s.match(/^([0-9]+(?:\.[0-9]+)?)\s*(?:s|sec|ฟิลิปดา)$/i);
+        if (mSec) {
+          const val = Number(mSec[1]) / 3600;
+          return val > 0 ? val : null;
+        }
+        // Support D°M'S" or D M S or D:M:S
+        const parts = s.match(/[0-9]+(?:\.[0-9]+)?/g);
+        if (parts && (/[°'"′″:mMsS]/.test(s) || parts.length > 1)) {
+          const d = Number(parts[0] || 0);
+          const m = Number(parts[1] || 0);
+          const sec = Number(parts[2] || 0);
+          const deg = d + m / 60 + sec / 3600;
+          return deg > 0 ? deg : null;
+        }
+        const num = Number(s);
+        return (!Number.isNaN(num) && num > 0) ? num : null;
       }
 
       function formatDms(degVal, axis) {
@@ -2360,7 +2607,7 @@
         document.getElementById('map-layers-root').innerHTML = rendered.pathsHtml;
         document.getElementById('map-labels-root').innerHTML = rendered.labelsHtml;
         if (actLyr) {
-          document.getElementById('active-layer-pill').textContent = `✏️ ${actLyr.name}`;
+          document.getElementById('active-layer-pill').textContent = actLyr.name;
           renderAreaSummaryPanel(projData, actLyr);
         }
       }
@@ -2543,10 +2790,10 @@
         const pillEl = document.getElementById('active-layer-pill');
         const chipsEl = document.getElementById('active-category-chips');
         if (!actLyr) {
-          pillEl.textContent = 'ยังไม่มีเลเยอร์ (กด ⬆ เพิ่มเลเยอร์ JSON หรือ ＋ สร้างเลเยอร์ว่าง)';
+          pillEl.textContent = 'No active layer — click Add Layer or + Layer';
           chipsEl.innerHTML = '';
         } else {
-          pillEl.textContent = `✏️ ${actLyr.name}`;
+          pillEl.textContent = actLyr.name;
           if (actLyr.symbology.mode === 'categorized' && (actLyr.symbology.categorized.categories || []).length) {
             const cats = actLyr.symbology.categorized.categories;
             if (!projData.activeCategoryValue || !cats.some((c) => String(c.value) === String(projData.activeCategoryValue))) {
@@ -2579,7 +2826,7 @@
         if (!projData.layers.length) {
           layersListEl.innerHTML = `
             <div style="padding:14px 8px;text-align:center;border:1px dashed var(--bd-hairline);border-radius:10px;color:var(--fg-muted);font-size:13.5px;">
-              ยังไม่มีชั้นข้อมูลในโปรเจคนี้<br>กด <b>"⬆ เพิ่มเลเยอร์ JSON"</b> ด้านบนเพื่อนำเข้าไฟล์ หรือกด <b>"＋ สร้างเลเยอร์ว่าง"</b>
+              No layers in this project.<br>Click <b>"Add Layer"</b> above or <b>"+ Layer"</b>.
             </div>
           `;
         } else {
@@ -2593,22 +2840,26 @@
             return `
               <div class="layer-item ${isAct ? 'is-active' : ''}">
                 <div style="display:flex;align-items:center;gap:6px;">
-                  <input type="checkbox" data-lyr-vis="${escapeXml(lyr.id)}" ${lyr.visible !== false ? 'checked' : ''} title="เปิด/ปิดการแสดงผล" style="width:19px;height:19px;accent-color:var(--accent);flex-shrink:0;">
-                  <button type="button" data-lyr-act="${escapeXml(lyr.id)}" class="touch-btn sm ${isAct ? 'active' : ''}" title="ตั้งเป็นเลเยอร์ที่กำลังทำงาน" style="padding:4px 8px;flex-shrink:0;">
-                    ✏️
+                  <input type="checkbox" data-lyr-vis="${escapeXml(lyr.id)}" ${lyr.visible !== false ? 'checked' : ''} title="Toggle Layer Visibility" style="width:16px;height:16px;accent-color:var(--accent);flex-shrink:0;">
+                  <button type="button" data-lyr-act="${escapeXml(lyr.id)}" class="touch-btn sm ${isAct ? 'active' : ''}" title="Set Active Layer" style="min-height:28px;padding:2px 7px;flex-shrink:0;">
+                    <span class="ms-icon" style="font-size:14px;">edit</span>
                   </button>
-                  <span style="width:12px;height:12px;border-radius:3px;border:1px solid #0004;background:${swatchColor};flex-shrink:0;"></span>
-                  <input type="text" data-lyr-name="${escapeXml(lyr.id)}" value="${escapeXml(lyr.name)}" style="flex:1;min-width:0;padding:4px 8px;font-weight:700;font-size:15px;">
+                  <span style="width:11px;height:11px;border-radius:3px;border:1px solid rgba(24,37,54,0.16);background:${swatchColor};flex-shrink:0;"></span>
+                  <input type="text" data-lyr-name="${escapeXml(lyr.id)}" value="${escapeXml(lyr.name)}" style="flex:1;min-width:0;padding:3px 7px;font-weight:650;font-size:13px;background:transparent;border-color:transparent;">
                   <span class="badge tabular-stat">${count}</span>
                 </div>
-                <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
-                  <button type="button" data-lyr-attr="${escapeXml(lyr.id)}" class="touch-btn soft-active sm" title="เปิดตาราง Attribute">📊 ตาราง</button>
-                  <button type="button" data-lyr-zoom="${escapeXml(lyr.id)}" class="touch-btn sm" title="ซูมไปที่เลเยอร์นี้">🔍 ซูม</button>
-                  <button type="button" data-lyr-up="${idx}" class="touch-btn sm" ${idx === 0 ? 'disabled' : ''} title="เลื่อนขึ้นบน">▲</button>
-                  <button type="button" data-lyr-down="${idx}" class="touch-btn sm" ${idx === projData.layers.length - 1 ? 'disabled' : ''} title="เลื่อนลงล่าง">▼</button>
-                  <button type="button" data-lyr-dup="${escapeXml(lyr.id)}" class="touch-btn sm" title="คัดลอกเลเยอร์">📋</button>
-                  <button type="button" data-lyr-exp="${escapeXml(lyr.id)}" class="touch-btn sm" title="ส่งออกเฉพาะเลเยอร์นี้ (.geojson)">⬇</button>
-                  <button type="button" data-lyr-del="${escapeXml(lyr.id)}" class="touch-btn danger sm" title="ลบเลเยอร์">🗑️</button>
+                <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:space-between;padding-top:2px;border-top:1px solid var(--bd-hairline);">
+                  <div style="display:flex;align-items:center;gap:4px;">
+                    <button type="button" data-lyr-attr="${escapeXml(lyr.id)}" class="touch-btn soft-active sm" title="Open Attribute Table" style="min-height:28px;padding:2px 7px;"><span class="ms-icon" style="font-size:14px;">table_chart</span><span>Table</span></button>
+                    <button type="button" data-lyr-zoom="${escapeXml(lyr.id)}" class="touch-btn sm" title="Zoom to Layer" style="min-height:28px;padding:2px 7px;"><span class="ms-icon" style="font-size:14px;">zoom_in</span><span>Zoom</span></button>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:3px;">
+                    <button type="button" data-lyr-up="${idx}" class="touch-btn sm" ${idx === 0 ? 'disabled' : ''} title="Move Up" style="min-height:28px;padding:2px 6px;"><span class="ms-icon" style="font-size:14px;">arrow_upward</span></button>
+                    <button type="button" data-lyr-down="${idx}" class="touch-btn sm" ${idx === projData.layers.length - 1 ? 'disabled' : ''} title="Move Down" style="min-height:28px;padding:2px 6px;"><span class="ms-icon" style="font-size:14px;">arrow_downward</span></button>
+                    <button type="button" data-lyr-dup="${escapeXml(lyr.id)}" class="touch-btn sm" title="Duplicate Layer" style="min-height:28px;padding:2px 6px;"><span class="ms-icon" style="font-size:14px;">content_copy</span></button>
+                    <button type="button" data-lyr-exp="${escapeXml(lyr.id)}" class="touch-btn sm" title="Export GeoJSON" style="min-height:28px;padding:2px 6px;"><span class="ms-icon" style="font-size:14px;">download</span></button>
+                    <button type="button" data-lyr-del="${escapeXml(lyr.id)}" class="touch-btn danger sm" title="Delete Layer" style="min-height:28px;padding:2px 6px;"><span class="ms-icon" style="font-size:14px;">delete</span></button>
+                  </div>
                 </div>
               </div>
             `;
@@ -2644,7 +2895,7 @@
               if (lyr) {
                 lyr.name = e.target.value;
                 saveStore();
-                document.getElementById('active-layer-pill').textContent = `✏️ ${lyr.name}`;
+                document.getElementById('active-layer-pill').textContent = lyr.name;
                 document.getElementById('style-target-layer-badge').textContent = lyr.name;
               }
             });
@@ -2698,13 +2949,13 @@
                 pushUndo();
                 const copy = JSON.parse(JSON.stringify(src));
                 copy.id = 'lyr_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
-                copy.name = `${src.name} (สำเนา)`;
+                copy.name = `${src.name} (Copy)`;
                 projData.layers.unshift(copy);
                 projData.activeLayerId = copy.id;
                 saveStore();
                 renderMapPage();
                 renderLayoutPage();
-                showStatus(`คัดลอกเลเยอร์ "${copy.name}" แล้ว`, false);
+                showStatus(`Duplicated layer "${copy.name}"`, false);
               }
             });
           });
@@ -2734,7 +2985,7 @@
               saveStore();
               renderMapPage();
               renderLayoutPage();
-              showStatus(`ลบเลเยอร์ "${lyr.name}" แล้ว`, false);
+              showStatus(`Deleted layer "${lyr.name}"`, false);
             });
           });
         }
@@ -2763,7 +3014,7 @@
 
           // Categorized controls
           const keys = getLayerPropertyKeys(actLyr);
-          populateFieldSelect(document.getElementById('cat-field-select'), keys, sym.categorized.field, '-- เลือกคอลัมน์ข้อมูล --');
+          populateFieldSelect(document.getElementById('cat-field-select'), keys, sym.categorized.field, '-- Select Field --');
           const csw = document.getElementById('cat-stroke-width');
           if (document.activeElement !== csw) csw.value = String(sym.categorized.strokeWidth ?? 1.5);
           document.getElementById('cat-stroke-dash').value = sym.categorized.strokeDash || 'solid';
@@ -2771,22 +3022,22 @@
           const catListEl = document.getElementById('cat-list-container');
           const cats = sym.categorized.categories || [];
           if (!cats.length) {
-            catListEl.innerHTML = `<div style="font-size:12.5px;color:var(--fg-muted);text-align:center;padding:6px;">เลือกคอลัมน์ด้านบน แล้วกด <b>"🔄 ดึงค่าไม่ซ้ำ (Classify)"</b></div>`;
+            catListEl.innerHTML = `<div style="font-size:12.5px;color:var(--fg-muted);text-align:center;padding:6px;">Select a field above and click <b>"Classify Values"</b></div>`;
           } else {
             catListEl.innerHTML = cats.map((c, idx) => `
               <div style="padding:6px;border-radius:8px;border:1px solid var(--bd-hairline);background:var(--bg-panel);display:flex;flex-direction:column;gap:5px;">
                 <div style="display:flex;align-items:center;gap:5px;">
                   <input type="checkbox" data-cat-vis="${idx}" ${c.visible !== false ? 'checked' : ''} style="width:17px;height:17px;accent-color:var(--accent);flex-shrink:0;">
                   <input type="color" data-cat-fill="${idx}" value="${escapeXml(c.fillColor || '#2563eb')}" style="width:34px;height:34px;flex-shrink:0;">
-                  <input type="text" data-cat-lbl="${idx}" value="${escapeXml(c.label || c.value)}" placeholder="ป้ายแสดงผล" style="flex:1;min-width:0;padding:5px 7px;font-size:15px;">
-                  <button type="button" data-cat-up="${idx}" class="touch-btn sm" ${idx === 0 ? 'disabled' : ''}>▲</button>
-                  <button type="button" data-cat-down="${idx}" class="touch-btn sm" ${idx === cats.length - 1 ? 'disabled' : ''}>▼</button>
-                  <button type="button" data-cat-del="${idx}" class="touch-btn danger sm">✕</button>
+                  <input type="text" data-cat-lbl="${idx}" value="${escapeXml(c.label || c.value)}" placeholder="Display label" style="flex:1;min-width:0;padding:5px 7px;font-size:15px;">
+                  <button type="button" data-cat-up="${idx}" class="touch-btn sm" ${idx === 0 ? 'disabled' : ''}><span class="ms-icon" style="font-size:15px;">arrow_upward</span></button>
+                  <button type="button" data-cat-down="${idx}" class="touch-btn sm" ${idx === cats.length - 1 ? 'disabled' : ''}><span class="ms-icon" style="font-size:15px;">arrow_downward</span></button>
+                  <button type="button" data-cat-del="${idx}" class="touch-btn danger sm"><span class="ms-icon" style="font-size:15px;">close</span></button>
                 </div>
                 <div style="display:grid;grid-template-columns:5fr 4fr 3fr;gap:5px;align-items:center;">
-                  <input type="text" data-cat-val="${idx}" value="${escapeXml(c.value)}" placeholder="ค่าในคอลัมน์" style="padding:4px 7px;font-size:14px;">
-                  <input type="number" data-cat-op="${idx}" step="0.05" min="0" max="1" value="${c.fillOpacity ?? 0.68}" title="ความทึบสีพื้น" style="padding:4px 7px;font-size:14px;">
-                  <input type="color" data-cat-sc="${idx}" value="${escapeXml(c.strokeColor || '#0f172a')}" title="สีเส้นขอบ" style="height:32px;">
+                  <input type="text" data-cat-val="${idx}" value="${escapeXml(c.value)}" placeholder="Field value" style="padding:4px 7px;font-size:14px;">
+                  <input type="number" data-cat-op="${idx}" step="0.05" min="0" max="1" value="${c.fillOpacity ?? 0.68}" title="Fill opacity" style="padding:4px 7px;font-size:14px;">
+                  <input type="color" data-cat-sc="${idx}" value="${escapeXml(c.strokeColor || '#0f172a')}" title="Stroke color" style="height:32px;">
                 </div>
               </div>
             `).join('');
@@ -2878,7 +3129,7 @@
           // Labels controls
           const lbl = actLyr.labels;
           document.getElementById('lbl-enabled-chk').checked = Boolean(lbl.enabled);
-          populateFieldSelect(document.getElementById('lbl-field-select'), keys, lbl.field, '-- เลือกคอลัมน์ป้ายชื่อ --');
+          populateFieldSelect(document.getElementById('lbl-field-select'), keys, lbl.field, '-- Select Label Field --');
           const lsz = document.getElementById('lbl-size-input');
           if (document.activeElement !== lsz) lsz.value = String(lbl.fontSize || 13);
           document.getElementById('lbl-color-input').value = lbl.color || '#0f172a';
@@ -2892,17 +3143,17 @@
           const schemaBox = document.getElementById('layer-attr-schema');
           const feats = liveFeatures(actLyr);
           if (!feats.length) {
-            schemaBox.innerHTML = `<div style="color:var(--fg-muted);">เลเยอร์นี้ยังไม่มีรูปทรง</div>`;
+            schemaBox.innerHTML = `<div style="color:var(--fg-muted);">No features in this layer</div>`;
           } else if (!keys.length) {
-            schemaBox.innerHTML = `<div style="color:var(--fg-muted);">ไม่พบคอลัมน์ properties ในเลเยอร์นี้</div>`;
+            schemaBox.innerHTML = `<div style="color:var(--fg-muted);">No attribute fields found</div>`;
           } else {
             const sample = feats[0].properties || {};
             schemaBox.innerHTML = `
               <table style="width:100%;border-collapse:collapse;font-size:12px;">
                 <thead>
                   <tr style="border-bottom:1px solid var(--bd-hairline);text-align:left;color:var(--fg-muted);">
-                    <th style="padding:4px;">คอลัมน์</th>
-                    <th style="padding:4px;">ตัวอย่างค่า (แถวที่ 1)</th>
+                    <th style="padding:4px;">Field</th>
+                    <th style="padding:4px;">Sample (Row 1)</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2932,8 +3183,8 @@
         } else {
           selCard.classList.remove('hidden');
           const sqkm = featureAreaSqKm(selFeat);
-          document.getElementById('sel-feat-area-badge').textContent = `${formatNum(sqkm)} ตร.กม. (${formatNum(sqKmToRai(sqkm), 1)} ไร่)`;
-          document.getElementById('sel-feat-layer-info').textContent = `อยู่ในเลเยอร์: ${selLyr.name}`;
+          document.getElementById('sel-feat-area-badge').textContent = `${formatNum(sqkm)} km² (${formatNum(sqKmToRai(sqkm), 1)} Rai)`;
+          document.getElementById('sel-feat-layer-info').textContent = `Layer: ${selLyr.name}`;
 
           const props = selFeat.properties || {};
           const editableKeys = Object.keys(props).filter((k) => k !== 'uid' && k !== 'deleted' && k !== 'updated');
@@ -2942,14 +3193,14 @@
 
           const propsListEl = document.getElementById('sel-feat-props-list');
           if (!editableKeys.length) {
-            propsListEl.innerHTML = `<div style="font-size:12.5px;color:var(--fg-muted);">ยังไม่มีฟิลด์ข้อมูล — เพิ่มฟิลด์ใหม่ด้านล่างได้</div>`;
+            propsListEl.innerHTML = `<div style="font-size:12.5px;color:var(--fg-muted);">No attribute fields yet — add one below.</div>`;
           } else {
             propsListEl.innerHTML = editableKeys.map((k) => {
               const val = props[k] ?? '';
               if (catField && k === catField && catOptions.length) {
                 return `
                   <div>
-                    <label class="field-label">${escapeXml(k)} (หมวดหมู่สี)</label>
+                    <label class="field-label">${escapeXml(k)} (Category)</label>
                     <select data-edit-prop="${escapeXml(k)}">
                       ${catOptions.map((c) => `<option value="${escapeXml(c.value)}" ${String(val) === String(c.value) ? 'selected' : ''}>${escapeXml(c.label || c.value)} (${escapeXml(c.value)})</option>`).join('')}
                       ${!catOptions.some((c) => String(c.value) === String(val)) ? `<option value="${escapeXml(val)}" selected>${escapeXml(val)}</option>` : ''}
@@ -2998,12 +3249,12 @@
           const feats = liveFeatures(actLyr);
           const lblKey = actLyr.labels.field || getLayerPropertyKeys(actLyr)[0] || '';
           if (!feats.length) {
-            featListEl.innerHTML = `<div style="font-size:12.5px;color:var(--fg-muted);text-align:center;padding:8px;">เลเยอร์ "${escapeXml(actLyr.name)}" ยังไม่มีรูปทรง</div>`;
+            featListEl.innerHTML = `<div style="font-size:12.5px;color:var(--fg-muted);text-align:center;padding:8px;">No features in "${escapeXml(actLyr.name)}"</div>`;
           } else {
             featListEl.innerHTML = feats.slice(0, 120).map((f, idx) => {
               const uid = f.properties.uid;
               const isSel = selectedFeatureRef && selectedFeatureRef.layerId === actLyr.id && selectedFeatureRef.uid === uid;
-              const titleText = (lblKey && f.properties[lblKey]) ? String(f.properties[lblKey]) : `รูปทรงที่ ${idx + 1}`;
+              const titleText = (lblKey && f.properties[lblKey]) ? String(f.properties[lblKey]) : `Feature ${idx + 1}`;
               const st = getFeatureRenderStyle(actLyr, f);
               const sqkm = featureAreaSqKm(f);
               return `
@@ -3012,10 +3263,10 @@
                     <span style="width:11px;height:11px;border-radius:3px;border:1px solid #0004;background:${st.fillColor};flex-shrink:0;"></span>
                     <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600;">${escapeXml(titleText)}</span>
                   </span>
-                  <span class="tabular-stat" style="font-size:12.5px;font-weight:700;flex-shrink:0;">${formatNum(sqkm)} ตร.กม.</span>
+                  <span class="tabular-stat" style="font-size:12.5px;font-weight:700;flex-shrink:0;">${formatNum(sqkm)} km²</span>
                 </button>
               `;
-            }).join('') + (feats.length > 120 ? `<div style="font-size:12px;color:var(--fg-muted);text-align:center;padding:4px;">แสดง 120 จาก ${feats.length} รายการ</div>` : '');
+            }).join('') + (feats.length > 120 ? `<div style="font-size:12px;color:var(--fg-muted);text-align:center;padding:4px;">Showing 120 of ${feats.length} features</div>` : '');
 
             featListEl.querySelectorAll('[data-pick-feat]').forEach((btn) => {
               btn.addEventListener('click', () => {
@@ -3077,9 +3328,9 @@
         const refSel = document.getElementById('stats-ref-layer');
 
         if (!projData.layers.length) {
-          targetSel.innerHTML = `<option value="">(ไม่มีเลเยอร์)</option>`;
-          refSel.innerHTML = `<option value="">(ไม่เทียบ)</option>`;
-          document.getElementById('area-summary-output').innerHTML = `<div style="color:var(--fg-muted);font-size:13px;">เพิ่มเลเยอร์เพื่อคำนวณเนื้อที่</div>`;
+          targetSel.innerHTML = `<option value="">(None)</option>`;
+          refSel.innerHTML = `<option value="">(None (100% Target))</option>`;
+          document.getElementById('area-summary-output').innerHTML = `<div style="color:var(--fg-muted);font-size:13px;">Add a layer to compute geodetic area.</div>`;
           return;
         }
 
@@ -3091,7 +3342,7 @@
           `<option value="${escapeXml(l.id)}" ${l.id === projData.statsTargetLayerId ? 'selected' : ''}>${escapeXml(l.name)}</option>`
         ).join('');
 
-        refSel.innerHTML = `<option value="">(ใช้เนื้อที่รวมของเลเยอร์หลักเป็น 100%)</option>` +
+        refSel.innerHTML = `<option value="">(Use target layer total as 100%)</option>` +
           projData.layers.map((l) =>
             `<option value="${escapeXml(l.id)}" ${l.id === projData.statsRefLayerId ? 'selected' : ''}>${escapeXml(l.name)}</option>`
           ).join('');
@@ -3101,16 +3352,16 @@
 
         let html = `
           <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--bd-hairline);">
-            <span style="color:var(--fg-muted);">เนื้อที่รวม (${escapeXml(st.targetLyr ? st.targetLyr.name : '-')})</span>
-            <span style="font-weight:700;">${formatNum(st.targetTotal)} ตร.กม. <small style="color:var(--fg-muted);">(${formatNum(st.targetTotalRai, 0)} ไร่)</small></span>
+            <span style="color:var(--fg-muted);">Total Area (${escapeXml(st.targetLyr ? st.targetLyr.name : '-')})</span>
+            <span style="font-weight:700;">${formatNum(st.targetTotal)} km² <small style="color:var(--fg-muted);">(${formatNum(st.targetTotalRai, 0)} Rai)</small></span>
           </div>
         `;
 
         if (st.refLyr) {
           html += `
             <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--bd-hairline);">
-              <span style="color:var(--fg-muted);">เลเยอร์อ้างอิง (${escapeXml(st.refLyr.name)})</span>
-              <span style="font-weight:700;">${formatNum(st.refTotal)} ตร.กม. (${st.overallPct.toFixed(2)}%)</span>
+              <span style="color:var(--fg-muted);">Reference Layer (${escapeXml(st.refLyr.name)})</span>
+              <span style="font-weight:700;">${formatNum(st.refTotal)} km² (${st.overallPct.toFixed(2)}%)</span>
             </div>
           `;
         }
@@ -3122,7 +3373,7 @@
                 <span style="width:11px;height:11px;border-radius:3px;border:1px solid #0004;background:${b.color};flex-shrink:0;"></span>
                 <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeXml(b.label)}</span>
               </span>
-              <span style="font-weight:600;flex-shrink:0;">${formatNum(b.sqkm)} ตร.กม. (${b.pct.toFixed(2)}%)</span>
+              <span style="font-weight:600;flex-shrink:0;">${formatNum(b.sqkm)} km² (${b.pct.toFixed(2)}%)</span>
             </div>
           `).join('');
         }
@@ -3191,7 +3442,7 @@
 
         const reportSvg = document.getElementById('report-svg');
         reportSvg.setAttribute('viewBox', `0 0 ${pageW} ${pageH}`);
-        reportSvg.style.fontFamily = (projData.reportOptions && projData.reportOptions.fontFamily) || "'Sarabun', 'TH Sarabun New', sans-serif";
+        reportSvg.style.fontFamily = (projData.reportOptions && projData.reportOptions.fontFamily) || "'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
 
         const paperBg = document.getElementById('report-paper-bg');
         paperBg.setAttribute('width', String(pageW));
@@ -3378,11 +3629,30 @@
         if (document.activeElement !== hInp) hInp.value = String(pc.h);
         if (document.activeElement !== mInp) mInp.value = String(pc.margin);
 
-        document.getElementById('dms-step-select').value = String(projData.dmsStepDeg || 0.5);
+        const curStep = Number(projData.dmsStepDeg) || 0.5;
+        const presetSteps = [1, 0.5, 0.25, 0.125];
+        const isPresetStep = presetSteps.some((ps) => Math.abs(ps - curStep) < 1e-6);
+        const dmsSel = document.getElementById('dms-step-select');
+        const customDmsBox = document.getElementById('custom-dms-box');
+        const customDmsInp = document.getElementById('dms-custom-input');
+        if (isPresetStep) {
+          dmsSel.value = String(curStep);
+          if (!projData.dmsCustomMode) customDmsBox.classList.add('hidden');
+          else {
+            dmsSel.value = 'custom';
+            customDmsBox.classList.remove('hidden');
+          }
+        } else {
+          dmsSel.value = 'custom';
+          customDmsBox.classList.remove('hidden');
+        }
+        if (customDmsInp && document.activeElement !== customDmsInp) {
+          customDmsInp.value = projData.dmsCustomRaw || String(curStep);
+        }
         document.getElementById('report-date-input').value = projData.reportDate || '';
         document.getElementById('report-fscale-input').value = Number(opts.fscale || 1.15).toFixed(2);
         document.getElementById('report-fscale-val').textContent = Number(opts.fscale || 1.15).toFixed(2);
-        document.getElementById('report-font-select').value = opts.fontFamily || "'Sarabun', 'TH Sarabun New', sans-serif";
+        document.getElementById('report-font-select').value = opts.fontFamily || "'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
         document.getElementById('opt-show-dms').checked = opts.showDmsGrid !== false;
 
         // Element Inspector
@@ -3390,12 +3660,12 @@
         const selEl = (projData.layoutElements || []).find((e) => e.id === selectedElementId) || (projData.layoutElements && projData.layoutElements[0]);
 
         if (!selEl) {
-          bodyEl.innerHTML = `<div style="font-size:13px;color:var(--fg-muted);">กดปุ่ม "+ กล่องข้อความ" หรือ "+ Legend" ด้านบนเพื่อสร้างกล่องบนหน้ากระดาษ</div>`;
+          bodyEl.innerHTML = `<div style="font-size:12.5px;color:var(--fg-muted);">Add a Text Box or Legend from the top bar.</div>`;
         } else {
           selectedElementId = selEl.id;
           let html = `
             <div>
-              <label class="field-label">ชื่อกล่อง</label>
+              <label class="field-label">Box Name</label>
               <input id="el-prop-label" type="text" value="${escapeXml(selEl.label || '')}">
             </div>
             <div class="grid-3">
@@ -3408,21 +3678,21 @@
                 <input id="el-prop-y" type="number" value="${Math.round(selEl.y)}">
               </div>
               <div>
-                <label class="field-label">ขนาดอักษร</label>
+                <label class="field-label">Font Size</label>
                 <input id="el-prop-size" type="number" value="${Number(selEl.fontSize || 15)}">
               </div>
             </div>
             <div class="grid-3">
               <div>
-                <label class="field-label">กว้าง (W)</label>
+                <label class="field-label">Width (W)</label>
                 <input id="el-prop-w" type="number" value="${Math.round(selEl.w)}">
               </div>
               <div>
-                <label class="field-label">สูง (H)</label>
+                <label class="field-label">Height (H)</label>
                 <input id="el-prop-h" type="number" value="${Math.round(selEl.h || 90)}">
               </div>
               <div>
-                <label class="field-label">สีพื้นหลัง</label>
+                <label class="field-label">Fill Color</label>
                 <input id="el-prop-fill" type="color" value="${escapeXml(selEl.fill || '#ffffff')}">
               </div>
             </div>
@@ -3432,40 +3702,49 @@
             selEl.items = Array.isArray(selEl.items) ? selEl.items : [];
             html += `
               <div>
-                <label class="field-label">หัวข้อ Legend</label>
+                <label class="field-label">Legend Title</label>
                 <input id="el-legend-title" type="text" value="${escapeXml(selEl.title || '')}">
               </div>
-              <div style="padding:8px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:6px;">
-                <label class="field-label">ดึงสัญลักษณ์อัตโนมัติจากเลเยอร์</label>
-                <div style="display:flex;gap:5px;">
-                  <select id="lg-import-layer-sel" style="flex:1;">
-                    ${projData.layers.map((l) => `<option value="${escapeXml(l.id)}">${escapeXml(l.name)}</option>`).join('')}
-                  </select>
-                  <button id="btn-lg-sync-layer" type="button" class="touch-btn soft-active sm" ${!projData.layers.length ? 'disabled' : ''}>🔄 ดึงเข้า Legend</button>
-                </div>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <select id="lg-import-layer-sel" aria-label="Source Layer" style="flex:1;min-width:0;">
+                  ${projData.layers.map((l) => `<option value="${escapeXml(l.id)}">${escapeXml(l.name)}</option>`).join('')}
+                </select>
+                <button id="btn-lg-sync-layer" type="button" class="touch-btn soft-active sm" ${!projData.layers.length ? 'disabled' : ''}>
+                  <span class="ms-icon" style="font-size:15px;">sync</span>
+                  <span>Sync Layer</span>
+                </button>
               </div>
-              <div style="display:flex;flex-direction:column;gap:8px;padding-top:6px;border-top:1px solid var(--bd-hairline);">
+              <div style="display:flex;flex-direction:column;gap:6px;padding-top:8px;border-top:1px solid var(--bd-hairline);">
                 <div style="display:flex;align-items:center;justify-content:space-between;">
-                  <span style="font-size:13px;font-weight:700;">รายการใน Legend (${selEl.items.length})</span>
-                  <button id="btn-add-legend-row" type="button" class="touch-btn sm">＋ เพิ่มแถวเอง</button>
+                  <span class="card-title" style="font-size:12.5px;">Legend Items (${selEl.items.length})</span>
+                  <button id="btn-add-legend-row" type="button" class="touch-btn sm">
+                    <span class="ms-icon" style="font-size:15px;">add</span>
+                    <span>Add Item</span>
+                  </button>
                 </div>
                 ${selEl.items.map((item, idx) => `
-                  <div style="padding:8px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:6px;">
-                    <div style="display:grid;grid-template-columns:4fr 3fr 3fr 2fr;gap:5px;align-items:center;">
-                      <select data-lg-sym="${idx}" style="padding:5px 7px;font-size:14px;">
-                        <option value="fill" ${(item.symbol || 'fill') === 'fill' ? 'selected' : ''}>สีทึบ</option>
-                        <option value="outline" ${item.symbol === 'outline' ? 'selected' : ''}>กรอบเส้น</option>
-                        <option value="line" ${item.symbol === 'line' ? 'selected' : ''}>เส้น</option>
-                        <option value="none" ${item.symbol === 'none' ? 'selected' : ''}>ไม่มี</option>
+                  <div style="padding:7px;border-radius:9px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:5px;">
+                    <div style="display:grid;grid-template-columns:4fr 3fr 3fr auto;gap:5px;align-items:center;">
+                      <select data-lg-sym="${idx}" style="padding:5px 7px;">
+                        <option value="fill" ${(item.symbol || 'fill') === 'fill' ? 'selected' : ''}>Fill</option>
+                        <option value="outline" ${item.symbol === 'outline' ? 'selected' : ''}>Outline</option>
+                        <option value="line" ${item.symbol === 'line' ? 'selected' : ''}>Line</option>
+                        <option value="none" ${item.symbol === 'none' ? 'selected' : ''}>None</option>
                       </select>
-                      <input type="color" data-lg-col="${idx}" value="${escapeXml(item.color || '#2563eb')}" title="สีพื้น" style="height:34px;">
-                      <input type="color" data-lg-sc="${idx}" value="${escapeXml(item.strokeColor || item.color || '#1e3a8a')}" title="สีเส้นขอบ" style="height:34px;">
-                      <button type="button" data-lg-del="${idx}" class="touch-btn danger sm">✕</button>
+                      <input type="color" data-lg-col="${idx}" value="${escapeXml(item.color || '#2563eb')}" title="Fill Color" style="height:32px;">
+                      <input type="color" data-lg-sc="${idx}" value="${escapeXml(item.strokeColor || item.color || '#1e3a8a')}" title="Stroke Color" style="height:32px;">
+                      <button type="button" data-lg-del="${idx}" class="touch-btn danger sm" title="Remove Item" aria-label="Remove Item" style="padding:4px 7px;">
+                        <span class="ms-icon" style="font-size:15px;">close</span>
+                      </button>
                     </div>
-                    <div style="display:flex;align-items:center;gap:5px;">
-                      <input type="text" data-lg-txt="${idx}" value="${escapeXml(item.text || '')}" placeholder="ข้อความคำอธิบาย..." style="flex:1;min-width:0;padding:6px 9px;">
-                      <button type="button" data-lg-up="${idx}" class="touch-btn sm" ${idx === 0 ? 'disabled' : ''}>▲</button>
-                      <button type="button" data-lg-down="${idx}" class="touch-btn sm" ${idx === selEl.items.length - 1 ? 'disabled' : ''}>▼</button>
+                    <div style="display:flex;align-items:center;gap:4px;">
+                      <input type="text" data-lg-txt="${idx}" value="${escapeXml(item.text || '')}" placeholder="Legend label..." style="flex:1;min-width:0;padding:5px 8px;background:var(--bg-panel);">
+                      <button type="button" data-lg-up="${idx}" class="touch-btn sm" ${idx === 0 ? 'disabled' : ''} title="Move Up" aria-label="Move Up" style="padding:4px 6px;">
+                        <span class="ms-icon" style="font-size:15px;">arrow_upward</span>
+                      </button>
+                      <button type="button" data-lg-down="${idx}" class="touch-btn sm" ${idx === selEl.items.length - 1 ? 'disabled' : ''} title="Move Down" aria-label="Move Down" style="padding:4px 6px;">
+                        <span class="ms-icon" style="font-size:15px;">arrow_downward</span>
+                      </button>
                     </div>
                   </div>
                 `).join('')}
@@ -3474,22 +3753,22 @@
           } else {
             html += `
               <div>
-                <label class="field-label">ข้อความ</label>
+                <label class="field-label">Text</label>
                 <textarea id="el-prop-text" rows="3">${escapeXml(selEl.text || '')}</textarea>
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                 <select id="el-prop-align" style="flex:1;min-width:110px;">
-                  <option value="left" ${selEl.align === 'left' ? 'selected' : ''}>ชิดซ้าย</option>
-                  <option value="center" ${selEl.align === 'center' ? 'selected' : ''}>กึ่งกลาง</option>
-                  <option value="right" ${selEl.align === 'right' ? 'selected' : ''}>ชิดขวา</option>
+                  <option value="left" ${selEl.align === 'left' ? 'selected' : ''}>Left</option>
+                  <option value="center" ${selEl.align === 'center' ? 'selected' : ''}>Center</option>
+                  <option value="right" ${selEl.align === 'right' ? 'selected' : ''}>Right</option>
                 </select>
                 <label class="touch-btn sm">
-                  <input id="el-prop-bold" type="checkbox" ${selEl.bold ? 'checked' : ''} style="width:16px;height:16px;">
-                  <span>ตัวหนา</span>
+                  <input id="el-prop-bold" type="checkbox" ${selEl.bold ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--accent);">
+                  <span>Bold</span>
                 </label>
                 <label class="touch-btn sm">
-                  <input id="el-prop-border" type="checkbox" ${selEl.border !== false ? 'checked' : ''} style="width:16px;height:16px;">
-                  <span>มีกรอบ</span>
+                  <input id="el-prop-border" type="checkbox" ${selEl.border !== false ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--accent);">
+                  <span>Border</span>
                 </label>
               </div>
             `;
@@ -3558,7 +3837,7 @@
                     color: c.fillColor,
                     strokeColor: c.strokeColor || '#0f172a',
                     fillOpacity: c.fillOpacity ?? 0.85,
-                    text: `${c.label || c.value}: {${c.value}} ตร.กม. ({${c.value}_pct}%)`
+                    text: `${c.label || c.value}: {${c.value}} km² ({${c.value}_pct}%)`
                   });
                 });
               } else {
@@ -3569,7 +3848,7 @@
                   color: s.fillColor,
                   strokeColor: s.strokeColor,
                   fillOpacity: s.fillOpacity ?? 0.8,
-                  text: `${lyr.name} ({total} ตร.กม.)`
+                  text: `${lyr.name} ({total} km²)`
                 });
               }
               saveStore();
@@ -3584,7 +3863,7 @@
                 symbol: 'fill',
                 color: '#2563eb',
                 strokeColor: '#1e3a8a',
-                text: 'รายการสัญลักษณ์ใหม่'
+                text: 'New Legend Item'
               });
               saveStore();
               renderLayoutPage();
@@ -3655,12 +3934,12 @@
         stackEl.innerHTML = elements.map((el, idx) => {
           const active = el.id === selectedElementId;
           return `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border-radius:8px;border:1px solid ${active ? 'var(--accent)' : 'var(--bd-hairline)'};background:${active ? 'var(--accent-soft)' : 'transparent'};">
-              <button type="button" data-pick-el="${escapeXml(el.id)}" style="flex:1;text-align:left;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:none;background:transparent;color:var(--fg-main);font-family:inherit;cursor:pointer;touch-action:manipulation;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;padding:6px 8px;border-radius:9px;border:1px solid ${active ? 'rgba(36, 87, 167, 0.28)' : 'var(--bd-hairline)'};background:${active ? 'var(--accent-soft)' : 'var(--bg-subtle)'};">
+              <button type="button" data-pick-el="${escapeXml(el.id)}" style="flex:1;text-align:left;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:none;background:transparent;color:var(--fg-main);font-family:inherit;cursor:pointer;touch-action:manipulation;">
                 ${escapeXml(el.label || el.id)}
               </button>
-              <button type="button" data-move-up="${idx}" class="touch-btn sm" ${idx === 0 ? 'disabled' : ''}>▲</button>
-              <button type="button" data-move-down="${idx}" class="touch-btn sm" ${idx === elements.length - 1 ? 'disabled' : ''}>▼</button>
+              <button type="button" data-move-up="${idx}" class="touch-btn sm" ${idx === 0 ? 'disabled' : ''} title="Move Up" aria-label="Move Up" style="padding:4px 6px;"><span class="ms-icon" style="font-size:15px;">arrow_upward</span></button>
+              <button type="button" data-move-down="${idx}" class="touch-btn sm" ${idx === elements.length - 1 ? 'disabled' : ''} title="Move Down" aria-label="Move Down" style="padding:4px 6px;"><span class="ms-icon" style="font-size:15px;">arrow_downward</span></button>
             </div>
           `;
         }).join('');
@@ -3694,9 +3973,9 @@
           });
         });
 
-        // Dynamic variables hint
-        const availableTokens = Object.keys(vars).map((k) => `<code>{${escapeXml(k)}}</code>`).join(', ');
-        document.getElementById('placeholder-help-box').innerHTML = `ตัวแปรอัตโนมัติที่ใช้ได้ในข้อความ: ${availableTokens}`;
+        // Dynamic variables hint (collapsible so sidebar stays clean)
+        const availableTokens = Object.keys(vars).map((k) => `<code>{${escapeXml(k)}}</code>`).join(' ');
+        document.getElementById('placeholder-help-box').innerHTML = `<details style="margin-top:4px;"><summary style="cursor:pointer;font-weight:600;color:var(--fg-muted);">Dynamic Variables</summary><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;">${availableTokens}</div></details>`;
       }
 
       // =====================================================================
@@ -3786,7 +4065,7 @@
         out += `</g>`;
 
         // Offset status pill above finger so iPad user sees SNAP state clearly above their fingertip
-        const badgeText = isSnapped ? (isVertex ? '🎯 SNAP จุดยอด' : '🧲 SNAP เส้นขอบ') : '➕ ตำแหน่งเล็ง';
+        const badgeText = isSnapped ? (isVertex ? 'SNAP VERTEX' : 'SNAP EDGE') : 'AIM';
         const pillW = (isSnapped ? 116 : 96) * invK;
         const pillH = 22 * invK;
         const pillY = cy - arm - 28 * invK;
@@ -3878,7 +4157,7 @@
         const [sx, sy] = svgPoint(mapSvg, e.clientX, e.clientY);
         const ll = mapScreenToLonLat(projData, sx, sy);
         document.getElementById('map-coord-readout').textContent =
-          `พิกัด: ${formatDms(ll[1], 'lat')} · ${formatDms(ll[0], 'lon')} · ซูม ${mapView.k.toFixed(1)}x`;
+          `Coords: ${formatDms(ll[1], 'lat')} · ${formatDms(ll[0], 'lon')} · Zoom ${mapView.k.toFixed(1)}x`;
 
         const p = mapPointers.get(e.pointerId);
         if (!p) {
@@ -4064,7 +4343,7 @@
         // Draw into Active Layer
         if (mapMode === 'draw') {
           if (!actLyr) {
-            showStatus('กรุณาสร้างหรือเลือกเลเยอร์ที่กำลังทำงาน (✏️) ก่อนวาดพื้นที่', true);
+            showStatus('Select or create an active layer before drawing.', true);
             return;
           }
 
@@ -4100,9 +4379,9 @@
               saveStore();
               renderMapPage();
               renderLayoutPage();
-              showStatus(`วาดรูปทรงใหม่ลงใน "${actLyr.name}" แล้ว`, false);
+              showStatus(`Added new feature to "${actLyr.name}"`, false);
             } else {
-              showStatus('พื้นที่เล็กเกินไป กรุณาวาดใหม่', true);
+              showStatus('Polygon area is too small. Please draw again.', true);
               renderMapPage();
             }
             return;
@@ -4115,7 +4394,7 @@
         // Copy Feature from any visible layer into Active Layer
         if (mapMode === 'copy') {
           if (!actLyr) {
-            showStatus('กรุณาสร้างหรือเลือกเลเยอร์ปลายทาง (✏️) ก่อนคัดลอกรูปทรง', true);
+            showStatus('Select or create a target layer before copying.', true);
             return;
           }
 
@@ -4133,7 +4412,7 @@
           }
 
           if (!hitFeat) {
-            showStatus('แตะด้านในรูปทรงของเลเยอร์อื่นที่เปิดแสดงอยู่เพื่อคัดลอกเข้าเลเยอร์ปัจจุบัน', true);
+            showStatus('Tap inside a visible feature to copy it into the active layer.', true);
             return;
           }
 
@@ -4154,7 +4433,7 @@
           saveStore();
           renderMapPage();
           renderLayoutPage();
-          showStatus(`คัดลอกรูปทรงจาก "${sourceLyr.name}" เข้าสู่ "${actLyr.name}" แล้ว`, false);
+          showStatus(`Copied feature from "${sourceLyr.name}" to "${actLyr.name}"`, false);
           return;
         }
 
@@ -4187,12 +4466,12 @@
         const actLyr = activeLayer(projData);
         if (!actLyr) return;
         if (draftPoints.length < 3) {
-          showStatus('ต้องจิ้มอย่างน้อย 3 จุดเพื่อปิดรูปหลายเหลี่ยม', true);
+          showStatus('Place at least 3 vertices to close a polygon.', true);
           return;
         }
         const closed = [...draftPoints, [...draftPoints[0]]];
         if (ringAreaSqKm(closed) <= 1e-6) {
-          showStatus('พื้นที่เล็กเกินไป กรุณาวาดใหม่', true);
+          showStatus('Polygon area is too small. Please draw again.', true);
           return;
         }
         pushUndo();
@@ -4211,7 +4490,7 @@
         saveStore();
         renderMapPage();
         renderLayoutPage();
-        showStatus(`บันทึกรูปทรงลงใน "${actLyr.name}" แล้ว`, false);
+        showStatus(`Saved feature to "${actLyr.name}"`, false);
       }
 
       // Report SVG Pointer Handlers
@@ -4343,9 +4622,9 @@
           link.click();
           link.remove();
           setTimeout(() => URL.revokeObjectURL(url), 1500);
-          showStatus(`ดาวน์โหลด ${filename} แล้ว`, false);
+          showStatus(`Downloaded ${filename}`, false);
         } catch (err) {
-          showStatus('ดาวน์โหลดไม่สำเร็จ: ' + err.message, true);
+          showStatus('Download failed: ' + err.message, true);
         }
       }
 
@@ -4441,7 +4720,7 @@
               el.remove();
             }
             done++;
-            if (done % 8 === 0 || done === imgs.length) showStatus(`กำลังเตรียมภาพดาวเทียมสำหรับ PNG… ${done}/${imgs.length}`, false);
+            if (done % 8 === 0 || done === imgs.length) showStatus(`Preparing satellite tiles for PNG… ${done}/${imgs.length}`, false);
           }
         };
         await Promise.all(Array.from({ length: 8 }, worker));
@@ -4472,7 +4751,7 @@
 
           const bmInfo = await prepareBasemapForExport(projData, cloneSvg, pc);
           if (bmInfo.failed) {
-            exportWarn = `โหลดภาพดาวเทียมไม่ครบ ${bmInfo.failed}/${bmInfo.total} ไทล์ (ออฟไลน์หรือสัญญาณช้า) — PNG จะมีช่องว่างในส่วนที่ขาด`;
+            exportWarn = `${bmInfo.failed}/${bmInfo.total} satellite tiles failed to load (offline or slow network).`;
           }
 
           const xmlStr = new XMLSerializer().serializeToString(cloneSvg);
@@ -4482,7 +4761,7 @@
           const img = new Image();
           await new Promise((resolve, reject) => {
             img.onload = resolve;
-            img.onerror = () => reject(new Error('แปลง SVG เป็นรูปภาพไม่สำเร็จ'));
+            img.onerror = () => reject(new Error('Failed to render SVG to image'));
             img.src = svgUrl;
           });
 
@@ -4497,7 +4776,7 @@
 
           canvas.toBlob((pngBlob) => {
             if (!pngBlob) {
-              showStatus('สร้างไฟล์ PNG ไม่สำเร็จ', true);
+              showStatus('Failed to create PNG image', true);
               return;
             }
             const safeProj = (projData.name || 'report').replace(/[^a-zA-Z0-9ก-๙_-]+/g, '_');
@@ -4506,13 +4785,13 @@
             if (exportWarn) setTimeout(() => showStatus(exportWarn, true), 200);
           }, 'image/png');
         } catch (err) {
-          showStatus('ส่งออก PNG ผิดพลาด: ' + err.message, true);
+          showStatus('PNG export error: ' + err.message, true);
         }
       }
 
       function importJsonFileObject(data, filename) {
         if (!data || typeof data !== 'object') {
-          showStatus(`ไฟล์ "${filename}" ไม่ใช่ JSON ที่ถูกต้อง`, true);
+          showStatus(`"${filename}" is not a valid JSON file`, true);
           return;
         }
 
@@ -4532,7 +4811,7 @@
           renderProjectDropdown();
           renderMapPage();
           renderLayoutPage();
-          showStatus(`นำเข้าโปรเจค "${importedProj.name}" เรียบร้อยแล้ว`, false);
+          showStatus(`Imported project "${importedProj.name}"`, false);
           return;
         }
 
@@ -4562,11 +4841,11 @@
           .filter(Boolean);
 
         if (!features.length) {
-          showStatus(`ไม่พบข้อมูล Polygon หรือ MultiPolygon ในไฟล์ "${filename}"`, true);
+          showStatus(`No Polygon or MultiPolygon features found in "${filename}"`, true);
           return;
         }
 
-        const cleanName = (data.name || filename || 'เลเยอร์ใหม่').replace(/\.(geo)?json$/i, '');
+        const cleanName = (data.name || filename || 'New Layer').replace(/\.(geo)?json$/i, '');
         const color = CATEGORY_PALETTE[projData.layers.length % CATEGORY_PALETTE.length];
         const newLayer = createDefaultLayer(cleanName, features, {
           fillColor: color,
@@ -4591,7 +4870,7 @@
         saveStore();
         renderMapPage();
         renderLayoutPage();
-        showStatus(`เพิ่มเลเยอร์ "${newLayer.name}" (${features.length} รูป) แล้ว — ปรับรูปแบบสีและป้ายชื่อได้ทันที`, false);
+        showStatus(`Added layer "${newLayer.name}" (${features.length} features)`, false);
       }
 
       // =====================================================================
@@ -4637,7 +4916,7 @@
         const targetId = layerId || projData.activeLayerId || (projData.layers[0] && projData.layers[0].id);
         const lyr = projData.layers.find((l) => l.id === targetId);
         if (!lyr) {
-          showStatus('ยังไม่มีเลเยอร์สำหรับเปิดตาราง Attribute', true);
+          showStatus('No active layer available for Attribute Table', true);
           return;
         }
         projData.activeLayerId = lyr.id;
@@ -4680,12 +4959,12 @@
 
         document.getElementById('attr-modal-layer-badge').textContent = lyr.name;
         document.getElementById('attr-modal-count-badge').textContent = q
-          ? `${filteredFeats.length} / ${allFeats.length} แถว`
-          : `${allFeats.length} แถว · ${keys.length} คอลัมน์`;
+          ? `${filteredFeats.length} / ${allFeats.length} rows`
+          : `${allFeats.length} rows · ${keys.length} cols`;
 
         const bodyEl = document.getElementById('attr-table-body');
         if (!allFeats.length) {
-          bodyEl.innerHTML = `<div style="padding:28px;text-align:center;color:var(--fg-muted);">เลเยอร์ "${escapeXml(lyr.name)}" ยังไม่มีรูปทรงในชั้นข้อมูล</div>`;
+          bodyEl.innerHTML = `<div style="padding:28px;text-align:center;color:var(--fg-muted);">No features in layer "${escapeXml(lyr.name)}"</div>`;
           return;
         }
 
@@ -4695,8 +4974,8 @@
         let html = `<table class="attr-grid"><thead><tr>
           <th style="width:46px;text-align:center;">#</th>
           ${keys.map((k) => `<th>${escapeXml(k)}</th>`).join('')}
-          <th style="width:110px;text-align:right;">เนื้อที่ (ตร.กม.)</th>
-          <th style="width:130px;text-align:center;">จัดการ</th>
+          <th style="width:110px;text-align:right;">Area (km²)</th>
+          <th style="width:130px;text-align:center;">Actions</th>
         </tr></thead><tbody>`;
 
         filteredFeats.forEach((f, visIdx) => {
@@ -4726,8 +5005,8 @@
 
           html += `<td style="text-align:right;font-weight:600;padding-right:10px;" class="tabular-stat">${formatNum(liveSqkm)}</td>
             <td style="text-align:center;white-space:nowrap;">
-              <button type="button" data-tbl-focus="${escapeXml(uid)}" class="touch-btn sm" title="เลือกและซูมไปที่พื้นที่นี้">🎯 เลือก</button>
-              <button type="button" data-tbl-del="${escapeXml(uid)}" class="touch-btn danger sm" title="ลบแถวนี้">🗑️</button>
+              <button type="button" data-tbl-focus="${escapeXml(uid)}" class="touch-btn sm" title="Select and zoom to feature">Select</button>
+              <button type="button" data-tbl-del="${escapeXml(uid)}" class="touch-btn danger sm" title="Delete row"><span class="ms-icon" style="font-size:15px;">delete</span></button>
             </td>
           </tr>`;
         });
@@ -4789,7 +5068,7 @@
       function calculateAreaColumnsForLayer(layer) {
         const feats = liveFeatures(layer);
         if (!feats.length) {
-          showStatus('ไม่มีรูปทรงในเลเยอร์นี้สำหรับคำนวณเนื้อที่', true);
+          showStatus('No features in this layer to calculate area', true);
           return 0;
         }
         pushUndo();
@@ -4831,7 +5110,7 @@
         const rawUrl = (urlInp.value || '').trim();
         if (!rawUrl) {
           statusEl.style.color = 'var(--danger)';
-          statusEl.textContent = 'กรุณาวางลิงก์จาก Google Drive หรือ URL ของไฟล์ JSON ก่อน';
+          statusEl.textContent = 'Paste a Google Drive link or JSON URL first.';
           return;
         }
 
@@ -4845,7 +5124,7 @@
 
         fetchBtn.disabled = true;
         statusEl.style.color = 'var(--accent)';
-        statusEl.textContent = 'กำลังดึงไฟล์จาก Google Drive...';
+        statusEl.textContent = 'Fetching file from Google Drive...';
 
         let parsedJson = null;
         let lastErr = null;
@@ -4858,7 +5137,7 @@
             }
             const text = await resp.text();
             if (text.trim().startsWith('<')) {
-              throw new Error('Google Drive ส่งหน้ายืนยัน/สิทธิ์เข้าถึงกลับมา (กรุณาเปิดแชร์แบบ "ทุกคนที่มีลิงก์" หรือใช้วิธีที่ 1 ผ่านแอป Files)');
+              throw new Error('Google Drive returned an access page. Set sharing to "Anyone with the link" or use Option 1.');
             }
             parsedJson = JSON.parse(text);
             break;
@@ -4871,7 +5150,7 @@
 
         if (!parsedJson) {
           statusEl.style.color = 'var(--danger)';
-          statusEl.textContent = `ดึงไฟล์ไม่สำเร็จ: ${lastErr ? lastErr.message : 'ไม่ทราบสาเหตุ'} — แนะนำกด "วิธีที่ 1: เปิดหน้าต่างเลือกไฟล์" ด้านบนเพื่อเลือกจาก Google Drive โดยตรงครับ`;
+          statusEl.textContent = `Fetch failed: ${lastErr ? lastErr.message : 'Unknown error'} — try Option 1 (Choose File) above.`;
           return;
         }
 
@@ -4886,7 +5165,7 @@
 
       async function fetchRepoPresetLayer(relPath, fallbackName, silentIfMissing) {
         try {
-          if (!silentIfMissing) showStatus(`กำลังดึงข้อมูล ${fallbackName} จาก GitHub...`, false);
+          if (!silentIfMissing) showStatus(`Loading ${fallbackName} from repository...`, false);
           const resp = await fetch(relPath, { cache: 'no-store' });
           if (!resp.ok) {
             throw new Error(`HTTP ${resp.status}`);
@@ -4896,7 +5175,7 @@
           return true;
         } catch (err) {
           if (!silentIfMissing) {
-            showStatus(`ดึง "${fallbackName}" จาก GitHub ไม่สำเร็จ: ${err.message}`, true);
+            showStatus(`Failed to load "${fallbackName}": ${err.message}`, true);
           }
           return false;
         }
@@ -4936,7 +5215,10 @@
         });
 
         document.getElementById('btn-new-project').addEventListener('click', () => {
-          const fresh = createProject(`โปรเจคที่ ${store.projects.length + 1}`);
+          const defaultName = `Project ${store.projects.length + 1}`;
+          const typed = window.prompt('Enter new project name:', defaultName);
+          if (typed === null) return;
+          const fresh = createProject((typed || '').trim() || defaultName);
           store.projects.push(fresh);
           store.activeProjectId = fresh.id;
           selectedFeatureRef = null;
@@ -4947,26 +5229,40 @@
           renderProjectDropdown();
           renderMapPage();
           renderLayoutPage();
-          showStatus(`สร้าง "${fresh.name}" แล้ว`, false);
+          showStatus(`Created "${fresh.name}"`, false);
         });
+
+        document.getElementById('btn-rename-project').addEventListener('click', () => {
+          const proj = currentProject();
+          const typed = window.prompt('Rename project:', proj.name || '');
+          if (typed === null) return;
+          const nextName = typed.trim();
+          if (!nextName) return;
+          proj.name = nextName;
+          saveStore();
+          renderProjectDropdown();
+          renderMapPage();
+          showStatus(`Renamed project to "${nextName}"`, false);
+        });
+
 
         document.getElementById('btn-dup-project').addEventListener('click', () => {
           const src = currentProject();
           const copy = JSON.parse(JSON.stringify(src));
           copy.id = 'proj_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
-          copy.name = `${src.name} (สำเนา)`;
+          copy.name = `${src.name} (Copy)`;
           store.projects.push(copy);
           store.activeProjectId = copy.id;
           saveStore();
           renderProjectDropdown();
           renderMapPage();
           renderLayoutPage();
-          showStatus(`ทำสำเนาเป็น "${copy.name}" แล้ว`, false);
+          showStatus(`Cloned as "${copy.name}"`, false);
         });
 
         document.getElementById('btn-del-project').addEventListener('click', () => {
           if (store.projects.length <= 1) {
-            showStatus('ต้องมีอย่างน้อย 1 โปรเจคในระบบ', true);
+            showStatus('At least one project must remain.', true);
             return;
           }
           const cur = currentProject();
@@ -4978,12 +5274,12 @@
           renderProjectDropdown();
           renderMapPage();
           renderLayoutPage();
-          showStatus(`ลบโปรเจค "${cur.name}" แล้ว`, false);
+          showStatus(`Deleted project "${cur.name}"`, false);
         });
 
         document.getElementById('project-name-input').addEventListener('input', (e) => {
           const proj = currentProject();
-          proj.name = e.target.value || 'โปรเจคไม่มีชื่อ';
+          proj.name = e.target.value || 'Untitled Project';
           saveStore();
           renderProjectDropdown();
         });
@@ -5029,7 +5325,7 @@
               const text = await file.text();
               importJsonFileObject(JSON.parse(text), file.name);
             } catch (err) {
-              showStatus(`อ่านไฟล์ "${file.name}" ไม่สำเร็จ: ${err.message}`, true);
+              showStatus(`Failed to read "${file.name}": ${err.message}`, true);
             }
           }
         });
@@ -5084,7 +5380,7 @@
           renderAttrModalTable();
           renderMapPage();
           renderLayoutPage();
-          showStatus(`คำนวณเนื้อที่ Geodetic เสร็จสิ้น ${count} รายการ (เพิ่มคอลัมน์ Area_SqKm และ Area_Rai)`, false);
+          showStatus(`Calculated geodetic area for ${count} features (Area_SqKm & Area_Rai)`, false);
         });
 
         document.getElementById('btn-attr-add-col').addEventListener('click', () => {
@@ -5102,11 +5398,11 @@
           const colName = document.getElementById('attr-new-col-name').value.trim();
           const defVal = document.getElementById('attr-new-col-default').value;
           if (!colName) {
-            showStatus('กรุณากรอกชื่อคอลัมน์ใหม่ก่อน', true);
+            showStatus('Enter a new column name first.', true);
             return;
           }
           if (colName === 'uid' || colName === 'deleted' || colName === 'updated') {
-            showStatus('ชื่อคอลัมน์นี้สงวนไว้สำหรับระบบ', true);
+            showStatus('This column name is reserved.', true);
             return;
           }
           pushUndo();
@@ -5123,7 +5419,7 @@
           saveStore();
           renderAttrModalTable();
           renderMapPage();
-          showStatus(`เพิ่มคอลัมน์ "${colName}" แล้ว`, false);
+          showStatus(`Added column "${colName}"`, false);
         });
 
         document.getElementById('btn-attr-del-col').addEventListener('click', () => {
@@ -5132,7 +5428,7 @@
           if (!lyr) return;
           const keys = getLayerPropertyKeys(lyr);
           if (!keys.length) {
-            showStatus('ไม่มีคอลัมน์ให้ลบ', true);
+            showStatus('No columns available to delete.', true);
             return;
           }
           document.getElementById('attr-add-col-bar').classList.add('hidden');
@@ -5161,7 +5457,7 @@
           renderAttrModalTable();
           renderMapPage();
           renderLayoutPage();
-          showStatus(`ลบคอลัมน์ "${targetCol}" แล้ว`, false);
+          showStatus(`Deleted column "${targetCol}"`, false);
         });
 
         // Create Empty Layer
@@ -5169,7 +5465,7 @@
           const proj = currentProject();
           pushUndo();
           const color = CATEGORY_PALETTE[proj.layers.length % CATEGORY_PALETTE.length];
-          const lyr = createDefaultLayer(`เลเยอร์ใหม่ ${proj.layers.length + 1}`, [], {
+          const lyr = createDefaultLayer(`New Layer ${proj.layers.length + 1}`, [], {
             fillColor: color,
             fillOpacity: 0.45,
             strokeColor: color,
@@ -5180,7 +5476,7 @@
           saveStore();
           renderMapPage();
           renderLayoutPage();
-          showStatus(`สร้างเลเยอร์ว่าง "${lyr.name}" แล้ว — เลือก "✏️ วาดพื้นที่" เพื่อเริ่มวาดได้เลย`, false);
+          showStatus(`Created empty layer "${lyr.name}" — click "Draw Polygon" to begin`, false);
         });
 
         // Map Toolbar Controls
@@ -5222,7 +5518,7 @@
           const proj = currentProject();
           const idx = undoStack.map((s) => JSON.parse(s).projectId).lastIndexOf(proj.id);
           if (idx < 0) {
-            showStatus('ไม่มีประวัติการย้อนกลับในโปรเจคนี้', true);
+            showStatus('Nothing to undo in this project.', true);
             return;
           }
           const snap = JSON.parse(undoStack.splice(idx, 1)[0]);
@@ -5234,7 +5530,7 @@
           saveStore();
           renderMapPage();
           renderLayoutPage();
-          showStatus('ย้อนกลับการแก้ไขล่าสุดแล้ว', false);
+          showStatus('Undid last action', false);
         });
 
         document.getElementById('btn-zoom-in').addEventListener('click', () => zoomMapAround(450, 360, 1.35));
@@ -5338,7 +5634,7 @@
           if (!lyr) return;
           const field = lyr.symbology.categorized.field;
           if (!field) {
-            showStatus('กรุณาเลือกคอลัมน์แบ่งกลุ่มข้อมูลก่อนกด Classify', true);
+            showStatus('Select a category field before classifying.', true);
             return;
           }
           const count = classifyLayerValues(lyr, field, true);
@@ -5348,7 +5644,7 @@
           saveStore();
           renderMapPage();
           renderLayoutPage();
-          showStatus(`ดึงค่าไม่ซ้ำจากคอลัมน์ "${field}" ได้ ${count} หมวดหมู่`, false);
+          showStatus(`Classified ${count} unique categories from "${field}"`, false);
         });
 
         document.getElementById('btn-add-category').addEventListener('click', () => {
@@ -5359,7 +5655,7 @@
           const val = `cat_${cats.length + 1}`;
           cats.push({
             value: val,
-            label: `หมวดหมู่ ${cats.length + 1}`,
+            label: `Category ${cats.length + 1}`,
             visible: true,
             fillColor: CATEGORY_PALETTE[cats.length % CATEGORY_PALETTE.length],
             fillOpacity: 0.68,
@@ -5461,7 +5757,7 @@
           const vInp = document.getElementById('new-prop-val');
           const key = kInp.value.trim();
           if (!key) {
-            showStatus('กรุณากรอกชื่อฟิลด์ใหม่ก่อน', true);
+            showStatus('Enter a field name first.', true);
             return;
           }
           pushUndo();
@@ -5478,7 +5774,7 @@
         document.getElementById('btn-del-vertex').addEventListener('click', () => {
           const proj = currentProject();
           if (!selectedFeatureRef || !selectedVertex) {
-            showStatus('แตะเลือกจุดยอดสีแดงบนพื้นที่ก่อน', true);
+            showStatus('Tap a red vertex node first.', true);
             return;
           }
           const selLyr = proj.layers.find((l) => l.id === selectedFeatureRef.layerId);
@@ -5489,7 +5785,7 @@
           const polys = selFeat.geometry.type === 'Polygon' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
           const ring = polys[pi] && polys[pi][ri];
           if (!ring || ring.length <= 4) {
-            showStatus('รูปหลายเหลี่ยมต้องเหลืออย่างน้อย 3 จุด', true);
+            showStatus('A polygon requires at least 3 vertices.', true);
             return;
           }
           pushUndo();
@@ -5516,7 +5812,7 @@
           saveStore();
           renderMapPage();
           renderLayoutPage();
-          showStatus('ลบพื้นที่ที่เลือกแล้ว', false);
+          showStatus('Deleted selected feature', false);
         });
 
         // Dynamic Stats Layer Selectors
@@ -5657,9 +5953,30 @@
 
         document.getElementById('dms-step-select').addEventListener('change', (e) => {
           const p = currentProject();
-          p.dmsStepDeg = Number(e.target.value) || 0.5;
+          if (e.target.value === 'custom') {
+            p.dmsCustomMode = true;
+            document.getElementById('custom-dms-box').classList.remove('hidden');
+            const parsed = parseDmsSpacingInput(document.getElementById('dms-custom-input').value);
+            if (parsed) p.dmsStepDeg = parsed;
+          } else {
+            p.dmsCustomMode = false;
+            document.getElementById('custom-dms-box').classList.add('hidden');
+            p.dmsStepDeg = Number(e.target.value) || 0.5;
+          }
           saveStore();
           renderLayoutPage();
+        });
+
+        document.getElementById('dms-custom-input').addEventListener('input', (e) => {
+          const p = currentProject();
+          p.dmsCustomMode = true;
+          p.dmsCustomRaw = e.target.value;
+          const parsed = parseDmsSpacingInput(e.target.value);
+          if (parsed && parsed >= 0.0005 && parsed <= 90) {
+            p.dmsStepDeg = parsed;
+            saveStore();
+            renderLayoutPage();
+          }
         });
 
         document.getElementById('report-date-input').addEventListener('change', (e) => {
@@ -5701,7 +6018,7 @@
           const el = {
             id: 'el_txt_' + Date.now().toString(36),
             type: 'text',
-            label: `กล่องข้อความ ${p.layoutElements.length + 1}`,
+            label: `Text Box ${p.layoutElements.length + 1}`,
             x: Math.round((p.pageConfig.w || 830) * 0.18),
             y: (p.pageConfig.margin || 48) + 120,
             w: 440,
@@ -5711,7 +6028,7 @@
             align: 'center',
             fill: '#ffffff',
             border: true,
-            text: 'ข้อความหัวข้อ / รายละเอียด'
+            text: 'Title / Description'
           };
           p.layoutElements.push(el);
           selectedElementId = el.id;
@@ -5727,7 +6044,7 @@
           const el = {
             id: 'el_leg_' + Date.now().toString(36),
             type: 'legend',
-            label: `กล่อง Legend ${p.layoutElements.length + 1}`,
+            label: `Legend Box ${p.layoutElements.length + 1}`,
             x: (p.pageConfig.margin || 48) + 18,
             y: Math.max(120, (p.pageConfig.h || 1170) - 300),
             w: 360,
@@ -5735,7 +6052,7 @@
             fontSize: 14,
             fill: '#ffffff',
             border: true,
-            title: 'คำอธิบายสัญลักษณ์',
+            title: 'Legend',
             items: []
           };
           p.layoutElements.push(el);
@@ -5784,14 +6101,19 @@
         function syncNav() {
           const L = onLayout();
           btn('left').classList.toggle('nav-hide', L);
-          btn('none').querySelector('.ni').textContent = L ? '📄' : '🗺️';
-          btn('none').querySelector('.nl').textContent = L ? 'รายงาน' : 'แผนที่';
-          btn('right').querySelector('.ni').textContent = L ? '⚙️' : '🎨';
-          btn('right').querySelector('.nl').textContent = L ? 'ตั้งค่า' : 'สไตล์ & ผลลัพธ์';
+          const noneIcon = btn('none').querySelector('.ms-icon');
+          const rightIcon = btn('right').querySelector('.ms-icon');
+          if (noneIcon) noneIcon.textContent = L ? 'grid_view' : 'map';
+          btn('none').querySelector('.nl').textContent = L ? 'Layout' : 'Map';
+          if (rightIcon) rightIcon.textContent = L ? 'settings' : 'tune';
+          btn('right').querySelector('.nl').textContent = L ? 'Layout' : 'Inspector';
           setSheet('none');
           topbar.classList.remove('open');
           if (menu) menu.setAttribute('aria-expanded', 'false');
         }
+        document.querySelectorAll('[data-close-sheet]').forEach((closeBtn) => {
+          closeBtn.addEventListener('click', () => setSheet('none'));
+        });
         nav.addEventListener('click', (e) => {
           const b = e.target.closest('button[data-sheet]');
           if (!b) return;

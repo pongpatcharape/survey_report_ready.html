@@ -633,6 +633,71 @@
       }
     }
 
+    /* ===== Mobile / tablet-portrait: bottom tab bar + bottom sheets, safe-area ===== */
+    .lbl-short { display: none; }
+    #btn-menu { display: none; }
+    #mobile-nav { display: none; }
+    .nav-hide { display: none !important; }
+    .topbar {
+      padding-top: max(6px, env(safe-area-inset-top, 0px));
+      padding-left: max(10px, env(safe-area-inset-left, 0px));
+      padding-right: max(10px, env(safe-area-inset-right, 0px));
+    }
+    @media (max-width: 980px) {
+      :root { --nav-h: 58px; }
+      .topbar { gap: 4px; padding-bottom: 4px; }
+      .topbar .lbl-long { display: none; }
+      .topbar .lbl-short { display: inline; }
+      #btn-menu { display: inline-flex; }
+      .topbar-divider, .topbar > .topbar-group:last-child { display: none; }
+      .topbar.open .topbar-divider,
+      .topbar.open > .topbar-group:last-child { display: flex; width: 100%; border-left: 0; padding-left: 0; }
+
+      .app, #page-map.split-dock-layout, #page-layout.app {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr);
+        flex: 1 1 0; height: auto; gap: 0;
+        padding: 6px max(6px, env(safe-area-inset-right, 0px)) 6px max(6px, env(safe-area-inset-left, 0px));
+      }
+      .stage-col { height: 100%; max-height: none; }
+      .toolbar-card { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+      .toolbar-card > * { flex: 0 0 auto; }
+
+      aside.left-dock, aside.sidebar {
+        position: fixed; left: 0; right: 0;
+        bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+        height: auto; max-height: 64dvh;
+        padding: 12px max(10px, env(safe-area-inset-right, 0px)) 24px max(10px, env(safe-area-inset-left, 0px));
+        background: var(--bg-app);
+        border: 1px solid var(--bd-hairline); border-bottom: 0;
+        border-radius: 16px 16px 0 0;
+        box-shadow: 0 -8px 28px rgba(15, 23, 42, .28);
+        z-index: 25;
+        transform: translateY(115%); visibility: hidden;
+        transition: transform .22s ease, visibility 0s linear .22s;
+      }
+      aside.left-dock::before, aside.sidebar::before {
+        content: ''; flex: 0 0 auto; align-self: center; width: 44px; height: 5px; border-radius: 3px;
+        background: var(--bd-hairline); margin-bottom: 2px;
+      }
+      body.sheet-left #page-map aside.left-dock,
+      body.sheet-right aside.sidebar { transform: none; visibility: visible; transition: transform .22s ease; }
+
+      #mobile-nav {
+        display: flex; flex: 0 0 auto; z-index: 30;
+        height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+        padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+        background: var(--bg-panel); border-top: 1px solid var(--bd-hairline);
+      }
+      #mobile-nav button {
+        flex: 1; border: 0; background: none; color: var(--fg-muted); font: inherit; font-size: 13px;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+        min-height: var(--nav-h); cursor: pointer; -webkit-tap-highlight-color: transparent;
+      }
+      #mobile-nav button .ni { font-size: 20px; line-height: 1; }
+      #mobile-nav button.on { color: var(--accent); font-weight: 700; box-shadow: inset 0 3px 0 var(--accent); }
+    }
+
   </style>
 </head>
 <body>
@@ -641,13 +706,14 @@
     <div class="topbar-group">
       <button id="tab-map" type="button" class="touch-btn active" aria-pressed="true">
         <span>🗺️</span>
-        <span>หน้าแผนที่ (Layers &amp; Map)</span>
+        <span class="lbl-long">หน้าแผนที่ (Layers &amp; Map)</span><span class="lbl-short">แผนที่</span>
       </button>
       <button id="tab-layout" type="button" class="touch-btn" aria-pressed="false">
         <span>📄</span>
-        <span>หน้า Layout รีพอร์ท (Print Layout)</span>
+        <span class="lbl-long">หน้า Layout รีพอร์ท (Print Layout)</span><span class="lbl-short">Layout</span>
       </button>
 
+      <button id="btn-menu" type="button" class="touch-btn sm" aria-expanded="false" aria-controls="project-select">☰ เมนู</button>
       <div class="topbar-divider">
         <select id="project-select" aria-label="เลือกโปรเจค" style="width:auto;min-width:145px;max-width:215px;min-height:40px;padding:6px 10px;font-weight:600;"></select>
         <button id="btn-new-project" type="button" class="touch-btn sm" title="สร้างโปรเจคใหม่">＋ โปรเจค</button>
@@ -1020,6 +1086,7 @@
             <rect id="report-frame-rect" x="48" y="48" width="734" height="1074" fill="none" stroke="#0f172a" stroke-width="1.6"/>
             <g id="report-grid-ticks"></g>
             <g id="report-elements"></g>
+            <text id="report-attrib" text-anchor="end" font-size="8.5" fill="#0f172a" stroke="#ffffff" stroke-width="2.6" paint-order="stroke" style="display:none">ภาพดาวเทียม: Esri, Maxar, Earthstar Geographics, and the GIS User Community</text>
           </g>
         </svg>
       </div>
@@ -1248,8 +1315,33 @@
           <div id="gdrive-modal-status" style="font-size:13px;color:var(--fg-muted);min-height:18px;"></div>
         </div>
       </div>
+
+        <!-- Method 3: Fetch index_l7018.json & province.json from GitHub Repo -->
+        <div style="padding:12px;border-radius:12px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
+          <div style="font-weight:700;font-size:15.5px;">วิธีที่ 3: ดึงไฟล์ที่อัปโหลดไว้บน GitHub Repo โดยตรง</div>
+          <p class="muted-hint" style="margin:0;">
+            ดึงไฟล์ <code>index_l7018.json</code> และ <code>province.json</code> จากโฟลเดอร์เดียวกับหน้าเว็บบน GitHub เข้าเป็นชั้นข้อมูลทันที:
+          </p>
+          <div class="grid-2">
+            <button id="btn-fetch-gh-l7018" type="button" class="touch-btn soft-active">
+              <span>🗺️</span>
+              <span>ดึง index_l7018.json</span>
+            </button>
+            <button id="btn-fetch-gh-province" type="button" class="touch-btn soft-active">
+              <span>🏛️</span>
+              <span>ดึง province.json</span>
+            </button>
+          </div>
+        </div>
+
     </div>
   </div>
+
+  <nav id="mobile-nav" aria-label="เมนูล่าง">
+    <button type="button" data-sheet="none" class="on"><span class="ni">🗺️</span><span class="nl">แผนที่</span></button>
+    <button type="button" data-sheet="left"><span class="ni">🗂️</span><span class="nl">ชั้นข้อมูล</span></button>
+    <button type="button" data-sheet="right"><span class="ni">🎨</span><span class="nl">สไตล์ &amp; ผลลัพธ์</span></button>
+  </nav>
 
   <script>
     (function () {
@@ -1474,11 +1566,33 @@
         }
       }
 
+      let quotaWarnedThisSession = false;
+
       function saveStore() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+          quotaWarnedThisSession = false;
         } catch (err) {
-          showStatus('บันทึกข้อมูลไม่สำเร็จ (พื้นที่เต็ม): ' + err.message, true);
+          if (err && (err.name === 'QuotaExceededError' || /quota/i.test(err.message || ''))) {
+            // ลองบันทึกเฉพาะโปรเจคปัจจุบันหรือย่อทศนิยมพิกัดเมื่อข้อมูลใหญ่เกินโควตา localStorage (~5MB)
+            try {
+              const slimStore = {
+                activePage: store.activePage,
+                activeProjectId: store.activeProjectId,
+                projects: [currentProject()]
+              };
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(slimStore));
+              if (!quotaWarnedThisSession) {
+                quotaWarnedThisSession = true;
+                showStatus('ข้อมูลใหญ่เกินโควตาพื้นที่เก็บถาวรของเบราว์เซอร์ (~5 MB) — แสดงผลบนหน้าจอได้ครบ แต่แนะนำกด "ส่งออกโปรเจค JSON" เพื่อสำรองไฟล์เก็บไว้ครับ', true);
+              }
+              return;
+            } catch (_) {}
+          }
+          if (!quotaWarnedThisSession) {
+            quotaWarnedThisSession = true;
+            showStatus('บันทึกข้อมูลไม่สำเร็จ (พื้นที่เต็ม): ' + err.message, true);
+          }
         }
       }
 
@@ -1947,7 +2061,7 @@
         const projData = currentProject();
         const px = proj.px(lonLat[0]);
         const py = proj.py(lonLat[1]);
-        const tol = 14 / mapView.k;
+        const tol = (window.matchMedia('(pointer: coarse)').matches ? 22 : 14) / mapView.k;
         let best = null;
         let bestD = tol;
 
@@ -1972,7 +2086,28 @@
           }
         });
 
-        return best ? { coord: best, snapped: true } : { coord: lonLat, snapped: false };
+        if (best) return { coord: best, snapped: true, kind: 'vertex' };
+
+        // ไม่มีจุดยอดใกล้ๆ -> ดูดเข้าแนวเส้นขอบ (edge snap) ที่ใกล้ที่สุด
+        let bestEdge = null;
+        let edgeD = tol;
+        rings.forEach((ring) => {
+          for (let i = 0; i < ring.length - 1; i++) {
+            const ax = proj.px(ring[i][0]), ay = proj.py(ring[i][1]);
+            const bx = proj.px(ring[i + 1][0]), by = proj.py(ring[i + 1][1]);
+            const vx = bx - ax, vy = by - ay;
+            const len2 = vx * vx + vy * vy;
+            if (!len2) continue;
+            const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / len2));
+            const qx = ax + t * vx, qy = ay + t * vy;
+            const d = Math.hypot(qx - px, qy - py);
+            if (d < edgeD) {
+              edgeD = d;
+              bestEdge = [+proj.toLon(qx).toFixed(7), +proj.toLat(qy).toFixed(7)];
+            }
+          }
+        });
+        return bestEdge ? { coord: bestEdge, snapped: true, kind: 'edge' } : { coord: lonLat, snapped: false };
       }
 
       function buildDraftRing(pts, hoverPt, proj) {
@@ -2092,9 +2227,22 @@
         return [lon, lat];
       }
 
-      function renderEsriBasemapMarkup(containerId, projData, proj, viewTransform, viewportBounds) {
+      function updateReportAttribution(projData) {
+        const t = document.getElementById('report-attrib');
+        const fr = document.getElementById('report-frame-rect');
+        if (!t || !fr) return;
+        const on = Boolean(projData.basemap && projData.basemap.enabled);
+        t.style.display = on ? '' : 'none';
+        if (on) {
+          t.setAttribute('x', String(Number(fr.getAttribute('x')) + Number(fr.getAttribute('width')) - 6));
+          t.setAttribute('y', String(Number(fr.getAttribute('y')) + Number(fr.getAttribute('height')) - 6));
+        }
+      }
+
+      function renderEsriBasemapMarkup(containerId, projData, proj, viewTransform, viewportBounds, opts) {
         const rootEl = document.getElementById(containerId);
         if (!rootEl) return;
+        if (containerId === 'report-basemap-root') updateReportAttribution(projData);
 
         const bm = projData.basemap || { enabled: false, opacity: 0.65 };
         if (!bm.enabled) {
@@ -2130,7 +2278,7 @@
         const maxTy = Math.min(nTiles - 1, Math.floor((20037508.342789244 - seMy) / tileSpanM) + 1);
 
         const totalTiles = (maxTx - minTx + 1) * (maxTy - minTy + 1);
-        if (totalTiles <= 0 || totalTiles > 180) {
+        if (totalTiles <= 0 || totalTiles > ((opts && opts.maxTiles) || 180)) {
           rootEl.innerHTML = '';
           return;
         }
@@ -4111,7 +4259,77 @@
         triggerFileDownload(`${safeName}.json`, new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
       }
 
+      const tileDataCache = new Map();
+
+      async function fetchTileAsDataUrl(url) {
+        if (tileDataCache.has(url)) return tileDataCache.get(url);
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 20000);
+        try {
+          const resp = await fetch(url, { mode: 'cors', credentials: 'omit', signal: ctrl.signal });
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const blob = await resp.blob();
+          const dataUrl = await new Promise((resolve, reject) => {
+            const fr = new FileReader();
+            fr.onload = () => resolve(fr.result);
+            fr.onerror = reject;
+            fr.readAsDataURL(blob);
+          });
+          if (tileDataCache.size > 500) tileDataCache.clear();
+          tileDataCache.set(url, dataUrl);
+          return dataUrl;
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      // วาดภาพดาวเทียมความละเอียด 2 เท่าลงใน SVG ที่ใช้ส่งออก แล้วฝังไทล์เป็น data URL (SVG->รูป โหลดรูปภายนอกไม่ได้)
+      async function prepareBasemapForExport(projData, cloneSvg, pc) {
+        if (!(projData.basemap && projData.basemap.enabled)) return { total: 0, failed: 0 };
+        const pageW = Math.max(300, Number(pc.w) || 830);
+        const pageH = Math.max(300, Number(pc.h) || 1170);
+        const margin = Math.max(16, Math.min(240, Number(pc.margin) || 48));
+        const proj = getReportProjection(projData);
+        const bounds = {
+          minLon: Math.min(proj.toLon(margin), proj.toLon(pageW - margin)),
+          maxLon: Math.max(proj.toLon(margin), proj.toLon(pageW - margin)),
+          minLat: Math.min(proj.toLat(pageH - margin), proj.toLat(margin)),
+          maxLat: Math.max(proj.toLat(pageH - margin), proj.toLat(margin))
+        };
+        const tmp = document.createElementNS(SVG_NS, 'g');
+        tmp.setAttribute('id', 'tmp-bm-export');
+        reportSvg.appendChild(tmp);
+        renderEsriBasemapMarkup('tmp-bm-export', projData, proj, { tx: 0, ty: 0, k: 2 }, bounds, { maxTiles: 700 });
+        const html = tmp.innerHTML;
+        tmp.remove();
+        const root = cloneSvg.querySelector('#report-basemap-root');
+        if (!root || !html) return { total: 0, failed: 0 };
+        root.innerHTML = html;
+
+        const imgs = [...root.querySelectorAll('image')];
+        let done = 0, failed = 0;
+        const queue = [...imgs];
+        const worker = async () => {
+          while (queue.length) {
+            const el = queue.shift();
+            try {
+              const d = await fetchTileAsDataUrl(el.getAttribute('href'));
+              el.setAttribute('href', d);
+              el.removeAttribute('crossorigin');
+            } catch (e) {
+              failed++;
+              el.remove();
+            }
+            done++;
+            if (done % 8 === 0 || done === imgs.length) showStatus(`กำลังเตรียมภาพดาวเทียมสำหรับ PNG… ${done}/${imgs.length}`, false);
+          }
+        };
+        await Promise.all(Array.from({ length: 8 }, worker));
+        return { total: imgs.length, failed };
+      }
+
       async function exportReportPng() {
+        let exportWarn = '';
         try {
           const projData = currentProject();
           const pc = projData.pageConfig || { w: 830, h: 1170 };
@@ -4131,6 +4349,11 @@
 
           reportInteractionMode = prevMode;
           renderLayoutPage();
+
+          const bmInfo = await prepareBasemapForExport(projData, cloneSvg, pc);
+          if (bmInfo.failed) {
+            exportWarn = `โหลดภาพดาวเทียมไม่ครบ ${bmInfo.failed}/${bmInfo.total} ไทล์ (ออฟไลน์หรือสัญญาณช้า) — PNG จะมีช่องว่างในส่วนที่ขาด`;
+          }
 
           const xmlStr = new XMLSerializer().serializeToString(cloneSvg);
           const svgBlob = new Blob([xmlStr], { type: 'image/svg+xml;charset=utf-8' });
@@ -4160,6 +4383,7 @@
             const safeProj = (projData.name || 'report').replace(/[^a-zA-Z0-9ก-๙_-]+/g, '_');
             const datePart = (projData.reportDate || '').replace(/-/g, '');
             triggerFileDownload(`${safeProj}_${datePart || 'export'}.png`, pngBlob);
+            if (exportWarn) setTimeout(() => showStatus(exportWarn, true), 200);
           }, 'image/png');
         } catch (err) {
           showStatus('ส่งออก PNG ผิดพลาด: ' + err.message, true);
@@ -4539,6 +4763,39 @@
         document.getElementById('gdrive-modal').classList.add('hidden');
       }
 
+
+      async function fetchRepoPresetLayer(relPath, fallbackName, silentIfMissing) {
+        try {
+          if (!silentIfMissing) showStatus(`กำลังดึงข้อมูล ${fallbackName} จาก GitHub...`, false);
+          const resp = await fetch(relPath, { cache: 'no-store' });
+          if (!resp.ok) {
+            throw new Error(`HTTP ${resp.status}`);
+          }
+          const json = await resp.json();
+          importJsonFileObject(json, fallbackName);
+          return true;
+        } catch (err) {
+          if (!silentIfMissing) {
+            showStatus(`ดึง "${fallbackName}" จาก GitHub ไม่สำเร็จ: ${err.message}`, true);
+          }
+          return false;
+        }
+      }
+
+      async function autoLoadGithubReferenceLayersIfNeeded() {
+        const proj = currentProject();
+        const existingNames = new Set((proj.layers || []).map((l) => String(l.name || '').toLowerCase()));
+        const presets = [
+          { path: './index_l7018.json', name: 'index_l7018.json', key: 'index_l7018' },
+          { path: './province.json', name: 'province.json', key: 'province' }
+        ];
+        for (const p of presets) {
+          if (!existingNames.has(p.key)) {
+            await fetchRepoPresetLayer(p.path, p.name, true);
+          }
+        }
+      }
+
       function bindEvents() {
         document.getElementById('tab-map').addEventListener('click', () => setActivePage('map'));
         document.getElementById('tab-layout').addEventListener('click', () => setActivePage('layout'));
@@ -4629,6 +4886,15 @@
           document.getElementById('file-json-input').click();
         });
         document.getElementById('btn-gdrive-fetch').addEventListener('click', importFromGoogleDriveUrl);
+
+        document.getElementById('btn-fetch-gh-l7018').addEventListener('click', () => {
+          document.getElementById('gdrive-modal').classList.add('hidden');
+          fetchRepoPresetLayer('./index_l7018.json', 'index_l7018.json', false);
+        });
+        document.getElementById('btn-fetch-gh-province').addEventListener('click', () => {
+          document.getElementById('gdrive-modal').classList.add('hidden');
+          fetchRepoPresetLayer('./province.json', 'province.json', false);
+        });
 
         // Multi-file JSON Upload
         document.getElementById('btn-upload-json').addEventListener('click', () => {
@@ -5377,7 +5643,56 @@
       syncReportModeButtons();
       renderProjectDropdown();
       setActivePage(store.activePage);
+      if (!currentProject().layers.length) { autoLoadGithubReferenceLayersIfNeeded(); }
     })();
-  </script>
+  
+      // ===================== Mobile bottom nav / sheets =====================
+      (function initMobileShell() {
+        const nav = document.getElementById('mobile-nav');
+        const topbar = document.querySelector('.topbar');
+        const menu = document.getElementById('btn-menu');
+        if (!nav || !topbar) return;
+        const body = document.body;
+        const btn = (s) => nav.querySelector('[data-sheet="' + s + '"]');
+        const onLayout = () => !document.getElementById('page-layout').classList.contains('hidden');
+        const cur = () => (body.classList.contains('sheet-left') ? 'left' : body.classList.contains('sheet-right') ? 'right' : 'none');
+        function setSheet(s) {
+          body.classList.toggle('sheet-left', s === 'left');
+          body.classList.toggle('sheet-right', s === 'right');
+          nav.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.sheet === s));
+        }
+        function syncNav() {
+          const L = onLayout();
+          btn('left').classList.toggle('nav-hide', L);
+          btn('none').querySelector('.ni').textContent = L ? '📄' : '🗺️';
+          btn('none').querySelector('.nl').textContent = L ? 'รายงาน' : 'แผนที่';
+          btn('right').querySelector('.ni').textContent = L ? '⚙️' : '🎨';
+          btn('right').querySelector('.nl').textContent = L ? 'ตั้งค่า' : 'สไตล์ & ผลลัพธ์';
+          setSheet('none');
+          topbar.classList.remove('open');
+          if (menu) menu.setAttribute('aria-expanded', 'false');
+        }
+        nav.addEventListener('click', (e) => {
+          const b = e.target.closest('button[data-sheet]');
+          if (!b) return;
+          const s = b.dataset.sheet;
+          setSheet(s !== 'none' && cur() === s ? 'none' : s);
+        });
+        ['tab-map', 'tab-layout'].forEach((id) => document.getElementById(id).addEventListener('click', () => setTimeout(syncNav, 0)));
+        document.addEventListener('pointerdown', (e) => {
+          if (cur() !== 'none' && e.target.closest && e.target.closest('.stage-col')) setSheet('none');
+        }, true);
+        if (menu) menu.addEventListener('click', () => {
+          const o = topbar.classList.toggle('open');
+          menu.setAttribute('aria-expanded', String(o));
+        });
+        topbar.addEventListener('click', (e) => {
+          if (e.target.closest('.topbar-group:last-child button, #btn-new-project, #btn-dup-project, #btn-del-project')) {
+            setTimeout(() => topbar.classList.remove('open'), 0);
+          }
+        });
+        syncNav();
+      })();
+    </script>
 </body>
 </html>

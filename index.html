@@ -835,6 +835,7 @@
             <g id="map-layers-root"></g>
             <g id="map-labels-root"></g>
             <g id="map-handles"></g>
+            <g id="map-reticle" pointer-events="none"></g>
           </g>
           <g id="map-hud" transform="translate(14, 686)">
             <rect x="0" y="0" width="440" height="24" rx="6" fill="#0f172a" fill-opacity="0.80"/>
@@ -2517,12 +2518,10 @@
           draftPoints.forEach(([lo, la], idx) => {
             handlesHtml += `<circle cx="${proj.px(lo).toFixed(1)}" cy="${proj.py(la).toFixed(1)}" r="${(idx === 0 ? 10 : 7) * invK}" fill="${idx === 0 ? '#dc2626' : '#ffffff'}" stroke="#0f172a" stroke-width="${1.8 * invK}"/>`;
           });
-          if (hoverPoint) {
-            handlesHtml += `<circle cx="${proj.px(hoverPoint.coord[0]).toFixed(1)}" cy="${proj.py(hoverPoint.coord[1]).toFixed(1)}" r="${8.5 * invK}" fill="none" stroke="${hoverPoint.snapped ? '#ea580c' : '#64748b'}" stroke-width="${2.5 * invK}"/>`;
-          }
         }
 
         document.getElementById('map-handles').innerHTML = handlesHtml;
+        renderMapReticleOnly();
         renderMapSidebar(projData, actLyr);
       }
 
@@ -3742,6 +3741,75 @@
         }, 90);
       }
 
+      function buildReticleSvgMarkup(proj, invK, ptInfo, rawTouchLl) {
+        if (!ptInfo || !ptInfo.coord) return '';
+        const cx = proj.px(ptInfo.coord[0]);
+        const cy = proj.py(ptInfo.coord[1]);
+        const isSnapped = Boolean(ptInfo.snapped);
+        const isVertex = ptInfo.kind === 'vertex';
+        const col = isSnapped ? (isVertex ? '#16a34a' : '#ea580c') : '#2563eb';
+        const arm = 22 * invK;
+        const gap = 6 * invK;
+        const rOuter = (isSnapped ? 14 : 11) * invK;
+        const rInner = 3.2 * invK;
+        const sw = 2.2 * invK;
+        const haloSw = 4.2 * invK;
+
+        let out = '';
+        // If finger position differs from snapped position, draw a crisp magnetic tether line
+        if (rawTouchLl && isSnapped) {
+          const rx = proj.px(rawTouchLl[0]);
+          const ry = proj.py(rawTouchLl[1]);
+          if (Math.hypot(rx - cx, ry - cy) > 2 * invK) {
+            out += `<line x1="${rx.toFixed(1)}" y1="${ry.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="${col}" stroke-width="${(1.8 * invK).toFixed(2)}" stroke-dasharray="${(4 * invK).toFixed(1)} ${(3 * invK).toFixed(1)}"/>`;
+            out += `<circle cx="${rx.toFixed(1)}" cy="${ry.toFixed(1)}" r="${(3.5 * invK).toFixed(2)}" fill="#64748b" fill-opacity="0.65"/>`;
+          }
+        }
+
+        // White contrast halo behind crosshair + ring so it stands out on both satellite imagery & white background
+        out += `<g stroke="#ffffff" stroke-width="${haloSw.toFixed(2)}" stroke-linecap="round" opacity="0.92">`;
+        out += `<line x1="${(cx - arm).toFixed(1)}" y1="${cy.toFixed(1)}" x2="${(cx - gap).toFixed(1)}" y2="${cy.toFixed(1)}"/>`;
+        out += `<line x1="${(cx + gap).toFixed(1)}" y1="${cy.toFixed(1)}" x2="${(cx + arm).toFixed(1)}" y2="${cy.toFixed(1)}"/>`;
+        out += `<line x1="${cx.toFixed(1)}" y1="${(cy - arm).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${(cy - gap).toFixed(1)}"/>`;
+        out += `<line x1="${cx.toFixed(1)}" y1="${(cy + gap).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${(cy + arm).toFixed(1)}"/>`;
+        out += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rOuter.toFixed(2)}" fill="none"/>`;
+        out += `</g>`;
+
+        // Colored foreground crosshair + snap ring + center dot
+        out += `<g stroke="${col}" stroke-width="${sw.toFixed(2)}" stroke-linecap="round">`;
+        out += `<line x1="${(cx - arm).toFixed(1)}" y1="${cy.toFixed(1)}" x2="${(cx - gap).toFixed(1)}" y2="${cy.toFixed(1)}"/>`;
+        out += `<line x1="${(cx + gap).toFixed(1)}" y1="${cy.toFixed(1)}" x2="${(cx + arm).toFixed(1)}" y2="${cy.toFixed(1)}"/>`;
+        out += `<line x1="${cx.toFixed(1)}" y1="${(cy - arm).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${(cy - gap).toFixed(1)}"/>`;
+        out += `<line x1="${cx.toFixed(1)}" y1="${(cy + gap).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${(cy + arm).toFixed(1)}"/>`;
+        out += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rOuter.toFixed(2)}" fill="${col}" fill-opacity="${isSnapped ? '0.18' : '0.06'}"/>`;
+        out += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rInner.toFixed(2)}" fill="${col}" stroke="none"/>`;
+        out += `</g>`;
+
+        // Offset status pill above finger so iPad user sees SNAP state clearly above their fingertip
+        const badgeText = isSnapped ? (isVertex ? '🎯 SNAP จุดยอด' : '🧲 SNAP เส้นขอบ') : '➕ ตำแหน่งเล็ง';
+        const pillW = (isSnapped ? 116 : 96) * invK;
+        const pillH = 22 * invK;
+        const pillY = cy - arm - 28 * invK;
+        out += `<g transform="translate(${(cx - pillW / 2).toFixed(1)}, ${pillY.toFixed(1)})">`;
+        out += `<rect x="0" y="0" width="${pillW.toFixed(1)}" height="${pillH.toFixed(1)}" rx="${(6 * invK).toFixed(1)}" fill="${col}" stroke="#ffffff" stroke-width="${(1.4 * invK).toFixed(2)}"/>`;
+        out += `<text x="${(pillW / 2).toFixed(1)}" y="${(15 * invK).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="${(11.5 * invK).toFixed(2)}" font-weight="700" font-family="Sarabun, Inter, sans-serif">${badgeText}</text>`;
+        out += `</g>`;
+        return out;
+      }
+
+      function renderMapReticleOnly(rawTouchLl) {
+        const retEl = document.getElementById('map-reticle');
+        if (!retEl) return;
+        const projData = currentProject();
+        const proj = getEditorProjection(projData);
+        const invK = 1 / mapView.k;
+        if (hoverPoint && (mapMode === 'draw' || (mapDrag && mapDrag.kind === 'vertex'))) {
+          retEl.innerHTML = buildReticleSvgMarkup(proj, invK, hoverPoint, rawTouchLl);
+        } else {
+          retEl.innerHTML = '';
+        }
+      }
+
       function zoomMapAround(svgX, svgY, factor) {
         const nextK = Math.min(50, Math.max(0.25, mapView.k * factor));
         mapView.tx = svgX - (svgX - mapView.tx) * (nextK / mapView.k);
@@ -3751,6 +3819,8 @@
       }
 
       const mapSvg = document.getElementById('map-svg');
+
+      let drawTouchAiming = false;
 
       mapSvg.addEventListener('pointerdown', (e) => {
         const projData = currentProject();
@@ -3763,10 +3833,30 @@
           clientX: e.clientX,
           clientY: e.clientY,
           moved: false,
+          pinched: false,
           target: e.target
         });
 
         mapDrag = null;
+
+        if (mapPointers.size >= 2) {
+          // 2 fingers on screen -> switch to pinch/pan even in draw mode
+          drawTouchAiming = false;
+          hoverPoint = null;
+          renderMapReticleOnly();
+          return;
+        }
+
+        if (mapPointers.size === 1 && mapMode === 'draw') {
+          drawTouchAiming = true;
+          try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {}
+          const ll = mapScreenToLonLat(projData, sx, sy);
+          const proj = getEditorProjection(projData);
+          hoverPoint = snapCoordinate(proj, ll, null);
+          renderMapPage();
+          renderMapReticleOnly(ll);
+          return;
+        }
 
         if (mapPointers.size === 1 && mapMode === 'select' && vtxAttr && selectedFeatureRef) {
           try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {}
@@ -3796,11 +3886,13 @@
             const proj = getEditorProjection(projData);
             hoverPoint = snapCoordinate(proj, ll, null);
             renderMapPage();
+            renderMapReticleOnly(ll);
           }
           return;
         }
 
         if (mapPointers.size === 2) {
+          drawTouchAiming = false;
           const others = [...mapPointers.entries()].filter(([id]) => id !== e.pointerId);
           if (others.length === 1) {
             const [, o] = others[0];
@@ -3817,9 +3909,17 @@
               mapView.k = nextK;
               p.moved = true;
               o.moved = true;
+              p.pinched = true;
+              o.pinched = true;
               renderMapTransformOnly();
             }
           }
+        } else if (mapMode === 'draw' && drawTouchAiming && mapPointers.size === 1) {
+          // 1-finger touch-and-slide aiming in draw mode: move crosshair & lock onto snap target
+          const proj = getEditorProjection(projData);
+          hoverPoint = snapCoordinate(proj, ll, null);
+          renderMapPage();
+          renderMapReticleOnly(ll);
         } else if (mapDrag && mapDrag.kind === 'vertex' && selectedFeatureRef) {
           if (Math.hypot(e.clientX - p.clientX, e.clientY - p.clientY) >= 3) {
             mapDrag.moved = true;
@@ -3829,6 +3929,7 @@
             if (selFeat) {
               const proj = getEditorProjection(projData);
               const snapped = snapCoordinate(proj, ll, selectedFeatureRef.uid);
+              hoverPoint = snapped;
               const [pi, ri, vi] = mapDrag.vtx;
               const polys = selFeat.geometry.type === 'Polygon' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
               const ring = polys[pi] && polys[pi][ri];
@@ -3838,6 +3939,7 @@
                 if (vi === 0) ring[ring.length - 1] = [...newPt];
                 selFeat.properties.updated = new Date().toISOString();
                 renderMapPage();
+                renderMapReticleOnly(ll);
               }
             }
           }
@@ -3870,6 +3972,8 @@
         if (mapDrag && mapDrag.kind === 'vertex') {
           const ds = mapDrag;
           mapDrag = null;
+          hoverPoint = null;
+          renderMapReticleOnly();
           if (ds.moved) {
             undoStack.push(ds.snapshot);
             saveStore();
@@ -3882,10 +3986,26 @@
           return;
         }
 
+        if (mapMode === 'draw' && drawTouchAiming && !p.pinched && e.type === 'pointerup') {
+          drawTouchAiming = false;
+          const aimX = p.sx;
+          const aimY = p.sy;
+          if (e.pointerType !== 'mouse') {
+            hoverPoint = null;
+            renderMapReticleOnly();
+          }
+          handleMapTap(aimX, aimY, p.target);
+          return;
+        }
+
+        if (mapPointers.size === 0) {
+          drawTouchAiming = false;
+        }
+
         if (mapPointers.size === 0 && p.moved) {
           renderMapPage();
         }
-        if (!p.moved && (e.type === 'pointerup' || e.pointerType === 'touch')) {
+        if (!p.moved && !p.pinched && (e.type === 'pointerup' || e.pointerType === 'touch')) {
           handleMapTap(p.sx, p.sy, p.target);
         }
       }

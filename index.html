@@ -1127,6 +1127,10 @@
             <span class="ms-icon" style="font-size:15px;">content_copy</span>
             <span>Copy Feature</span>
           </button>
+          <button type="button" class="touch-btn sm" data-map-mode="move_label">
+            <span class="ms-icon" style="font-size:15px;">format_letter_spacing</span>
+            <span>Move Label</span>
+          </button>
 
           <div id="draw-submodes" class="hidden" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding-left:6px;border-left:1px solid var(--bd-hairline);">
             <button type="button" class="touch-btn soft-active sm" data-draw-shape="poly">Polygon</button>
@@ -1315,6 +1319,10 @@
               <input id="lbl-autohide-chk" type="checkbox" checked style="width:15px;height:15px;accent-color:var(--accent);">
               <span>Auto-hide labels when zoomed out</span>
             </label>
+            
+            <button id="btn-reset-label-pos" type="button" class="touch-btn sm" style="margin-top:4px;" title="Reset all moved labels to center">
+              <span class="ms-icon" style="font-size:15px;">restart_alt</span> Reset Label Positions
+            </button>
           </div>
         </details>
 
@@ -1472,10 +1480,35 @@
           </div>
         </div>
 
-        <div class="grid-2">
+        <div class="grid-2" style="margin-bottom:8px;">
           <button id="btn-side-rep-fit" type="button" class="touch-btn sm">Fit Frame</button>
           <button id="btn-side-rep-center" type="button" class="touch-btn sm">Center Map</button>
         </div>
+        
+        <details style="padding-top:4px;border-top:1px solid var(--bd-hairline);">
+          <summary style="font-weight:600;font-size:12px;color:var(--fg-muted);cursor:pointer;padding:2px 0;">Custom Map Frame Size</summary>
+          <div class="grid-2" style="margin-top:6px;">
+            <div>
+              <label class="field-label" for="rep-frame-w">Width (px)</label>
+              <input id="rep-frame-w" type="number" min="50" max="3000">
+            </div>
+            <div>
+              <label class="field-label" for="rep-frame-h">Height (px)</label>
+              <input id="rep-frame-h" type="number" min="50" max="3000">
+            </div>
+          </div>
+          <div class="grid-2" style="margin-top:8px;">
+            <div>
+              <label class="field-label" for="rep-frame-x">Margin Left</label>
+              <input id="rep-frame-x" type="number" min="0" max="1000">
+            </div>
+            <div>
+              <label class="field-label" for="rep-frame-y">Margin Top</label>
+              <input id="rep-frame-y" type="number" min="0" max="1000">
+            </div>
+          </div>
+          <button id="btn-reset-frame" type="button" class="touch-btn sm" style="width:100%;margin-top:8px;">Reset to Page Margins</button>
+        </details>
       </div>
 
       <div class="panel-card">
@@ -1547,10 +1580,21 @@
             </select>
           </div>
           <div style="display:flex;align-items:flex-end;">
+            <div style="display:flex;flex-direction:column;gap:4px;width:100%;">
             <label class="touch-btn sm" style="width:100%;justify-content:flex-start;">
               <input id="opt-show-dms" type="checkbox" checked style="width:15px;height:15px;accent-color:var(--accent);">
               <span>Show DMS Grid</span>
             </label>
+          </div>
+        </div>
+        
+        <div id="grid-edges-box" style="margin-top:8px;padding:8px;border-radius:9px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);">
+          <div class="field-label" style="margin-bottom:6px;">Grid Edges</div>
+          <div class="grid-2">
+            <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-l" type="checkbox" checked style="width:14px;height:14px;accent-color:var(--accent);"> Left</label>
+            <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-t" type="checkbox" style="width:14px;height:14px;accent-color:var(--accent);"> Top</label>
+            <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-b" type="checkbox" checked style="width:14px;height:14px;accent-color:var(--accent);"> Bottom</label>
+            <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-r" type="checkbox" style="width:14px;height:14px;accent-color:var(--accent);"> Right</label>
           </div>
         </div>
       </div>
@@ -1811,6 +1855,7 @@
           },
           reportOptions: {
             showDmsGrid: true,
+            gridEdges: { left: true, bottom: true, top: false, right: false },
             fscale: 1.15,
             fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif"
           },
@@ -1896,7 +1941,8 @@
           p.pageConfig = { preset: 'a4_portrait', w: 830, h: 1170, margin: 48, ...(p.pageConfig || {}) };
           p.reportMapView = { zoom: 1, panX: 0, panY: 0, ...(p.reportMapView || {}) };
           p.basemap = { enabled: false, opacity: 0.65, ...(p.basemap || {}) };
-          p.reportOptions = { showDmsGrid: true, fscale: 1.15, fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif", ...(p.reportOptions || {}) };
+          p.reportOptions = { showDmsGrid: true, gridEdges: { left: true, bottom: true, top: false, right: false }, fscale: 1.15, fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif", ...(p.reportOptions || {}) };
+          if (p.reportOptions.gridEdges === undefined) p.reportOptions.gridEdges = { left: true, bottom: true, top: false, right: false };
           if (!Array.isArray(p.layoutElements) || !p.layoutElements.length) {
             p.layoutElements = createDefaultLayoutElements(p.pageConfig.w, p.pageConfig.h, p.pageConfig.margin);
           } else {
@@ -2399,8 +2445,10 @@
         const panX = Number(view.panX) || 0;
         const panY = Number(view.panY) || 0;
 
-        const frameW = Math.max(200, pc.w - pc.margin * 2);
-        const frameH = Math.max(200, pc.h - pc.margin * 2);
+        const frameW = view.customFrameW !== undefined ? view.customFrameW : Math.max(200, pc.w - pc.margin * 2);
+        const frameH = view.customFrameH !== undefined ? view.customFrameH : Math.max(200, pc.h - pc.margin * 2);
+        const fX = view.customFrameX !== undefined ? view.customFrameX : pc.margin;
+        const fY = view.customFrameY !== undefined ? view.customFrameY : pc.margin;
 
         const midLat = (b.minLat + b.maxLat) / 2;
         const cosLat = Math.cos(midLat * DEG2RAD);
@@ -2413,8 +2461,8 @@
 
         const cx = (b.minLon + b.maxLon) / 2;
         const cy = (b.minLat + b.maxLat) / 2;
-        const centerX = pc.w / 2 + panX;
-        const centerY = pc.h / 2 + panY;
+        const centerX = fX + frameW / 2 + panX;
+        const centerY = fY + frameH / 2 + panY;
 
         const x0 = cx - centerX / sx;
         const y0 = cy + centerY / sy;
@@ -2635,7 +2683,11 @@
                 if (screenW < Math.max(26, estTextW * 0.7)) return;
               }
 
-              const [x, y] = featureCentroidPx(f, proj.px, proj.py);
+              let [x, y] = featureCentroidPx(f, proj.px, proj.py);
+              if (f.properties && f.properties._lbl_dx !== undefined) {
+                x += f.properties._lbl_dx * scaleFactor;
+                y += f.properties._lbl_dy * scaleFactor;
+              }
               labelsHtml += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${lColor}" stroke="${hColor}" stroke-width="${hWidth.toFixed(2)}" paint-order="stroke" font-size="${fontSize.toFixed(1)}" font-weight="${weight}" pointer-events="none">${escapeXml(textStr)}</text>`;
             });
           }
@@ -2921,14 +2973,21 @@
                   if (screenW < Math.max(26, estTextW * 0.7)) skip = true;
                 }
                 if (!skip) {
+                  let lx = cache.cx;
+                  let ly = cache.cy;
+                  if (f.properties && f.properties._lbl_dx !== undefined) {
+                    lx += f.properties._lbl_dx * invK;
+                    ly += f.properties._lbl_dy * invK;
+                  }
+                  const isDraggingLabel = mapDrag && mapDrag.kind === 'move_label' && mapDrag.feat && mapDrag.feat.properties.uid === f.properties.uid;
                   labelQueue.push({
                     text: textStr,
-                    x: cache.cx,
-                    y: cache.cy,
-                    fontSize,
-                    color: lbl.color || '#0f172a',
-                    haloColor: lbl.haloColor || '#ffffff',
-                    haloWidth: (Number(lbl.haloWidth) || 2.5) * invK,
+                    x: lx,
+                    y: ly,
+                    fontSize: isDraggingLabel ? fontSize * 1.15 : fontSize, // Slightly enlarge when dragging
+                    color: isDraggingLabel ? '#2563eb' : (lbl.color || '#0f172a'), // Turn blue when grabbed
+                    haloColor: isDraggingLabel ? '#ffffff' : (lbl.haloColor || '#ffffff'),
+                    haloWidth: (isDraggingLabel ? 4 : (Number(lbl.haloWidth) || 2.5)) * invK,
                     bold: lbl.bold !== false
                   });
                 }
@@ -2978,7 +3037,22 @@
         };
         renderEsriBasemapMarkup('map-basemap-root', projData, proj, mapView, vpBounds);
         document.getElementById('map-layers-root').innerHTML = '';
-        document.getElementById('map-labels-root').innerHTML = '';
+        let annoHtml = '';
+        const repProj = getReportProjection(projData);
+        (projData.layoutElements || []).forEach(el => {
+          if (el.type === 'annotation') {
+            const wLon = repProj.toLon(el.x);
+            const wLat = repProj.toLat(el.y);
+            const mx = proj.px(wLon);
+            const my = proj.py(wLat);
+            const fsz = (Number(el.fontSize) || 13) * (1 / mapView.k);
+            const hw = (Number(el.haloWidth) || 2.5) * (1 / mapView.k);
+            const fw = el.bold ? '700' : '400';
+            annoHtml += `<text x="${mx.toFixed(1)}" y="${my.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${el.fill || '#0f172a'}" stroke="${el.haloColor || '#ffffff'}" stroke-width="${hw.toFixed(2)}" paint-order="stroke" font-size="${fsz.toFixed(1)}" font-weight="${fw}">${escapeXml(el.text)}</text>`;
+          }
+        });
+        document.getElementById('map-labels-root').innerHTML = annoHtml;
+        
         renderMapCanvas(projData, proj);
         if (actLyr) {
           document.getElementById('active-layer-pill').textContent = actLyr.name;
@@ -3000,15 +3074,20 @@
         paperBg.setAttribute('width', String(pageW));
         paperBg.setAttribute('height', String(pageH));
 
-        const frameW = pageW - margin * 2;
-        const frameH = pageH - margin * 2;
+        const view = projData.reportMapView || { zoom: 1, panX: 0, panY: 0 };
+        const fX = view.customFrameX !== undefined ? view.customFrameX : margin;
+        const fY = view.customFrameY !== undefined ? view.customFrameY : margin;
+        const frameW = view.customFrameW !== undefined ? view.customFrameW : Math.max(200, pageW - margin * 2);
+        const frameH = view.customFrameH !== undefined ? view.customFrameH : Math.max(200, pageH - margin * 2);
 
         ['report-clip-rect', 'report-map-hitarea', 'report-frame-rect'].forEach((id) => {
           const el = document.getElementById(id);
-          el.setAttribute('x', String(margin));
-          el.setAttribute('y', String(margin));
-          el.setAttribute('width', String(frameW));
-          el.setAttribute('height', String(frameH));
+          if (el) {
+            el.setAttribute('x', String(fX));
+            el.setAttribute('y', String(fY));
+            el.setAttribute('width', String(frameW));
+            el.setAttribute('height', String(frameH));
+          }
         });
 
         const proj = getReportProjection(projData);
@@ -3033,10 +3112,16 @@
           gridEl.innerHTML = '';
         } else {
           const stepDeg = Math.max(0.0005, Number(projData.dmsStepDeg) || 0.5);
-          const leftEdge = margin;
-          const rightEdge = pageW - margin;
-          const topEdge = margin;
-          const bottomEdge = pageH - margin;
+          
+          const frameConfig = projData.reportMapView || {};
+          const leftEdge = frameConfig.customFrameX !== undefined ? frameConfig.customFrameX : margin;
+          const topEdge = frameConfig.customFrameY !== undefined ? frameConfig.customFrameY : margin;
+          const frameW = frameConfig.customFrameW !== undefined ? frameConfig.customFrameW : pageW - margin * 2;
+          const frameH = frameConfig.customFrameH !== undefined ? frameConfig.customFrameH : pageH - margin * 2;
+          const rightEdge = leftEdge + frameW;
+          const bottomEdge = topEdge + frameH;
+          
+          const edges = opts.gridEdges || { left: true, bottom: true, top: false, right: false };
 
           let ticksHtml = '';
           const lonMin = proj.toLon(leftEdge);
@@ -3048,9 +3133,14 @@
             const x = proj.px(lo);
             if (x >= leftEdge + 14 && x <= rightEdge - 14) {
               const dmsText = formatDms(lo, 'lon');
-              ticksHtml += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${bottomEdge}" y2="${bottomEdge + 7}" stroke="#0f172a" stroke-width="1.4"/>`;
-              ticksHtml += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${topEdge - 7}" y2="${topEdge}" stroke="#0f172a" stroke-width="1.4"/>`;
-              ticksHtml += `<text x="${x.toFixed(1)}" y="${bottomEdge + 22}" text-anchor="middle" fill="#0f172a" font-size="${12 * fscale}" font-weight="700">${escapeXml(dmsText)}</text>`;
+              if (edges.bottom) {
+                ticksHtml += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${bottomEdge}" y2="${bottomEdge + 7}" stroke="#0f172a" stroke-width="1.4"/>`;
+                ticksHtml += `<text x="${x.toFixed(1)}" y="${bottomEdge + 22}" text-anchor="middle" fill="#0f172a" font-size="${12 * fscale}" font-weight="700">${escapeXml(dmsText)}</text>`;
+              }
+              if (edges.top) {
+                ticksHtml += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${topEdge - 7}" y2="${topEdge}" stroke="#0f172a" stroke-width="1.4"/>`;
+                ticksHtml += `<text x="${x.toFixed(1)}" y="${topEdge - 12}" text-anchor="middle" fill="#0f172a" font-size="${12 * fscale}" font-weight="700">${escapeXml(dmsText)}</text>`;
+              }
             }
           }
 
@@ -3064,9 +3154,14 @@
             const y = proj.py(la);
             if (y >= topEdge + 16 && y <= bottomEdge - 16) {
               const dmsText = formatDms(la, 'lat');
-              ticksHtml += `<line x1="${leftEdge - 7}" x2="${leftEdge}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#0f172a" stroke-width="1.4"/>`;
-              ticksHtml += `<line x1="${rightEdge}" x2="${rightEdge + 7}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#0f172a" stroke-width="1.4"/>`;
-              ticksHtml += `<text x="0" y="0" transform="translate(${Math.max(16, leftEdge - 22)}, ${y.toFixed(1)}) rotate(-90)" text-anchor="middle" fill="#0f172a" font-size="${12 * fscale}" font-weight="700">${escapeXml(dmsText)}</text>`;
+              if (edges.left) {
+                ticksHtml += `<line x1="${leftEdge - 7}" x2="${leftEdge}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#0f172a" stroke-width="1.4"/>`;
+                ticksHtml += `<text x="0" y="0" transform="translate(${Math.max(16, leftEdge - 22)}, ${y.toFixed(1)}) rotate(-90)" text-anchor="middle" fill="#0f172a" font-size="${12 * fscale}" font-weight="700">${escapeXml(dmsText)}</text>`;
+              }
+              if (edges.right) {
+                ticksHtml += `<line x1="${rightEdge}" x2="${rightEdge + 7}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#0f172a" stroke-width="1.4"/>`;
+                ticksHtml += `<text x="0" y="0" transform="translate(${Math.min(pageW - 16, rightEdge + 22)}, ${y.toFixed(1)}) rotate(90)" text-anchor="middle" fill="#0f172a" font-size="${12 * fscale}" font-weight="700">${escapeXml(dmsText)}</text>`;
+              }
             }
           }
           gridEl.innerHTML = ticksHtml;
@@ -3111,6 +3206,14 @@
             if (isSel && boxModeActive) {
               inner += `<rect x="${el.x - 3}" y="${el.y - 3}" width="${el.w + 6}" height="${computedH + 6}" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-dasharray="6 4"/>`;
               inner += `<circle data-resize-el="${escapeXml(el.id)}" cx="${el.x + el.w}" cy="${el.y + computedH}" r="12" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>`;
+            }
+            elsHtml += `<g data-layout-el="${escapeXml(el.id)}" pointer-events="all" style="cursor:move;">${inner}</g>`;
+          } else if (el.type === 'annotation') {
+            const hw = (Number(el.haloWidth) || 2.5) * fscale;
+            let inner = `<text x="${el.x}" y="${el.y}" text-anchor="middle" dominant-baseline="middle" fill="${el.fill || '#0f172a'}" stroke="${el.haloColor || '#ffffff'}" stroke-width="${hw.toFixed(2)}" paint-order="stroke" font-size="${sz.toFixed(1)}" font-weight="${el.bold ? '700' : '400'}">${escapeXml(el.text)}</text>`;
+            if (isSel && boxModeActive) {
+              const approxW = Math.max(30, (el.text || '').length * sz * 0.6);
+              inner += `<rect x="${el.x - approxW / 2 - 4}" y="${el.y - sz / 2 - 4}" width="${approxW + 8}" height="${sz + 8}" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-dasharray="6 4"/>`;
             }
             elsHtml += `<g data-layout-el="${escapeXml(el.id)}" pointer-events="all" style="cursor:move;">${inner}</g>`;
           } else {
@@ -3169,7 +3272,22 @@
         renderEsriBasemapMarkup('map-basemap-root', projData, proj, mapView, vpBounds);
 
         document.getElementById('map-layers-root').innerHTML = '';
-        document.getElementById('map-labels-root').innerHTML = '';
+        let annoHtml = '';
+        const repProj = getReportProjection(projData);
+        (projData.layoutElements || []).forEach(el => {
+          if (el.type === 'annotation') {
+            const wLon = repProj.toLon(el.x);
+            const wLat = repProj.toLat(el.y);
+            const mx = proj.px(wLon);
+            const my = proj.py(wLat);
+            const fsz = (Number(el.fontSize) || 13) * (1 / mapView.k);
+            const hw = (Number(el.haloWidth) || 2.5) * (1 / mapView.k);
+            const fw = el.bold ? '700' : '400';
+            annoHtml += `<text x="${mx.toFixed(1)}" y="${my.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${el.fill || '#0f172a'}" stroke="${el.haloColor || '#ffffff'}" stroke-width="${hw.toFixed(2)}" paint-order="stroke" font-size="${fsz.toFixed(1)}" font-weight="${fw}">${escapeXml(el.text)}</text>`;
+          }
+        });
+        document.getElementById('map-labels-root').innerHTML = annoHtml;
+        
         renderMapCanvas(projData, proj);
 
         renderMapHandlesOnly(projData, actLyr, proj);
@@ -3899,6 +4017,7 @@
 
       function renderLayoutPage() {
         const projData = currentProject();
+        if (projData.layoutElements) projData.layoutElements = projData.layoutElements.filter(e => e.type !== 'annotation');
         syncBasemapControlsUI(projData);
         const vars = renderLayoutSvgCanvas(projData);
         renderLayoutSidebar(projData, vars);
@@ -3957,6 +4076,23 @@
         document.getElementById('report-fscale-val').textContent = Number(opts.fscale || 1.15).toFixed(2);
         document.getElementById('report-font-select').value = opts.fontFamily || "'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
         document.getElementById('opt-show-dms').checked = opts.showDmsGrid !== false;
+        
+        const edgesBox = document.getElementById('grid-edges-box');
+        if (edgesBox) edgesBox.classList.toggle('hidden', opts.showDmsGrid === false);
+        const edges = opts.gridEdges || { left: true, bottom: true, top: false, right: false };
+        const elL = document.getElementById('grid-edge-l'); if(elL) elL.checked = edges.left;
+        const elB = document.getElementById('grid-edge-b'); if(elB) elB.checked = edges.bottom;
+        const elT = document.getElementById('grid-edge-t'); if(elT) elT.checked = edges.top;
+        const elR = document.getElementById('grid-edge-r'); if(elR) elR.checked = edges.right;
+        
+        const fWInp = document.getElementById('rep-frame-w');
+        const fHInp = document.getElementById('rep-frame-h');
+        const fXInp = document.getElementById('rep-frame-x');
+        const fYInp = document.getElementById('rep-frame-y');
+        if (fWInp && document.activeElement !== fWInp) fWInp.value = view.customFrameW !== undefined ? view.customFrameW : (pc.w - pc.margin * 2);
+        if (fHInp && document.activeElement !== fHInp) fHInp.value = view.customFrameH !== undefined ? view.customFrameH : (pc.h - pc.margin * 2);
+        if (fXInp && document.activeElement !== fXInp) fXInp.value = view.customFrameX !== undefined ? view.customFrameX : pc.margin;
+        if (fYInp && document.activeElement !== fYInp) fYInp.value = view.customFrameY !== undefined ? view.customFrameY : pc.margin;
 
         // Element Inspector
         const bodyEl = document.getElementById('layout-inspector-body');
@@ -4053,6 +4189,29 @@
                 `).join('')}
               </div>
             `;
+          } else if (selEl.type === 'annotation') {
+            html += `
+              <div>
+                <label class="field-label">Text</label>
+                <input id="el-prop-text" type="text" value="${escapeXml(selEl.text || '')}">
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="field-label">Halo Color</label>
+                  <input id="el-prop-halocolor" type="color" value="${escapeXml(selEl.haloColor || '#ffffff')}">
+                </div>
+                <div>
+                  <label class="field-label">Halo Width</label>
+                  <input id="el-prop-halowidth" type="number" step="0.5" value="${Number(selEl.haloWidth || 2.5)}">
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <label class="touch-btn sm">
+                  <input id="el-prop-bold" type="checkbox" ${selEl.bold ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--accent);">
+                  <span>Bold</span>
+                </label>
+              </div>
+            `;
           } else {
             html += `
               <div>
@@ -4097,6 +4256,7 @@
           bindNum('el-prop-w', 'w');
           bindNum('el-prop-h', 'h');
           bindNum('el-prop-size', 'fontSize');
+          bindNum('el-prop-halowidth', 'haloWidth');
 
           const bindDirect = (id, ev, prop, getVal) => {
             const node = document.getElementById(id);
@@ -4121,6 +4281,7 @@
           bindVisualDirect('el-prop-fill', 'input', 'fill', (e) => e.target.value);
           bindVisualDirect('el-prop-label', 'input', 'label', (e) => e.target.value);
           bindVisualDirect('el-prop-text', 'input', 'text', (e) => e.target.value);
+          bindVisualDirect('el-prop-halocolor', 'input', 'haloColor', (e) => e.target.value);
           bindDirect('el-prop-align', 'change', 'align', (e) => e.target.value);
           bindDirect('el-prop-bold', 'change', 'bold', (e) => e.target.checked);
           bindDirect('el-prop-border', 'change', 'border', (e) => e.target.checked);
@@ -4442,6 +4603,64 @@
           return;
         }
 
+        if (mapPointers.size === 1 && mapMode === 'move_label') {
+          // Find if we clicked near a label of the active layer
+          const actLyr = activeLayer(projData);
+          if (actLyr && actLyr.labels && actLyr.labels.enabled && actLyr.labels.field) {
+            const proj = getEditorProjection(projData);
+            const feats = liveFeatures(actLyr);
+            const invK = 1 / mapView.k;
+            let bestFeat = null;
+            let bestDist = 45 * invK; // Slightly larger tolerance for fingers
+            let bestOrigDx = 0;
+            let bestOrigDy = 0;
+            
+            for (let i = feats.length - 1; i >= 0; i--) {
+              const f = feats[i];
+              const rawVal = f.properties ? f.properties[actLyr.labels.field] : '';
+              if (rawVal === undefined || rawVal === null || String(rawVal).trim() === '') continue;
+              const [cx, cy] = featureCentroidPx(f, proj.px, proj.py);
+              let fx = cx;
+              let fy = cy;
+              if (f.properties && f.properties._lbl_dx !== undefined) {
+                fx += f.properties._lbl_dx * invK;
+                fy += f.properties._lbl_dy * invK;
+              }
+              const dist = Math.hypot(sx - fx, sy - fy);
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestFeat = f;
+                bestOrigDx = f.properties._lbl_dx || 0;
+                bestOrigDy = f.properties._lbl_dy || 0;
+              }
+            }
+            
+            if (bestFeat) {
+              try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {}
+              mapSvg.style.cursor = 'grabbing';
+              mapDrag = {
+                kind: 'move_label',
+                feat: bestFeat,
+                startX: sx,
+                startY: sy,
+                origDx: bestOrigDx,
+                origDy: bestOrigDy,
+                snapshot: JSON.stringify({ projectId: projData.id, layers: projData.layers }),
+                moved: false
+              };
+              // Highlight the dragging label
+              renderMapVisualsOnly();
+              return;
+            }
+          }
+          // If missed all labels, do NOT fall through to map panning in move_label mode!
+          // We just return, meaning map will pan if they miss. 
+          // Wait, if we return, it goes to `mapPointers.set` and later `mapSvg.addEventListener('pointermove')` handles it as map pan.
+          // Is that what they want? "บางที่ก็กลายเป็นเลื่อนแผนที่" -> Yes, if they miss, it pans the map.
+          // If they want to ALWAYS drag map when missing, this is correct. If they want to lock map pan in Move Label mode, we should just `return` without panning.
+          // Let's block panning map if mode is 'move_label' to avoid accident panning!
+        }
+
         if (mapPointers.size === 1 && mapMode === 'select' && vtxAttr && selectedFeatureRef) {
           try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {}
           mapDrag = {
@@ -4504,6 +4723,16 @@
           hoverPoint = snapCoordinate(proj, ll, null);
           renderMapPage();
           renderMapReticleOnly(ll);
+        } else if (mapDrag && mapDrag.kind === 'move_label') {
+          if (mapDrag.moved || Math.hypot(e.clientX - p.clientX, e.clientY - p.clientY) >= 3) {
+            mapDrag.moved = true;
+            p.moved = true;
+            const dx = (sx - mapDrag.startX) * mapView.k; // Convert screen delta to 1x scale px
+            const dy = (sy - mapDrag.startY) * mapView.k;
+            mapDrag.feat.properties._lbl_dx = mapDrag.origDx + dx;
+            mapDrag.feat.properties._lbl_dy = mapDrag.origDy + dy;
+            renderMapVisualsOnly();
+          }
         } else if (mapDrag && mapDrag.kind === 'vertex' && selectedFeatureRef) {
           const dragThresh = e.pointerType !== 'mouse' ? 8 : 3;
           if (mapDrag.moved || Math.hypot(e.clientX - p.clientX, e.clientY - p.clientY) >= dragThresh) {
@@ -4535,6 +4764,10 @@
             p.moved = true;
           }
           if (p.moved) {
+            if (mapMode === 'move_label') {
+               // Prevent map from panning wildly if they missed the label touch target
+               return;
+            }
             mapView.tx += sx - p.sx;
             mapView.ty += sy - p.sy;
             renderMapTransformOnly();
@@ -4555,6 +4788,22 @@
         } catch (_) {}
 
         if (!p) return;
+
+        if (mapDrag && mapDrag.kind === 'move_label') {
+          const ds = mapDrag;
+          mapDrag = null;
+          if (mapMode === 'move_label') mapSvg.style.cursor = 'grab';
+          if (ds.moved) {
+            undoStack.push(ds.snapshot);
+            saveStore();
+            renderMapPage();
+            renderLayoutPage();
+          } else {
+            // Re-render to clear highlight if not moved
+            renderMapVisualsOnly();
+          }
+          return;
+        }
 
         if (mapDrag && mapDrag.kind === 'vertex') {
           const ds = mapDrag;
@@ -5213,6 +5462,14 @@
         document.querySelectorAll('[data-draw-shape]').forEach((btn) => {
           btn.classList.toggle('soft-active', btn.getAttribute('data-draw-shape') === drawShape);
         });
+        const svg = document.getElementById('map-svg');
+        if (svg) {
+          if (mapMode === 'select') svg.style.cursor = 'default';
+          else if (mapMode === 'draw') svg.style.cursor = 'crosshair';
+          else if (mapMode === 'copy') svg.style.cursor = 'copy';
+          else if (mapMode === 'move_label') svg.style.cursor = 'grab';
+          else svg.style.cursor = 'default';
+        }
       }
 
 
@@ -6052,6 +6309,28 @@
           renderMapPage();
           renderLayoutPage();
         });
+        
+        const resetPosBtn = document.getElementById('btn-reset-label-pos');
+        if (resetPosBtn) {
+          resetPosBtn.addEventListener('click', () => {
+            const proj = currentProject();
+            const lyr = activeLayer(proj);
+            if (!lyr) return;
+            pushUndo();
+            let count = 0;
+            liveFeatures(lyr).forEach((f) => {
+              if (f.properties && f.properties._lbl_dx !== undefined) {
+                delete f.properties._lbl_dx;
+                delete f.properties._lbl_dy;
+                count++;
+              }
+            });
+            saveStore();
+            renderMapPage();
+            renderLayoutPage();
+            showStatus(`Reset position for ${count} labels.`, false);
+          });
+        }
 
         // Add New Attribute to Selected Feature
         document.getElementById('btn-add-prop').addEventListener('click', () => {
@@ -6318,9 +6597,59 @@
         document.getElementById('opt-show-dms').addEventListener('change', (e) => {
           const p = currentProject();
           p.reportOptions.showDmsGrid = e.target.checked;
+          document.getElementById('grid-edges-box').classList.toggle('hidden', !e.target.checked);
           saveStore();
           renderLayoutPage();
         });
+
+        ['l', 'r', 't', 'b'].forEach((k) => {
+          const edgeMap = { l: 'left', r: 'right', t: 'top', b: 'bottom' };
+          const el = document.getElementById(`grid-edge-${k}`);
+          if(el) {
+            el.addEventListener('change', (e) => {
+              const p = currentProject();
+              if (!p.reportOptions.gridEdges) p.reportOptions.gridEdges = { left: true, bottom: true, top: false, right: false };
+              p.reportOptions.gridEdges[edgeMap[k]] = e.target.checked;
+              saveStore();
+              renderLayoutPage();
+            });
+          }
+        });
+        
+        ['w', 'h', 'x', 'y'].forEach((k) => {
+          const el = document.getElementById(`rep-frame-${k}`);
+          if(el) {
+            el.addEventListener('input', (e) => {
+              if (e.target.value === '' || e.target.value === '-') return;
+              const p = currentProject();
+              const v = Number(e.target.value);
+              if (!Number.isNaN(v)) {
+                if (!p.reportMapView) p.reportMapView = {};
+                if (k === 'w') p.reportMapView.customFrameW = v;
+                if (k === 'h') p.reportMapView.customFrameH = v;
+                if (k === 'x') p.reportMapView.customFrameX = v;
+                if (k === 'y') p.reportMapView.customFrameY = v;
+                saveStore();
+                renderLayoutVisualsOnly();
+              }
+            });
+          }
+        });
+        
+        const resetBtn = document.getElementById('btn-reset-frame');
+        if (resetBtn) {
+          resetBtn.addEventListener('click', () => {
+            const p = currentProject();
+            if (p.reportMapView) {
+              delete p.reportMapView.customFrameW;
+              delete p.reportMapView.customFrameH;
+              delete p.reportMapView.customFrameX;
+              delete p.reportMapView.customFrameY;
+            }
+            saveStore();
+            renderLayoutPage();
+          });
+        }
 
         document.getElementById('btn-add-text-box').addEventListener('click', () => {
           const p = currentProject();

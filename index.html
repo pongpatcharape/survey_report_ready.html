@@ -62,6 +62,10 @@
       font-style: normal;
       font-size: 18px;
       line-height: 1;
+      width: 1em;
+      height: 1em;
+      overflow: hidden;
+      flex-shrink: 0;
       letter-spacing: normal;
       text-transform: none;
       display: inline-flex;
@@ -306,6 +310,53 @@
       box-shadow: 0 2px 12px rgba(32, 55, 76, 0.08);
     }
 
+    #page-layout .toolbar-card {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      gap: 6px;
+      padding: 5px 8px;
+    }
+    #page-layout .toolbar-card::-webkit-scrollbar {
+      display: none;
+    }
+    #page-layout .toolbar-card > * {
+      flex-shrink: 0;
+    }
+    .toolbar-sep {
+      width: 1px;
+      height: 20px;
+      background: var(--bd-hairline);
+      flex-shrink: 0;
+      margin: 0 1px;
+    }
+    .toolbar-seg {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-low);
+      padding: 2px;
+      border-radius: 8px;
+      border: 1px solid var(--bd-hairline);
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .toolbar-seg .touch-btn.sm {
+      border-color: transparent;
+      background: transparent;
+      min-height: 28px;
+      padding: 3px 9px;
+    }
+    .toolbar-seg .touch-btn.sm.active {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .icon-btn {
+      min-width: 31px;
+      padding: 4px 6px !important;
+    }
+
     /* Right Dock — Inspector & Stats */
     aside.sidebar {
       min-width: 0;
@@ -467,9 +518,9 @@
         gap: 4px;
       }
 
-      /* Balanced 3-dock & 2-dock widths for 1080x810 iPad viewport */
+      /* Balanced 3-dock & 2-dock widths for 1024-1080px iPad landscape viewport */
       #page-map.split-dock-layout {
-        grid-template-columns: 246px minmax(0, 1fr) 286px;
+        grid-template-columns: 238px minmax(0, 1fr) 284px;
       }
       #page-layout.app {
         grid-template-columns: minmax(0, 1fr) 298px;
@@ -493,12 +544,24 @@
         padding: 3px 4px;
       }
 
-      /* Single-row toolbars on 1080px iPad landscape */
+      /* Single-row toolbars on 1024-1220px iPad landscape */
       .map-floating-top {
         top: 8px;
         left: 8px;
-        right: 58px;
+        right: 52px;
         gap: 5px;
+      }
+      .map-floating-top .toolbar-card:first-child {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+      .map-floating-top .toolbar-card:first-child::-webkit-scrollbar {
+        display: none;
+      }
+      .map-floating-top .toolbar-card:first-child > * {
+        flex-shrink: 0;
       }
       .map-floating-top .toolbar-card,
       #page-layout .toolbar-card {
@@ -511,6 +574,15 @@
         padding: 3px 6px;
         font-size: 11.5px;
         gap: 3px;
+      }
+      .map-floating-top .toolbar-card .lbl-long,
+      #page-layout .toolbar-card .lbl-long {
+        display: none;
+      }
+      .map-floating-top .toolbar-card .icon-btn,
+      #page-layout .toolbar-card .icon-btn {
+        min-width: 28px;
+        padding: 3px 5px !important;
       }
       .hud-north-arrow {
         top: 8px;
@@ -542,10 +614,11 @@
     input[type="color"] {
       width: 100%;
       height: 34px;
-      padding: 2px;
+      padding: 3px;
       border-radius: 8px;
-      border: 1px solid var(--bd-hairline);
-      background: var(--bg-panel);
+      border: 1px solid #cbd5e1;
+      background: var(--bg-subtle);
+      box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
       cursor: pointer;
     }
 
@@ -563,6 +636,7 @@
       align-items: center;
       justify-content: center;
       gap: 5px;
+      white-space: nowrap;
       cursor: pointer;
       touch-action: manipulation;
       user-select: none;
@@ -683,6 +757,8 @@
       background-color: var(--accent-soft);
       color: var(--accent);
       font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .muted-hint {
@@ -1054,32 +1130,32 @@
       </button>
 
       <div class="topbar-divider">
-        <select id="project-select" aria-label="Select Project" style="width:auto;min-width:140px;max-width:210px;min-height:32px;padding:4px 8px;font-weight:600;"></select>
-        <button id="btn-new-project" type="button" class="touch-btn sm" title="New Project">+ Project</button>
-        <button id="btn-rename-project" type="button" class="touch-btn sm" title="Rename Project">Rename</button>
-        <button id="btn-dup-project" type="button" class="touch-btn sm" title="Duplicate Project">Clone</button>
-        <button id="btn-del-project" type="button" class="touch-btn danger sm" title="Delete Project" aria-label="Delete Project"><span class="ms-icon" style="font-size:15px;">delete</span></button>
+        <select id="project-select" aria-label="Select Project" style="width:auto;min-width:130px;max-width:190px;min-height:32px;padding:4px 8px;font-weight:600;"></select>
+        <button id="btn-new-project" type="button" class="touch-btn sm icon-btn" title="New Project" aria-label="New Project"><span class="ms-icon" style="font-size:16px;">add</span></button>
+        <button id="btn-rename-project" type="button" class="touch-btn sm icon-btn" title="Rename Project" aria-label="Rename Project"><span class="ms-icon" style="font-size:15px;">edit</span></button>
+        <button id="btn-dup-project" type="button" class="touch-btn sm icon-btn" title="Clone Project" aria-label="Clone Project"><span class="ms-icon" style="font-size:15px;">content_copy</span></button>
+        <button id="btn-del-project" type="button" class="touch-btn danger sm icon-btn" title="Delete Project" aria-label="Delete Project"><span class="ms-icon" style="font-size:15px;">delete</span></button>
       </div>
     </div>
 
     <div class="topbar-group">
-      <button id="btn-upload-json" type="button" class="touch-btn sm active" title="Import GeoJSON / JSON Layers">
+      <button id="btn-upload-json" type="button" class="touch-btn sm soft-active" title="Import GeoJSON, JSON, or GeoPackage (.gpkg)">
         <span class="ms-icon" style="font-size:15px;">upload_file</span>
         <span>Add Layer</span>
       </button>
-      <button id="btn-gdrive-import" type="button" class="touch-btn sm soft-active" title="Import from Google Drive or GitHub">
+      <button id="btn-gdrive-import" type="button" class="touch-btn sm" title="Import from Google Drive or GitHub">
         <span class="ms-icon" style="font-size:15px;">cloud_sync</span>
-        <span>Drive &amp; Repo</span>
+        <span class="lbl-long">Drive &amp; Repo</span><span class="lbl-short">Drive</span>
       </button>
-      <button id="btn-export-json" type="button" class="touch-btn sm" title="Export Project JSON">
+      <button id="btn-open-export-modal" type="button" class="touch-btn sm" title="Export GeoPackage (.gpkg), JSON, or JPG">
         <span class="ms-icon" style="font-size:15px;">download</span>
-        <span class="lbl-long">Export JSON</span><span class="lbl-short">JSON</span>
+        <span class="lbl-long">Export / GPKG</span><span class="lbl-short">Export</span>
       </button>
-      <button id="btn-export-png" type="button" class="touch-btn sm" title="Export Layout JPG">
+      <button id="btn-export-png" type="button" class="touch-btn sm active" title="Quick Export Layout JPG">
         <span class="ms-icon" style="font-size:15px;">image</span>
         <span class="lbl-long">Export JPG</span><span class="lbl-short">JPG</span>
       </button>
-      <input id="file-json-input" type="file" multiple class="hidden">
+      <input id="file-json-input" type="file" multiple accept=".json,.geojson,.gpkg,application/json,application/geo+json,application/geopackage+sqlite3" class="hidden">
     </div>
   </header>
 
@@ -1135,22 +1211,24 @@
     <div class="stage-col">
       <div class="map-floating-top">
         <div class="toolbar-card">
-          <button type="button" class="touch-btn sm active" data-map-mode="select">
-            <span class="ms-icon" style="font-size:15px;">near_me</span>
-            <span>Select / Edit</span>
-          </button>
-          <button type="button" class="touch-btn sm" data-map-mode="draw">
-            <span class="ms-icon" style="font-size:15px;">polyline</span>
-            <span>Draw Polygon</span>
-          </button>
-          <button type="button" class="touch-btn sm" data-map-mode="copy">
-            <span class="ms-icon" style="font-size:15px;">content_copy</span>
-            <span>Copy Feature</span>
-          </button>
-          <button type="button" class="touch-btn sm" data-map-mode="move_label">
-            <span class="ms-icon" style="font-size:15px;">format_letter_spacing</span>
-            <span>Move Label</span>
-          </button>
+          <div class="toolbar-seg" role="group" aria-label="Map Tool Mode">
+            <button type="button" class="touch-btn sm active" data-map-mode="select" title="Select / Edit Vertices">
+              <span class="ms-icon" style="font-size:15px;">near_me</span>
+              <span>Select</span>
+            </button>
+            <button type="button" class="touch-btn sm" data-map-mode="draw" title="Draw Polygon / Rectangle">
+              <span class="ms-icon" style="font-size:15px;">polyline</span>
+              <span>Draw</span>
+            </button>
+            <button type="button" class="touch-btn sm" data-map-mode="copy" title="Copy Feature to Active Layer">
+              <span class="ms-icon" style="font-size:15px;">content_copy</span>
+              <span>Copy</span>
+            </button>
+            <button type="button" class="touch-btn sm" data-map-mode="move_label" title="Move Feature Labels">
+              <span class="ms-icon" style="font-size:15px;">format_letter_spacing</span>
+              <span>Label</span>
+            </button>
+          </div>
 
           <div id="draw-submodes" class="hidden" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding-left:6px;border-left:1px solid var(--bd-hairline);">
             <button type="button" class="touch-btn soft-active sm" data-draw-shape="poly">Polygon</button>
@@ -1160,18 +1238,18 @@
             <button id="btn-cancel-poly" type="button" class="touch-btn danger sm">Cancel</button>
           </div>
 
-          <div style="width:1px;height:20px;background:var(--bd-hairline);margin:0 2px;"></div>
+          <div class="toolbar-sep"></div>
 
           <button id="btn-snap" type="button" class="touch-btn sm active" title="Vertex & Edge Snap">
             <span>Snap</span>
           </button>
           <button id="btn-undo" type="button" class="touch-btn sm" title="Undo">
             <span class="ms-icon" style="font-size:15px;">undo</span>
-            <span>Undo</span>
+            <span class="lbl-long">Undo</span>
           </button>
-          <button id="btn-zoom-in" type="button" class="touch-btn sm" title="Zoom In">+</button>
-          <button id="btn-zoom-out" type="button" class="touch-btn sm" title="Zoom Out">-</button>
-          <button id="btn-zoom-fit" type="button" class="touch-btn sm" title="Fit All Layers">Fit All</button>
+          <button id="btn-zoom-in" type="button" class="touch-btn sm icon-btn" title="Zoom In">+</button>
+          <button id="btn-zoom-out" type="button" class="touch-btn sm icon-btn" title="Zoom Out">-</button>
+          <button id="btn-zoom-fit" type="button" class="touch-btn sm" title="Fit All Layers">Fit</button>
         </div>
 
         <div class="toolbar-card" style="padding:4px 9px;">
@@ -1416,30 +1494,33 @@
   <main id="page-layout" class="app hidden">
     <div class="stage-col">
       <div class="toolbar-card">
-        <button id="btn-rep-mode-map" type="button" class="touch-btn sm active">
-          <span class="ms-icon" style="font-size:15px;">zoom_in_map</span>
-          <span>Pan / Zoom Map</span>
-        </button>
-        <button id="btn-rep-mode-box" type="button" class="touch-btn sm">
-          <span class="ms-icon" style="font-size:15px;">pan_tool</span>
-          <span>Edit Boxes / Frame</span>
-        </button>
+        <div class="toolbar-seg" role="group" aria-label="Layout Interaction Mode">
+          <button id="btn-rep-mode-map" type="button" class="touch-btn sm active" title="Pan & Zoom Map">
+            <span class="ms-icon" style="font-size:15px;">zoom_in_map</span>
+            <span>Pan Map</span>
+          </button>
+          <button id="btn-rep-mode-box" type="button" class="touch-btn sm" title="Move/Resize Title, Legend & Map Frame">
+            <span class="ms-icon" style="font-size:15px;">pan_tool</span>
+            <span>Edit Boxes</span>
+          </button>
+        </div>
 
-        <div style="display:flex;align-items:center;gap:4px;padding-left:6px;border-left:1px solid var(--bd-hairline);flex-wrap:wrap;">
-          <button id="btn-rep-zoom-in" type="button" class="touch-btn sm">+</button>
-          <button id="btn-rep-zoom-out" type="button" class="touch-btn sm">-</button>
-          <button id="btn-rep-fit" type="button" class="touch-btn sm">Fit Frame</button>
-          <button id="btn-rep-center" type="button" class="touch-btn sm">Center Map</button>
+        <div class="toolbar-sep"></div>
+
+        <div style="display:flex;align-items:center;gap:4px;">
+          <button id="btn-rep-zoom-in" type="button" class="touch-btn sm icon-btn" title="Zoom In">+</button>
+          <button id="btn-rep-zoom-out" type="button" class="touch-btn sm icon-btn" title="Zoom Out">-</button>
+          <button id="btn-rep-fit" type="button" class="touch-btn sm" title="Fit Map to Frame">Fit</button>
+          <button id="btn-rep-center" type="button" class="touch-btn sm" title="Center Map in Frame">Center</button>
           <button id="btn-rep-guides" type="button" class="touch-btn sm soft-active" title="Show Center Guides & Snap">
             <span class="ms-icon" style="font-size:15px;">align_horizontal_center</span>
             <span>Guides</span>
           </button>
         </div>
 
-        <div style="display:flex;align-items:center;gap:4px;margin-left:auto;flex-wrap:wrap;">
-          <button id="btn-add-text-box" type="button" class="touch-btn sm">+ Text Box</button>
-          <button id="btn-add-legend-box" type="button" class="touch-btn sm">+ Legend</button>
-          <button id="btn-layout-export-png" type="button" class="touch-btn sm active">Export JPG</button>
+        <div style="display:flex;align-items:center;gap:4px;margin-left:auto;padding-left:6px;border-left:1px solid var(--bd-hairline);">
+          <button id="btn-add-text-box" type="button" class="touch-btn sm" title="Add Text Box">+ Text</button>
+          <button id="btn-add-legend-box" type="button" class="touch-btn sm" title="Add Legend Box">+ Legend</button>
         </div>
       </div>
 
@@ -1706,7 +1787,7 @@
     <div class="attr-modal-card" style="width:min(620px, 96vw);height:auto;max-height:88dvh;">
       <div class="attr-modal-header">
         <div style="display:flex;align-items:center;gap:8px;">
-          <h2 id="gdrive-modal-title" class="card-title" style="margin:0;">Import JSON / GeoJSON</h2>
+          <h2 id="gdrive-modal-title" class="card-title" style="margin:0;">Import JSON / GeoJSON / GPKG</h2>
         </div>
         <button id="btn-gdrive-close" type="button" class="touch-btn sm">Close</button>
       </div>
@@ -1723,7 +1804,7 @@
         <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
           <div style="font-weight:700;font-size:14px;">1. Local / Files App (iPad &amp; Desktop)</div>
           <p class="muted-hint" style="margin:0;">
-            Pick <code>.json</code> or <code>.geojson</code> files directly from your device or Google Drive via the Files picker.
+            Pick <code>.gpkg</code>, <code>.geojson</code>, or <code>.json</code> files directly from your device or Google Drive via the Files picker.
           </p>
           <button id="btn-gdrive-browse-files" type="button" class="touch-btn active" style="width:100%;">
             <span>Choose File(s)</span>
@@ -1756,6 +1837,65 @@
             </button>
             <button id="btn-fetch-gh-province" type="button" class="touch-btn soft-active">
               <span>Load province.json</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       EXPORT STUDIO MODAL (GEOPACKAGE .GPKG, PROJECT JSON, REPORT JPG)
+       ===================================================================== -->
+  <div id="export-modal" class="attr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
+    <div class="attr-modal-card" style="width:min(580px, 96vw);height:auto;max-height:88dvh;">
+      <div class="attr-modal-header">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="ms-icon" style="color:var(--accent);font-size:20px;">download</span>
+          <h2 id="export-modal-title" class="card-title" style="margin:0;">Export Workspace</h2>
+        </div>
+        <button id="btn-export-modal-close" type="button" class="touch-btn sm">Close</button>
+      </div>
+
+      <div class="attr-modal-body" style="padding:14px;display:flex;flex-direction:column;gap:12px;">
+        <!-- 1. GeoPackage (.gpkg) -->
+        <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div style="font-weight:700;font-size:14px;display:flex;align-items:center;gap:6px;">
+              <span>GeoPackage (.gpkg)</span>
+              <span class="badge">QGIS · ArcGIS · ArcMap</span>
+            </div>
+            <div style="display:flex;gap:4px;">
+              <button id="btn-gpkg-sel-work" type="button" class="touch-btn sm" style="min-height:26px;padding:2px 7px;">Work Only</button>
+              <button id="btn-gpkg-sel-all" type="button" class="touch-btn sm" style="min-height:26px;padding:2px 7px;">Select All</button>
+            </div>
+          </div>
+          <p class="muted-hint" style="margin:0;">
+            Exports selected layers into one standard OGC GeoPackage (WGS84 / EPSG:4326, UTF-8 Thai-safe).
+          </p>
+          <div id="gpkg-layer-checklist" style="max-height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;padding:2px 0;"></div>
+          <label class="touch-btn sm" style="justify-content:flex-start;">
+            <input id="gpkg-include-meta" type="checkbox" checked style="width:15px;height:15px;accent-color:var(--accent);">
+            <span>Embed TGIS project style &amp; layout (re-importable into TGIS)</span>
+          </label>
+          <button id="btn-export-gpkg" type="button" class="touch-btn active" style="width:100%;">
+            <span class="ms-icon" style="font-size:16px;">database</span>
+            <span>Export GeoPackage (.gpkg)</span>
+          </button>
+          <div id="export-modal-status" style="font-size:12.5px;color:var(--fg-muted);min-height:16px;"></div>
+        </div>
+
+        <!-- 2. Other Export Formats -->
+        <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
+          <div style="font-weight:700;font-size:14px;">Quick Report &amp; Backup</div>
+          <div class="grid-2">
+            <button id="btn-modal-export-jpg" type="button" class="touch-btn soft-active">
+              <span class="ms-icon" style="font-size:16px;">image</span>
+              <span>Layout Report (.jpg)</span>
+            </button>
+            <button id="btn-export-json" type="button" class="touch-btn">
+              <span class="ms-icon" style="font-size:16px;">data_object</span>
+              <span>Full Project (.json)</span>
             </button>
           </div>
         </div>
@@ -6086,6 +6226,635 @@
         triggerFileDownload(`${safeName}.json`, new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
       }
 
+      // =====================================================================
+      // OGC GEOPACKAGE (.GPKG) EXPORT & IMPORT ENGINE (SQL.JS WASM + WKB)
+      // =====================================================================
+      const GPKG_WGS84_WKT = 'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563,AUTHORITY["EPSG","7030"]],AUTHORITY["EPSG","6326"]],PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],AUTHORITY["EPSG","4326"]]';
+      let sqlJsInstancePromise = null;
+
+      function loadScriptOnce(src) {
+        return new Promise((resolve, reject) => {
+          const existing = document.querySelector(`script[data-sqljs-src="${src}"]`);
+          if (existing && typeof window.initSqlJs === 'function') return resolve();
+          const s = document.createElement('script');
+          s.src = src;
+          s.async = true;
+          s.setAttribute('data-sqljs-src', src);
+          s.onload = () => (typeof window.initSqlJs === 'function' ? resolve() : reject(new Error('initSqlJs not exposed')));
+          s.onerror = () => {
+            s.remove();
+            reject(new Error(`Failed to load ${src}`));
+          };
+          document.head.appendChild(s);
+        });
+      }
+
+      async function ensureSqlJs() {
+        if (window.__TGIS_SQL_FACTORY) return window.__TGIS_SQL_FACTORY();
+        if (sqlJsInstancePromise) return sqlJsInstancePromise;
+
+        sqlJsInstancePromise = (async () => {
+          const bases = [
+            './',
+            'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/',
+            'https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/'
+          ];
+          let lastErr = null;
+          for (const base of bases) {
+            try {
+              await loadScriptOnce(base + 'sql-wasm.js');
+              const SQL = await window.initSqlJs({ locateFile: (file) => base + file });
+              return SQL;
+            } catch (err) {
+              lastErr = err;
+            }
+          }
+          sqlJsInstancePromise = null;
+          throw new Error('Could not load SQLite/GeoPackage engine (check internet connection once so iPad can cache it): ' + (lastErr ? lastErr.message : ''));
+        })();
+
+        return sqlJsInstancePromise;
+      }
+
+      function sanitizeGpkgIdent(raw, usedSet, prefix) {
+        let base = String(raw || '').trim()
+          .replace(/[\s\-\/\\.,:;!?()\[\]{}'"`]+/g, '_')
+          .replace(/[^a-zA-Z0-9ก-๙_]/g, '')
+          .replace(/^_+|_+$/g, '');
+        if (!base || /^[0-9]/.test(base) || /^gpkg_/i.test(base) || /^sqlite_/i.test(base)) {
+          base = (prefix || 'lyr') + (base ? '_' + base : '');
+        }
+        let candidate = base.slice(0, 60);
+        let n = 2;
+        while (usedSet.has(candidate.toLowerCase())) {
+          candidate = `${base.slice(0, 54)}_${n++}`;
+        }
+        usedSet.add(candidate.toLowerCase());
+        return candidate;
+      }
+
+      function quoteSqlIdent(ident) {
+        return `"${String(ident).replace(/"/g, '""')}"`;
+      }
+
+      function encodeGeoPackageMultiPolygon(geom) {
+        if (!geom || !Array.isArray(geom.coordinates)) return null;
+        const rawPolys = geom.type === 'Polygon' ? [geom.coordinates] : (geom.type === 'MultiPolygon' ? geom.coordinates : []);
+        const polys = [];
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+
+        for (let pi = 0; pi < rawPolys.length; pi++) {
+          const rawPoly = rawPolys[pi];
+          if (!Array.isArray(rawPoly) || !rawPoly.length) continue;
+          const rings = [];
+          for (let ri = 0; ri < rawPoly.length; ri++) {
+            const rawRing = rawPoly[ri];
+            if (!Array.isArray(rawRing) || rawRing.length < 3) continue;
+            const ring = [];
+            for (let i = 0; i < rawRing.length; i++) {
+              const x = Number(rawRing[i][0]);
+              const y = Number(rawRing[i][1]);
+              if (!isFinite(x) || !isFinite(y)) continue;
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+              ring.push([x, y]);
+            }
+            if (ring.length < 3) continue;
+            const first = ring[0], last = ring[ring.length - 1];
+            if (first[0] !== last[0] || first[1] !== last[1]) ring.push([first[0], first[1]]);
+            if (ring.length >= 4) rings.push(ring);
+          }
+          if (rings.length) polys.push(rings);
+        }
+        if (!polys.length || !isFinite(minX)) return null;
+
+        // Calculate exact byte size: 40-byte GP header (with 4-double XY envelope) + WKB MultiPolygon
+        let wkbBytes = 1 + 4 + 4; // byteOrder + type(6) + numPolygons
+        for (let pi = 0; pi < polys.length; pi++) {
+          wkbBytes += 1 + 4 + 4; // byteOrder + type(3) + numRings
+          for (let ri = 0; ri < polys[pi].length; ri++) {
+            wkbBytes += 4 + polys[pi][ri].length * 16; // numPoints + points(x,y)
+          }
+        }
+
+        const totalBytes = 40 + wkbBytes;
+        const buf = new ArrayBuffer(totalBytes);
+        const u8 = new Uint8Array(buf);
+        const dv = new DataView(buf);
+
+        // GeoPackage Binary Header (OGC 12-128r18)
+        u8[0] = 0x47; // 'G'
+        u8[1] = 0x50; // 'P'
+        u8[2] = 0x00; // version 0
+        u8[3] = 0x03; // little-endian (1) + XY envelope indicator (1 << 1)
+        dv.setInt32(4, 4326, true); // srs_id = 4326 (WGS84)
+        dv.setFloat64(8, minX, true);
+        dv.setFloat64(16, maxX, true);
+        dv.setFloat64(24, minY, true);
+        dv.setFloat64(32, maxY, true);
+
+        let off = 40;
+        u8[off++] = 1; // WKB little-endian
+        dv.setUint32(off, 6, true); off += 4; // wkbMultiPolygon
+        dv.setUint32(off, polys.length, true); off += 4;
+
+        for (let pi = 0; pi < polys.length; pi++) {
+          const rings = polys[pi];
+          u8[off++] = 1; // WKB little-endian
+          dv.setUint32(off, 3, true); off += 4; // wkbPolygon
+          dv.setUint32(off, rings.length, true); off += 4;
+          for (let ri = 0; ri < rings.length; ri++) {
+            const ring = rings[ri];
+            dv.setUint32(off, ring.length, true); off += 4;
+            for (let i = 0; i < ring.length; i++) {
+              dv.setFloat64(off, ring[i][0], true); off += 8;
+              dv.setFloat64(off, ring[i][1], true); off += 8;
+            }
+          }
+        }
+
+        return { bytes: u8, minX, maxX, minY, maxY };
+      }
+
+      function decodeGeoPackageGeometry(rawBlob) {
+        if (!rawBlob || rawBlob.length < 9) return null;
+        const u8 = rawBlob instanceof Uint8Array ? rawBlob : new Uint8Array(rawBlob);
+        const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+        let off = 0;
+
+        // Parse GeoPackage Binary header if present ('G','P')
+        if (u8[0] === 0x47 && u8[1] === 0x50) {
+          const flags = u8[3];
+          const isEmpty = (flags & 0x10) !== 0;
+          if (isEmpty) return null;
+          const envCode = (flags >> 1) & 0x07;
+          const envBytesMap = [0, 32, 48, 48, 64];
+          const envBytes = envBytesMap[envCode] || 0;
+          off = 8 + envBytes;
+        }
+
+        if (off + 5 > u8.byteLength) return null;
+
+        function readWkbGeometry() {
+          const le = u8[off++] === 1;
+          const rawType = dv.getUint32(off, le);
+          off += 4;
+
+          let hasZ = false, hasM = false, hasSrid = false;
+          let baseType = rawType;
+          if (rawType & 0x80000000) hasZ = true;
+          if (rawType & 0x40000000) hasM = true;
+          if (rawType & 0x20000000) hasSrid = true;
+          baseType = rawType & 0x0FFFFFFF;
+          if (baseType >= 3000) { hasZ = true; hasM = true; baseType -= 3000; }
+          else if (baseType >= 2000) { hasM = true; baseType -= 2000; }
+          else if (baseType >= 1000) { hasZ = true; baseType -= 1000; }
+
+          if (hasSrid) off += 4;
+          const ptStride = 16 + (hasZ ? 8 : 0) + (hasM ? 8 : 0);
+
+          const readRing = () => {
+            const nPts = dv.getUint32(off, le);
+            off += 4;
+            const ring = [];
+            for (let i = 0; i < nPts; i++) {
+              const x = dv.getFloat64(off, le);
+              const y = dv.getFloat64(off + 8, le);
+              off += ptStride;
+              ring.push([x, y]);
+            }
+            return ring;
+          };
+
+          if (baseType === 3) { // Polygon
+            const nRings = dv.getUint32(off, le);
+            off += 4;
+            const rings = [];
+            for (let r = 0; r < nRings; r++) rings.push(readRing());
+            return { type: 'MultiPolygon', coordinates: [rings] };
+          }
+          if (baseType === 6) { // MultiPolygon
+            const nPolys = dv.getUint32(off, le);
+            off += 4;
+            const polys = [];
+            for (let p = 0; p < nPolys; p++) {
+              const sub = readWkbGeometry();
+              if (sub && sub.coordinates) {
+                for (let k = 0; k < sub.coordinates.length; k++) polys.push(sub.coordinates[k]);
+              }
+            }
+            return { type: 'MultiPolygon', coordinates: polys };
+          }
+          return null;
+        }
+
+        try {
+          return readWkbGeometry();
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function buildGpkgDatabaseBytes(SQL, projData, selectedLayers, includeMeta) {
+        const db = new SQL.Database();
+        try {
+          db.run('PRAGMA application_id = 1196444487;');
+          db.run('PRAGMA user_version = 10300;');
+
+          db.run(`
+            CREATE TABLE gpkg_spatial_ref_sys (
+              srs_name TEXT NOT NULL,
+              srs_id INTEGER NOT NULL PRIMARY KEY,
+              organization TEXT NOT NULL,
+              organization_coordsys_id INTEGER NOT NULL,
+              definition TEXT NOT NULL,
+              description TEXT
+            );
+            CREATE TABLE gpkg_contents (
+              table_name TEXT NOT NULL PRIMARY KEY,
+              data_type TEXT NOT NULL,
+              identifier TEXT UNIQUE,
+              description TEXT DEFAULT '',
+              last_change DATETIME NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+              min_x DOUBLE, min_y DOUBLE, max_x DOUBLE, max_y DOUBLE,
+              srs_id INTEGER,
+              CONSTRAINT fk_gc_r_srs_id FOREIGN KEY (srs_id) REFERENCES gpkg_spatial_ref_sys(srs_id)
+            );
+            CREATE TABLE gpkg_geometry_columns (
+              table_name TEXT NOT NULL,
+              column_name TEXT NOT NULL,
+              geometry_type_name TEXT NOT NULL,
+              srs_id INTEGER NOT NULL,
+              z TINYINT NOT NULL,
+              m TINYINT NOT NULL,
+              CONSTRAINT pk_geom_cols PRIMARY KEY (table_name, column_name),
+              CONSTRAINT fk_gc_tn FOREIGN KEY (table_name) REFERENCES gpkg_contents(table_name),
+              CONSTRAINT fk_gc_srs FOREIGN KEY (srs_id) REFERENCES gpkg_spatial_ref_sys(srs_id)
+            );
+          `);
+
+          const srsStmt = db.prepare('INSERT INTO gpkg_spatial_ref_sys (srs_name, srs_id, organization, organization_coordsys_id, definition, description) VALUES (?, ?, ?, ?, ?, ?);');
+          srsStmt.run(['Undefined cartesian SRS', -1, 'NONE', -1, 'undefined', 'undefined cartesian coordinate reference system']);
+          srsStmt.run(['Undefined geographic SRS', 0, 'NONE', 0, 'undefined', 'undefined geographic coordinate reference system']);
+          srsStmt.run(['WGS 84 geodetic', 4326, 'EPSG', 4326, GPKG_WGS84_WKT, 'longitude/latitude coordinates in decimal degrees on the WGS 84 spheroid']);
+          srsStmt.free();
+
+          const usedTables = new Set(['gpkg_spatial_ref_sys', 'gpkg_contents', 'gpkg_geometry_columns', 'tgis_project_meta']);
+          const layerMetaMap = {};
+          const nowIso = new Date().toISOString();
+
+          db.run('BEGIN TRANSACTION;');
+
+          for (let li = 0; li < selectedLayers.length; li++) {
+            const lyr = selectedLayers[li];
+            const feats = liveFeatures(lyr);
+            const tableName = sanitizeGpkgIdent(lyr.name, usedTables, 'layer');
+
+            // Collect clean user attribute keys (exclude internal TGIS keys)
+            const rawKeys = getLayerPropertyKeys(lyr).filter((k) => k !== '_lbl_lon' && k !== '_lbl_lat' && k !== '_lbl_dx' && k !== '_lbl_dy');
+            const usedCols = new Set(['fid', 'geom']);
+            const colDefs = rawKeys.map((k) => {
+              const sqlCol = sanitizeGpkgIdent(k, usedCols, 'col');
+              // Infer REAL vs TEXT cleanly
+              let hasVal = false;
+              let allNum = true;
+              for (let fi = 0; fi < feats.length; fi++) {
+                const v = feats[fi].properties ? feats[fi].properties[k] : undefined;
+                if (v === undefined || v === null || v === '') continue;
+                hasVal = true;
+                if (typeof v !== 'number' && (typeof v === 'boolean' || Number.isNaN(Number(v)))) {
+                  allNum = false;
+                  break;
+                }
+              }
+              return { rawKey: k, sqlCol, sqlType: (hasVal && allNum) ? 'REAL' : 'TEXT' };
+            });
+
+            const colsSql = colDefs.map((c) => `, ${quoteSqlIdent(c.sqlCol)} ${c.sqlType}`).join('');
+            db.run(`CREATE TABLE ${quoteSqlIdent(tableName)} ("fid" INTEGER PRIMARY KEY AUTOINCREMENT, "geom" MULTIPOLYGON${colsSql});`);
+
+            const placeholders = ['?'].concat(colDefs.map(() => '?')).join(', ');
+            const insertColsSql = ['"geom"'].concat(colDefs.map((c) => quoteSqlIdent(c.sqlCol))).join(', ');
+            const insStmt = db.prepare(`INSERT INTO ${quoteSqlIdent(tableName)} (${insertColsSql}) VALUES (${placeholders});`);
+
+            let lyrMinX = Infinity, lyrMinY = Infinity, lyrMaxX = -Infinity, lyrMaxY = -Infinity;
+            const labelPositions = {};
+
+            for (let fi = 0; fi < feats.length; fi++) {
+              const f = feats[fi];
+              const enc = encodeGeoPackageMultiPolygon(f.geometry);
+              if (!enc) continue;
+              if (enc.minX < lyrMinX) lyrMinX = enc.minX;
+              if (enc.minY < lyrMinY) lyrMinY = enc.minY;
+              if (enc.maxX > lyrMaxX) lyrMaxX = enc.maxX;
+              if (enc.maxY > lyrMaxY) lyrMaxY = enc.maxY;
+
+              const vals = [enc.bytes];
+              const props = f.properties || {};
+              for (let ci = 0; ci < colDefs.length; ci++) {
+                const cd = colDefs[ci];
+                const rawV = props[cd.rawKey];
+                if (rawV === undefined || rawV === null || rawV === '') {
+                  vals.push(null);
+                } else if (cd.sqlType === 'REAL') {
+                  vals.push(Number(rawV));
+                } else {
+                  vals.push(String(rawV));
+                }
+              }
+              insStmt.run(vals);
+
+              if (props._lbl_lon !== undefined && props._lbl_lat !== undefined) {
+                labelPositions[fi] = [Number(props._lbl_lon), Number(props._lbl_lat)];
+              }
+            }
+            insStmt.free();
+
+            const cStmt = db.prepare('INSERT INTO gpkg_contents (table_name, data_type, identifier, description, last_change, min_x, min_y, max_x, max_y, srs_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);');
+            cStmt.run([
+              tableName,
+              'features',
+              tableName,
+              lyr.name || tableName,
+              nowIso,
+              isFinite(lyrMinX) ? lyrMinX : null,
+              isFinite(lyrMinY) ? lyrMinY : null,
+              isFinite(lyrMaxX) ? lyrMaxX : null,
+              isFinite(lyrMaxY) ? lyrMaxY : null,
+              4326
+            ]);
+            cStmt.free();
+
+            const gStmt = db.prepare('INSERT INTO gpkg_geometry_columns (table_name, column_name, geometry_type_name, srs_id, z, m) VALUES (?, ?, ?, ?, ?, ?);');
+            gStmt.run([tableName, 'geom', 'MULTIPOLYGON', 4326, 0, 0]);
+            gStmt.free();
+
+            layerMetaMap[tableName] = {
+              name: lyr.name,
+              visible: lyr.visible !== false,
+              symbology: lyr.symbology,
+              labels: lyr.labels,
+              colKeyMap: Object.fromEntries(colDefs.map((c) => [c.sqlCol, c.rawKey])),
+              labelPositions
+            };
+          }
+
+          if (includeMeta) {
+            db.run('CREATE TABLE tgis_project_meta (key TEXT PRIMARY KEY, value TEXT);');
+            const metaPayload = {
+              type: 'TGISGeoPackageMeta',
+              version: 1,
+              exportedAt: nowIso,
+              projectName: projData.name,
+              reportDate: projData.reportDate,
+              dmsStepDeg: projData.dmsStepDeg,
+              pageConfig: projData.pageConfig,
+              reportMapView: projData.reportMapView,
+              basemap: projData.basemap,
+              reportOptions: projData.reportOptions,
+              layoutElements: projData.layoutElements,
+              layerOrder: Object.keys(layerMetaMap),
+              layers: layerMetaMap
+            };
+            const mStmt = db.prepare('INSERT INTO tgis_project_meta (key, value) VALUES (?, ?);');
+            mStmt.run(['tgis_project', JSON.stringify(metaPayload)]);
+            mStmt.free();
+          }
+
+          db.run('COMMIT;');
+          return db.export();
+        } finally {
+          db.close();
+        }
+      }
+
+      function openExportModal() {
+        const proj = currentProject();
+        const listEl = document.getElementById('gpkg-layer-checklist');
+        const statusEl = document.getElementById('export-modal-status');
+        if (statusEl) statusEl.textContent = '';
+
+        const refKeys = new Set(['province', 'index_l7018']);
+        const layers = proj.layers || [];
+        if (!layers.length) {
+          listEl.innerHTML = `<div style="font-size:12.5px;color:var(--fg-muted);padding:8px;text-align:center;">No layers in this project yet.</div>`;
+        } else {
+          const hasWorkLayers = layers.some((l) => !refKeys.has(String(l.name || '').toLowerCase()));
+          listEl.innerHTML = layers.map((lyr) => {
+            const count = liveFeatures(lyr).length;
+            const isRef = refKeys.has(String(lyr.name || '').toLowerCase());
+            const checked = hasWorkLayers ? !isRef : true;
+            return `
+              <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;border:1px solid var(--bd-hairline);background:var(--bg-panel);cursor:pointer;">
+                <span style="display:flex;align-items:center;gap:8px;min-width:0;">
+                  <input type="checkbox" data-gpkg-lyr="${escapeXml(lyr.id)}" ${checked ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--accent);flex-shrink:0;">
+                  <span style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeXml(lyr.name)}</span>
+                  ${isRef ? '<span class="badge" style="background:var(--bg-low);color:var(--fg-muted);">Ref</span>' : ''}
+                </span>
+                <span class="badge tabular-stat">${count}</span>
+              </label>
+            `;
+          }).join('');
+        }
+        document.getElementById('export-modal').classList.remove('hidden');
+      }
+
+      async function exportProjectGpkgFromModal() {
+        const projData = currentProject();
+        const statusEl = document.getElementById('export-modal-status');
+        const btn = document.getElementById('btn-export-gpkg');
+        const checkedIds = new Set(
+          Array.from(document.querySelectorAll('#gpkg-layer-checklist input[data-gpkg-lyr]:checked'))
+            .map((el) => el.getAttribute('data-gpkg-lyr'))
+        );
+        const selectedLayers = (projData.layers || []).filter((l) => checkedIds.has(l.id));
+        if (!selectedLayers.length) {
+          statusEl.style.color = 'var(--danger)';
+          statusEl.textContent = 'Select at least one layer to export.';
+          return;
+        }
+        const includeMeta = Boolean(document.getElementById('gpkg-include-meta')?.checked);
+
+        btn.disabled = true;
+        statusEl.style.color = 'var(--accent)';
+        statusEl.textContent = 'Loading SQLite / GeoPackage engine…';
+        try {
+          const SQL = await ensureSqlJs();
+          statusEl.textContent = `Building GeoPackage (${selectedLayers.length} layer${selectedLayers.length > 1 ? 's' : ''})…`;
+          await new Promise((r) => setTimeout(r, 20)); // let UI paint status
+
+          const bytes = buildGpkgDatabaseBytes(SQL, projData, selectedLayers, includeMeta);
+          const safeProj = (projData.name || 'project').replace(/[^a-zA-Z0-9ก-๙_-]+/g, '_');
+          const datePart = (projData.reportDate || '').replace(/-/g, '');
+          const filename = `${safeProj}_${datePart || 'export'}.gpkg`;
+          triggerFileDownload(filename, new Blob([bytes], { type: 'application/geopackage+sqlite3' }));
+          statusEl.style.color = 'var(--success)';
+          statusEl.textContent = `Exported ${filename} (${(bytes.byteLength / 1024).toFixed(0)} KB)`;
+          setTimeout(() => {
+            document.getElementById('export-modal').classList.add('hidden');
+          }, 600);
+        } catch (err) {
+          statusEl.style.color = 'var(--danger)';
+          statusEl.textContent = 'GPKG export error: ' + err.message;
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      async function importGpkgArrayBuffer(arrayBuffer, filename) {
+        showStatus(`Loading GeoPackage "${filename}"…`, false);
+        const SQL = await ensureSqlJs();
+        const db = new SQL.Database(new Uint8Array(arrayBuffer));
+        try {
+          // 1. Check optional TGIS project metadata
+          let tgisMeta = null;
+          try {
+            const metaRes = db.exec("SELECT value FROM tgis_project_meta WHERE key = 'tgis_project' LIMIT 1;");
+            if (metaRes.length && metaRes[0].values.length) {
+              tgisMeta = JSON.parse(String(metaRes[0].values[0][0]));
+            }
+          } catch (_) {}
+
+          // 2. Discover all feature layers from gpkg_contents + gpkg_geometry_columns
+          const tblRes = db.exec(`
+            SELECT c.table_name, c.identifier, c.description, g.column_name
+            FROM gpkg_contents c
+            JOIN gpkg_geometry_columns g ON c.table_name = g.table_name
+            WHERE c.data_type = 'features';
+          `);
+          if (!tblRes.length || !tblRes[0].values.length) {
+            showStatus(`No vector feature layers found in "${filename}"`, true);
+            return;
+          }
+
+          const importZone = store.utmZone === 48 ? 48 : 47;
+          const importedLayers = [];
+          const rowsByTable = new Map();
+          tblRes[0].values.forEach((row) => rowsByTable.set(String(row[0]), row));
+
+          // Preserve TGIS layer order if present
+          const orderedNames = [];
+          if (tgisMeta && Array.isArray(tgisMeta.layerOrder)) {
+            tgisMeta.layerOrder.forEach((tn) => { if (rowsByTable.has(tn)) orderedNames.push(tn); });
+          }
+          rowsByTable.forEach((_, tn) => { if (!orderedNames.includes(tn)) orderedNames.push(tn); });
+
+          for (let ti = 0; ti < orderedNames.length; ti++) {
+            const tableName = orderedNames[ti];
+            const [, identifier, description, geomCol] = rowsByTable.get(tableName);
+            const lyrMeta = (tgisMeta && tgisMeta.layers && tgisMeta.layers[tableName]) || null;
+            const colKeyMap = (lyrMeta && lyrMeta.colKeyMap) || {};
+
+            const qRes = db.exec(`SELECT * FROM ${quoteSqlIdent(tableName)};`);
+            if (!qRes.length) continue;
+            const cols = qRes[0].columns;
+            const geomIdx = cols.findIndex((c) => c.toLowerCase() === String(geomCol).toLowerCase());
+            if (geomIdx < 0) continue;
+
+            const features = [];
+            const vals = qRes[0].values;
+            for (let ri = 0; ri < vals.length; ri++) {
+              const row = vals[ri];
+              const rawGeom = row[geomIdx];
+              const decoded = decodeGeoPackageGeometry(rawGeom);
+              const mp = normalizeGeometry(decoded, importZone);
+              if (!mp) continue;
+
+              const props = {
+                uid: `feat_${Date.now().toString(36)}_${ti}_${ri}_${Math.random().toString(36).slice(2, 4)}`,
+                deleted: false,
+                updated: new Date().toISOString()
+              };
+              for (let ci = 0; ci < cols.length; ci++) {
+                if (ci === geomIdx) continue;
+                const colName = cols[ci];
+                if (colName.toLowerCase() === 'fid' || colName.toLowerCase() === 'ogc_fid') continue;
+                const v = row[ci];
+                if (v !== null && v !== undefined) {
+                  const targetKey = colKeyMap[colName] || colName;
+                  props[targetKey] = v;
+                }
+              }
+              if (lyrMeta && lyrMeta.labelPositions && lyrMeta.labelPositions[ri]) {
+                props._lbl_lon = lyrMeta.labelPositions[ri][0];
+                props._lbl_lat = lyrMeta.labelPositions[ri][1];
+              }
+              features.push({ type: 'Feature', properties: props, geometry: mp });
+            }
+
+            if (!features.length && !lyrMeta) continue;
+            const color = CATEGORY_PALETTE[(importedLayers.length) % CATEGORY_PALETTE.length];
+            const layerName = (lyrMeta && lyrMeta.name) || description || identifier || tableName;
+            const lyr = createDefaultLayer(layerName, features, {
+              fillColor: color,
+              fillOpacity: 0.35,
+              strokeColor: color,
+              strokeWidth: 1.8
+            });
+            if (lyrMeta) {
+              lyr.visible = lyrMeta.visible !== false;
+              if (lyrMeta.symbology) lyr.symbology = lyrMeta.symbology;
+              if (lyrMeta.labels) lyr.labels = lyrMeta.labels;
+            } else {
+              const keys = getLayerPropertyKeys(lyr);
+              if (keys.length) lyr.labels.field = keys[0];
+            }
+            importedLayers.push(lyr);
+          }
+
+          if (!importedLayers.length) {
+            showStatus(`No Polygon/MultiPolygon features found in "${filename}"`, true);
+            return;
+          }
+
+          if (tgisMeta && tgisMeta.type === 'TGISGeoPackageMeta') {
+            // Restore as a full TGIS Studio project (preserving styles & layout!)
+            const newProj = createProject(tgisMeta.projectName || filename.replace(/\.gpkg$/i, ''));
+            newProj.reportDate = tgisMeta.reportDate || newProj.reportDate;
+            newProj.dmsStepDeg = tgisMeta.dmsStepDeg || newProj.dmsStepDeg;
+            if (tgisMeta.pageConfig) newProj.pageConfig = { ...newProj.pageConfig, ...tgisMeta.pageConfig };
+            if (tgisMeta.reportMapView) newProj.reportMapView = { ...newProj.reportMapView, ...tgisMeta.reportMapView };
+            if (tgisMeta.basemap) newProj.basemap = { ...newProj.basemap, ...tgisMeta.basemap };
+            if (tgisMeta.reportOptions) newProj.reportOptions = { ...newProj.reportOptions, ...tgisMeta.reportOptions };
+            if (Array.isArray(tgisMeta.layoutElements) && tgisMeta.layoutElements.length) {
+              newProj.layoutElements = tgisMeta.layoutElements;
+            }
+            newProj.layers = importedLayers;
+            newProj.activeLayerId = importedLayers[0].id;
+            store.projects.push(newProj);
+            store.activeProjectId = newProj.id;
+            selectedFeatureRef = null;
+            selectedVertex = null;
+            selectedElementId = newProj.layoutElements[0] ? newProj.layoutElements[0].id : null;
+            mapView = { tx: 60, ty: 50, k: 1 };
+            saveStore();
+            renderProjectDropdown();
+            renderMapPage();
+            markLayoutDirty();
+            showStatus(`Imported GeoPackage project "${newProj.name}" (${importedLayers.length} layers)`, false);
+          } else {
+            // External QGIS/ArcGIS GeoPackage -> add all polygon layers to current project
+            const projData = currentProject();
+            pushUndo();
+            for (let i = importedLayers.length - 1; i >= 0; i--) {
+              projData.layers.unshift(importedLayers[i]);
+            }
+            projData.activeLayerId = importedLayers[0].id;
+            selectedFeatureRef = null;
+            selectedVertex = null;
+            mapView = { tx: 60, ty: 50, k: 1 };
+            saveStore();
+            renderMapPage();
+            markLayoutDirty();
+            showStatus(`Imported ${importedLayers.length} layer(s) from "${filename}"`, false);
+          }
+        } finally {
+          db.close();
+        }
+      }
+
       async function loadTileImageForExport(url) {
         const cached = basemapTileCache.get(url);
         if (cached && cached.status === 'loaded' && cached.img.naturalWidth > 0) {
@@ -6766,6 +7535,7 @@
         statusEl.textContent = 'Fetching file from Google Drive...';
 
         let parsedJson = null;
+        let gpkgBuf = null;
         let lastErr = null;
 
         for (const targetUrl of candidates) {
@@ -6774,7 +7544,14 @@
             if (!resp.ok) {
               throw new Error(`HTTP ${resp.status}`);
             }
-            const text = await resp.text();
+            const buf = await resp.arrayBuffer();
+            const head = new Uint8Array(buf, 0, Math.min(16, buf.byteLength));
+            const headStr = String.fromCharCode(...head);
+            if (headStr.startsWith('SQLite format 3')) {
+              gpkgBuf = buf;
+              break;
+            }
+            const text = new TextDecoder('utf-8').decode(buf);
             if (text.trim().startsWith('<')) {
               throw new Error('Google Drive returned an access page. Set sharing to "Anyone with the link" or use Option 1.');
             }
@@ -6787,14 +7564,19 @@
 
         fetchBtn.disabled = false;
 
-        if (!parsedJson) {
+        if (!parsedJson && !gpkgBuf) {
           statusEl.style.color = 'var(--danger)';
           statusEl.textContent = `Fetch failed: ${lastErr ? lastErr.message : 'Unknown error'} — try Option 1 (Choose File) above.`;
           return;
         }
 
-        const customName = (nameInp.value || '').trim() || (fileId ? `Drive_${fileId.slice(0, 6)}.json` : 'Drive_Layer.json');
-        importJsonFileObject(parsedJson, customName);
+        if (gpkgBuf) {
+          const customName = (nameInp.value || '').trim() || (fileId ? `Drive_${fileId.slice(0, 6)}.gpkg` : 'Drive_Project.gpkg');
+          await importGpkgArrayBuffer(gpkgBuf, customName);
+        } else {
+          const customName = (nameInp.value || '').trim() || (fileId ? `Drive_${fileId.slice(0, 6)}.json` : 'Drive_Layer.json');
+          importJsonFileObject(parsedJson, customName);
+        }
         urlInp.value = '';
         nameInp.value = '';
         statusEl.textContent = '';
@@ -6973,17 +7755,47 @@
           e.target.value = '';
           for (const file of files) {
             try {
-              const text = await file.text();
-              importJsonFileObject(JSON.parse(text), file.name);
+              if (/\.gpkg$/i.test(file.name)) {
+                const buf = await file.arrayBuffer();
+                await importGpkgArrayBuffer(buf, file.name);
+              } else {
+                const text = await file.text();
+                importJsonFileObject(JSON.parse(text), file.name);
+              }
             } catch (err) {
               showStatus(`Failed to read "${file.name}": ${err.message}`, true);
             }
           }
         });
 
-        document.getElementById('btn-export-json').addEventListener('click', exportFullProjectJson);
+        // Export Studio Modal Controls (GPKG, JSON, JPG)
+        const expModal = document.getElementById('export-modal');
+        document.getElementById('btn-open-export-modal').addEventListener('click', openExportModal);
+        document.getElementById('btn-export-modal-close').addEventListener('click', () => expModal.classList.add('hidden'));
+        expModal.addEventListener('click', (e) => {
+          if (e.target.id === 'export-modal') expModal.classList.add('hidden');
+        });
+        document.getElementById('btn-gpkg-sel-all').addEventListener('click', () => {
+          expModal.querySelectorAll('input[data-gpkg-lyr]').forEach((chk) => { chk.checked = true; });
+        });
+        document.getElementById('btn-gpkg-sel-work').addEventListener('click', () => {
+          const proj = currentProject();
+          const refKeys = new Set(['province', 'index_l7018']);
+          expModal.querySelectorAll('input[data-gpkg-lyr]').forEach((chk) => {
+            const lyr = (proj.layers || []).find((l) => l.id === chk.getAttribute('data-gpkg-lyr'));
+            chk.checked = Boolean(lyr && !refKeys.has(String(lyr.name || '').toLowerCase()));
+          });
+        });
+        document.getElementById('btn-export-gpkg').addEventListener('click', exportProjectGpkgFromModal);
+        document.getElementById('btn-modal-export-jpg').addEventListener('click', () => {
+          expModal.classList.add('hidden');
+          exportReportJpg();
+        });
+        document.getElementById('btn-export-json').addEventListener('click', () => {
+          expModal.classList.add('hidden');
+          exportFullProjectJson();
+        });
         document.getElementById('btn-export-png').addEventListener('click', exportReportJpg);
-        document.getElementById('btn-layout-export-png').addEventListener('click', exportReportJpg);
 
         // Esri Satellite Basemap Controls (Map & Layout)
         const handleBasemapToggle = (checked) => {

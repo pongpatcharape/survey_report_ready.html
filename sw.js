@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tgis-geostudio-pwa-v4';
+const CACHE_NAME = 'tgis-geostudio-pwa-v5';
 const APP_SHELL = [
   './',
   './index.html',
@@ -30,8 +30,26 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // Skip cross-origin satellite tiles so live Esri imagery always fetches cleanly
+  // Cache-first for versioned sql.js WASM engine and Google Fonts (Material Symbols, Sarabun, Inter) so GeoPackage & icons work offline on iPad
   if (url.origin !== self.location.origin) {
+    if (
+      url.pathname.includes('sql-wasm.') ||
+      url.hostname === 'fonts.googleapis.com' ||
+      url.hostname === 'fonts.gstatic.com'
+    ) {
+      event.respondWith(
+        caches.match(req).then((cached) => {
+          if (cached) return cached;
+          return fetch(req).then((resp) => {
+            if (resp && (resp.ok || resp.type === 'opaque')) {
+              const copy = resp.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+            }
+            return resp;
+          });
+        })
+      );
+    }
     return;
   }
 

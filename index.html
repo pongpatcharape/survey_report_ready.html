@@ -3090,6 +3090,27 @@
         if (rVal) rVal.textContent = pctText;
       }
 
+      // Safari/WebKit-safe aligned Canvas text renderer:
+      // Always forces textAlign='left' and computes horizontal offset via measureText()
+      // to bypass iPad/iOS Safari's bug where textAlign='center'/'right' fails on Thai text.
+      function drawCanvasTextAligned(ctx, text, x, y, align, haloColor, haloWidth) {
+        const str = String(text ?? '');
+        if (!str) return;
+        ctx.textAlign = 'left';
+        let drawX = x;
+        if (align === 'center' || align === 'right') {
+          const m = ctx.measureText(str);
+          const w = (m && Number.isFinite(m.width)) ? m.width : 0;
+          drawX = align === 'center' ? (x - w / 2) : (x - w);
+        }
+        if (haloColor && haloWidth > 0) {
+          ctx.strokeStyle = haloColor;
+          ctx.lineWidth = haloWidth;
+          ctx.strokeText(str, drawX, y);
+        }
+        ctx.fillText(str, drawX, y);
+      }
+
       const canvasPathCache = new WeakMap();
       const reportCanvasPathCache = new WeakMap();
 
@@ -3279,19 +3300,13 @@
         });
 
         if (labelQueue.length) {
-          ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.lineJoin = 'round';
           for (let i = 0; i < labelQueue.length; i++) {
             const item = labelQueue[i];
             ctx.font = `${item.bold ? '700' : '400'} ${item.fontSize.toFixed(1)}px Inter, Sarabun, sans-serif`;
-            if (item.haloWidth > 0) {
-              ctx.strokeStyle = item.haloColor;
-              ctx.lineWidth = item.haloWidth;
-              ctx.strokeText(item.text, item.x, item.y);
-            }
             ctx.fillStyle = item.color;
-            ctx.fillText(item.text, item.x, item.y);
+            drawCanvasTextAligned(ctx, item.text, item.x, item.y, 'center', item.haloWidth > 0 ? item.haloColor : null, item.haloWidth);
           }
         }
 
@@ -3479,19 +3494,13 @@
 
         // Draw labels crisply in paper space (still clipped to frame)
         if (labelQueue.length) {
-          ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.lineJoin = 'round';
           for (let i = 0; i < labelQueue.length; i++) {
             const item = labelQueue[i];
             ctx.font = `${item.bold ? '700' : '400'} ${item.fontSize.toFixed(1)}px ${fontFamily}`;
-            if (item.haloWidth > 0) {
-              ctx.strokeStyle = item.haloColor;
-              ctx.lineWidth = item.haloWidth;
-              ctx.strokeText(item.text, item.x, item.y);
-            }
             ctx.fillStyle = item.color;
-            ctx.fillText(item.text, item.x, item.y);
+            drawCanvasTextAligned(ctx, item.text, item.x, item.y, 'center', item.haloWidth > 0 ? item.haloColor : null, item.haloWidth);
           }
         }
 
@@ -5898,7 +5907,6 @@
           ctx.fillStyle = '#0f172a';
           ctx.lineWidth = 1.4;
           ctx.font = `700 ${(12 * fscale).toFixed(1)}px ${fontFamily}`;
-          ctx.textAlign = 'center';
           ctx.textBaseline = 'alphabetic';
 
           const lonMin = proj.toLon(leftEdge);
@@ -5916,14 +5924,14 @@
                 ctx.moveTo(x, bottomEdge);
                 ctx.lineTo(x, bottomEdge + 7);
                 ctx.stroke();
-                ctx.fillText(dmsText, x, bottomEdge + 22);
+                drawCanvasTextAligned(ctx, dmsText, x, bottomEdge + 22, 'center');
               }
               if (edges.top) {
                 ctx.beginPath();
                 ctx.moveTo(x, topEdge - 7);
                 ctx.lineTo(x, topEdge);
                 ctx.stroke();
-                ctx.fillText(dmsText, x, topEdge - 12);
+                drawCanvasTextAligned(ctx, dmsText, x, topEdge - 12, 'center');
               }
             }
           }
@@ -5947,7 +5955,7 @@
                 ctx.save();
                 ctx.translate(Math.max(16, leftEdge - 22), y);
                 ctx.rotate(-Math.PI / 2);
-                ctx.fillText(dmsText, 0, 0);
+                drawCanvasTextAligned(ctx, dmsText, 0, 0, 'center');
                 ctx.restore();
               }
               if (edges.right) {
@@ -5958,7 +5966,7 @@
                 ctx.save();
                 ctx.translate(Math.min(fr.pageW - 16, rightEdge + 22), y);
                 ctx.rotate(Math.PI / 2);
-                ctx.fillText(dmsText, 0, 0);
+                drawCanvasTextAligned(ctx, dmsText, 0, 0, 'center');
                 ctx.restore();
               }
             }
@@ -5969,6 +5977,9 @@
         // 3. Layout Elements (Title / Text / Legend Boxes — no selection outlines)
         (projData.layoutElements || []).forEach((el) => {
           if (el.type === 'annotation') return;
+          const ex = Number(el.x) || 0;
+          const ey = Number(el.y) || 0;
+          const ew = Number(el.w) || 200;
           const sz = (Number(el.fontSize) || 15) * fscale;
           const lineH = sz * 1.28;
           const fillBg = el.fill || '#ffffff';
@@ -5983,19 +5994,18 @@
             const computedH = Math.max(Number(el.h) || 140, 50 + items.length * rowH + 14);
 
             ctx.fillStyle = fillBg;
-            ctx.fillRect(el.x, el.y, el.w, computedH);
+            ctx.fillRect(ex, ey, ew, computedH);
             if (hasBorder) {
               ctx.strokeStyle = '#1e293b';
               ctx.lineWidth = 1.4;
-              ctx.strokeRect(el.x, el.y, el.w, computedH);
+              ctx.strokeRect(ex, ey, ew, computedH);
             }
 
             ctx.fillStyle = '#0f172a';
-            ctx.textAlign = 'center';
             ctx.font = `700 ${(sz * 1.15).toFixed(1)}px ${fontFamily}`;
-            ctx.fillText(titleStr, el.x + el.w / 2, el.y + 30);
+            drawCanvasTextAligned(ctx, titleStr, ex + ew / 2, ey + 30, 'center');
 
-            let curY = el.y + 46;
+            let curY = ey + 46;
             items.forEach((item) => {
               const txt = fillPlaceholders(item.text || '', vars);
               const lines = txt.split('\n');
@@ -6006,31 +6016,30 @@
               if (sym === 'outline') {
                 ctx.strokeStyle = sc;
                 ctx.lineWidth = 2.6;
-                ctx.strokeRect(el.x + 16, curY + 5, 32, 18);
+                ctx.strokeRect(ex + 16, curY + 5, 32, 18);
               } else if (sym === 'line') {
                 ctx.strokeStyle = sc;
                 ctx.lineWidth = 3;
                 ctx.beginPath();
-                ctx.moveTo(el.x + 16, curY + 14);
-                ctx.lineTo(el.x + 48, curY + 14);
+                ctx.moveTo(ex + 16, curY + 14);
+                ctx.lineTo(ex + 48, curY + 14);
                 ctx.stroke();
               } else if (sym === 'fill') {
                 ctx.save();
                 ctx.globalAlpha = Number(item.fillOpacity ?? 0.85);
                 ctx.fillStyle = col;
-                ctx.fillRect(el.x + 16, curY + 5, 32, 18);
+                ctx.fillRect(ex + 16, curY + 5, 32, 18);
                 ctx.restore();
                 ctx.strokeStyle = sc;
                 ctx.lineWidth = 1.2;
-                ctx.strokeRect(el.x + 16, curY + 5, 32, 18);
+                ctx.strokeRect(ex + 16, curY + 5, 32, 18);
               }
 
-              const textStartX = sym === 'none' ? el.x + 16 : el.x + 58;
+              const textStartX = sym === 'none' ? ex + 16 : ex + 58;
               ctx.fillStyle = '#0f172a';
-              ctx.textAlign = 'left';
               ctx.font = `${item.bold ? '700' : '400'} ${sz.toFixed(1)}px ${fontFamily}`;
               lines.forEach((ln, lIdx) => {
-                ctx.fillText(ln, textStartX, curY + 18 + lIdx * lineH);
+                drawCanvasTextAligned(ctx, ln, textStartX, curY + 18 + lIdx * lineH, 'left');
               });
               curY += Math.max(rowH, lines.length * lineH + 6);
             });
@@ -6039,23 +6048,22 @@
             const txt = fillPlaceholders(el.text || '', vars);
             const lines = txt.split('\n');
             const align = el.align === 'center' ? 'center' : (el.align === 'right' ? 'right' : 'left');
-            const tx = align === 'center' ? el.x + el.w / 2 : (align === 'right' ? el.x + el.w - 14 : el.x + 14);
+            const tx = align === 'center' ? ex + ew / 2 : (align === 'right' ? ex + ew - 14 : ex + 14);
             const blockH = lines.length * lineH;
-            const startY = el.y + (hVal - blockH) / 2 + sz * 0.85;
+            const startY = ey + (hVal - blockH) / 2 + sz * 0.85;
 
             ctx.fillStyle = fillBg;
-            ctx.fillRect(el.x, el.y, el.w, hVal);
+            ctx.fillRect(ex, ey, ew, hVal);
             if (hasBorder) {
               ctx.strokeStyle = '#1e293b';
               ctx.lineWidth = 1.4;
-              ctx.strokeRect(el.x, el.y, el.w, hVal);
+              ctx.strokeRect(ex, ey, ew, hVal);
             }
 
             ctx.fillStyle = '#0f172a';
-            ctx.textAlign = align;
             ctx.font = `${el.bold ? '700' : '400'} ${sz.toFixed(1)}px ${fontFamily}`;
             lines.forEach((ln, idx) => {
-              ctx.fillText(ln, tx, startY + idx * lineH);
+              drawCanvasTextAligned(ctx, ln, tx, startY + idx * lineH, align);
             });
           }
           ctx.restore();
@@ -6065,17 +6073,13 @@
         if (projData.basemap && projData.basemap.enabled) {
           ctx.save();
           ctx.font = `400 8.5px ${fontFamily}`;
-          ctx.textAlign = 'right';
           ctx.textBaseline = 'alphabetic';
           ctx.lineJoin = 'round';
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 2.6;
           const attrText = 'Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community';
           const ax = fr.fX + fr.frameW - 6;
           const ay = fr.fY + fr.frameH - 6;
-          ctx.strokeText(attrText, ax, ay);
           ctx.fillStyle = '#182536';
-          ctx.fillText(attrText, ax, ay);
+          drawCanvasTextAligned(ctx, attrText, ax, ay, 'right', '#ffffff', 2.6);
           ctx.restore();
         }
       }
@@ -6089,8 +6093,15 @@
           const outW = Math.round(fr.pageW * scaleMul);
           const outH = Math.round(fr.pageH * scaleMul);
 
-          if (document.fonts && document.fonts.ready) {
-            try { await document.fonts.ready; } catch (_) {}
+          if (document.fonts) {
+            try {
+              const ff = (projData.reportOptions && projData.reportOptions.fontFamily) || "'Inter', sans-serif";
+              await Promise.allSettled([
+                document.fonts.load(`400 16px ${ff}`),
+                document.fonts.load(`700 16px ${ff}`),
+                document.fonts.ready
+              ]);
+            } catch (_) {}
           }
 
           const bmInfo = await preloadBasemapTilesForExport(projData, scaleMul);

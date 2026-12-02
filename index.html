@@ -136,6 +136,23 @@
       letter-spacing: 0.03em;
     }
 
+    .crs-pill select {
+      border: 0;
+      background: transparent;
+      color: var(--fg-main);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 0 2px;
+      width: auto;
+      cursor: pointer;
+      outline: none;
+      box-shadow: none;
+    }
+    .crs-pill select:focus {
+      box-shadow: none;
+      border-color: transparent;
+    }
+
     .mode-switcher {
       display: inline-flex;
       align-items: center;
@@ -824,20 +841,6 @@
         padding-left: 0;
       }
 
-      @media (min-width: 600px) and (max-width: 980px) {
-        aside.left-dock,
-        aside.sidebar {
-          left: 50%;
-          right: auto;
-          width: min(680px, 94vw);
-          transform: translate(-50%, 115%);
-        }
-        body.sheet-left #page-map aside.left-dock,
-        body.sheet-right aside.sidebar {
-          transform: translate(-50%, 0);
-        }
-      }
-
       .app,
       #page-map.split-dock-layout,
       #page-layout.app {
@@ -900,6 +903,20 @@
         transform: none;
         visibility: visible;
         transition: transform 0.22s ease;
+      }
+
+      @media (min-width: 600px) and (max-width: 980px) {
+        aside.left-dock,
+        aside.sidebar {
+          left: 50%;
+          right: auto;
+          width: min(680px, 94vw);
+          transform: translate(-50%, 115%);
+        }
+        body.sheet-left #page-map aside.left-dock,
+        body.sheet-right aside.sidebar {
+          transform: translate(-50%, 0);
+        }
       }
 
       #mobile-nav {
@@ -1014,7 +1031,10 @@
 
       <div class="crs-pill">
         <span class="k">CRS</span>
-        <span>WGS84 / UTM 47N</span>
+        <select id="utm-zone-select" aria-label="UTM Zone for Import" title="UTM Zone for GeoJSON/JSON Import">
+          <option value="47">WGS84 / UTM 47N</option>
+          <option value="48">WGS84 / UTM 48N</option>
+        </select>
       </div>
 
       <div class="mode-switcher">
@@ -1055,9 +1075,9 @@
         <span class="ms-icon" style="font-size:15px;">download</span>
         <span class="lbl-long">Export JSON</span><span class="lbl-short">JSON</span>
       </button>
-      <button id="btn-export-png" type="button" class="touch-btn sm" title="Export Layout PNG">
+      <button id="btn-export-png" type="button" class="touch-btn sm" title="Export Layout JPG">
         <span class="ms-icon" style="font-size:15px;">image</span>
-        <span class="lbl-long">Export PNG</span><span class="lbl-short">PNG</span>
+        <span class="lbl-long">Export JPG</span><span class="lbl-short">JPG</span>
       </button>
       <input id="file-json-input" type="file" multiple class="hidden">
     </div>
@@ -1415,31 +1435,34 @@
         <div style="display:flex;align-items:center;gap:4px;margin-left:auto;flex-wrap:wrap;">
           <button id="btn-add-text-box" type="button" class="touch-btn sm">+ Text Box</button>
           <button id="btn-add-legend-box" type="button" class="touch-btn sm">+ Legend</button>
-          <button id="btn-layout-export-png" type="button" class="touch-btn sm active">Export PNG</button>
+          <button id="btn-layout-export-png" type="button" class="touch-btn sm active">Export JPG</button>
         </div>
       </div>
 
       <div id="repStage" class="canvas-stage">
-        <svg id="report-svg" class="interactive-svg" viewBox="0 0 830 1170" preserveAspectRatio="xMidYMid meet">
-          <defs>
-            <clipPath id="report-map-clip">
-              <rect id="report-clip-rect" x="48" y="48" width="734" height="1074"/>
-            </clipPath>
-          </defs>
-          <rect id="report-paper-bg" x="0" y="0" width="830" height="1170" fill="#ffffff"/>
-          <g id="report-root">
-            <g id="report-map-layer" clip-path="url(#report-map-clip)">
-              <rect id="report-map-hitarea" x="48" y="48" width="734" height="1074" fill="transparent"/>
-              <g id="report-basemap-root" pointer-events="none"></g>
-              <g id="report-layers-root"></g>
-              <g id="report-labels-root"></g>
+        <div id="report-paper-wrap" style="position:relative;width:100%;height:100%;">
+          <canvas id="report-canvas" style="position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;"></canvas>
+          <svg id="report-svg" class="interactive-svg" style="position:relative;z-index:2;background:transparent;" viewBox="0 0 830 1170" preserveAspectRatio="xMidYMid meet">
+            <defs>
+              <clipPath id="report-map-clip">
+                <rect id="report-clip-rect" x="48" y="48" width="734" height="1074"/>
+              </clipPath>
+            </defs>
+            <rect id="report-paper-bg" x="0" y="0" width="830" height="1170" fill="transparent"/>
+            <g id="report-root">
+              <g id="report-map-layer" clip-path="url(#report-map-clip)">
+                <rect id="report-map-hitarea" x="48" y="48" width="734" height="1074" fill="transparent"/>
+                <g id="report-basemap-root" pointer-events="none"></g>
+                <g id="report-layers-root" pointer-events="none"></g>
+                <g id="report-labels-root" pointer-events="none"></g>
+              </g>
+              <rect id="report-frame-rect" x="48" y="48" width="734" height="1074" fill="none" stroke="#182536" stroke-width="1.6" pointer-events="none"/>
+              <g id="report-grid-ticks" pointer-events="none"></g>
+              <g id="report-elements"></g>
+              <text id="report-attrib" text-anchor="end" font-size="8.5" fill="#182536" stroke="#ffffff" stroke-width="2.6" paint-order="stroke" pointer-events="none" style="display:none">Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community</text>
             </g>
-            <rect id="report-frame-rect" x="48" y="48" width="734" height="1074" fill="none" stroke="#182536" stroke-width="1.6"/>
-            <g id="report-grid-ticks"></g>
-            <g id="report-elements"></g>
-            <text id="report-attrib" text-anchor="end" font-size="8.5" fill="#182536" stroke="#ffffff" stroke-width="2.6" paint-order="stroke" style="display:none">Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community</text>
-          </g>
-        </svg>
+          </svg>
+        </div>
       </div>
     </div>
 
@@ -1581,10 +1604,11 @@
           </div>
           <div style="display:flex;align-items:flex-end;">
             <div style="display:flex;flex-direction:column;gap:4px;width:100%;">
-            <label class="touch-btn sm" style="width:100%;justify-content:flex-start;">
-              <input id="opt-show-dms" type="checkbox" checked style="width:15px;height:15px;accent-color:var(--accent);">
-              <span>Show DMS Grid</span>
-            </label>
+              <label class="touch-btn sm" style="width:100%;justify-content:flex-start;">
+                <input id="opt-show-dms" type="checkbox" checked style="width:15px;height:15px;accent-color:var(--accent);">
+                <span>Show DMS Grid</span>
+              </label>
+            </div>
           </div>
         </div>
         
@@ -1672,6 +1696,14 @@
       </div>
 
       <div class="attr-modal-body" style="padding:14px;display:flex;flex-direction:column;gap:12px;">
+        <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--accent-soft);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div style="font-weight:700;font-size:13px;color:var(--accent);">UTM Import Zone (auto-converted to WGS84)</div>
+          <select id="modal-utm-zone-select" aria-label="UTM Import Zone" style="width:auto;min-width:170px;background:var(--bg-panel);font-weight:600;">
+            <option value="47">UTM Zone 47N (EPSG:32647)</option>
+            <option value="48">UTM Zone 48N (EPSG:32648)</option>
+          </select>
+        </div>
+
         <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
           <div style="font-weight:700;font-size:14px;">1. Local / Files App (iPad &amp; Desktop)</div>
           <p class="muted-hint" style="margin:0;">
@@ -1869,6 +1901,7 @@
         return {
           activePage: 'map',
           activeProjectId: p.id,
+          utmZone: 47,
           projects: [p]
         };
       }
@@ -1960,12 +1993,15 @@
         return {
           activePage: parsed.activePage === 'layout' ? 'layout' : 'map',
           activeProjectId: parsed.projects.some((p) => p.id === parsed.activeProjectId) ? parsed.activeProjectId : parsed.projects[0].id,
+          utmZone: Number(parsed.utmZone) === 48 ? 48 : 47,
           projects: parsed.projects
         };
       }
 
       let store = loadStore();
       let undoStack = [];
+      let layoutDirty = true;
+      let idbPendingSave = false;
 
       // Map interactive state
       let mapMode = 'select'; // 'select' | 'draw' | 'copy'
@@ -2028,31 +2064,94 @@
         }
       }
 
-      function saveStore() {
+      function saveStore(immediate) {
         // Primary: High-capacity IndexedDB (supports hundreds of MB on iPad Safari/PWA)
+        // Avoid synchronous JSON.stringify(store) to localStorage on every interaction —
+        // datasets like province.json (>5MB) exceed localStorage quota and freeze the UI thread.
+        idbPendingSave = true;
         if (idbSaveTimer) clearTimeout(idbSaveTimer);
-        idbSaveTimer = setTimeout(() => {
+        if (immediate) {
+          idbSaveTimer = null;
+          idbPendingSave = false;
           writeStoreToIdb(store);
-        }, 120);
+          return;
+        }
+        idbSaveTimer = setTimeout(() => {
+          idbSaveTimer = null;
+          idbPendingSave = false;
+          writeStoreToIdb(store);
+        }, 320);
+      }
 
-        // Secondary fallback: small metadata/backup in localStorage if under 5MB quota
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-        } catch (_) {
-          try {
-            localStorage.removeItem(STORAGE_KEY);
-          } catch (__) {}
+      function flushPendingSave() {
+        if (idbPendingSave) {
+          saveStore(true);
         }
       }
 
-      function pushUndo() {
+      window.addEventListener('pagehide', flushPendingSave);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') flushPendingSave();
+      });
+
+      // Lightweight, memory-safe Undo Stack (avoids cloning 6.5MB untouched reference layers)
+      function pushUndo(opts) {
         const proj = currentProject();
-        undoStack.push(JSON.stringify({
-          projectId: proj.id,
-          layers: proj.layers,
-          layoutElements: proj.layoutElements
-        }));
+        const o = opts || {};
+        if (o.kind === 'layout') {
+          undoStack.push({
+            projectId: proj.id,
+            kind: 'layout',
+            layoutElements: JSON.parse(JSON.stringify(proj.layoutElements || []))
+          });
+        } else if (o.kind === 'layer-edit' && o.layer) {
+          undoStack.push({
+            projectId: proj.id,
+            kind: 'layer-edit',
+            layerId: o.layer.id,
+            layerJson: JSON.stringify(o.layer)
+          });
+        } else if (o.kind === 'layer-add' && o.layerId) {
+          undoStack.push({
+            projectId: proj.id,
+            kind: 'layer-add',
+            layerId: o.layerId,
+            prevActiveLayerId: o.prevActiveLayerId !== undefined ? o.prevActiveLayerId : proj.activeLayerId
+          });
+        } else if (o.kind === 'layer-del' && o.layer) {
+          undoStack.push({
+            projectId: proj.id,
+            kind: 'layer-del',
+            index: o.index,
+            layer: o.layer,
+            prevActiveLayerId: o.prevActiveLayerId !== undefined ? o.prevActiveLayerId : proj.activeLayerId
+          });
+        } else if (o.kind === 'layer-swap') {
+          undoStack.push({
+            projectId: proj.id,
+            kind: 'layer-swap',
+            i: o.i,
+            j: o.j
+          });
+        } else {
+          undoStack.push({
+            projectId: proj.id,
+            kind: 'full',
+            dataJson: JSON.stringify({
+              layers: proj.layers,
+              layoutElements: proj.layoutElements
+            })
+          });
+        }
+        // Keep up to 25 lightweight entries; cap heavy 'full' entries to 6 to avoid iPad Safari OOM
         if (undoStack.length > 25) undoStack.shift();
+        let fullCount = 0;
+        for (let idx = undoStack.length - 1; idx >= 0; idx--) {
+          if (undoStack[idx].kind === 'full') {
+            fullCount++;
+            if (fullCount > 6) undoStack.splice(idx, 1);
+          }
+        }
       }
 
       function showStatus(text, isError) {
@@ -2134,9 +2233,10 @@
       }
 
       // =====================================================================
-      // AUTOMATIC UTM ZONE 47N (EPSG:32647) -> WGS84 CONVERSION
+      // AUTOMATIC UTM ZONE 47N / 48N (EPSG:32647 / 32648) -> WGS84 CONVERSION
       // =====================================================================
-      function utm47nToWgs84(easting, northing) {
+      function utmToWgs84(easting, northing, zone) {
+        const z = Number(zone) === 48 ? 48 : 47;
         const a = 6378137.0;
         const f = 1 / 298.257223563;
         const k0 = 0.9996;
@@ -2169,7 +2269,7 @@
           + (61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * ep2 - 3 * C1 * C1) * Math.pow(D, 6) / 720
         );
 
-        const lon0 = 99.0 * DEG2RAD;
+        const lon0 = (z === 48 ? 105.0 : 99.0) * DEG2RAD;
         const lonRad = lon0 + (
           D
           - (1 + 2 * T1 + C1) * Math.pow(D, 3) / 6
@@ -2179,12 +2279,13 @@
         return [+(lonRad / DEG2RAD).toFixed(6), +(latRad / DEG2RAD).toFixed(6)];
       }
 
-      function convertRingIfUtm(ring) {
+      function convertRingIfUtm(ring, utmZone) {
+        const z = utmZone || store.utmZone || 47;
         const out = ring.map((pt) => {
           const x = Number(pt[0]);
           const y = Number(pt[1]);
           if (Math.abs(x) > 100000 || Math.abs(y) > 500000 || Math.abs(x) > 180 || Math.abs(y) > 90) {
-            return utm47nToWgs84(x, y);
+            return utmToWgs84(x, y, z);
           }
           return [x, y];
         });
@@ -2198,21 +2299,29 @@
         return out;
       }
 
-      function normalizeGeometry(geom) {
+      function normalizeGeometry(geom, utmZone) {
         if (!geom || !geom.type) return null;
         if (geom.type === 'MultiPolygon' && Array.isArray(geom.coordinates)) {
           return {
             type: 'MultiPolygon',
-            coordinates: geom.coordinates.map((poly) => poly.map(convertRingIfUtm))
+            coordinates: geom.coordinates.map((poly) => poly.map((r) => convertRingIfUtm(r, utmZone)))
           };
         }
         if (geom.type === 'Polygon' && Array.isArray(geom.coordinates)) {
           return {
             type: 'MultiPolygon',
-            coordinates: [geom.coordinates.map(convertRingIfUtm)]
+            coordinates: [geom.coordinates.map((r) => convertRingIfUtm(r, utmZone))]
           };
         }
         return null;
+      }
+
+      function syncUtmZoneUI() {
+        const z = String(store.utmZone === 48 ? 48 : 47);
+        const topSel = document.getElementById('utm-zone-select');
+        const modSel = document.getElementById('modal-utm-zone-select');
+        if (topSel) topSel.value = z;
+        if (modSel) modSel.value = z;
       }
 
       // =====================================================================
@@ -2242,13 +2351,47 @@
         return Math.abs(sum) * EARTH_R * EARTH_R / 2 / 1e6;
       }
 
-      function featureAreaSqKm(feat) {
-        if (!feat || !feat.geometry || !Array.isArray(feat.geometry.coordinates)) return 0;
+      const featureMetricsCache = new WeakMap();
+
+      function getFeatureMetrics(feat) {
+        if (!feat || !feat.geometry || !Array.isArray(feat.geometry.coordinates)) {
+          return { minLon: Infinity, minLat: Infinity, maxLon: -Infinity, maxLat: -Infinity, areaSqKm: 0 };
+        }
+        const sig = (feat.properties && feat.properties.updated) || '__init__';
+        const cached = featureMetricsCache.get(feat);
+        if (cached && cached.sig === sig) return cached;
+
         const polys = feat.geometry.type === 'Polygon' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
-        return polys.reduce((acc, poly) => {
-          const ringSum = poly.reduce((rAcc, ring, idx) => rAcc + (idx === 0 ? 1 : -1) * ringAreaSqKm(ring), 0);
-          return acc + ringSum;
-        }, 0);
+        let minLon = Infinity, minLat = Infinity, maxLon = -Infinity, maxLat = -Infinity;
+        let totalArea = 0;
+
+        for (let p = 0; p < polys.length; p++) {
+          const poly = polys[p];
+          if (!Array.isArray(poly)) continue;
+          for (let r = 0; r < poly.length; r++) {
+            const ring = poly[r];
+            if (!Array.isArray(ring) || !ring.length) continue;
+            totalArea += (r === 0 ? 1 : -1) * ringAreaSqKm(ring);
+            for (let i = 0; i < ring.length; i++) {
+              const lon = ring[i][0];
+              const lat = ring[i][1];
+              if (typeof lon === 'number' && typeof lat === 'number' && isFinite(lon) && isFinite(lat)) {
+                if (lon < minLon) minLon = lon;
+                if (lat < minLat) minLat = lat;
+                if (lon > maxLon) maxLon = lon;
+                if (lat > maxLat) maxLat = lat;
+              }
+            }
+          }
+        }
+
+        const entry = { sig, minLon, minLat, maxLon, maxLat, areaSqKm: totalArea };
+        featureMetricsCache.set(feat, entry);
+        return entry;
+      }
+
+      function featureAreaSqKm(feat) {
+        return getFeatureMetrics(feat).areaSqKm;
       }
 
       function layerTotalSqKm(layer) {
@@ -2362,22 +2505,16 @@
       function computeBoundsForLayers(layersList) {
         let minLon = Infinity, minLat = Infinity, maxLon = -Infinity, maxLat = -Infinity;
         (layersList || []).forEach((lyr) => {
-          liveFeatures(lyr).forEach((f) => {
-            if (!f.geometry || !Array.isArray(f.geometry.coordinates)) return;
-            const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
-            polys.forEach((poly) => {
-              poly.forEach((ring) => {
-                ring.forEach(([lon, lat]) => {
-                  if (typeof lon === 'number' && typeof lat === 'number' && isFinite(lon) && isFinite(lat)) {
-                    if (lon < minLon) minLon = lon;
-                    if (lat < minLat) minLat = lat;
-                    if (lon > maxLon) maxLon = lon;
-                    if (lat > maxLat) maxLat = lat;
-                  }
-                });
-              });
-            });
-          });
+          const feats = liveFeatures(lyr);
+          for (let i = 0; i < feats.length; i++) {
+            const m = getFeatureMetrics(feats[i]);
+            if (isFinite(m.minLon)) {
+              if (m.minLon < minLon) minLon = m.minLon;
+              if (m.minLat < minLat) minLat = m.minLat;
+              if (m.maxLon > maxLon) maxLon = m.maxLon;
+              if (m.maxLat > maxLat) maxLat = m.maxLat;
+            }
+          }
         });
 
         if (!isFinite(minLon)) {
@@ -2436,33 +2573,75 @@
         renderMapPage();
       }
 
+      function getReportFrame(projData) {
+        const pc = projData.pageConfig || { preset: 'a4_portrait', w: 830, h: 1170, margin: 48 };
+        const pageW = Math.max(300, Number(pc.w) || 830);
+        const pageH = Math.max(300, Number(pc.h) || 1170);
+        const margin = Math.max(16, Math.min(240, Number(pc.margin) || 48));
+        const view = projData.reportMapView || { zoom: 1, panX: 0, panY: 0 };
+        const fX = view.customFrameX !== undefined ? Number(view.customFrameX) : margin;
+        const fY = view.customFrameY !== undefined ? Number(view.customFrameY) : margin;
+        const frameW = view.customFrameW !== undefined ? Math.max(50, Number(view.customFrameW)) : Math.max(200, pageW - margin * 2);
+        const frameH = view.customFrameH !== undefined ? Math.max(50, Number(view.customFrameH)) : Math.max(200, pageH - margin * 2);
+        return {
+          pageW,
+          pageH,
+          margin,
+          fX,
+          fY,
+          frameW,
+          frameH,
+          frameCx: fX + frameW / 2,
+          frameCy: fY + frameH / 2
+        };
+      }
+
+      // Base projection for Layout Canvas (independent of zoom/pan so Path2D cache stays hot at 60fps)
+      function getReportBaseProjection(projData) {
+        const visibleLayers = projData.layers.filter((l) => l.visible !== false);
+        const b = computeBoundsForLayers(visibleLayers.length ? visibleLayers : projData.layers);
+        const fr = getReportFrame(projData);
+        const midLat = (b.minLat + b.maxLat) / 2;
+        const cosLat = Math.cos(midLat * DEG2RAD);
+        const spanLon = Math.max(b.maxLon - b.minLon, 0.02);
+        const spanLat = Math.max(b.maxLat - b.minLat, 0.02);
+
+        const baseSy = Math.min((fr.frameH * 0.84) / spanLat, (fr.frameW * 0.84) / (spanLon * cosLat));
+        const baseSx = baseSy * cosLat;
+        const cx = (b.minLon + b.maxLon) / 2;
+        const cy = (b.minLat + b.maxLat) / 2;
+
+        return {
+          px: (lon) => (lon - cx) * baseSx,
+          py: (lat) => (cy - lat) * baseSy,
+          toLon: (x) => x / baseSx + cx,
+          toLat: (y) => cy - y / baseSy,
+          sig: `rep_${cx.toFixed(5)}_${cy.toFixed(5)}_${baseSx.toFixed(4)}_${baseSy.toFixed(4)}`
+        };
+      }
+
       function getReportProjection(projData) {
         const visibleLayers = projData.layers.filter((l) => l.visible !== false);
         const b = computeBoundsForLayers(visibleLayers.length ? visibleLayers : projData.layers);
-        const pc = projData.pageConfig || { w: 830, h: 1170, margin: 48 };
+        const fr = getReportFrame(projData);
         const view = projData.reportMapView || { zoom: 1, panX: 0, panY: 0 };
         const zoom = Math.max(0.2, Math.min(25, Number(view.zoom) || 1));
         const panX = Number(view.panX) || 0;
         const panY = Number(view.panY) || 0;
-
-        const frameW = view.customFrameW !== undefined ? view.customFrameW : Math.max(200, pc.w - pc.margin * 2);
-        const frameH = view.customFrameH !== undefined ? view.customFrameH : Math.max(200, pc.h - pc.margin * 2);
-        const fX = view.customFrameX !== undefined ? view.customFrameX : pc.margin;
-        const fY = view.customFrameY !== undefined ? view.customFrameY : pc.margin;
 
         const midLat = (b.minLat + b.maxLat) / 2;
         const cosLat = Math.cos(midLat * DEG2RAD);
         const spanLon = Math.max(b.maxLon - b.minLon, 0.02);
         const spanLat = Math.max(b.maxLat - b.minLat, 0.02);
 
-        const baseSy = Math.min((frameH * 0.84) / spanLat, (frameW * 0.84) / (spanLon * cosLat));
+        const baseSy = Math.min((fr.frameH * 0.84) / spanLat, (fr.frameW * 0.84) / (spanLon * cosLat));
         const sy = baseSy * zoom;
         const sx = sy * cosLat;
 
         const cx = (b.minLon + b.maxLon) / 2;
         const cy = (b.minLat + b.maxLat) / 2;
-        const centerX = fX + frameW / 2 + panX;
-        const centerY = fY + frameH / 2 + panY;
+        const centerX = fr.frameCx + panX;
+        const centerY = fr.frameCy + panY;
 
         const x0 = cx - centerX / sx;
         const y0 = cy + centerY / sy;
@@ -2503,6 +2682,8 @@
 
       function pointInFeature(feat, lon, lat) {
         if (!feat || !feat.geometry || !Array.isArray(feat.geometry.coordinates)) return false;
+        const m = getFeatureMetrics(feat);
+        if (lon < m.minLon || lon > m.maxLon || lat < m.minLat || lat > m.maxLat) return false;
         const polys = feat.geometry.type === 'Polygon' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
         return polys.some((poly) => {
           if (!poly.length) return false;
@@ -2549,21 +2730,36 @@
         const px = proj.px(lonLat[0]);
         const py = proj.py(lonLat[1]);
         const tol = (window.matchMedia('(pointer: coarse)').matches ? 22 : 14) / mapView.k;
+        const tolLon = Math.abs(proj.toLon(px + tol) - proj.toLon(px));
+        const tolLat = Math.abs(proj.toLat(py - tol) - proj.toLat(py));
+        const qMinLon = lonLat[0] - tolLon;
+        const qMaxLon = lonLat[0] + tolLon;
+        const qMinLat = lonLat[1] - tolLat;
+        const qMaxLat = lonLat[1] + tolLat;
         let best = null;
         let bestD = tol;
 
         const rings = [];
         projData.layers.forEach((lyr) => {
           if (lyr.visible === false) return;
-          liveFeatures(lyr).forEach((f) => {
-            if (f.properties && f.properties.uid === skipUid) return;
+          const feats = liveFeatures(lyr);
+          for (let fi = 0; fi < feats.length; fi++) {
+            const f = feats[fi];
+            if (f.properties && f.properties.uid === skipUid) continue;
+            const m = getFeatureMetrics(f);
+            if (m.maxLon < qMinLon || m.minLon > qMaxLon || m.maxLat < qMinLat || m.minLat > qMaxLat) continue;
             const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
-            polys.forEach((p) => p.forEach((r) => rings.push(r)));
-          });
+            for (let pi = 0; pi < polys.length; pi++) {
+              for (let ri = 0; ri < polys[pi].length; ri++) {
+                rings.push(polys[pi][ri]);
+              }
+            }
+          }
         });
         if (draftPoints.length) rings.push(draftPoints);
 
-        rings.forEach((ring) => {
+        for (let r = 0; r < rings.length; r++) {
+          const ring = rings[r];
           for (let i = 0; i < ring.length; i++) {
             const d = Math.hypot(proj.px(ring[i][0]) - px, proj.py(ring[i][1]) - py);
             if (d < bestD) {
@@ -2571,17 +2767,20 @@
               best = [ring[i][0], ring[i][1]];
             }
           }
-        });
+        }
 
         if (best) return { coord: best, snapped: true, kind: 'vertex' };
 
         // ไม่มีจุดยอดใกล้ๆ -> ดูดเข้าแนวเส้นขอบ (edge snap) ที่ใกล้ที่สุด
         let bestEdge = null;
         let edgeD = tol;
-        rings.forEach((ring) => {
+        for (let r = 0; r < rings.length; r++) {
+          const ring = rings[r];
           for (let i = 0; i < ring.length - 1; i++) {
             const ax = proj.px(ring[i][0]), ay = proj.py(ring[i][1]);
             const bx = proj.px(ring[i + 1][0]), by = proj.py(ring[i + 1][1]);
+            if (Math.max(ax, bx) < px - edgeD || Math.min(ax, bx) > px + edgeD) continue;
+            if (Math.max(ay, by) < py - edgeD || Math.min(ay, by) > py + edgeD) continue;
             const vx = bx - ax, vy = by - ay;
             const len2 = vx * vx + vy * vy;
             if (!len2) continue;
@@ -2593,7 +2792,7 @@
               bestEdge = [+proj.toLon(qx).toFixed(7), +proj.toLat(qy).toFixed(7)];
             }
           }
-        });
+        }
         return bestEdge ? { coord: bestEdge, snapped: true, kind: 'edge' } : { coord: lonLat, snapped: false };
       }
 
@@ -2701,9 +2900,33 @@
       // =====================================================================
 
       // =====================================================================
-      // ESRI WORLD IMAGERY TILE BASEMAP (WEB MERCATOR XYZ)
+      // ESRI WORLD IMAGERY TILE BASEMAP (CANVAS RENDERER WITH TILE CACHE)
       // =====================================================================
       const ESRI_TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+      const basemapTileCache = new Map();
+      let mapTileRedrawRaf = 0;
+      let layoutTileRedrawRaf = 0;
+
+      function scheduleMapTileRedraw() {
+        if (mapTileRedrawRaf || store.activePage !== 'map') return;
+        mapTileRedrawRaf = requestAnimationFrame(() => {
+          mapTileRedrawRaf = 0;
+          if (store.activePage === 'map') {
+            const p = currentProject();
+            renderMapCanvas(p, getEditorProjection(p));
+          }
+        });
+      }
+
+      function scheduleLayoutTileRedraw() {
+        if (layoutTileRedrawRaf || store.activePage !== 'layout') return;
+        layoutTileRedrawRaf = requestAnimationFrame(() => {
+          layoutTileRedrawRaf = 0;
+          if (store.activePage === 'layout') {
+            renderLayoutMapCanvas(currentProject());
+          }
+        });
+      }
 
       function lonLatToWebMercator(lon, lat) {
         const clampedLat = Math.max(-85.05112878, Math.min(85.05112878, Number(lat) || 0));
@@ -2730,20 +2953,8 @@
         }
       }
 
-      function renderEsriBasemapMarkup(containerId, projData, proj, viewTransform, viewportBounds, opts) {
-        const rootEl = document.getElementById(containerId);
-        if (!rootEl) return;
-        if (containerId === 'report-basemap-root') updateReportAttribution(projData);
-
-        const bm = projData.basemap || { enabled: false, opacity: 0.65 };
-        if (!bm.enabled) {
-          rootEl.innerHTML = '';
-          return;
-        }
-
-        const opacity = Math.max(0, Math.min(1, Number(bm.opacity ?? 0.65)));
+      function computeBasemapTileSpecs(proj, viewTransform, viewportBounds, opts) {
         const vt = viewTransform || { tx: 0, ty: 0, k: 1 };
-
         const sampleMeters = 1000;
         const [m0x, m0y] = lonLatToWebMercator(100, 16);
         const [m1x] = webMercatorToLonLat(m0x + sampleMeters, m0y);
@@ -2770,11 +2981,11 @@
 
         const totalTiles = (maxTx - minTx + 1) * (maxTy - minTy + 1);
         if (totalTiles <= 0 || totalTiles > ((opts && opts.maxTiles) || 180)) {
-          rootEl.innerHTML = '';
-          return;
+          return [];
         }
 
-        let tilesHtml = '';
+        const tiles = [];
+        const pad = (opts && opts.pad !== undefined) ? opts.pad : 0.6;
         for (let ty = minTy; ty <= maxTy; ty++) {
           for (let tx = minTx; tx <= maxTx; tx++) {
             const tMx1 = origin + tx * tileSpanM;
@@ -2790,17 +3001,72 @@
             const x2 = proj.px(lo2);
             const y2 = proj.py(la2);
 
-            const rx = Math.min(x1, x2);
-            const ry = Math.min(y1, y2);
-            const rw = Math.abs(x2 - x1) + 0.6;
-            const rh = Math.abs(y2 - y1) + 0.6;
-
-            const url = ESRI_TILE_URL.replace('{z}', String(z)).replace('{y}', String(ty)).replace('{x}', String(tx));
-            tilesHtml += `<image href="${escapeXml(url)}" x="${rx.toFixed(1)}" y="${ry.toFixed(1)}" width="${rw.toFixed(1)}" height="${rh.toFixed(1)}" preserveAspectRatio="none" crossorigin="anonymous"/>`;
+            tiles.push({
+              url: ESRI_TILE_URL.replace('{z}', String(z)).replace('{y}', String(ty)).replace('{x}', String(tx)),
+              x: Math.min(x1, x2),
+              y: Math.min(y1, y2),
+              w: Math.abs(x2 - x1) + pad,
+              h: Math.abs(y2 - y1) + pad
+            });
           }
         }
+        return tiles;
+      }
 
-        rootEl.innerHTML = `<g opacity="${opacity.toFixed(2)}">${tilesHtml}</g>`;
+      function requestBasemapTile(url, onLoadCallback) {
+        let entry = basemapTileCache.get(url);
+        if (entry) {
+          if (entry.status === 'loading' && onLoadCallback) {
+            entry.callbacks.add(onLoadCallback);
+          }
+          return entry;
+        }
+        if (basemapTileCache.size > 400) {
+          const oldestKey = basemapTileCache.keys().next().value;
+          basemapTileCache.delete(oldestKey);
+        }
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        entry = { img, status: 'loading', callbacks: new Set(onLoadCallback ? [onLoadCallback] : []) };
+        basemapTileCache.set(url, entry);
+        img.onload = () => {
+          entry.status = 'loaded';
+          entry.callbacks.forEach((cb) => cb());
+          entry.callbacks.clear();
+        };
+        img.onerror = () => {
+          entry.status = 'error';
+          entry.callbacks.clear();
+        };
+        img.src = url;
+        return entry;
+      }
+
+      function drawEsriBasemapToCanvas(ctx, projData, proj, viewTransform, viewportBounds, onTileLoaded, opts) {
+        const bm = projData.basemap || { enabled: false, opacity: 0.65 };
+        if (!bm.enabled) return;
+        const opacity = Math.max(0, Math.min(1, Number(bm.opacity ?? 0.65)));
+        if (opacity <= 0) return;
+
+        const tiles = computeBasemapTileSpecs(proj, viewTransform, viewportBounds, opts);
+        if (!tiles.length) return;
+
+        ctx.save();
+        ctx.globalAlpha = opacity;
+        const customMap = opts && opts.tileMap;
+        for (let i = 0; i < tiles.length; i++) {
+          const t = tiles[i];
+          if (customMap) {
+            const img = customMap.get(t.url);
+            if (img) ctx.drawImage(img, t.x, t.y, t.w, t.h);
+          } else {
+            const entry = requestBasemapTile(t.url, onTileLoaded);
+            if (entry.status === 'loaded' && entry.img.naturalWidth > 0) {
+              ctx.drawImage(entry.img, t.x, t.y, t.w, t.h);
+            }
+          }
+        }
+        ctx.restore();
       }
 
       function syncBasemapControlsUI(projData) {
@@ -2825,18 +3091,21 @@
       }
 
       const canvasPathCache = new WeakMap();
+      const reportCanvasPathCache = new WeakMap();
 
-      function getFeatureCanvasCache(feat, proj, projSig) {
-        let entry = canvasPathCache.get(feat);
+      function getFeaturePathCache(cacheMap, feat, proj, projSig) {
+        let entry = cacheMap.get(feat);
         const updatedSig = `${projSig}|${(feat.properties && feat.properties.updated) || ''}`;
         if (entry && entry.sig === updatedSig) return entry;
 
         const path = new Path2D();
         let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
         const polys = feat.geometry.type === 'Polygon' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
-        polys.forEach((poly) => {
-          poly.forEach((ring) => {
-            if (!ring || !ring.length) return;
+        for (let pi = 0; pi < polys.length; pi++) {
+          const poly = polys[pi];
+          for (let ri = 0; ri < poly.length; ri++) {
+            const ring = poly[ri];
+            if (!ring || !ring.length) continue;
             for (let i = 0; i < ring.length; i++) {
               const x = proj.px(ring[i][0]);
               const y = proj.py(ring[i][1]);
@@ -2848,8 +3117,8 @@
               else path.lineTo(x, y);
             }
             path.closePath();
-          });
-        });
+          }
+        }
 
         entry = {
           sig: updatedSig,
@@ -2862,8 +3131,12 @@
           cy: (minY + maxY) / 2,
           screenW: Math.abs(maxX - minX)
         };
-        canvasPathCache.set(feat, entry);
+        cacheMap.set(feat, entry);
         return entry;
+      }
+
+      function getFeatureCanvasCache(feat, proj, projSig) {
+        return getFeaturePathCache(canvasPathCache, feat, proj, projSig);
       }
 
       function renderMapCanvas(projData, proj) {
@@ -2888,10 +3161,8 @@
         ctx.clearRect(0, 0, targetW, targetH);
 
         const bmOn = Boolean(projData.basemap && projData.basemap.enabled);
-        if (!bmOn) {
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, targetW, targetH);
-        }
+        ctx.fillStyle = bmOn ? '#0b1120' : '#ffffff';
+        ctx.fillRect(0, 0, targetW, targetH);
 
         // Match SVG viewBox="0 0 900 720" preserveAspectRatio="xMidYMid meet"
         const fitScale = Math.min(cssW / 900, cssH / 720);
@@ -2912,6 +3183,17 @@
         const visMaxX = (cssW - offX) / worldScale - mapView.tx * invK + 20 * invK;
         const visMinY = (-offY) / worldScale - mapView.ty * invK - 20 * invK;
         const visMaxY = (cssH - offY) / worldScale - mapView.ty * invK + 20 * invK;
+
+        // Draw Esri Satellite Basemap BEHIND vector polygons (fixes z-order bug)
+        if (bmOn) {
+          const vpBounds = {
+            minLon: Math.min(proj.toLon(visMinX), proj.toLon(visMaxX)),
+            maxLon: Math.max(proj.toLon(visMinX), proj.toLon(visMaxX)),
+            minLat: Math.min(proj.toLat(visMaxY), proj.toLat(visMinY)),
+            maxLat: Math.max(proj.toLat(visMaxY), proj.toLat(visMinY))
+          };
+          drawEsriBasemapToCanvas(ctx, projData, proj, mapView, vpBounds, scheduleMapTileRedraw, { pad: 0.6 * invK });
+        }
 
         const ordered = [...projData.layers].reverse();
         const labelQueue = [];
@@ -2984,8 +3266,8 @@
                     text: textStr,
                     x: lx,
                     y: ly,
-                    fontSize: isDraggingLabel ? fontSize * 1.15 : fontSize, // Slightly enlarge when dragging
-                    color: isDraggingLabel ? '#2563eb' : (lbl.color || '#0f172a'), // Turn blue when grabbed
+                    fontSize: isDraggingLabel ? fontSize * 1.15 : fontSize,
+                    color: isDraggingLabel ? '#2563eb' : (lbl.color || '#0f172a'),
                     haloColor: isDraggingLabel ? '#ffffff' : (lbl.haloColor || '#ffffff'),
                     haloWidth: (isDraggingLabel ? 4 : (Number(lbl.haloWidth) || 2.5)) * invK,
                     bold: lbl.bold !== false
@@ -3029,30 +3311,13 @@
         const mapBgRectEl = document.getElementById('map-bg-rect');
         if (mapStageEl) mapStageEl.classList.toggle('has-basemap', bmOn);
         if (mapBgRectEl) mapBgRectEl.setAttribute('fill', 'transparent');
-        const vpBounds = {
-          minLon: Math.min(proj.toLon((0 - mapView.tx) / mapView.k), proj.toLon((900 - mapView.tx) / mapView.k)),
-          maxLon: Math.max(proj.toLon((0 - mapView.tx) / mapView.k), proj.toLon((900 - mapView.tx) / mapView.k)),
-          minLat: Math.min(proj.toLat((720 - mapView.ty) / mapView.k), proj.toLat((0 - mapView.ty) / mapView.k)),
-          maxLat: Math.max(proj.toLat((720 - mapView.ty) / mapView.k), proj.toLat((0 - mapView.ty) / mapView.k))
-        };
-        renderEsriBasemapMarkup('map-basemap-root', projData, proj, mapView, vpBounds);
-        document.getElementById('map-layers-root').innerHTML = '';
-        let annoHtml = '';
-        const repProj = getReportProjection(projData);
-        (projData.layoutElements || []).forEach(el => {
-          if (el.type === 'annotation') {
-            const wLon = repProj.toLon(el.x);
-            const wLat = repProj.toLat(el.y);
-            const mx = proj.px(wLon);
-            const my = proj.py(wLat);
-            const fsz = (Number(el.fontSize) || 13) * (1 / mapView.k);
-            const hw = (Number(el.haloWidth) || 2.5) * (1 / mapView.k);
-            const fw = el.bold ? '700' : '400';
-            annoHtml += `<text x="${mx.toFixed(1)}" y="${my.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${el.fill || '#0f172a'}" stroke="${el.haloColor || '#ffffff'}" stroke-width="${hw.toFixed(2)}" paint-order="stroke" font-size="${fsz.toFixed(1)}" font-weight="${fw}">${escapeXml(el.text)}</text>`;
-          }
-        });
-        document.getElementById('map-labels-root').innerHTML = annoHtml;
-        
+        const mapBmRoot = document.getElementById('map-basemap-root');
+        if (mapBmRoot && mapBmRoot.firstChild) mapBmRoot.innerHTML = '';
+        const mapLyrRoot = document.getElementById('map-layers-root');
+        if (mapLyrRoot && mapLyrRoot.firstChild) mapLyrRoot.innerHTML = '';
+        const mapLblRoot = document.getElementById('map-labels-root');
+        if (mapLblRoot && mapLblRoot.firstChild) mapLblRoot.innerHTML = '';
+
         renderMapCanvas(projData, proj);
         if (actLyr) {
           document.getElementById('active-layer-pill').textContent = actLyr.name;
@@ -3060,118 +3325,323 @@
         }
       }
 
-      function renderLayoutSvgCanvas(projData) {
-        const pc = projData.pageConfig || { preset: 'a4_portrait', w: 830, h: 1170, margin: 48 };
-        const pageW = Math.max(300, Number(pc.w) || 830);
-        const pageH = Math.max(300, Number(pc.h) || 1170);
-        const margin = Math.max(16, Math.min(240, Number(pc.margin) || 48));
+      // =====================================================================
+      // HYBRID LAYOUT RENDERER (CANVAS FOR MAP + LIGHTWEIGHT SVG FOR BOXES/GRID)
+      // =====================================================================
+      let cachedLayoutVars = null;
+      let layoutMapRaf = 0;
+      let layoutElemsRaf = 0;
 
+      function markLayoutDirty() {
+        layoutDirty = true;
+        cachedLayoutVars = null;
+        if (store.activePage === 'layout') {
+          renderLayoutPage();
+        }
+      }
+
+      // Shared map drawing function used by both Live Layout Canvas & Export JPG
+      function drawReportMapToCanvas(ctx, projData, opts) {
+        const fr = getReportFrame(projData);
+        const view = projData.reportMapView || { zoom: 1, panX: 0, panY: 0 };
+        const zoom = Math.max(0.2, Math.min(25, Number(view.zoom) || 1));
+        const panX = Number(view.panX) || 0;
+        const panY = Number(view.panY) || 0;
+        const ropts = projData.reportOptions || {};
+        const fscale = Number(ropts.fscale) || 1.15;
+        const fontFamily = ropts.fontFamily || "'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
+
+        // Crisp white paper sheet
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, fr.pageW, fr.pageH);
+
+        // Clip everything to the map frame rectangle
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(fr.fX, fr.fY, fr.frameW, fr.frameH);
+        ctx.clip();
+
+        const bmOn = Boolean(projData.basemap && projData.basemap.enabled);
+        if (bmOn) {
+          const repProj = getReportProjection(projData);
+          const repBounds = {
+            minLon: Math.min(repProj.toLon(fr.fX), repProj.toLon(fr.fX + fr.frameW)),
+            maxLon: Math.max(repProj.toLon(fr.fX), repProj.toLon(fr.fX + fr.frameW)),
+            minLat: Math.min(repProj.toLat(fr.fY + fr.frameH), repProj.toLat(fr.fY)),
+            maxLat: Math.max(repProj.toLat(fr.fY + fr.frameH), repProj.toLat(fr.fY))
+          };
+          const vt = (opts && opts.basemapViewTransform) || { tx: 0, ty: 0, k: 1 };
+          drawEsriBasemapToCanvas(ctx, projData, repProj, vt, repBounds, opts && opts.onTileLoaded, {
+            maxTiles: (opts && opts.maxTiles) || 180,
+            tileMap: opts && opts.tileMap,
+            pad: 0.6
+          });
+        }
+
+        const baseProj = getReportBaseProjection(projData);
+        const invZ = 1 / zoom;
+        const originX = fr.frameCx + panX;
+        const originY = fr.frameCy + panY;
+
+        // Visible frustum in baseProj coordinates
+        const padBase = 24 * invZ;
+        const visMinX = (fr.fX - originX) * invZ - padBase;
+        const visMaxX = (fr.fX + fr.frameW - originX) * invZ + padBase;
+        const visMinY = (fr.fY - originY) * invZ - padBase;
+        const visMaxY = (fr.fY + fr.frameH - originY) * invZ + padBase;
+
+        const ordered = [...projData.layers].reverse();
+        const labelQueue = [];
+
+        ctx.save();
+        ctx.translate(originX, originY);
+        ctx.scale(zoom, zoom);
+
+        for (let li = 0; li < ordered.length; li++) {
+          const lyr = ordered[li];
+          if (lyr.visible === false) continue;
+          const feats = liveFeatures(lyr);
+          if (!feats.length) continue;
+
+          const lbl = lyr.labels || {};
+          const wantLabels = Boolean(lbl.enabled && lbl.field);
+
+          for (let i = 0; i < feats.length; i++) {
+            const f = feats[i];
+            const st = getFeatureRenderStyle(lyr, f);
+            if (st.hidden) continue;
+
+            const cache = getFeaturePathCache(reportCanvasPathCache, f, baseProj, baseProj.sig);
+            if (cache.maxX < visMinX || cache.minX > visMaxX || cache.maxY < visMinY || cache.minY > visMaxY) {
+              continue;
+            }
+
+            if (st.fillOpacity > 0) {
+              ctx.globalAlpha = Math.max(0, Math.min(1, Number(st.fillOpacity)));
+              ctx.fillStyle = st.fillColor || '#2563eb';
+              ctx.fill(cache.path, 'evenodd');
+            }
+
+            const sw = st.strokeWidth * fscale * invZ;
+            ctx.globalAlpha = 1;
+            ctx.lineWidth = sw;
+            ctx.strokeStyle = st.strokeColor || '#1e3a8a';
+            if (st.strokeDash === 'dashed') {
+              ctx.setLineDash([sw * 4, sw * 3]);
+            } else if (st.strokeDash === 'dotted') {
+              ctx.setLineDash([sw, sw * 2.2]);
+              ctx.lineCap = 'round';
+            } else {
+              ctx.setLineDash([]);
+            }
+            ctx.stroke(cache.path);
+            ctx.setLineDash([]);
+            ctx.lineCap = 'butt';
+
+            if (wantLabels) {
+              const rawVal = f.properties ? f.properties[lbl.field] : '';
+              if (rawVal !== undefined && rawVal !== null && String(rawVal).trim() !== '') {
+                const textStr = String(rawVal);
+                let skip = false;
+                if (lbl.autoHide) {
+                  const screenW = (cache.screenW * zoom) / fscale;
+                  const estTextW = textStr.length * (Number(lbl.fontSize) || 13) * 0.52;
+                  if (screenW < Math.max(26, estTextW * 0.7)) skip = true;
+                }
+                if (!skip) {
+                  let bx = cache.cx;
+                  let by = cache.cy;
+                  if (f.properties && f.properties._lbl_lon !== undefined) {
+                    bx = baseProj.px(f.properties._lbl_lon);
+                    by = baseProj.py(f.properties._lbl_lat);
+                  }
+                  // Convert to paper coordinates so font size never hits browser min-font clamping
+                  const px = originX + bx * zoom;
+                  const py = originY + by * zoom;
+                  if (px >= fr.fX - 100 && px <= fr.fX + fr.frameW + 100 && py >= fr.fY - 40 && py <= fr.fY + fr.frameH + 40) {
+                    labelQueue.push({
+                      text: textStr,
+                      x: px,
+                      y: py,
+                      fontSize: (Number(lbl.fontSize) || 13) * fscale,
+                      color: lbl.color || '#0f172a',
+                      haloColor: lbl.haloColor || '#ffffff',
+                      haloWidth: (Number(lbl.haloWidth) || 2.5) * fscale,
+                      bold: lbl.bold !== false
+                    });
+                  }
+                }
+              }
+            }
+          }
+        }
+        ctx.restore();
+
+        // Draw labels crisply in paper space (still clipped to frame)
+        if (labelQueue.length) {
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.lineJoin = 'round';
+          for (let i = 0; i < labelQueue.length; i++) {
+            const item = labelQueue[i];
+            ctx.font = `${item.bold ? '700' : '400'} ${item.fontSize.toFixed(1)}px ${fontFamily}`;
+            if (item.haloWidth > 0) {
+              ctx.strokeStyle = item.haloColor;
+              ctx.lineWidth = item.haloWidth;
+              ctx.strokeText(item.text, item.x, item.y);
+            }
+            ctx.fillStyle = item.color;
+            ctx.fillText(item.text, item.x, item.y);
+          }
+        }
+
+        ctx.restore(); // end map frame clip
+      }
+
+      function renderLayoutMapCanvas(projData) {
+        const canvas = document.getElementById('report-canvas');
+        const wrap = document.getElementById('report-paper-wrap');
+        if (!canvas || !wrap) return;
+
+        const rect = wrap.getBoundingClientRect();
+        const cssW = Math.max(1, Math.round(rect.width));
+        const cssH = Math.max(1, Math.round(rect.height));
+        if (cssW < 2 || cssH < 2) return;
+
+        const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+        const targetW = Math.round(cssW * dpr);
+        const targetH = Math.round(cssH * dpr);
+
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+
+        const fr = getReportFrame(projData);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, targetW, targetH);
+
+        // Match SVG viewBox="0 0 pageW pageH" preserveAspectRatio="xMidYMid meet"
+        const fitScale = Math.min(cssW / fr.pageW, cssH / fr.pageH);
+        const offX = (cssW - fr.pageW * fitScale) / 2;
+        const offY = (cssH - fr.pageH * fitScale) / 2;
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.translate(offX, offY);
+        ctx.scale(fitScale, fitScale);
+
+        drawReportMapToCanvas(ctx, projData, { onTileLoaded: scheduleLayoutTileRedraw });
+
+        ctx.restore();
+      }
+
+      function renderLayoutGridTicks(projData) {
+        const fr = getReportFrame(projData);
         const reportSvgEl = document.getElementById('report-svg');
-        reportSvgEl.setAttribute('viewBox', `0 0 ${pageW} ${pageH}`);
+        reportSvgEl.setAttribute('viewBox', `0 0 ${fr.pageW} ${fr.pageH}`);
         reportSvgEl.style.fontFamily = (projData.reportOptions && projData.reportOptions.fontFamily) || "'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
 
         const paperBg = document.getElementById('report-paper-bg');
-        paperBg.setAttribute('width', String(pageW));
-        paperBg.setAttribute('height', String(pageH));
-
-        const view = projData.reportMapView || { zoom: 1, panX: 0, panY: 0 };
-        const fX = view.customFrameX !== undefined ? view.customFrameX : margin;
-        const fY = view.customFrameY !== undefined ? view.customFrameY : margin;
-        const frameW = view.customFrameW !== undefined ? view.customFrameW : Math.max(200, pageW - margin * 2);
-        const frameH = view.customFrameH !== undefined ? view.customFrameH : Math.max(200, pageH - margin * 2);
+        if (paperBg) {
+          paperBg.setAttribute('width', String(fr.pageW));
+          paperBg.setAttribute('height', String(fr.pageH));
+          paperBg.setAttribute('fill', 'transparent');
+        }
 
         ['report-clip-rect', 'report-map-hitarea', 'report-frame-rect'].forEach((id) => {
           const el = document.getElementById(id);
           if (el) {
-            el.setAttribute('x', String(fX));
-            el.setAttribute('y', String(fY));
-            el.setAttribute('width', String(frameW));
-            el.setAttribute('height', String(frameH));
+            el.setAttribute('x', String(fr.fX));
+            el.setAttribute('y', String(fr.fY));
+            el.setAttribute('width', String(fr.frameW));
+            el.setAttribute('height', String(fr.frameH));
           }
         });
 
-        const proj = getReportProjection(projData);
-        const repBounds = {
-          minLon: Math.min(proj.toLon(margin), proj.toLon(pageW - margin)),
-          maxLon: Math.max(proj.toLon(margin), proj.toLon(pageW - margin)),
-          minLat: Math.min(proj.toLat(pageH - margin), proj.toLat(margin)),
-          maxLat: Math.max(proj.toLat(pageH - margin), proj.toLat(margin))
-        };
-        renderEsriBasemapMarkup('report-basemap-root', projData, proj, { tx: 0, ty: 0, k: 1 }, repBounds);
+        // Clear any legacy SVG map children (map is rendered on #report-canvas)
+        ['report-basemap-root', 'report-layers-root', 'report-labels-root'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el && el.firstChild) el.innerHTML = '';
+        });
+
+        updateReportAttribution(projData);
 
         const opts = projData.reportOptions || {};
         const fscale = Number(opts.fscale) || 1.15;
-        const vars = buildPlaceholderMap(projData);
-
-        const rendered = renderAllLayersMarkup(projData, proj, fscale, null);
-        document.getElementById('report-layers-root').innerHTML = rendered.pathsHtml;
-        document.getElementById('report-labels-root').innerHTML = rendered.labelsHtml;
-
         const gridEl = document.getElementById('report-grid-ticks');
         if (opts.showDmsGrid === false) {
           gridEl.innerHTML = '';
-        } else {
-          const stepDeg = Math.max(0.0005, Number(projData.dmsStepDeg) || 0.5);
-          
-          const frameConfig = projData.reportMapView || {};
-          const leftEdge = frameConfig.customFrameX !== undefined ? frameConfig.customFrameX : margin;
-          const topEdge = frameConfig.customFrameY !== undefined ? frameConfig.customFrameY : margin;
-          const frameW = frameConfig.customFrameW !== undefined ? frameConfig.customFrameW : pageW - margin * 2;
-          const frameH = frameConfig.customFrameH !== undefined ? frameConfig.customFrameH : pageH - margin * 2;
-          const rightEdge = leftEdge + frameW;
-          const bottomEdge = topEdge + frameH;
-          
-          const edges = opts.gridEdges || { left: true, bottom: true, top: false, right: false };
-
-          let ticksHtml = '';
-          const lonMin = proj.toLon(leftEdge);
-          const lonMax = proj.toLon(rightEdge);
-          const firstLon = Math.ceil((Math.min(lonMin, lonMax) - 1e-9) / stepDeg) * stepDeg;
-          const lastLon = Math.max(lonMin, lonMax) + 1e-9;
-
-          for (let lo = firstLon; lo <= lastLon; lo += stepDeg) {
-            const x = proj.px(lo);
-            if (x >= leftEdge + 14 && x <= rightEdge - 14) {
-              const dmsText = formatDms(lo, 'lon');
-              if (edges.bottom) {
-                ticksHtml += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${bottomEdge}" y2="${bottomEdge + 7}" stroke="#0f172a" stroke-width="1.4"/>`;
-                ticksHtml += `<text x="${x.toFixed(1)}" y="${bottomEdge + 22}" text-anchor="middle" fill="#0f172a" font-size="${12 * fscale}" font-weight="700">${escapeXml(dmsText)}</text>`;
-              }
-              if (edges.top) {
-                ticksHtml += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${topEdge - 7}" y2="${topEdge}" stroke="#0f172a" stroke-width="1.4"/>`;
-                ticksHtml += `<text x="${x.toFixed(1)}" y="${topEdge - 12}" text-anchor="middle" fill="#0f172a" font-size="${12 * fscale}" font-weight="700">${escapeXml(dmsText)}</text>`;
-              }
-            }
-          }
-
-          const latA = proj.toLat(bottomEdge);
-          const latB = proj.toLat(topEdge);
-          const latMin = Math.min(latA, latB);
-          const latMax = Math.max(latA, latB);
-          const firstLat = Math.ceil((latMin - 1e-9) / stepDeg) * stepDeg;
-
-          for (let la = firstLat; la <= latMax + 1e-9; la += stepDeg) {
-            const y = proj.py(la);
-            if (y >= topEdge + 16 && y <= bottomEdge - 16) {
-              const dmsText = formatDms(la, 'lat');
-              if (edges.left) {
-                ticksHtml += `<line x1="${leftEdge - 7}" x2="${leftEdge}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#0f172a" stroke-width="1.4"/>`;
-                ticksHtml += `<text x="0" y="0" transform="translate(${Math.max(16, leftEdge - 22)}, ${y.toFixed(1)}) rotate(-90)" text-anchor="middle" fill="#0f172a" font-size="${12 * fscale}" font-weight="700">${escapeXml(dmsText)}</text>`;
-              }
-              if (edges.right) {
-                ticksHtml += `<line x1="${rightEdge}" x2="${rightEdge + 7}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#0f172a" stroke-width="1.4"/>`;
-                ticksHtml += `<text x="0" y="0" transform="translate(${Math.min(pageW - 16, rightEdge + 22)}, ${y.toFixed(1)}) rotate(90)" text-anchor="middle" fill="#0f172a" font-size="${12 * fscale}" font-weight="700">${escapeXml(dmsText)}</text>`;
-              }
-            }
-          }
-          gridEl.innerHTML = ticksHtml;
+          return;
         }
+
+        const proj = getReportProjection(projData);
+        const stepDeg = Math.max(0.0005, Number(projData.dmsStepDeg) || 0.5);
+        const leftEdge = fr.fX;
+        const topEdge = fr.fY;
+        const rightEdge = fr.fX + fr.frameW;
+        const bottomEdge = fr.fY + fr.frameH;
+        const edges = opts.gridEdges || { left: true, bottom: true, top: false, right: false };
+
+        let ticksHtml = '';
+        const lonMin = proj.toLon(leftEdge);
+        const lonMax = proj.toLon(rightEdge);
+        const firstLon = Math.ceil((Math.min(lonMin, lonMax) - 1e-9) / stepDeg) * stepDeg;
+        const lastLon = Math.max(lonMin, lonMax) + 1e-9;
+
+        let safetyLon = 0;
+        for (let lo = firstLon; lo <= lastLon && safetyLon < 80; lo += stepDeg, safetyLon++) {
+          const x = proj.px(lo);
+          if (x >= leftEdge + 14 && x <= rightEdge - 14) {
+            const dmsText = formatDms(lo, 'lon');
+            if (edges.bottom) {
+              ticksHtml += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${bottomEdge}" y2="${bottomEdge + 7}" stroke="#0f172a" stroke-width="1.4"/>`;
+              ticksHtml += `<text x="${x.toFixed(1)}" y="${bottomEdge + 22}" text-anchor="middle" fill="#0f172a" font-size="${12 * fscale}" font-weight="700">${escapeXml(dmsText)}</text>`;
+            }
+            if (edges.top) {
+              ticksHtml += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${topEdge - 7}" y2="${topEdge}" stroke="#0f172a" stroke-width="1.4"/>`;
+              ticksHtml += `<text x="${x.toFixed(1)}" y="${topEdge - 12}" text-anchor="middle" fill="#0f172a" font-size="${12 * fscale}" font-weight="700">${escapeXml(dmsText)}</text>`;
+            }
+          }
+        }
+
+        const latA = proj.toLat(bottomEdge);
+        const latB = proj.toLat(topEdge);
+        const latMin = Math.min(latA, latB);
+        const latMax = Math.max(latA, latB);
+        const firstLat = Math.ceil((latMin - 1e-9) / stepDeg) * stepDeg;
+
+        let safetyLat = 0;
+        for (let la = firstLat; la <= latMax + 1e-9 && safetyLat < 80; la += stepDeg, safetyLat++) {
+          const y = proj.py(la);
+          if (y >= topEdge + 16 && y <= bottomEdge - 16) {
+            const dmsText = formatDms(la, 'lat');
+            if (edges.left) {
+              ticksHtml += `<line x1="${leftEdge - 7}" x2="${leftEdge}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#0f172a" stroke-width="1.4"/>`;
+              ticksHtml += `<text x="0" y="0" transform="translate(${Math.max(16, leftEdge - 22)}, ${y.toFixed(1)}) rotate(-90)" text-anchor="middle" fill="#0f172a" font-size="${12 * fscale}" font-weight="700">${escapeXml(dmsText)}</text>`;
+            }
+            if (edges.right) {
+              ticksHtml += `<line x1="${rightEdge}" x2="${rightEdge + 7}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#0f172a" stroke-width="1.4"/>`;
+              ticksHtml += `<text x="0" y="0" transform="translate(${Math.min(fr.pageW - 16, rightEdge + 22)}, ${y.toFixed(1)}) rotate(90)" text-anchor="middle" fill="#0f172a" font-size="${12 * fscale}" font-weight="700">${escapeXml(dmsText)}</text>`;
+            }
+          }
+        }
+        gridEl.innerHTML = ticksHtml;
+      }
+
+      function renderLayoutElementsOnly(projData, varsOpt) {
+        const opts = projData.reportOptions || {};
+        const fscale = Number(opts.fscale) || 1.15;
+        const vars = varsOpt || cachedLayoutVars || (cachedLayoutVars = buildPlaceholderMap(projData));
 
         if (!selectedElementId && projData.layoutElements && projData.layoutElements[0]) {
           selectedElementId = projData.layoutElements[0].id;
         }
 
         const boxModeActive = reportInteractionMode === 'box';
+        const peAttr = boxModeActive ? 'all' : 'none';
+        const cursorStyle = boxModeActive ? 'cursor:move;' : 'cursor:grab;';
         let elsHtml = '';
         (projData.layoutElements || []).forEach((el) => {
           const isSel = el.id === selectedElementId;
@@ -3207,15 +3677,7 @@
               inner += `<rect x="${el.x - 3}" y="${el.y - 3}" width="${el.w + 6}" height="${computedH + 6}" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-dasharray="6 4"/>`;
               inner += `<circle data-resize-el="${escapeXml(el.id)}" cx="${el.x + el.w}" cy="${el.y + computedH}" r="12" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>`;
             }
-            elsHtml += `<g data-layout-el="${escapeXml(el.id)}" pointer-events="all" style="cursor:move;">${inner}</g>`;
-          } else if (el.type === 'annotation') {
-            const hw = (Number(el.haloWidth) || 2.5) * fscale;
-            let inner = `<text x="${el.x}" y="${el.y}" text-anchor="middle" dominant-baseline="middle" fill="${el.fill || '#0f172a'}" stroke="${el.haloColor || '#ffffff'}" stroke-width="${hw.toFixed(2)}" paint-order="stroke" font-size="${sz.toFixed(1)}" font-weight="${el.bold ? '700' : '400'}">${escapeXml(el.text)}</text>`;
-            if (isSel && boxModeActive) {
-              const approxW = Math.max(30, (el.text || '').length * sz * 0.6);
-              inner += `<rect x="${el.x - approxW / 2 - 4}" y="${el.y - sz / 2 - 4}" width="${approxW + 8}" height="${sz + 8}" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-dasharray="6 4"/>`;
-            }
-            elsHtml += `<g data-layout-el="${escapeXml(el.id)}" pointer-events="all" style="cursor:move;">${inner}</g>`;
+            elsHtml += `<g data-layout-el="${escapeXml(el.id)}" pointer-events="${peAttr}" style="${cursorStyle}">${inner}</g>`;
           } else {
             const hVal = Number(el.h) || 84;
             const txt = fillPlaceholders(el.text || '', vars);
@@ -3232,16 +3694,48 @@
               inner += `<rect x="${el.x - 3}" y="${el.y - 3}" width="${el.w + 6}" height="${hVal + 6}" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-dasharray="6 4"/>`;
               inner += `<circle data-resize-el="${escapeXml(el.id)}" cx="${el.x + el.w}" cy="${el.y + hVal}" r="12" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>`;
             }
-            elsHtml += `<g data-layout-el="${escapeXml(el.id)}" pointer-events="all" style="cursor:move;">${inner}</g>`;
+            elsHtml += `<g data-layout-el="${escapeXml(el.id)}" pointer-events="${peAttr}" style="${cursorStyle}">${inner}</g>`;
           }
         });
-        document.getElementById('report-elements').innerHTML = elsHtml;
+        const container = document.getElementById('report-elements');
+        container.setAttribute('pointer-events', boxModeActive ? 'auto' : 'none');
+        container.innerHTML = elsHtml;
         return vars;
+      }
+
+      function renderLayoutSvgCanvas(projData) {
+        cachedLayoutVars = buildPlaceholderMap(projData);
+        renderLayoutMapCanvas(projData);
+        renderLayoutGridTicks(projData);
+        renderLayoutElementsOnly(projData, cachedLayoutVars);
+        return cachedLayoutVars;
+      }
+
+      function scheduleLayoutMapAndGridRender() {
+        if (layoutMapRaf) return;
+        layoutMapRaf = requestAnimationFrame(() => {
+          layoutMapRaf = 0;
+          const projData = currentProject();
+          renderLayoutMapCanvas(projData);
+          renderLayoutGridTicks(projData);
+          const view = projData.reportMapView || { zoom: 1, panX: 0, panY: 0 };
+          document.getElementById('rep-zoom-badge').textContent = `${(Number(view.zoom) || 1).toFixed(2)}x`;
+        });
+      }
+
+      function scheduleLayoutElementsRender() {
+        if (layoutElemsRaf) return;
+        layoutElemsRaf = requestAnimationFrame(() => {
+          layoutElemsRaf = 0;
+          renderLayoutElementsOnly(currentProject());
+        });
       }
 
       function renderLayoutVisualsOnly() {
         const projData = currentProject();
-        renderLayoutSvgCanvas(projData);
+        renderLayoutMapCanvas(projData);
+        renderLayoutGridTicks(projData);
+        renderLayoutElementsOnly(projData);
         const view = projData.reportMapView || { zoom: 1, panX: 0, panY: 0 };
         document.getElementById('rep-zoom-badge').textContent = `${(Number(view.zoom) || 1).toFixed(2)}x`;
         const opts = projData.reportOptions || {};
@@ -3263,31 +3757,13 @@
         if (mapStageEl) mapStageEl.classList.toggle('has-basemap', bmOn);
         if (mapBgRectEl) mapBgRectEl.setAttribute('fill', 'transparent');
 
-        const vpBounds = {
-          minLon: Math.min(proj.toLon((0 - mapView.tx) / mapView.k), proj.toLon((900 - mapView.tx) / mapView.k)),
-          maxLon: Math.max(proj.toLon((0 - mapView.tx) / mapView.k), proj.toLon((900 - mapView.tx) / mapView.k)),
-          minLat: Math.min(proj.toLat((720 - mapView.ty) / mapView.k), proj.toLat((0 - mapView.ty) / mapView.k)),
-          maxLat: Math.max(proj.toLat((720 - mapView.ty) / mapView.k), proj.toLat((0 - mapView.ty) / mapView.k))
-        };
-        renderEsriBasemapMarkup('map-basemap-root', projData, proj, mapView, vpBounds);
+        const mapBmRoot = document.getElementById('map-basemap-root');
+        if (mapBmRoot && mapBmRoot.firstChild) mapBmRoot.innerHTML = '';
+        const mapLyrRoot = document.getElementById('map-layers-root');
+        if (mapLyrRoot && mapLyrRoot.firstChild) mapLyrRoot.innerHTML = '';
+        const mapLblRoot = document.getElementById('map-labels-root');
+        if (mapLblRoot && mapLblRoot.firstChild) mapLblRoot.innerHTML = '';
 
-        document.getElementById('map-layers-root').innerHTML = '';
-        let annoHtml = '';
-        const repProj = getReportProjection(projData);
-        (projData.layoutElements || []).forEach(el => {
-          if (el.type === 'annotation') {
-            const wLon = repProj.toLon(el.x);
-            const wLat = repProj.toLat(el.y);
-            const mx = proj.px(wLon);
-            const my = proj.py(wLat);
-            const fsz = (Number(el.fontSize) || 13) * (1 / mapView.k);
-            const hw = (Number(el.haloWidth) || 2.5) * (1 / mapView.k);
-            const fw = el.bold ? '700' : '400';
-            annoHtml += `<text x="${mx.toFixed(1)}" y="${my.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${el.fill || '#0f172a'}" stroke="${el.haloColor || '#ffffff'}" stroke-width="${hw.toFixed(2)}" paint-order="stroke" font-size="${fsz.toFixed(1)}" font-weight="${fw}">${escapeXml(el.text)}</text>`;
-          }
-        });
-        document.getElementById('map-labels-root').innerHTML = annoHtml;
-        
         renderMapCanvas(projData, proj);
 
         renderMapHandlesOnly(projData, actLyr, proj);
@@ -3455,7 +3931,7 @@
                 lyr.visible = e.target.checked;
                 saveStore();
                 renderMapPage();
-                renderLayoutPage();
+                markLayoutDirty();
               }
             });
           });
@@ -3501,11 +3977,11 @@
             btn.addEventListener('click', () => {
               const idx = Number(btn.getAttribute('data-lyr-up'));
               if (idx > 0) {
-                pushUndo();
+                pushUndo({ kind: 'layer-swap', i: idx - 1, j: idx });
                 [projData.layers[idx - 1], projData.layers[idx]] = [projData.layers[idx], projData.layers[idx - 1]];
                 saveStore();
                 renderMapPage();
-                renderLayoutPage();
+                markLayoutDirty();
               }
             });
           });
@@ -3514,11 +3990,11 @@
             btn.addEventListener('click', () => {
               const idx = Number(btn.getAttribute('data-lyr-down'));
               if (idx < projData.layers.length - 1) {
-                pushUndo();
+                pushUndo({ kind: 'layer-swap', i: idx, j: idx + 1 });
                 [projData.layers[idx + 1], projData.layers[idx]] = [projData.layers[idx], projData.layers[idx + 1]];
                 saveStore();
                 renderMapPage();
-                renderLayoutPage();
+                markLayoutDirty();
               }
             });
           });
@@ -3528,15 +4004,16 @@
               const id = btn.getAttribute('data-lyr-dup');
               const src = projData.layers.find((l) => l.id === id);
               if (src) {
-                pushUndo();
+                const prevActive = projData.activeLayerId;
                 const copy = JSON.parse(JSON.stringify(src));
                 copy.id = 'lyr_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
                 copy.name = `${src.name} (Copy)`;
+                pushUndo({ kind: 'layer-add', layerId: copy.id, prevActiveLayerId: prevActive });
                 projData.layers.unshift(copy);
                 projData.activeLayerId = copy.id;
                 saveStore();
                 renderMapPage();
-                renderLayoutPage();
+                markLayoutDirty();
                 showStatus(`Duplicated layer "${copy.name}"`, false);
               }
             });
@@ -3553,9 +4030,10 @@
           layersListEl.querySelectorAll('[data-lyr-del]').forEach((btn) => {
             btn.addEventListener('click', () => {
               const id = btn.getAttribute('data-lyr-del');
-              const lyr = projData.layers.find((l) => l.id === id);
+              const idx = projData.layers.findIndex((l) => l.id === id);
+              const lyr = idx >= 0 ? projData.layers[idx] : null;
               if (!lyr) return;
-              pushUndo();
+              pushUndo({ kind: 'layer-del', index: idx, layer: lyr, prevActiveLayerId: projData.activeLayerId });
               projData.layers = projData.layers.filter((l) => l.id !== id);
               if (projData.activeLayerId === id) {
                 projData.activeLayerId = projData.layers[0] ? projData.layers[0].id : null;
@@ -3566,7 +4044,7 @@
               }
               saveStore();
               renderMapPage();
-              renderLayoutPage();
+              markLayoutDirty();
               showStatus(`Deleted layer "${lyr.name}"`, false);
             });
           });
@@ -3629,7 +4107,7 @@
                 cats[Number(e.target.getAttribute('data-cat-vis'))].visible = e.target.checked;
                 saveStore();
                 renderMapPage();
-                renderLayoutPage();
+                markLayoutDirty();
               });
             });
             catListEl.querySelectorAll('[data-cat-fill]').forEach((el) => {
@@ -3637,7 +4115,7 @@
                 cats[Number(e.target.getAttribute('data-cat-fill'))].fillColor = e.target.value;
                 saveStore();
                 renderMapVisualsOnly();
-                renderLayoutVisualsOnly();
+                markLayoutDirty();
               });
             });
             catListEl.querySelectorAll('[data-cat-lbl]').forEach((el) => {
@@ -3645,7 +4123,7 @@
                 cats[Number(e.target.getAttribute('data-cat-lbl'))].label = e.target.value;
                 saveStore();
                 renderMapVisualsOnly();
-                renderLayoutVisualsOnly();
+                markLayoutDirty();
               });
             });
             catListEl.querySelectorAll('[data-cat-val]').forEach((el) => {
@@ -3653,7 +4131,7 @@
                 cats[Number(e.target.getAttribute('data-cat-val'))].value = e.target.value;
                 saveStore();
                 renderMapPage();
-                renderLayoutPage();
+                markLayoutDirty();
               });
             });
             catListEl.querySelectorAll('[data-cat-op]').forEach((el) => {
@@ -3663,7 +4141,7 @@
                   cats[Number(e.target.getAttribute('data-cat-op'))].fillOpacity = Math.max(0, Math.min(1, v));
                   saveStore();
                   renderMapVisualsOnly();
-                  renderLayoutVisualsOnly();
+                  markLayoutDirty();
                 }
               });
             });
@@ -3672,7 +4150,7 @@
                 cats[Number(e.target.getAttribute('data-cat-sc'))].strokeColor = e.target.value;
                 saveStore();
                 renderMapVisualsOnly();
-                renderLayoutVisualsOnly();
+                markLayoutDirty();
               });
             });
             catListEl.querySelectorAll('[data-cat-up]').forEach((btn) => {
@@ -3682,7 +4160,7 @@
                   [cats[i - 1], cats[i]] = [cats[i], cats[i - 1]];
                   saveStore();
                   renderMapPage();
-                  renderLayoutPage();
+                  markLayoutDirty();
                 }
               });
             });
@@ -3693,7 +4171,7 @@
                   [cats[i + 1], cats[i]] = [cats[i], cats[i + 1]];
                   saveStore();
                   renderMapPage();
-                  renderLayoutPage();
+                  markLayoutDirty();
                 }
               });
             });
@@ -3703,7 +4181,7 @@
                 cats.splice(i, 1);
                 saveStore();
                 renderMapPage();
-                renderLayoutPage();
+                markLayoutDirty();
               });
             });
           }
@@ -3807,11 +4285,10 @@
                 saveStore();
                 if (evName === 'input') {
                   renderMapVisualsOnly();
-                  renderLayoutVisualsOnly();
                 } else {
                   renderMapPage();
-                  renderLayoutPage();
                 }
+                markLayoutDirty();
               });
             });
           }
@@ -3994,30 +4471,51 @@
         const isMap = reportInteractionMode === 'map';
         document.getElementById('btn-rep-mode-map').classList.toggle('active', isMap);
         document.getElementById('btn-rep-mode-box').classList.toggle('active', !isMap);
+        const repSvg = document.getElementById('report-svg');
+        if (repSvg) repSvg.style.cursor = isMap ? 'grab' : 'default';
       }
 
-      function zoomReportMapAround(projData, svgX, svgY, factor) {
-        const pc = projData.pageConfig || { w: 830, h: 1170, margin: 48 };
+      function syncLayoutViewInputs(projData) {
+        const view = projData.reportMapView || { zoom: 1, panX: 0, panY: 0 };
+        const zVal = Number(view.zoom) || 1;
+        const badge = document.getElementById('rep-zoom-badge');
+        if (badge) badge.textContent = `${zVal.toFixed(2)}x`;
+        const zSlider = document.getElementById('rep-zoom-slider');
+        if (zSlider && document.activeElement !== zSlider) zSlider.value = String(zVal);
+        const pxInp = document.getElementById('rep-pan-x-input');
+        const pyInp = document.getElementById('rep-pan-y-input');
+        if (pxInp && document.activeElement !== pxInp) pxInp.value = String(Math.round(view.panX || 0));
+        if (pyInp && document.activeElement !== pyInp) pyInp.value = String(Math.round(view.panY || 0));
+      }
+
+      function zoomReportMapAround(projData, svgX, svgY, factor, interactive) {
+        const fr = getReportFrame(projData);
         const view = projData.reportMapView || (projData.reportMapView = { zoom: 1, panX: 0, panY: 0 });
         const oldZoom = Math.max(0.2, Math.min(25, Number(view.zoom) || 1));
         const nextZoom = Math.max(0.2, Math.min(18, +(oldZoom * factor).toFixed(3)));
         const ratio = nextZoom / oldZoom;
 
-        const oldCx = pc.w / 2 + (Number(view.panX) || 0);
-        const oldCy = pc.h / 2 + (Number(view.panY) || 0);
+        const oldCx = fr.frameCx + (Number(view.panX) || 0);
+        const oldCy = fr.frameCy + (Number(view.panY) || 0);
         const newCx = svgX - (svgX - oldCx) * ratio;
         const newCy = svgY - (svgY - oldCy) * ratio;
 
         view.zoom = nextZoom;
-        view.panX = Math.round(newCx - pc.w / 2);
-        view.panY = Math.round(newCy - pc.h / 2);
-        saveStore();
-        renderLayoutPage();
+        view.panX = Math.round(newCx - fr.frameCx);
+        view.panY = Math.round(newCy - fr.frameCy);
+        if (interactive) {
+          scheduleLayoutMapAndGridRender();
+        } else {
+          saveStore();
+          scheduleLayoutMapAndGridRender();
+          syncLayoutViewInputs(projData);
+        }
       }
 
       function renderLayoutPage() {
         const projData = currentProject();
         if (projData.layoutElements) projData.layoutElements = projData.layoutElements.filter(e => e.type !== 'annotation');
+        layoutDirty = false;
         syncBasemapControlsUI(projData);
         const vars = renderLayoutSvgCanvas(projData);
         renderLayoutSidebar(projData, vars);
@@ -4247,7 +4745,7 @@
               if (!Number.isNaN(v)) {
                 selEl[key] = v;
                 saveStore();
-                renderLayoutVisualsOnly();
+                scheduleLayoutElementsRender();
               }
             });
           };
@@ -4256,15 +4754,15 @@
           bindNum('el-prop-w', 'w');
           bindNum('el-prop-h', 'h');
           bindNum('el-prop-size', 'fontSize');
-          bindNum('el-prop-halowidth', 'haloWidth');
 
           const bindDirect = (id, ev, prop, getVal) => {
             const node = document.getElementById(id);
             if (node) {
               node.addEventListener(ev, (e) => {
+                pushUndo({ kind: 'layout' });
                 selEl[prop] = getVal(e);
                 saveStore();
-                renderLayoutPage();
+                scheduleLayoutElementsRender();
               });
             }
           };
@@ -4274,14 +4772,13 @@
               node.addEventListener(ev, (e) => {
                 selEl[prop] = getVal(e);
                 saveStore();
-                renderLayoutVisualsOnly();
+                scheduleLayoutElementsRender();
               });
             }
           };
           bindVisualDirect('el-prop-fill', 'input', 'fill', (e) => e.target.value);
           bindVisualDirect('el-prop-label', 'input', 'label', (e) => e.target.value);
           bindVisualDirect('el-prop-text', 'input', 'text', (e) => e.target.value);
-          bindVisualDirect('el-prop-halocolor', 'input', 'haloColor', (e) => e.target.value);
           bindDirect('el-prop-align', 'change', 'align', (e) => e.target.value);
           bindDirect('el-prop-bold', 'change', 'bold', (e) => e.target.checked);
           bindDirect('el-prop-border', 'change', 'border', (e) => e.target.checked);
@@ -4293,7 +4790,7 @@
               const lyrId = document.getElementById('lg-import-layer-sel').value;
               const lyr = projData.layers.find((l) => l.id === lyrId);
               if (!lyr) return;
-              pushUndo();
+              pushUndo({ kind: 'layout' });
               if (lyr.symbology.mode === 'categorized' && (lyr.symbology.categorized.categories || []).length) {
                 lyr.symbology.categorized.categories.forEach((c) => {
                   if (c.visible === false) return;
@@ -4317,13 +4814,15 @@
                 });
               }
               saveStore();
-              renderLayoutPage();
+              renderLayoutElementsOnly(projData, vars);
+              renderLayoutSidebar(projData, vars);
             });
           }
 
           const addLgRowBtn = document.getElementById('btn-add-legend-row');
           if (addLgRowBtn) {
             addLgRowBtn.addEventListener('click', () => {
+              pushUndo({ kind: 'layout' });
               selEl.items.push({
                 symbol: 'fill',
                 color: '#2563eb',
@@ -4331,45 +4830,49 @@
                 text: 'New Legend Item'
               });
               saveStore();
-              renderLayoutPage();
+              renderLayoutElementsOnly(projData, vars);
+              renderLayoutSidebar(projData, vars);
             });
           }
 
           bodyEl.querySelectorAll('[data-lg-sym]').forEach((el) => {
             el.addEventListener('change', (e) => {
+              pushUndo({ kind: 'layout' });
               selEl.items[Number(e.target.getAttribute('data-lg-sym'))].symbol = e.target.value;
               saveStore();
-              renderLayoutPage();
+              scheduleLayoutElementsRender();
             });
           });
           bodyEl.querySelectorAll('[data-lg-col]').forEach((el) => {
             el.addEventListener('input', (e) => {
               selEl.items[Number(e.target.getAttribute('data-lg-col'))].color = e.target.value;
               saveStore();
-              renderLayoutVisualsOnly();
+              scheduleLayoutElementsRender();
             });
           });
           bodyEl.querySelectorAll('[data-lg-sc]').forEach((el) => {
             el.addEventListener('input', (e) => {
               selEl.items[Number(e.target.getAttribute('data-lg-sc'))].strokeColor = e.target.value;
               saveStore();
-              renderLayoutVisualsOnly();
+              scheduleLayoutElementsRender();
             });
           });
           bodyEl.querySelectorAll('[data-lg-txt]').forEach((el) => {
             el.addEventListener('input', (e) => {
               selEl.items[Number(e.target.getAttribute('data-lg-txt'))].text = e.target.value;
               saveStore();
-              renderLayoutVisualsOnly();
+              scheduleLayoutElementsRender();
             });
           });
           bodyEl.querySelectorAll('[data-lg-up]').forEach((btn) => {
             btn.addEventListener('click', () => {
               const i = Number(btn.getAttribute('data-lg-up'));
               if (i > 0) {
+                pushUndo({ kind: 'layout' });
                 [selEl.items[i - 1], selEl.items[i]] = [selEl.items[i], selEl.items[i - 1]];
                 saveStore();
-                renderLayoutPage();
+                renderLayoutElementsOnly(projData, vars);
+                renderLayoutSidebar(projData, vars);
               }
             });
           });
@@ -4377,18 +4880,22 @@
             btn.addEventListener('click', () => {
               const i = Number(btn.getAttribute('data-lg-down'));
               if (i < selEl.items.length - 1) {
+                pushUndo({ kind: 'layout' });
                 [selEl.items[i + 1], selEl.items[i]] = [selEl.items[i], selEl.items[i + 1]];
                 saveStore();
-                renderLayoutPage();
+                renderLayoutElementsOnly(projData, vars);
+                renderLayoutSidebar(projData, vars);
               }
             });
           });
           bodyEl.querySelectorAll('[data-lg-del]').forEach((btn) => {
             btn.addEventListener('click', () => {
               const i = Number(btn.getAttribute('data-lg-del'));
+              pushUndo({ kind: 'layout' });
               selEl.items.splice(i, 1);
               saveStore();
-              renderLayoutPage();
+              renderLayoutElementsOnly(projData, vars);
+              renderLayoutSidebar(projData, vars);
             });
           });
         }
@@ -4414,16 +4921,19 @@
             selectedElementId = btn.getAttribute('data-pick-el');
             reportInteractionMode = 'box';
             syncReportModeButtons();
-            renderLayoutPage();
+            renderLayoutElementsOnly(projData, vars);
+            renderLayoutSidebar(projData, vars);
           });
         });
         stackEl.querySelectorAll('[data-move-up]').forEach((btn) => {
           btn.addEventListener('click', () => {
             const idx = Number(btn.getAttribute('data-move-up'));
             if (idx > 0) {
+              pushUndo({ kind: 'layout' });
               [elements[idx - 1], elements[idx]] = [elements[idx], elements[idx - 1]];
               saveStore();
-              renderLayoutPage();
+              renderLayoutElementsOnly(projData, vars);
+              renderLayoutSidebar(projData, vars);
             }
           });
         });
@@ -4431,9 +4941,11 @@
           btn.addEventListener('click', () => {
             const idx = Number(btn.getAttribute('data-move-down'));
             if (idx < elements.length - 1) {
+              pushUndo({ kind: 'layout' });
               [elements[idx + 1], elements[idx]] = [elements[idx], elements[idx + 1]];
               saveStore();
-              renderLayoutPage();
+              renderLayoutElementsOnly(projData, vars);
+              renderLayoutSidebar(projData, vars);
             }
           });
         });
@@ -4464,26 +4976,19 @@
       }
 
 
-      let basemapRenderTimer = null;
+      let mapTransformRaf = 0;
 
       function renderMapTransformOnly() {
-        const projData = currentProject();
-        const world = document.getElementById('map-world');
-        if (world) {
-          world.setAttribute('transform', `translate(${mapView.tx.toFixed(1)}, ${mapView.ty.toFixed(1)}) scale(${mapView.k.toFixed(3)})`);
-        }
-        renderMapCanvas(projData, getEditorProjection(projData));
-        if (basemapRenderTimer) clearTimeout(basemapRenderTimer);
-        basemapRenderTimer = setTimeout(() => {
-          const proj = getEditorProjection(projData);
-          const vpBounds = {
-            minLon: Math.min(proj.toLon((0 - mapView.tx) / mapView.k), proj.toLon((900 - mapView.tx) / mapView.k)),
-            maxLon: Math.max(proj.toLon((0 - mapView.tx) / mapView.k), proj.toLon((900 - mapView.tx) / mapView.k)),
-            minLat: Math.min(proj.toLat((720 - mapView.ty) / mapView.k), proj.toLat((0 - mapView.ty) / mapView.k)),
-            maxLat: Math.max(proj.toLat((720 - mapView.ty) / mapView.k), proj.toLat((0 - mapView.ty) / mapView.k))
-          };
-          renderEsriBasemapMarkup('map-basemap-root', projData, proj, mapView, vpBounds);
-        }, 90);
+        if (mapTransformRaf) return;
+        mapTransformRaf = requestAnimationFrame(() => {
+          mapTransformRaf = 0;
+          const projData = currentProject();
+          const world = document.getElementById('map-world');
+          if (world) {
+            world.setAttribute('transform', `translate(${mapView.tx.toFixed(1)}, ${mapView.ty.toFixed(1)}) scale(${mapView.k.toFixed(3)})`);
+          }
+          renderMapCanvas(projData, getEditorProjection(projData));
+        });
       }
 
       function buildReticleSvgMarkup(proj, invK, ptInfo, rawTouchLl) {
@@ -4598,7 +5103,7 @@
           const ll = mapScreenToLonLat(projData, sx, sy);
           const proj = getEditorProjection(projData);
           hoverPoint = snapCoordinate(proj, ll, null);
-          renderMapPage();
+          renderMapHandlesOnly(projData, activeLayer(projData), proj);
           renderMapReticleOnly(ll);
           return;
         }
@@ -4609,7 +5114,6 @@
           if (actLyr && actLyr.labels && actLyr.labels.enabled && actLyr.labels.field) {
             const proj = getEditorProjection(projData);
             const feats = liveFeatures(actLyr);
-            const invK = 1 / mapView.k;
             let bestFeat = null;
             let bestDist = 40; // 40 SCREEN pixels touch tolerance
             let bestOrigLon = 0;
@@ -4645,37 +5149,38 @@
               mapSvg.style.cursor = 'grabbing';
               mapDrag = {
                 kind: 'move_label',
+                layerId: actLyr.id,
                 feat: bestFeat,
                 startX: sx,
                 startY: sy,
                 origLon: bestOrigLon,
                 origLat: bestOrigLat,
-                snapshot: JSON.stringify({ projectId: projData.id, layers: projData.layers }),
+                snapshot: {
+                  projectId: projData.id,
+                  kind: 'layer-edit',
+                  layerId: actLyr.id,
+                  layerJson: JSON.stringify(actLyr)
+                },
                 moved: false
               };
-              // Highlight the dragging label
               renderMapVisualsOnly();
               return;
             }
           }
-          // If missed all labels, do NOT fall through to map panning in move_label mode!
-          // We just return, meaning map will pan if they miss. 
-          // Wait, if we return, it goes to `mapPointers.set` and later `mapSvg.addEventListener('pointermove')` handles it as map pan.
-          // Is that what they want? "บางที่ก็กลายเป็นเลื่อนแผนที่" -> Yes, if they miss, it pans the map.
-          // If they want to ALWAYS drag map when missing, this is correct. If they want to lock map pan in Move Label mode, we should just `return` without panning.
-          // Let's block panning map if mode is 'move_label' to avoid accident panning!
         }
 
         if (mapPointers.size === 1 && mapMode === 'select' && vtxAttr && selectedFeatureRef) {
+          const selLyr = projData.layers.find((l) => l.id === selectedFeatureRef.layerId);
           try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {}
           mapDrag = {
             kind: 'vertex',
             vtx: vtxAttr.split(',').map(Number),
-            snapshot: JSON.stringify({
+            snapshot: selLyr ? {
               projectId: projData.id,
-              layers: projData.layers,
-              layoutElements: projData.layoutElements
-            }),
+              kind: 'layer-edit',
+              layerId: selLyr.id,
+              layerJson: JSON.stringify(selLyr)
+            } : null,
             moved: false
           };
         }
@@ -4693,7 +5198,7 @@
           if (mapMode === 'draw' && e.pointerType === 'mouse') {
             const proj = getEditorProjection(projData);
             hoverPoint = snapCoordinate(proj, ll, null);
-            renderMapPage();
+            renderMapHandlesOnly(projData, activeLayer(projData), proj);
             renderMapReticleOnly(ll);
           }
           return;
@@ -4726,7 +5231,7 @@
           // 1-finger touch-and-slide aiming in draw mode: move crosshair & lock onto snap target
           const proj = getEditorProjection(projData);
           hoverPoint = snapCoordinate(proj, ll, null);
-          renderMapPage();
+          renderMapHandlesOnly(projData, activeLayer(projData), proj);
           renderMapReticleOnly(ll);
         } else if (mapDrag && mapDrag.kind === 'move_label') {
           if (mapDrag.moved || Math.hypot(e.clientX - p.clientX, e.clientY - p.clientY) >= 3) {
@@ -4800,12 +5305,14 @@
           mapDrag = null;
           if (mapMode === 'move_label') mapSvg.style.cursor = 'grab';
           if (ds.moved) {
-            undoStack.push(ds.snapshot);
+            if (ds.snapshot) {
+              undoStack.push(ds.snapshot);
+              if (undoStack.length > 25) undoStack.shift();
+            }
             saveStore();
             renderMapPage();
-            renderLayoutPage();
+            markLayoutDirty();
           } else {
-            // Re-render to clear highlight if not moved
             renderMapVisualsOnly();
           }
           return;
@@ -4817,10 +5324,13 @@
           hoverPoint = null;
           renderMapReticleOnly();
           if (ds.moved) {
-            undoStack.push(ds.snapshot);
+            if (ds.snapshot) {
+              undoStack.push(ds.snapshot);
+              if (undoStack.length > 25) undoStack.shift();
+            }
             saveStore();
             renderMapPage();
-            renderLayoutPage();
+            markLayoutDirty();
           } else {
             selectedVertex = ds.vtx;
             renderMapPage();
@@ -4888,7 +5398,7 @@
             const polys = selFeat.geometry.type === 'Polygon' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
             const ring = polys[pi] && polys[pi][ri];
             if (ring && ring[idx] && ring[idx + 1]) {
-              pushUndo();
+              pushUndo({ kind: 'layer-edit', layer: selLyr });
               const midPt = [
                 +((ring[idx][0] + ring[idx + 1][0]) / 2).toFixed(6),
                 +((ring[idx][1] + ring[idx + 1][1]) / 2).toFixed(6)
@@ -4897,7 +5407,7 @@
               selFeat.properties.updated = new Date().toISOString();
               saveStore();
               renderMapPage();
-              renderLayoutPage();
+              markLayoutDirty();
               return;
             }
           }
@@ -4930,7 +5440,7 @@
             draftPoints = [];
             hoverPoint = null;
             if (ring && ringAreaSqKm(ring) > 1e-6) {
-              pushUndo();
+              pushUndo({ kind: 'layer-edit', layer: actLyr });
               const props = buildDefaultPropsForLayer(projData, actLyr, {});
               actLyr.features.push({
                 type: 'Feature',
@@ -4941,7 +5451,7 @@
               selectedVertex = null;
               saveStore();
               renderMapPage();
-              renderLayoutPage();
+              markLayoutDirty();
               showStatus(`Added new feature to "${actLyr.name}"`, false);
             } else {
               showStatus('Polygon area is too small. Please draw again.', true);
@@ -4979,7 +5489,7 @@
             return;
           }
 
-          pushUndo();
+          pushUndo({ kind: 'layer-edit', layer: actLyr });
           const geomCopy = JSON.parse(JSON.stringify(
             hitFeat.geometry.type === 'Polygon'
               ? { type: 'MultiPolygon', coordinates: [hitFeat.geometry.coordinates] }
@@ -4995,7 +5505,7 @@
           selectedVertex = null;
           saveStore();
           renderMapPage();
-          renderLayoutPage();
+          markLayoutDirty();
           showStatus(`Copied feature from "${sourceLyr.name}" to "${actLyr.name}"`, false);
           return;
         }
@@ -5037,7 +5547,7 @@
           showStatus('Polygon area is too small. Please draw again.', true);
           return;
         }
-        pushUndo();
+        pushUndo({ kind: 'layer-edit', layer: actLyr });
         const props = buildDefaultPropsForLayer(projData, actLyr, {});
         actLyr.features.push({
           type: 'Feature',
@@ -5052,12 +5562,14 @@
         syncMapToolbarUI();
         saveStore();
         renderMapPage();
-        renderLayoutPage();
+        markLayoutDirty();
         showStatus(`Saved feature to "${actLyr.name}"`, false);
       }
 
       // Report SVG Pointer Handlers
       const reportSvg = document.getElementById('report-svg');
+      let repPinched = false;
+      let repWheelSaveTimer = null;
 
       reportSvg.addEventListener('pointerdown', (e) => {
         const projData = currentProject();
@@ -5065,37 +5577,66 @@
 
         repPointers.set(e.pointerId, { sx, sy });
 
-        const resizeId = e.target && e.target.getAttribute && e.target.getAttribute('data-resize-el');
-        if (resizeId) {
-          const el = (projData.layoutElements || []).find((item) => item.id === resizeId);
-          if (el) {
-            try { reportSvg.setPointerCapture(e.pointerId); } catch (_) {}
-            selectedElementId = el.id;
-            reportInteractionMode = 'box';
-            syncReportModeButtons();
-            repDrag = { kind: 'resize-box', el, startX: sx, startY: sy, origW: Number(el.w) || 220, origH: Number(el.h) || 100 };
-          }
+        // 2 fingers -> switch cleanly to pinch-to-zoom map
+        if (repPointers.size >= 2) {
+          repDrag = null;
+          repPinched = true;
           return;
         }
 
-        const elGroup = e.target && e.target.closest && e.target.closest('[data-layout-el]');
-        if (elGroup) {
-          const elId = elGroup.getAttribute('data-layout-el');
-          const el = (projData.layoutElements || []).find((item) => item.id === elId);
-          if (el) {
-            try { reportSvg.setPointerCapture(e.pointerId); } catch (_) {}
-            selectedElementId = el.id;
-            reportInteractionMode = 'box';
-            syncReportModeButtons();
-            repDrag = { kind: 'move-box', el, startX: sx, startY: sy, origX: Number(el.x) || 0, origY: Number(el.y) || 0 };
+        // Only interact with Title/Legend boxes when in "Move / Resize Boxes" mode
+        if (reportInteractionMode === 'box') {
+          const resizeId = e.target && e.target.getAttribute && e.target.getAttribute('data-resize-el');
+          if (resizeId) {
+            const el = (projData.layoutElements || []).find((item) => item.id === resizeId);
+            if (el) {
+              try { reportSvg.setPointerCapture(e.pointerId); } catch (_) {}
+              selectedElementId = el.id;
+              repDrag = {
+                kind: 'resize-box',
+                el,
+                startX: sx,
+                startY: sy,
+                origW: Number(el.w) || 220,
+                origH: Number(el.h) || 100,
+                beforeLayoutJson: JSON.stringify(projData.layoutElements || []),
+                moved: false
+              };
+              renderLayoutElementsOnly(projData);
+            }
+            return;
           }
-          return;
+
+          const elGroup = e.target && e.target.closest && e.target.closest('[data-layout-el]');
+          if (elGroup) {
+            const elId = elGroup.getAttribute('data-layout-el');
+            const el = (projData.layoutElements || []).find((item) => item.id === elId);
+            if (el) {
+              try { reportSvg.setPointerCapture(e.pointerId); } catch (_) {}
+              const changedSel = selectedElementId !== el.id;
+              selectedElementId = el.id;
+              repDrag = {
+                kind: 'move-box',
+                el,
+                startX: sx,
+                startY: sy,
+                origX: Number(el.x) || 0,
+                origY: Number(el.y) || 0,
+                beforeLayoutJson: JSON.stringify(projData.layoutElements || []),
+                moved: false,
+                changedSel
+              };
+              renderLayoutElementsOnly(projData);
+            }
+            return;
+          }
         }
 
         if (repPointers.size === 1) {
           try { reportSvg.setPointerCapture(e.pointerId); } catch (_) {}
+          if (reportInteractionMode === 'map') reportSvg.style.cursor = 'grabbing';
           const view = projData.reportMapView || (projData.reportMapView = { zoom: 1, panX: 0, panY: 0 });
-          repDrag = { kind: 'pan-map', startX: sx, startY: sy, origPanX: Number(view.panX) || 0, origPanY: Number(view.panY) || 0 };
+          repDrag = { kind: 'pan-map', startX: sx, startY: sy, origPanX: Number(view.panX) || 0, origPanY: Number(view.panY) || 0, moved: false };
         }
       });
 
@@ -5107,13 +5648,15 @@
         if (!p) return;
 
         if (repPointers.size === 2) {
+          repDrag = null;
+          repPinched = true;
           const others = [...repPointers.entries()].filter(([id]) => id !== e.pointerId);
           if (others.length === 1) {
             const [, o] = others[0];
             const dist0 = Math.hypot(p.sx - o.sx, p.sy - o.sy);
             const dist1 = Math.hypot(sx - o.sx, sy - o.sy);
             if (dist0 > 2) {
-              zoomReportMapAround(projData, (sx + o.sx) / 2, (sy + o.sy) / 2, dist1 / dist0);
+              zoomReportMapAround(projData, (sx + o.sx) / 2, (sy + o.sy) / 2, dist1 / dist0, true);
             }
           }
           p.sx = sx;
@@ -5129,20 +5672,23 @@
 
         const dx = sx - repDrag.startX;
         const dy = sy - repDrag.startY;
+        if (!repDrag.moved && Math.hypot(dx, dy) >= 2) {
+          repDrag.moved = true;
+        }
 
         if (repDrag.kind === 'pan-map') {
           const view = projData.reportMapView;
           view.panX = Math.round(repDrag.origPanX + dx);
           view.panY = Math.round(repDrag.origPanY + dy);
-          renderLayoutVisualsOnly();
+          scheduleLayoutMapAndGridRender();
         } else if (repDrag.kind === 'move-box') {
           repDrag.el.x = Math.round(Math.max(8, Math.min(pc.w - repDrag.el.w - 8, repDrag.origX + dx)));
           repDrag.el.y = Math.round(Math.max(8, Math.min(pc.h - (repDrag.el.h || 80) - 8, repDrag.origY + dy)));
-          renderLayoutVisualsOnly();
+          scheduleLayoutElementsRender();
         } else if (repDrag.kind === 'resize-box') {
           repDrag.el.w = Math.round(Math.max(120, Math.min(pc.w - 40, repDrag.origW + dx)));
           repDrag.el.h = Math.round(Math.max(50, Math.min(pc.h - 40, repDrag.origH + dy)));
-          renderLayoutVisualsOnly();
+          scheduleLayoutElementsRender();
         }
 
         p.sx = sx;
@@ -5156,10 +5702,41 @@
             reportSvg.releasePointerCapture(e.pointerId);
           }
         } catch (_) {}
-        if (repDrag) {
-          repDrag = null;
+
+        if (reportInteractionMode === 'map') reportSvg.style.cursor = 'grab';
+
+        if (repPointers.size === 0 && repPinched) {
+          repPinched = false;
+          const projData = currentProject();
           saveStore();
-          renderLayoutPage();
+          syncLayoutViewInputs(projData);
+          return;
+        }
+
+        if (repDrag) {
+          const ds = repDrag;
+          repDrag = null;
+          const projData = currentProject();
+          if (ds.kind === 'pan-map') {
+            if (ds.moved) {
+              saveStore();
+              syncLayoutViewInputs(projData);
+            }
+          } else {
+            if (ds.moved && ds.beforeLayoutJson) {
+              undoStack.push({
+                projectId: projData.id,
+                kind: 'layout',
+                layoutElements: JSON.parse(ds.beforeLayoutJson)
+              });
+              if (undoStack.length > 25) undoStack.shift();
+              saveStore();
+            }
+            // Update only box overlay & inspector sidebar (no map canvas redraw needed)
+            const vars = cachedLayoutVars || buildPlaceholderMap(projData);
+            renderLayoutElementsOnly(projData, vars);
+            renderLayoutSidebar(projData, vars);
+          }
         }
       }
 
@@ -5167,8 +5744,15 @@
       reportSvg.addEventListener('pointercancel', handleReportPointerEnd);
       reportSvg.addEventListener('wheel', (e) => {
         e.preventDefault();
+        const projData = currentProject();
         const [sx, sy] = svgPoint(reportSvg, e.clientX, e.clientY);
-        zoomReportMapAround(currentProject(), sx, sy, e.deltaY < 0 ? 1.15 : 1 / 1.15);
+        zoomReportMapAround(projData, sx, sy, e.deltaY < 0 ? 1.15 : 1 / 1.15, true);
+        if (repWheelSaveTimer) clearTimeout(repWheelSaveTimer);
+        repWheelSaveTimer = setTimeout(() => {
+          repWheelSaveTimer = null;
+          saveStore();
+          syncLayoutViewInputs(currentProject());
+        }, 180);
       }, { passive: false });
 
       // =====================================================================
@@ -5221,134 +5805,327 @@
         triggerFileDownload(`${safeName}.json`, new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
       }
 
-      const tileDataCache = new Map();
-
-      async function fetchTileAsDataUrl(url) {
-        if (tileDataCache.has(url)) return tileDataCache.get(url);
+      async function loadTileImageForExport(url) {
+        const cached = basemapTileCache.get(url);
+        if (cached && cached.status === 'loaded' && cached.img.naturalWidth > 0) {
+          return cached.img;
+        }
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 20000);
+        const timer = setTimeout(() => ctrl.abort(), 15000);
         try {
           const resp = await fetch(url, { mode: 'cors', credentials: 'omit', signal: ctrl.signal });
           if (!resp.ok) throw new Error('HTTP ' + resp.status);
           const blob = await resp.blob();
-          const dataUrl = await new Promise((resolve, reject) => {
-            const fr = new FileReader();
-            fr.onload = () => resolve(fr.result);
-            fr.onerror = reject;
-            fr.readAsDataURL(blob);
-          });
-          if (tileDataCache.size > 500) tileDataCache.clear();
-          tileDataCache.set(url, dataUrl);
-          return dataUrl;
+          const objUrl = URL.createObjectURL(blob);
+          try {
+            const img = new Image();
+            await new Promise((resolve, reject) => {
+              img.onload = resolve;
+              img.onerror = reject;
+              img.src = objUrl;
+            });
+            return img;
+          } finally {
+            URL.revokeObjectURL(objUrl);
+          }
         } finally {
           clearTimeout(timer);
         }
       }
 
-      // วาดภาพดาวเทียมความละเอียด 2 เท่าลงใน SVG ที่ใช้ส่งออก แล้วฝังไทล์เป็น data URL (SVG->รูป โหลดรูปภายนอกไม่ได้)
-      async function prepareBasemapForExport(projData, cloneSvg, pc) {
-        if (!(projData.basemap && projData.basemap.enabled)) return { total: 0, failed: 0 };
-        const pageW = Math.max(300, Number(pc.w) || 830);
-        const pageH = Math.max(300, Number(pc.h) || 1170);
-        const margin = Math.max(16, Math.min(240, Number(pc.margin) || 48));
-        const proj = getReportProjection(projData);
-        const bounds = {
-          minLon: Math.min(proj.toLon(margin), proj.toLon(pageW - margin)),
-          maxLon: Math.max(proj.toLon(margin), proj.toLon(pageW - margin)),
-          minLat: Math.min(proj.toLat(pageH - margin), proj.toLat(margin)),
-          maxLat: Math.max(proj.toLat(pageH - margin), proj.toLat(margin))
+      async function preloadBasemapTilesForExport(projData, scaleMul) {
+        if (!(projData.basemap && projData.basemap.enabled)) {
+          return { tileMap: null, total: 0, failed: 0 };
+        }
+        const fr = getReportFrame(projData);
+        const repProj = getReportProjection(projData);
+        const repBounds = {
+          minLon: Math.min(repProj.toLon(fr.fX), repProj.toLon(fr.fX + fr.frameW)),
+          maxLon: Math.max(repProj.toLon(fr.fX), repProj.toLon(fr.fX + fr.frameW)),
+          minLat: Math.min(repProj.toLat(fr.fY + fr.frameH), repProj.toLat(fr.fY)),
+          maxLat: Math.max(repProj.toLat(fr.fY + fr.frameH), repProj.toLat(fr.fY))
         };
-        const tmp = document.createElementNS(SVG_NS, 'g');
-        tmp.setAttribute('id', 'tmp-bm-export');
-        reportSvg.appendChild(tmp);
-        renderEsriBasemapMarkup('tmp-bm-export', projData, proj, { tx: 0, ty: 0, k: 2 }, bounds, { maxTiles: 700 });
-        const html = tmp.innerHTML;
-        tmp.remove();
-        const root = cloneSvg.querySelector('#report-basemap-root');
-        if (!root || !html) return { total: 0, failed: 0 };
-        root.innerHTML = html;
+        const specs = computeBasemapTileSpecs(repProj, { tx: 0, ty: 0, k: scaleMul }, repBounds, { maxTiles: 450, pad: 0.6 });
+        if (!specs.length) return { tileMap: new Map(), total: 0, failed: 0 };
 
-        const imgs = [...root.querySelectorAll('image')];
+        const tileMap = new Map();
+        const queue = [...specs];
         let done = 0, failed = 0;
-        const queue = [...imgs];
         const worker = async () => {
           while (queue.length) {
-            const el = queue.shift();
+            const spec = queue.shift();
             try {
-              const d = await fetchTileAsDataUrl(el.getAttribute('href'));
-              el.setAttribute('href', d);
-              el.removeAttribute('crossorigin');
-            } catch (e) {
+              const img = await loadTileImageForExport(spec.url);
+              tileMap.set(spec.url, img);
+            } catch (_) {
               failed++;
-              el.remove();
             }
             done++;
-            if (done % 8 === 0 || done === imgs.length) showStatus(`Preparing satellite tiles for PNG… ${done}/${imgs.length}`, false);
+            if (done % 8 === 0 || done === specs.length) {
+              showStatus(`Preparing satellite tiles for JPG… ${done}/${specs.length}`, false);
+            }
           }
         };
         await Promise.all(Array.from({ length: 8 }, worker));
-        return { total: imgs.length, failed };
+        return { tileMap, total: specs.length, failed };
       }
 
-      async function exportReportPng() {
+      function drawReportOverlaysToCanvas(ctx, projData, vars) {
+        const fr = getReportFrame(projData);
+        const opts = projData.reportOptions || {};
+        const fscale = Number(opts.fscale) || 1.15;
+        const fontFamily = opts.fontFamily || "'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
+
+        // 1. Map Frame Border
+        ctx.save();
+        ctx.strokeStyle = '#182536';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(fr.fX, fr.fY, fr.frameW, fr.frameH);
+        ctx.restore();
+
+        // 2. DMS Grid Ticks & Edge Labels
+        if (opts.showDmsGrid !== false) {
+          const proj = getReportProjection(projData);
+          const stepDeg = Math.max(0.0005, Number(projData.dmsStepDeg) || 0.5);
+          const leftEdge = fr.fX;
+          const topEdge = fr.fY;
+          const rightEdge = fr.fX + fr.frameW;
+          const bottomEdge = fr.fY + fr.frameH;
+          const edges = opts.gridEdges || { left: true, bottom: true, top: false, right: false };
+
+          ctx.save();
+          ctx.strokeStyle = '#0f172a';
+          ctx.fillStyle = '#0f172a';
+          ctx.lineWidth = 1.4;
+          ctx.font = `700 ${(12 * fscale).toFixed(1)}px ${fontFamily}`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'alphabetic';
+
+          const lonMin = proj.toLon(leftEdge);
+          const lonMax = proj.toLon(rightEdge);
+          const firstLon = Math.ceil((Math.min(lonMin, lonMax) - 1e-9) / stepDeg) * stepDeg;
+          const lastLon = Math.max(lonMin, lonMax) + 1e-9;
+
+          let safetyLon = 0;
+          for (let lo = firstLon; lo <= lastLon && safetyLon < 80; lo += stepDeg, safetyLon++) {
+            const x = proj.px(lo);
+            if (x >= leftEdge + 14 && x <= rightEdge - 14) {
+              const dmsText = formatDms(lo, 'lon');
+              if (edges.bottom) {
+                ctx.beginPath();
+                ctx.moveTo(x, bottomEdge);
+                ctx.lineTo(x, bottomEdge + 7);
+                ctx.stroke();
+                ctx.fillText(dmsText, x, bottomEdge + 22);
+              }
+              if (edges.top) {
+                ctx.beginPath();
+                ctx.moveTo(x, topEdge - 7);
+                ctx.lineTo(x, topEdge);
+                ctx.stroke();
+                ctx.fillText(dmsText, x, topEdge - 12);
+              }
+            }
+          }
+
+          const latA = proj.toLat(bottomEdge);
+          const latB = proj.toLat(topEdge);
+          const latMin = Math.min(latA, latB);
+          const latMax = Math.max(latA, latB);
+          const firstLat = Math.ceil((latMin - 1e-9) / stepDeg) * stepDeg;
+
+          let safetyLat = 0;
+          for (let la = firstLat; la <= latMax + 1e-9 && safetyLat < 80; la += stepDeg, safetyLat++) {
+            const y = proj.py(la);
+            if (y >= topEdge + 16 && y <= bottomEdge - 16) {
+              const dmsText = formatDms(la, 'lat');
+              if (edges.left) {
+                ctx.beginPath();
+                ctx.moveTo(leftEdge - 7, y);
+                ctx.lineTo(leftEdge, y);
+                ctx.stroke();
+                ctx.save();
+                ctx.translate(Math.max(16, leftEdge - 22), y);
+                ctx.rotate(-Math.PI / 2);
+                ctx.fillText(dmsText, 0, 0);
+                ctx.restore();
+              }
+              if (edges.right) {
+                ctx.beginPath();
+                ctx.moveTo(rightEdge, y);
+                ctx.lineTo(rightEdge + 7, y);
+                ctx.stroke();
+                ctx.save();
+                ctx.translate(Math.min(fr.pageW - 16, rightEdge + 22), y);
+                ctx.rotate(Math.PI / 2);
+                ctx.fillText(dmsText, 0, 0);
+                ctx.restore();
+              }
+            }
+          }
+          ctx.restore();
+        }
+
+        // 3. Layout Elements (Title / Text / Legend Boxes — no selection outlines)
+        (projData.layoutElements || []).forEach((el) => {
+          if (el.type === 'annotation') return;
+          const sz = (Number(el.fontSize) || 15) * fscale;
+          const lineH = sz * 1.28;
+          const fillBg = el.fill || '#ffffff';
+          const hasBorder = el.border !== false;
+
+          ctx.save();
+          ctx.textBaseline = 'alphabetic';
+          if (el.type === 'legend') {
+            const items = Array.isArray(el.items) ? el.items : [];
+            const titleStr = fillPlaceholders(el.title || 'Legend', vars);
+            const rowH = Math.max(30, lineH + 10);
+            const computedH = Math.max(Number(el.h) || 140, 50 + items.length * rowH + 14);
+
+            ctx.fillStyle = fillBg;
+            ctx.fillRect(el.x, el.y, el.w, computedH);
+            if (hasBorder) {
+              ctx.strokeStyle = '#1e293b';
+              ctx.lineWidth = 1.4;
+              ctx.strokeRect(el.x, el.y, el.w, computedH);
+            }
+
+            ctx.fillStyle = '#0f172a';
+            ctx.textAlign = 'center';
+            ctx.font = `700 ${(sz * 1.15).toFixed(1)}px ${fontFamily}`;
+            ctx.fillText(titleStr, el.x + el.w / 2, el.y + 30);
+
+            let curY = el.y + 46;
+            items.forEach((item) => {
+              const txt = fillPlaceholders(item.text || '', vars);
+              const lines = txt.split('\n');
+              const sym = item.symbol || 'fill';
+              const col = item.color || '#2563eb';
+              const sc = item.strokeColor || col;
+
+              if (sym === 'outline') {
+                ctx.strokeStyle = sc;
+                ctx.lineWidth = 2.6;
+                ctx.strokeRect(el.x + 16, curY + 5, 32, 18);
+              } else if (sym === 'line') {
+                ctx.strokeStyle = sc;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(el.x + 16, curY + 14);
+                ctx.lineTo(el.x + 48, curY + 14);
+                ctx.stroke();
+              } else if (sym === 'fill') {
+                ctx.save();
+                ctx.globalAlpha = Number(item.fillOpacity ?? 0.85);
+                ctx.fillStyle = col;
+                ctx.fillRect(el.x + 16, curY + 5, 32, 18);
+                ctx.restore();
+                ctx.strokeStyle = sc;
+                ctx.lineWidth = 1.2;
+                ctx.strokeRect(el.x + 16, curY + 5, 32, 18);
+              }
+
+              const textStartX = sym === 'none' ? el.x + 16 : el.x + 58;
+              ctx.fillStyle = '#0f172a';
+              ctx.textAlign = 'left';
+              ctx.font = `${item.bold ? '700' : '400'} ${sz.toFixed(1)}px ${fontFamily}`;
+              lines.forEach((ln, lIdx) => {
+                ctx.fillText(ln, textStartX, curY + 18 + lIdx * lineH);
+              });
+              curY += Math.max(rowH, lines.length * lineH + 6);
+            });
+          } else {
+            const hVal = Number(el.h) || 84;
+            const txt = fillPlaceholders(el.text || '', vars);
+            const lines = txt.split('\n');
+            const align = el.align === 'center' ? 'center' : (el.align === 'right' ? 'right' : 'left');
+            const tx = align === 'center' ? el.x + el.w / 2 : (align === 'right' ? el.x + el.w - 14 : el.x + 14);
+            const blockH = lines.length * lineH;
+            const startY = el.y + (hVal - blockH) / 2 + sz * 0.85;
+
+            ctx.fillStyle = fillBg;
+            ctx.fillRect(el.x, el.y, el.w, hVal);
+            if (hasBorder) {
+              ctx.strokeStyle = '#1e293b';
+              ctx.lineWidth = 1.4;
+              ctx.strokeRect(el.x, el.y, el.w, hVal);
+            }
+
+            ctx.fillStyle = '#0f172a';
+            ctx.textAlign = align;
+            ctx.font = `${el.bold ? '700' : '400'} ${sz.toFixed(1)}px ${fontFamily}`;
+            lines.forEach((ln, idx) => {
+              ctx.fillText(ln, tx, startY + idx * lineH);
+            });
+          }
+          ctx.restore();
+        });
+
+        // 4. Esri Attribution (when basemap is enabled)
+        if (projData.basemap && projData.basemap.enabled) {
+          ctx.save();
+          ctx.font = `400 8.5px ${fontFamily}`;
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'alphabetic';
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.6;
+          const attrText = 'Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community';
+          const ax = fr.fX + fr.frameW - 6;
+          const ay = fr.fY + fr.frameH - 6;
+          ctx.strokeText(attrText, ax, ay);
+          ctx.fillStyle = '#182536';
+          ctx.fillText(attrText, ax, ay);
+          ctx.restore();
+        }
+      }
+
+      async function exportReportJpg() {
         let exportWarn = '';
         try {
           const projData = currentProject();
-          const pc = projData.pageConfig || { w: 830, h: 1170 };
-          const prevMode = reportInteractionMode;
-          reportInteractionMode = 'map';
-          renderLayoutPage();
+          const fr = getReportFrame(projData);
+          const scaleMul = 2; // Crisp & fast (A4 -> 1660x2340px)
+          const outW = Math.round(fr.pageW * scaleMul);
+          const outH = Math.round(fr.pageH * scaleMul);
 
-          const scaleMul = 2;
-          const outW = Math.round((Number(pc.w) || 830) * scaleMul);
-          const outH = Math.round((Number(pc.h) || 1170) * scaleMul);
+          if (document.fonts && document.fonts.ready) {
+            try { await document.fonts.ready; } catch (_) {}
+          }
 
-          const cloneSvg = reportSvg.cloneNode(true);
-          cloneSvg.setAttribute('xmlns', SVG_NS);
-          cloneSvg.setAttribute('width', String(outW));
-          cloneSvg.setAttribute('height', String(outH));
-          cloneSvg.setAttribute('viewBox', `0 0 ${pc.w || 830} ${pc.h || 1170}`);
-
-          reportInteractionMode = prevMode;
-          renderLayoutPage();
-
-          const bmInfo = await prepareBasemapForExport(projData, cloneSvg, pc);
+          const bmInfo = await preloadBasemapTilesForExport(projData, scaleMul);
           if (bmInfo.failed) {
             exportWarn = `${bmInfo.failed}/${bmInfo.total} satellite tiles failed to load (offline or slow network).`;
           }
 
-          const xmlStr = new XMLSerializer().serializeToString(cloneSvg);
-          const svgBlob = new Blob([xmlStr], { type: 'image/svg+xml;charset=utf-8' });
-          const svgUrl = URL.createObjectURL(svgBlob);
-
-          const img = new Image();
-          await new Promise((resolve, reject) => {
-            img.onload = resolve;
-            img.onerror = () => reject(new Error('Failed to render SVG to image'));
-            img.src = svgUrl;
-          });
-
+          const vars = buildPlaceholderMap(projData);
           const canvas = document.createElement('canvas');
           canvas.width = outW;
           canvas.height = outH;
           const ctx = canvas.getContext('2d');
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, outW, outH);
-          ctx.drawImage(img, 0, 0, outW, outH);
-          URL.revokeObjectURL(svgUrl);
 
-          canvas.toBlob((pngBlob) => {
-            if (!pngBlob) {
-              showStatus('Failed to create PNG image', true);
+          ctx.save();
+          ctx.scale(scaleMul, scaleMul);
+          drawReportMapToCanvas(ctx, projData, {
+            tileMap: bmInfo.tileMap,
+            basemapViewTransform: { tx: 0, ty: 0, k: scaleMul },
+            maxTiles: 450
+          });
+          drawReportOverlaysToCanvas(ctx, projData, vars);
+          ctx.restore();
+
+          canvas.toBlob((jpgBlob) => {
+            if (!jpgBlob) {
+              showStatus('Failed to create JPG image', true);
               return;
             }
             const safeProj = (projData.name || 'report').replace(/[^a-zA-Z0-9ก-๙_-]+/g, '_');
             const datePart = (projData.reportDate || '').replace(/-/g, '');
-            triggerFileDownload(`${safeProj}_${datePart || 'export'}.png`, pngBlob);
+            triggerFileDownload(`${safeProj}_${datePart || 'export'}.jpg`, jpgBlob);
             if (exportWarn) setTimeout(() => showStatus(exportWarn, true), 200);
-          }, 'image/png');
+          }, 'image/jpeg', 0.90);
         } catch (err) {
-          showStatus('PNG export error: ' + err.message, true);
+          showStatus('JPG export error: ' + err.message, true);
         }
       }
 
@@ -5359,7 +6136,6 @@
         }
 
         const projData = currentProject();
-        pushUndo();
 
         // Full Studio Project restore
         if (data.type === 'GISReportStudioProject' && data.project && Array.isArray(data.project.layers)) {
@@ -5373,7 +6149,7 @@
           saveStore();
           renderProjectDropdown();
           renderMapPage();
-          renderLayoutPage();
+          markLayoutDirty();
           showStatus(`Imported project "${importedProj.name}"`, false);
           return;
         }
@@ -5388,9 +6164,10 @@
           rawList = [data];
         }
 
+        const importZone = store.utmZone === 48 ? 48 : 47;
         const features = rawList
           .map((f, idx) => {
-            const mp = normalizeGeometry(f.geometry || f);
+            const mp = normalizeGeometry(f.geometry || f, importZone);
             if (!mp) return null;
             const props = { ...(f.properties || {}) };
             if (!props.uid) props.uid = `feat_${Date.now().toString(36)}_${idx}_${Math.random().toString(36).slice(2, 4)}`;
@@ -5423,6 +6200,9 @@
           newLayer.labels.field = keys[0];
         }
 
+        const prevActive = projData.activeLayerId;
+        pushUndo({ kind: 'layer-add', layerId: newLayer.id, prevActiveLayerId: prevActive });
+
         // Insert new layer at top of Layers Panel and set as Active Layer
         projData.layers.unshift(newLayer);
         projData.activeLayerId = newLayer.id;
@@ -5432,8 +6212,8 @@
 
         saveStore();
         renderMapPage();
-        renderLayoutPage();
-        showStatus(`Added layer "${newLayer.name}" (${features.length} features)`, false);
+        markLayoutDirty();
+        showStatus(`Added layer "${newLayer.name}" (${features.length} features, UTM ${importZone}N)`, false);
       }
 
       // =====================================================================
@@ -5506,7 +6286,7 @@
         attrModalLayerId = null;
         saveStore();
         renderMapPage();
-        renderLayoutPage();
+        markLayoutDirty();
       }
 
       function renderAttrModalTable() {
@@ -5595,8 +6375,8 @@
               feat.properties[key] = e.target.value;
               feat.properties.updated = new Date().toISOString();
               saveStore();
-              renderMapPage();
-              renderLayoutPage();
+              renderMapVisualsOnly();
+              markLayoutDirty();
             }
           });
         });
@@ -5621,7 +6401,7 @@
             const uid = btn.getAttribute('data-tbl-del');
             const feat = liveFeatures(lyr).find((item) => item.properties && item.properties.uid === uid);
             if (!feat) return;
-            pushUndo();
+            pushUndo({ kind: 'layer-edit', layer: lyr });
             feat.properties.deleted = true;
             feat.properties.updated = new Date().toISOString();
             if (selectedFeatureRef && selectedFeatureRef.uid === uid) {
@@ -5631,7 +6411,7 @@
             saveStore();
             renderAttrModalTable();
             renderMapPage();
-            renderLayoutPage();
+            markLayoutDirty();
           });
         });
       }
@@ -5642,7 +6422,7 @@
           showStatus('No features in this layer to calculate area', true);
           return 0;
         }
-        pushUndo();
+        pushUndo({ kind: 'layer-edit', layer });
         let count = 0;
         feats.forEach((f) => {
           const sqkm = featureAreaSqKm(f);
@@ -5771,6 +6551,18 @@
         document.getElementById('tab-layout').addEventListener('click', () => setActivePage('layout'));
         document.getElementById('status-close').addEventListener('click', hideStatus);
 
+        // UTM Zone (47N / 48N) Selector Sync (Topbar & Import Modal)
+        const handleUtmZoneChange = (val) => {
+          store.utmZone = Number(val) === 48 ? 48 : 47;
+          syncUtmZoneUI();
+          saveStore();
+          showStatus(`Import CRS set to WGS84 / UTM Zone ${store.utmZone}N`, false);
+        };
+        const topUtmSel = document.getElementById('utm-zone-select');
+        const modUtmSel = document.getElementById('modal-utm-zone-select');
+        if (topUtmSel) topUtmSel.addEventListener('change', (e) => handleUtmZoneChange(e.target.value));
+        if (modUtmSel) modUtmSel.addEventListener('change', (e) => handleUtmZoneChange(e.target.value));
+
         // Multi-project controls
         document.getElementById('project-select').addEventListener('change', (e) => {
           store.activeProjectId = e.target.value;
@@ -5782,7 +6574,7 @@
           mapView = { tx: 60, ty: 50, k: 1 };
           saveStore();
           renderMapPage();
-          renderLayoutPage();
+          markLayoutDirty();
         });
 
         document.getElementById('btn-new-project').addEventListener('click', () => {
@@ -5799,7 +6591,7 @@
           saveStore();
           renderProjectDropdown();
           renderMapPage();
-          renderLayoutPage();
+          markLayoutDirty();
           showStatus(`Created "${fresh.name}"`, false);
         });
 
@@ -5816,7 +6608,6 @@
           showStatus(`Renamed project to "${nextName}"`, false);
         });
 
-
         document.getElementById('btn-dup-project').addEventListener('click', () => {
           const src = currentProject();
           const copy = JSON.parse(JSON.stringify(src));
@@ -5827,7 +6618,7 @@
           saveStore();
           renderProjectDropdown();
           renderMapPage();
-          renderLayoutPage();
+          markLayoutDirty();
           showStatus(`Cloned as "${copy.name}"`, false);
         });
 
@@ -5844,7 +6635,7 @@
           saveStore();
           renderProjectDropdown();
           renderMapPage();
-          renderLayoutPage();
+          markLayoutDirty();
           showStatus(`Deleted project "${cur.name}"`, false);
         });
 
@@ -5857,6 +6648,7 @@
 
         // Google Drive Import Modal Controls
         document.getElementById('btn-gdrive-import').addEventListener('click', () => {
+          syncUtmZoneUI();
           document.getElementById('gdrive-modal-status').textContent = '';
           document.getElementById('gdrive-modal').classList.remove('hidden');
         });
@@ -5902,17 +6694,22 @@
         });
 
         document.getElementById('btn-export-json').addEventListener('click', exportFullProjectJson);
-        document.getElementById('btn-export-png').addEventListener('click', exportReportPng);
-        document.getElementById('btn-layout-export-png').addEventListener('click', exportReportPng);
+        document.getElementById('btn-export-png').addEventListener('click', exportReportJpg);
+        document.getElementById('btn-layout-export-png').addEventListener('click', exportReportJpg);
 
         // Esri Satellite Basemap Controls (Map & Layout)
         const handleBasemapToggle = (checked) => {
           const p = currentProject();
           p.basemap = p.basemap || { enabled: false, opacity: 0.65 };
           p.basemap.enabled = Boolean(checked);
+          syncBasemapControlsUI(p);
           saveStore();
-          renderMapPage();
-          renderLayoutPage();
+          if (store.activePage === 'map') {
+            renderMapVisualsOnly();
+            layoutDirty = true;
+          } else {
+            scheduleLayoutMapAndGridRender();
+          }
         };
         const handleBasemapOpacity = (val) => {
           const p = currentProject();
@@ -5920,9 +6717,14 @@
           const num = Number(val);
           if (!Number.isNaN(num)) {
             p.basemap.opacity = Math.max(0, Math.min(1, num));
+            syncBasemapControlsUI(p);
             saveStore();
-            renderMapPage();
-            renderLayoutPage();
+            if (store.activePage === 'map') {
+              renderMapVisualsOnly();
+              layoutDirty = true;
+            } else {
+              scheduleLayoutMapAndGridRender();
+            }
           }
         };
         document.getElementById('map-basemap-enabled').addEventListener('change', (e) => handleBasemapToggle(e.target.checked));
@@ -5950,7 +6752,7 @@
           const count = calculateAreaColumnsForLayer(lyr);
           renderAttrModalTable();
           renderMapPage();
-          renderLayoutPage();
+          markLayoutDirty();
           showStatus(`Calculated geodetic area for ${count} features (Area_SqKm & Area_Rai)`, false);
         });
 
@@ -5976,7 +6778,7 @@
             showStatus('This column name is reserved.', true);
             return;
           }
-          pushUndo();
+          pushUndo({ kind: 'layer-edit', layer: lyr });
           liveFeatures(lyr).forEach((f) => {
             if (!f.properties) f.properties = {};
             if (!(colName in f.properties)) {
@@ -5990,6 +6792,7 @@
           saveStore();
           renderAttrModalTable();
           renderMapPage();
+          markLayoutDirty();
           showStatus(`Added column "${colName}"`, false);
         });
 
@@ -6016,7 +6819,7 @@
           if (!lyr) return;
           const targetCol = document.getElementById('attr-del-col-select').value;
           if (!targetCol) return;
-          pushUndo();
+          pushUndo({ kind: 'layer-edit', layer: lyr });
           liveFeatures(lyr).forEach((f) => {
             if (f.properties && targetCol in f.properties) {
               delete f.properties[targetCol];
@@ -6027,14 +6830,14 @@
           saveStore();
           renderAttrModalTable();
           renderMapPage();
-          renderLayoutPage();
+          markLayoutDirty();
           showStatus(`Deleted column "${targetCol}"`, false);
         });
 
         // Create Empty Layer
         document.getElementById('btn-new-empty-layer').addEventListener('click', () => {
           const proj = currentProject();
-          pushUndo();
+          const prevActive = proj.activeLayerId;
           const color = CATEGORY_PALETTE[proj.layers.length % CATEGORY_PALETTE.length];
           const lyr = createDefaultLayer(`New Layer ${proj.layers.length + 1}`, [], {
             fillColor: color,
@@ -6042,11 +6845,12 @@
             strokeColor: color,
             strokeWidth: 1.8
           });
+          pushUndo({ kind: 'layer-add', layerId: lyr.id, prevActiveLayerId: prevActive });
           proj.layers.unshift(lyr);
           proj.activeLayerId = lyr.id;
           saveStore();
           renderMapPage();
-          renderLayoutPage();
+          markLayoutDirty();
           showStatus(`Created empty layer "${lyr.name}" — click "Draw Polygon" to begin`, false);
         });
 
@@ -6087,20 +6891,51 @@
 
         document.getElementById('btn-undo').addEventListener('click', () => {
           const proj = currentProject();
-          const idx = undoStack.map((s) => JSON.parse(s).projectId).lastIndexOf(proj.id);
+          let idx = -1;
+          for (let i = undoStack.length - 1; i >= 0; i--) {
+            if (undoStack[i] && undoStack[i].projectId === proj.id) {
+              idx = i;
+              break;
+            }
+          }
           if (idx < 0) {
             showStatus('Nothing to undo in this project.', true);
             return;
           }
-          const snap = JSON.parse(undoStack.splice(idx, 1)[0]);
-          proj.layers = snap.layers || [];
-          proj.layoutElements = snap.layoutElements || proj.layoutElements;
+          const entry = undoStack.splice(idx, 1)[0];
+          if (entry.kind === 'layout') {
+            proj.layoutElements = entry.layoutElements || proj.layoutElements;
+          } else if (entry.kind === 'layer-edit') {
+            const restored = JSON.parse(entry.layerJson);
+            const li = proj.layers.findIndex((l) => l.id === entry.layerId);
+            if (li >= 0) proj.layers[li] = restored;
+            else proj.layers.unshift(restored);
+          } else if (entry.kind === 'layer-add') {
+            proj.layers = proj.layers.filter((l) => l.id !== entry.layerId);
+            proj.activeLayerId = entry.prevActiveLayerId || (proj.layers[0] ? proj.layers[0].id : null);
+          } else if (entry.kind === 'layer-del') {
+            const insertAt = Math.max(0, Math.min(proj.layers.length, entry.index));
+            proj.layers.splice(insertAt, 0, entry.layer);
+            proj.activeLayerId = entry.prevActiveLayerId || entry.layer.id;
+          } else if (entry.kind === 'layer-swap') {
+            if (proj.layers[entry.i] && proj.layers[entry.j]) {
+              [proj.layers[entry.i], proj.layers[entry.j]] = [proj.layers[entry.j], proj.layers[entry.i]];
+            }
+          } else if (entry.kind === 'full' && entry.dataJson) {
+            const snap = JSON.parse(entry.dataJson);
+            proj.layers = snap.layers || [];
+            proj.layoutElements = snap.layoutElements || proj.layoutElements;
+          }
           selectedFeatureRef = null;
           selectedVertex = null;
           draftPoints = [];
           saveStore();
-          renderMapPage();
-          renderLayoutPage();
+          if (store.activePage === 'map') {
+            renderMapPage();
+            layoutDirty = true;
+          } else {
+            renderLayoutPage();
+          }
           showStatus('Undid last action', false);
         });
 
@@ -6118,7 +6953,7 @@
           lyr.symbology.mode = e.target.value;
           saveStore();
           renderMapPage();
-          renderLayoutPage();
+          markLayoutDirty();
         });
 
         document.getElementById('single-fill-color').addEventListener('input', (e) => {
@@ -6127,7 +6962,7 @@
           lyr.symbology.single.fillColor = e.target.value;
           saveStore();
           renderMapVisualsOnly();
-          renderLayoutVisualsOnly();
+          markLayoutDirty();
         });
 
         document.getElementById('single-fill-opacity').addEventListener('input', (e) => {
@@ -6136,8 +6971,8 @@
           if (lyr && !Number.isNaN(v)) {
             lyr.symbology.single.fillOpacity = Math.max(0, Math.min(1, v));
             saveStore();
-            renderMapPage();
-            renderLayoutPage();
+            renderMapVisualsOnly();
+            markLayoutDirty();
           }
         });
 
@@ -6147,7 +6982,7 @@
           lyr.symbology.single.strokeColor = e.target.value;
           saveStore();
           renderMapVisualsOnly();
-          renderLayoutVisualsOnly();
+          markLayoutDirty();
         });
 
         document.getElementById('single-stroke-width').addEventListener('input', (e) => {
@@ -6156,8 +6991,8 @@
           if (lyr && !Number.isNaN(v) && v >= 0) {
             lyr.symbology.single.strokeWidth = v;
             saveStore();
-            renderMapPage();
-            renderLayoutPage();
+            renderMapVisualsOnly();
+            markLayoutDirty();
           }
         });
 
@@ -6166,8 +7001,8 @@
           if (!lyr) return;
           lyr.symbology.single.strokeDash = e.target.value;
           saveStore();
-          renderMapPage();
-          renderLayoutPage();
+          renderMapVisualsOnly();
+          markLayoutDirty();
         });
 
         document.getElementById('cat-field-select').addEventListener('change', (e) => {
@@ -6176,7 +7011,7 @@
           lyr.symbology.categorized.field = e.target.value;
           saveStore();
           renderMapPage();
-          renderLayoutPage();
+          markLayoutDirty();
         });
 
         document.getElementById('cat-stroke-width').addEventListener('input', (e) => {
@@ -6185,8 +7020,8 @@
           if (lyr && !Number.isNaN(v) && v >= 0) {
             lyr.symbology.categorized.strokeWidth = v;
             saveStore();
-            renderMapPage();
-            renderLayoutPage();
+            renderMapVisualsOnly();
+            markLayoutDirty();
           }
         });
 
@@ -6195,8 +7030,8 @@
           if (!lyr) return;
           lyr.symbology.categorized.strokeDash = e.target.value;
           saveStore();
-          renderMapPage();
-          renderLayoutPage();
+          renderMapVisualsOnly();
+          markLayoutDirty();
         });
 
         document.getElementById('btn-classify-values').addEventListener('click', () => {
@@ -6214,7 +7049,7 @@
           }
           saveStore();
           renderMapPage();
-          renderLayoutPage();
+          markLayoutDirty();
           showStatus(`Classified ${count} unique categories from "${field}"`, false);
         });
 
@@ -6235,7 +7070,7 @@
           proj.activeCategoryValue = val;
           saveStore();
           renderMapPage();
-          renderLayoutPage();
+          markLayoutDirty();
         });
 
         // Labels Listeners
@@ -6244,8 +7079,8 @@
           if (!lyr) return;
           lyr.labels.enabled = e.target.checked;
           saveStore();
-          renderMapPage();
-          renderLayoutPage();
+          renderMapVisualsOnly();
+          markLayoutDirty();
         });
 
         document.getElementById('lbl-field-select').addEventListener('change', (e) => {
@@ -6255,7 +7090,7 @@
           if (e.target.value) lyr.labels.enabled = true;
           saveStore();
           renderMapPage();
-          renderLayoutPage();
+          markLayoutDirty();
         });
 
         document.getElementById('lbl-size-input').addEventListener('input', (e) => {
@@ -6264,8 +7099,8 @@
           if (lyr && !Number.isNaN(v) && v >= 6) {
             lyr.labels.fontSize = v;
             saveStore();
-            renderMapPage();
-            renderLayoutPage();
+            renderMapVisualsOnly();
+            markLayoutDirty();
           }
         });
 
@@ -6274,8 +7109,8 @@
           if (!lyr) return;
           lyr.labels.color = e.target.value;
           saveStore();
-          renderMapPage();
-          renderLayoutPage();
+          renderMapVisualsOnly();
+          markLayoutDirty();
         });
 
         document.getElementById('lbl-halo-color').addEventListener('input', (e) => {
@@ -6283,8 +7118,8 @@
           if (!lyr) return;
           lyr.labels.haloColor = e.target.value;
           saveStore();
-          renderMapPage();
-          renderLayoutPage();
+          renderMapVisualsOnly();
+          markLayoutDirty();
         });
 
         document.getElementById('lbl-halo-width').addEventListener('input', (e) => {
@@ -6293,8 +7128,8 @@
           if (lyr && !Number.isNaN(v) && v >= 0) {
             lyr.labels.haloWidth = v;
             saveStore();
-            renderMapPage();
-            renderLayoutPage();
+            renderMapVisualsOnly();
+            markLayoutDirty();
           }
         });
 
@@ -6303,8 +7138,8 @@
           if (!lyr) return;
           lyr.labels.bold = e.target.checked;
           saveStore();
-          renderMapPage();
-          renderLayoutPage();
+          renderMapVisualsOnly();
+          markLayoutDirty();
         });
 
         document.getElementById('lbl-autohide-chk').addEventListener('change', (e) => {
@@ -6312,28 +7147,30 @@
           if (!lyr) return;
           lyr.labels.autoHide = e.target.checked;
           saveStore();
-          renderMapPage();
-          renderLayoutPage();
+          renderMapVisualsOnly();
+          markLayoutDirty();
         });
-        
+
         const resetPosBtn = document.getElementById('btn-reset-label-pos');
         if (resetPosBtn) {
           resetPosBtn.addEventListener('click', () => {
             const proj = currentProject();
             const lyr = activeLayer(proj);
             if (!lyr) return;
-            pushUndo();
+            pushUndo({ kind: 'layer-edit', layer: lyr });
             let count = 0;
             liveFeatures(lyr).forEach((f) => {
-              if (f.properties && f.properties._lbl_dx !== undefined) {
+              if (f.properties && (f.properties._lbl_lon !== undefined || f.properties._lbl_lat !== undefined || f.properties._lbl_dx !== undefined)) {
                 delete f.properties._lbl_lon;
                 delete f.properties._lbl_lat;
+                delete f.properties._lbl_dx;
+                delete f.properties._lbl_dy;
                 count++;
               }
             });
             saveStore();
             renderMapPage();
-            renderLayoutPage();
+            markLayoutDirty();
             showStatus(`Reset position for ${count} labels.`, false);
           });
         }
@@ -6353,14 +7190,14 @@
             showStatus('Enter a field name first.', true);
             return;
           }
-          pushUndo();
+          pushUndo({ kind: 'layer-edit', layer: selLyr });
           selFeat.properties[key] = vInp.value;
           selFeat.properties.updated = new Date().toISOString();
           kInp.value = '';
           vInp.value = '';
           saveStore();
           renderMapPage();
-          renderLayoutPage();
+          markLayoutDirty();
         });
 
         // Delete Selected Vertex / Feature
@@ -6381,14 +7218,14 @@
             showStatus('A polygon requires at least 3 vertices.', true);
             return;
           }
-          pushUndo();
+          pushUndo({ kind: 'layer-edit', layer: selLyr });
           ring.splice(vi, 1);
           if (vi === 0 || vi === ring.length) ring[ring.length - 1] = [...ring[0]];
           selectedVertex = null;
           selFeat.properties.updated = new Date().toISOString();
           saveStore();
           renderMapPage();
-          renderLayoutPage();
+          markLayoutDirty();
         });
 
         document.getElementById('btn-del-feature').addEventListener('click', () => {
@@ -6397,14 +7234,14 @@
           const selLyr = proj.layers.find((l) => l.id === selectedFeatureRef.layerId);
           const selFeat = selLyr && liveFeatures(selLyr).find((f) => f.properties && f.properties.uid === selectedFeatureRef.uid);
           if (!selFeat) return;
-          pushUndo();
+          pushUndo({ kind: 'layer-edit', layer: selLyr });
           selFeat.properties.deleted = true;
           selFeat.properties.updated = new Date().toISOString();
           selectedFeatureRef = null;
           selectedVertex = null;
           saveStore();
           renderMapPage();
-          renderLayoutPage();
+          markLayoutDirty();
           showStatus('Deleted selected feature', false);
         });
 
@@ -6414,7 +7251,7 @@
           proj.statsTargetLayerId = e.target.value;
           saveStore();
           renderMapPage();
-          renderLayoutPage();
+          markLayoutDirty();
         });
 
         document.getElementById('stats-ref-layer').addEventListener('change', (e) => {
@@ -6422,48 +7259,51 @@
           proj.statsRefLayerId = e.target.value;
           saveStore();
           renderMapPage();
-          renderLayoutPage();
+          markLayoutDirty();
         });
 
         // Report Layout Controls
         document.getElementById('btn-rep-mode-map').addEventListener('click', () => {
           reportInteractionMode = 'map';
           syncReportModeButtons();
-          renderLayoutPage();
+          renderLayoutElementsOnly(currentProject());
         });
 
         document.getElementById('btn-rep-mode-box').addEventListener('click', () => {
           reportInteractionMode = 'box';
           syncReportModeButtons();
-          renderLayoutPage();
+          renderLayoutElementsOnly(currentProject());
         });
 
-        const getPageCenter = () => {
-          const pc = currentProject().pageConfig || { w: 830, h: 1170 };
-          return [(Number(pc.w) || 830) / 2, (Number(pc.h) || 1170) / 2];
+        const getFrameCenter = () => {
+          const fr = getReportFrame(currentProject());
+          return [fr.frameCx, fr.frameCy];
         };
 
         document.getElementById('btn-rep-zoom-in').addEventListener('click', () => {
-          const [cx, cy] = getPageCenter();
-          zoomReportMapAround(currentProject(), cx, cy, 1.25);
+          const [cx, cy] = getFrameCenter();
+          zoomReportMapAround(currentProject(), cx, cy, 1.25, false);
         });
         document.getElementById('btn-rep-zoom-out').addEventListener('click', () => {
-          const [cx, cy] = getPageCenter();
-          zoomReportMapAround(currentProject(), cx, cy, 1 / 1.25);
+          const [cx, cy] = getFrameCenter();
+          zoomReportMapAround(currentProject(), cx, cy, 1 / 1.25, false);
         });
 
         const fitReport = () => {
           const p = currentProject();
-          p.reportMapView = { zoom: 1, panX: 0, panY: 0 };
+          p.reportMapView = { ...(p.reportMapView || {}), zoom: 1, panX: 0, panY: 0 };
           saveStore();
-          renderLayoutPage();
+          scheduleLayoutMapAndGridRender();
+          syncLayoutViewInputs(p);
         };
         const centerReport = () => {
           const p = currentProject();
+          p.reportMapView = p.reportMapView || { zoom: 1, panX: 0, panY: 0 };
           p.reportMapView.panX = 0;
           p.reportMapView.panY = 0;
           saveStore();
-          renderLayoutPage();
+          scheduleLayoutMapAndGridRender();
+          syncLayoutViewInputs(p);
         };
 
         document.getElementById('btn-rep-fit').addEventListener('click', fitReport);
@@ -6477,7 +7317,7 @@
           if (!Number.isNaN(v) && v >= 0.2) {
             p.reportMapView.zoom = v;
             saveStore();
-            renderLayoutVisualsOnly();
+            scheduleLayoutMapAndGridRender();
           }
         });
 
@@ -6488,7 +7328,7 @@
           if (!Number.isNaN(v)) {
             p.reportMapView.panX = v;
             saveStore();
-            renderLayoutVisualsOnly();
+            scheduleLayoutMapAndGridRender();
           }
         });
 
@@ -6499,7 +7339,7 @@
           if (!Number.isNaN(v)) {
             p.reportMapView.panY = v;
             saveStore();
-            renderLayoutVisualsOnly();
+            scheduleLayoutMapAndGridRender();
           }
         });
 
@@ -6522,7 +7362,7 @@
           if (!Number.isNaN(v) && v >= 300) {
             p.pageConfig.w = v;
             saveStore();
-            renderLayoutVisualsOnly();
+            scheduleLayoutMapAndGridRender();
           }
         });
 
@@ -6532,7 +7372,7 @@
           if (!Number.isNaN(v) && v >= 300) {
             p.pageConfig.h = v;
             saveStore();
-            renderLayoutVisualsOnly();
+            scheduleLayoutMapAndGridRender();
           }
         });
 
@@ -6542,7 +7382,7 @@
           if (!Number.isNaN(v) && v >= 16) {
             p.pageConfig.margin = v;
             saveStore();
-            renderLayoutVisualsOnly();
+            scheduleLayoutMapAndGridRender();
           }
         });
 
@@ -6559,7 +7399,7 @@
             p.dmsStepDeg = Number(e.target.value) || 0.5;
           }
           saveStore();
-          renderLayoutPage();
+          renderLayoutGridTicks(p);
         });
 
         document.getElementById('dms-custom-input').addEventListener('input', (e) => {
@@ -6570,7 +7410,7 @@
           if (parsed && parsed >= 0.0005 && parsed <= 90) {
             p.dmsStepDeg = parsed;
             saveStore();
-            renderLayoutVisualsOnly();
+            renderLayoutGridTicks(p);
           }
         });
 
@@ -6578,8 +7418,9 @@
           const p = currentProject();
           if (e.target.value) {
             p.reportDate = e.target.value;
+            cachedLayoutVars = buildPlaceholderMap(p);
             saveStore();
-            renderLayoutPage();
+            renderLayoutElementsOnly(p, cachedLayoutVars);
           }
         });
 
@@ -6588,8 +7429,10 @@
           const v = Number(e.target.value);
           if (!Number.isNaN(v) && v >= 0.4) {
             p.reportOptions.fscale = v;
+            document.getElementById('report-fscale-val').textContent = v.toFixed(2);
             saveStore();
-            renderLayoutVisualsOnly();
+            scheduleLayoutMapAndGridRender();
+            scheduleLayoutElementsRender();
           }
         });
 
@@ -6597,7 +7440,7 @@
           const p = currentProject();
           p.reportOptions.fontFamily = e.target.value;
           saveStore();
-          renderLayoutPage();
+          renderLayoutVisualsOnly();
         });
 
         document.getElementById('opt-show-dms').addEventListener('change', (e) => {
@@ -6605,43 +7448,43 @@
           p.reportOptions.showDmsGrid = e.target.checked;
           document.getElementById('grid-edges-box').classList.toggle('hidden', !e.target.checked);
           saveStore();
-          renderLayoutPage();
+          renderLayoutGridTicks(p);
         });
 
         ['l', 'r', 't', 'b'].forEach((k) => {
           const edgeMap = { l: 'left', r: 'right', t: 'top', b: 'bottom' };
           const el = document.getElementById(`grid-edge-${k}`);
-          if(el) {
+          if (el) {
             el.addEventListener('change', (e) => {
               const p = currentProject();
               if (!p.reportOptions.gridEdges) p.reportOptions.gridEdges = { left: true, bottom: true, top: false, right: false };
               p.reportOptions.gridEdges[edgeMap[k]] = e.target.checked;
               saveStore();
-              renderLayoutPage();
+              renderLayoutGridTicks(p);
             });
           }
         });
-        
+
         ['w', 'h', 'x', 'y'].forEach((k) => {
           const el = document.getElementById(`rep-frame-${k}`);
-          if(el) {
+          if (el) {
             el.addEventListener('input', (e) => {
               if (e.target.value === '' || e.target.value === '-') return;
               const p = currentProject();
               const v = Number(e.target.value);
               if (!Number.isNaN(v)) {
-                if (!p.reportMapView) p.reportMapView = {};
+                if (!p.reportMapView) p.reportMapView = { zoom: 1, panX: 0, panY: 0 };
                 if (k === 'w') p.reportMapView.customFrameW = v;
                 if (k === 'h') p.reportMapView.customFrameH = v;
                 if (k === 'x') p.reportMapView.customFrameX = v;
                 if (k === 'y') p.reportMapView.customFrameY = v;
                 saveStore();
-                renderLayoutVisualsOnly();
+                scheduleLayoutMapAndGridRender();
               }
             });
           }
         });
-        
+
         const resetBtn = document.getElementById('btn-reset-frame');
         if (resetBtn) {
           resetBtn.addEventListener('click', () => {
@@ -6659,7 +7502,7 @@
 
         document.getElementById('btn-add-text-box').addEventListener('click', () => {
           const p = currentProject();
-          pushUndo();
+          pushUndo({ kind: 'layout' });
           const el = {
             id: 'el_txt_' + Date.now().toString(36),
             type: 'text',
@@ -6680,12 +7523,14 @@
           reportInteractionMode = 'box';
           syncReportModeButtons();
           saveStore();
-          renderLayoutPage();
+          const vars = cachedLayoutVars || buildPlaceholderMap(p);
+          renderLayoutElementsOnly(p, vars);
+          renderLayoutSidebar(p, vars);
         });
 
         document.getElementById('btn-add-legend-box').addEventListener('click', () => {
           const p = currentProject();
-          pushUndo();
+          pushUndo({ kind: 'layout' });
           const el = {
             id: 'el_leg_' + Date.now().toString(36),
             type: 'legend',
@@ -6705,38 +7550,61 @@
           reportInteractionMode = 'box';
           syncReportModeButtons();
           saveStore();
-          renderLayoutPage();
+          const vars = cachedLayoutVars || buildPlaceholderMap(p);
+          renderLayoutElementsOnly(p, vars);
+          renderLayoutSidebar(p, vars);
         });
 
         document.getElementById('btn-delete-element').addEventListener('click', () => {
           const p = currentProject();
           if (!selectedElementId) return;
-          pushUndo();
+          pushUndo({ kind: 'layout' });
           p.layoutElements = p.layoutElements.filter((e) => e.id !== selectedElementId);
           selectedElementId = p.layoutElements[0] ? p.layoutElements[0].id : null;
           saveStore();
-          renderLayoutPage();
+          const vars = cachedLayoutVars || buildPlaceholderMap(p);
+          renderLayoutElementsOnly(p, vars);
+          renderLayoutSidebar(p, vars);
         });
       }
 
       // Initialize
       bindEvents();
+      syncUtmZoneUI();
       syncMapToolbarUI();
       syncReportModeButtons();
       renderProjectDropdown();
       setActivePage(store.activePage);
 
       window.addEventListener('resize', () => {
+        const p = currentProject();
         if (store.activePage === 'map') {
-          const p = currentProject();
           renderMapCanvas(p, getEditorProjection(p));
+        } else {
+          scheduleLayoutMapAndGridRender();
         }
       });
+
+      if (typeof ResizeObserver !== 'undefined') {
+        const stageRo = new ResizeObserver(() => {
+          const p = currentProject();
+          if (store.activePage === 'map') {
+            renderMapCanvas(p, getEditorProjection(p));
+          } else {
+            scheduleLayoutMapAndGridRender();
+          }
+        });
+        const mapSt = document.getElementById('mapStage');
+        const repWrap = document.getElementById('report-paper-wrap');
+        if (mapSt) stageRo.observe(mapSt);
+        if (repWrap) stageRo.observe(repWrap);
+      }
 
       (async function hydrateFromIndexedDb() {
         const savedIdb = await readStoreFromIdb();
         if (savedIdb && Array.isArray(savedIdb.projects) && savedIdb.projects.length) {
           store = normalizeLoadedStore(savedIdb);
+          syncUtmZoneUI();
           renderProjectDropdown();
           setActivePage(store.activePage);
         } else {
@@ -6745,6 +7613,8 @@
           }
           await writeStoreToIdb(store);
         }
+        // Clean up any stale oversized localStorage backup once IndexedDB is active
+        try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
       })();
 
       if ('serviceWorker' in navigator) {

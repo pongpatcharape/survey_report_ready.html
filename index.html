@@ -2684,9 +2684,9 @@
               }
 
               let [x, y] = featureCentroidPx(f, proj.px, proj.py);
-              if (f.properties && f.properties._lbl_dx !== undefined) {
-                x += f.properties._lbl_dx * scaleFactor;
-                y += f.properties._lbl_dy * scaleFactor;
+              if (f.properties && f.properties._lbl_lon !== undefined) {
+                x = proj.px(f.properties._lbl_lon);
+                y = proj.py(f.properties._lbl_lat);
               }
               labelsHtml += `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${lColor}" stroke="${hColor}" stroke-width="${hWidth.toFixed(2)}" paint-order="stroke" font-size="${fontSize.toFixed(1)}" font-weight="${weight}" pointer-events="none">${escapeXml(textStr)}</text>`;
             });
@@ -2975,9 +2975,9 @@
                 if (!skip) {
                   let lx = cache.cx;
                   let ly = cache.cy;
-                  if (f.properties && f.properties._lbl_dx !== undefined) {
-                    lx += f.properties._lbl_dx * invK;
-                    ly += f.properties._lbl_dy * invK;
+                  if (f.properties && f.properties._lbl_lon !== undefined) {
+                    lx = proj.px(f.properties._lbl_lon);
+                    ly = proj.py(f.properties._lbl_lat);
                   }
                   const isDraggingLabel = mapDrag && mapDrag.kind === 'move_label' && mapDrag.feat && mapDrag.feat.properties.uid === f.properties.uid;
                   labelQueue.push({
@@ -4611,27 +4611,32 @@
             const feats = liveFeatures(actLyr);
             const invK = 1 / mapView.k;
             let bestFeat = null;
-            let bestDist = 45 * invK; // Slightly larger tolerance for fingers
-            let bestOrigDx = 0;
-            let bestOrigDy = 0;
+            let bestDist = 40; // 40 SCREEN pixels touch tolerance
+            let bestOrigLon = 0;
+            let bestOrigLat = 0;
             
             for (let i = feats.length - 1; i >= 0; i--) {
               const f = feats[i];
               const rawVal = f.properties ? f.properties[actLyr.labels.field] : '';
               if (rawVal === undefined || rawVal === null || String(rawVal).trim() === '') continue;
+              
               const [cx, cy] = featureCentroidPx(f, proj.px, proj.py);
               let fx = cx;
               let fy = cy;
-              if (f.properties && f.properties._lbl_dx !== undefined) {
-                fx += f.properties._lbl_dx * invK;
-                fy += f.properties._lbl_dy * invK;
+              if (f.properties && f.properties._lbl_lon !== undefined) {
+                fx = proj.px(f.properties._lbl_lon);
+                fy = proj.py(f.properties._lbl_lat);
               }
-              const dist = Math.hypot(sx - fx, sy - fy);
+              // fx, fy are World Coordinates. Map to screen for touch detection:
+              let screenFx = fx * mapView.k + mapView.tx;
+              let screenFy = fy * mapView.k + mapView.ty;
+              
+              const dist = Math.hypot(sx - screenFx, sy - screenFy);
               if (dist < bestDist) {
                 bestDist = dist;
                 bestFeat = f;
-                bestOrigDx = f.properties._lbl_dx || 0;
-                bestOrigDy = f.properties._lbl_dy || 0;
+                bestOrigLon = f.properties._lbl_lon !== undefined ? f.properties._lbl_lon : proj.toLon(cx);
+                bestOrigLat = f.properties._lbl_lat !== undefined ? f.properties._lbl_lat : proj.toLat(cy);
               }
             }
             
@@ -4643,8 +4648,8 @@
                 feat: bestFeat,
                 startX: sx,
                 startY: sy,
-                origDx: bestOrigDx,
-                origDy: bestOrigDy,
+                origLon: bestOrigLon,
+                origLat: bestOrigLat,
                 snapshot: JSON.stringify({ projectId: projData.id, layers: projData.layers }),
                 moved: false
               };
@@ -4727,10 +4732,11 @@
           if (mapDrag.moved || Math.hypot(e.clientX - p.clientX, e.clientY - p.clientY) >= 3) {
             mapDrag.moved = true;
             p.moved = true;
-            const dx = (sx - mapDrag.startX) * mapView.k; // Convert screen delta to 1x scale px
-            const dy = (sy - mapDrag.startY) * mapView.k;
-            mapDrag.feat.properties._lbl_dx = mapDrag.origDx + dx;
-            mapDrag.feat.properties._lbl_dy = mapDrag.origDy + dy;
+            const startLl = mapScreenToLonLat(projData, mapDrag.startX, mapDrag.startY);
+            const dLon = ll[0] - startLl[0];
+            const dLat = ll[1] - startLl[1];
+            mapDrag.feat.properties._lbl_lon = mapDrag.origLon + dLon;
+            mapDrag.feat.properties._lbl_lat = mapDrag.origLat + dLat;
             renderMapVisualsOnly();
           }
         } else if (mapDrag && mapDrag.kind === 'vertex' && selectedFeatureRef) {
@@ -6320,8 +6326,8 @@
             let count = 0;
             liveFeatures(lyr).forEach((f) => {
               if (f.properties && f.properties._lbl_dx !== undefined) {
-                delete f.properties._lbl_dx;
-                delete f.properties._lbl_dy;
+                delete f.properties._lbl_lon;
+                delete f.properties._lbl_lat;
                 count++;
               }
             });

@@ -2465,7 +2465,7 @@
         <!-- TAB 2: NOTAM AREA GENERATOR -->
         <div id="toolbox-tab-notam" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
           <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:9px;">
-            <div class="grid-2">
+            <div class="grid-3">
               <div>
                 <label class="field-label" for="notam-source-layer">Source Polygon Layer</label>
                 <select id="notam-source-layer" style="background:var(--bg-panel);"></select>
@@ -2477,12 +2477,18 @@
                   <option value="selected">Selected features only</option>
                 </select>
               </div>
+              <div>
+                <label class="field-label" for="notam-sheet-field">Sheet Number Field</label>
+                <select id="notam-sheet-field" style="background:var(--bg-panel);">
+                  <option value="">(Auto detect)</option>
+                </select>
+              </div>
             </div>
 
             <div class="grid-3">
               <div>
-                <label class="field-label" for="notam-name-input">NOTAM Name</label>
-                <input id="notam-name-input" type="text" value="NOTAM_Area" placeholder="e.g. NOTAM_Sukhothai" style="background:var(--bg-panel);">
+                <label class="field-label" for="notam-block-code">Block Code</label>
+                <input id="notam-block-code" type="text" value="A01" placeholder="e.g. A01, A02" style="background:var(--bg-panel);">
               </div>
               <div>
                 <label class="field-label" for="notam-offset-ns">Offset N–S (NM)</label>
@@ -2494,9 +2500,17 @@
               </div>
             </div>
 
+            <div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
+                <label class="field-label" for="notam-name-input" style="margin:0;">Block Name / Export Filename</label>
+                <span id="notam-sheets-badge" class="badge" style="font-size:11px;max-width:65%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Sheets: —</span>
+              </div>
+              <input id="notam-name-input" type="text" value="A01" placeholder="e.g. A01_52441_52442" style="background:var(--bg-panel);font-weight:600;">
+            </div>
+
             <label class="touch-btn sm" style="justify-content:flex-start;background:var(--bg-panel);">
               <input id="notam-add-layers-chk" type="checkbox" checked style="width:15px;height:15px;accent-color:var(--accent);">
-              <span>Add Red NOTAM Buffer (Polygon) &amp; 4 Corner Pins (Point) to Map</span>
+              <span>Add dissolved Flight Block to "NOTAM_Blocks" layer on Map</span>
             </label>
           </div>
 
@@ -2506,7 +2520,7 @@
           </div>
 
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-            <span id="notam-status" style="font-size:12.5px;color:var(--fg-muted);flex:1;min-width:180px;">ZIP contains 2 KMLs (Yellow Original + Red NOTAM &amp; Pins) + Styled Excel (.xlsx).</span>
+            <span id="notam-status" style="font-size:12.5px;color:var(--fg-muted);flex:1;min-width:180px;">ZIP contains 3 files: Yellow Area KML, Red NOTAM &amp; Pins KML, Styled Excel (.xlsx).</span>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button id="btn-notam-copy-dms" type="button" class="touch-btn sm">
                 <span class="ms-icon" style="font-size:15px;">content_copy</span>
@@ -2514,7 +2528,7 @@
               </button>
               <button id="btn-notam-add-map" type="button" class="touch-btn soft-active sm">
                 <span class="ms-icon" style="font-size:15px;">add_location_alt</span>
-                <span>Add to Map</span>
+                <span>Add Block to Map</span>
               </button>
               <button id="btn-notam-download-zip" type="button" class="touch-btn active sm">
                 <span class="ms-icon" style="font-size:15px;">folder_zip</span>
@@ -3433,9 +3447,24 @@
         };
       }
 
+      function getLockedProjectBaseBounds(projData) {
+        if (projData && projData.baseBounds && isFinite(projData.baseBounds.minLon) && isFinite(projData.baseBounds.maxLon) && isFinite(projData.baseBounds.minLat) && isFinite(projData.baseBounds.maxLat)) {
+          return projData.baseBounds;
+        }
+        const layers = (projData && projData.layers) || [];
+        let hasAnyFeat = false;
+        for (let i = 0; i < layers.length; i++) {
+          if (liveFeatures(layers[i]).length > 0) { hasAnyFeat = true; break; }
+        }
+        const b = computeBoundsForLayers(layers);
+        if (projData && hasAnyFeat) {
+          projData.baseBounds = { minLon: b.minLon, minLat: b.minLat, maxLon: b.maxLon, maxLat: b.maxLat };
+        }
+        return b;
+      }
+
       function getEditorProjection(projData) {
-        const visibleLayers = projData.layers.filter((l) => l.visible !== false);
-        const b = computeBoundsForLayers(visibleLayers.length ? visibleLayers : projData.layers);
+        const b = getLockedProjectBaseBounds(projData);
         const midLat = (b.minLat + b.maxLat) / 2;
         const cosLat = Math.cos(midLat * DEG2RAD);
         const spanLon = Math.max(b.maxLon - b.minLon, 0.02);
@@ -3456,8 +3485,8 @@
         };
       }
 
-      function zoomToSpecificLayer(projData, layer) {
-        const b = computeBoundsForLayers([layer]);
+      function zoomToLayers(projData, layersList) {
+        const b = computeBoundsForLayers(layersList);
         const proj = getEditorProjection(projData);
         const x1 = proj.px(b.minLon);
         const x2 = proj.px(b.maxLon);
@@ -3474,6 +3503,10 @@
           ty: 360 - cy * k
         };
         renderMapPage();
+      }
+
+      function zoomToSpecificLayer(projData, layer) {
+        zoomToLayers(projData, [layer]);
       }
 
       function getReportFrame(projData) {
@@ -3501,8 +3534,7 @@
 
       // Base projection for Layout Canvas (independent of zoom/pan so Path2D cache stays hot at 60fps)
       function getReportBaseProjection(projData) {
-        const visibleLayers = projData.layers.filter((l) => l.visible !== false);
-        const b = computeBoundsForLayers(visibleLayers.length ? visibleLayers : projData.layers);
+        const b = getLockedProjectBaseBounds(projData);
         const fr = getReportFrame(projData);
         const midLat = (b.minLat + b.maxLat) / 2;
         const cosLat = Math.cos(midLat * DEG2RAD);
@@ -10217,31 +10249,104 @@
           document.getElementById('gp-output-name').value = `${baseName}${info.suffix}`;
         }
 
-        function syncNotamSelectors() {
+        let notamNameManuallyEdited = false;
+
+        function suggestNextNotamBlockCode(proj) {
+          const blkLayer = (proj.layers || []).find((l) => l.name === 'NOTAM_Blocks' && layerGeomType(l) === 'polygon');
+          if (!blkLayer) return 'A01';
+          let bestPrefix = 'A';
+          let bestNum = 0;
+          let bestPad = 2;
+          liveFeatures(blkLayer).forEach((f) => {
+            const code = String((f.properties && f.properties.Block_Code) || '').trim();
+            const m = code.match(/^([A-Za-z]+)(\d+)$/);
+            if (m) {
+              const num = parseInt(m[2], 10);
+              if (num >= bestNum) {
+                bestNum = num;
+                bestPrefix = m[1];
+                bestPad = Math.max(2, m[2].length);
+              }
+            }
+          });
+          return bestPrefix + String(bestNum + 1).padStart(bestPad, '0');
+        }
+
+        function refreshAutoNotamName() {
+          const proj = currentProject();
+          const lyrId = document.getElementById('notam-source-layer').value;
+          const lyr = (proj.layers || []).find((l) => l.id === lyrId) || null;
+          const scope = document.getElementById('notam-scope').value || 'all';
+          const sheetField = document.getElementById('notam-sheet-field').value || '';
+          const blockCode = (document.getElementById('notam-block-code').value || '').trim() || 'A01';
+          const feats = lyr ? getScopedFeaturesForLayer(lyr, scope) : [];
+          const extracted = feats.length ? window.TGISNotam.extractSheetCodes(feats, sheetField) : { field: '', sheets: [] };
+          const composed = window.TGISNotam.composeNotamBlockName(blockCode, extracted.sheets);
+          if (!notamNameManuallyEdited) {
+            document.getElementById('notam-name-input').value = composed;
+          }
+          const badge = document.getElementById('notam-sheets-badge');
+          if (badge) {
+            badge.textContent = extracted.sheets.length
+              ? `Sheets (${extracted.sheets.length}): ${extracted.sheets.join(', ')}`
+              : 'No sheet codes detected';
+          }
+        }
+
+        function syncNotamSelectors(isModalOpen) {
           const proj = currentProject();
           const polyLayers = (proj.layers || []).filter((l) => layerGeomType(l) === 'polygon');
           const sel = document.getElementById('notam-source-layer');
-          const prev = sel.value || proj.activeLayerId || '';
+          const prev = sel.value || '';
+
           sel.innerHTML = polyLayers.length
             ? polyLayers.map((l) => `<option value="${escapeXml(l.id)}">${escapeXml(l.name)} (${liveFeatures(l).length} polygons)</option>`).join('')
             : '<option value="">-- No Polygon layers --</option>';
-          if (polyLayers.some((l) => l.id === prev)) sel.value = prev;
+
+          if (isModalOpen) {
+            // Prefer active polygon layer if it has selected features, else any polygon layer with selected features, else non-NOTAM_Blocks polygon layer
+            const actPoly = polyLayers.find((l) => l.id === proj.activeLayerId);
+            const selectedPoly = (actPoly && getScopedFeaturesForLayer(actPoly, 'selected').length > 0)
+              ? actPoly
+              : polyLayers.find((l) => l.name !== 'NOTAM_Blocks' && getScopedFeaturesForLayer(l, 'selected').length > 0);
+            const fallbackPoly = (actPoly && actPoly.name !== 'NOTAM_Blocks')
+              ? actPoly
+              : (polyLayers.find((l) => l.name !== 'NOTAM_Blocks') || polyLayers[0] || null);
+            if (selectedPoly) sel.value = selectedPoly.id;
+            else if (fallbackPoly) sel.value = fallbackPoly.id;
+
+            document.getElementById('notam-block-code').value = suggestNextNotamBlockCode(proj);
+            notamNameManuallyEdited = false;
+          } else if (polyLayers.some((l) => l.id === prev)) {
+            sel.value = prev;
+          }
 
           const lyr = polyLayers.find((l) => l.id === sel.value) || null;
           const scopeSel = document.getElementById('notam-scope');
+          const sheetSel = document.getElementById('notam-sheet-field');
           if (lyr && scopeSel) {
-            const allCnt = liveFeatures(lyr).length;
+            const allFeats = liveFeatures(lyr);
+            const allCnt = allFeats.length;
             const selCnt = getScopedFeaturesForLayer(lyr, 'selected').length;
             scopeSel.innerHTML = `
               <option value="all">All features (${allCnt})</option>
               <option value="selected" ${selCnt === 0 ? 'disabled' : ''}>Selected only (${selCnt})</option>
             `;
             scopeSel.value = selCnt > 0 ? 'selected' : 'all';
-            const nameInp = document.getElementById('notam-name-input');
-            if (nameInp && (!nameInp.value.trim() || nameInp.value === 'NOTAM_Area')) {
-              nameInp.value = `NOTAM_${lyr.name}`;
+
+            if (sheetSel) {
+              const keys = getLayerPropertyKeys(lyr);
+              const detected = window.TGISNotam.detectSheetField(allFeats);
+              sheetSel.innerHTML = `<option value="__none__">(None — Block Code only)</option>` +
+                keys.map((k) => `<option value="${escapeXml(k)}">${escapeXml(k)}</option>`).join('');
+              sheetSel.value = (detected && keys.includes(detected)) ? detected : '__none__';
             }
+          } else if (sheetSel) {
+            sheetSel.innerHTML = '<option value="__none__">(None)</option>';
           }
+
+          notamNameManuallyEdited = false;
+          refreshAutoNotamName();
           updateNotamPreview();
         }
 
@@ -10253,11 +10358,19 @@
           const scope = document.getElementById('notam-scope').value || 'all';
           const feats = getScopedFeaturesForLayer(lyr, scope);
           if (!feats.length) return { error: 'No features match the selected scope.' };
-          const notamName = (document.getElementById('notam-name-input').value || '').trim() || `NOTAM_${lyr.name}`;
+          const blockCode = (document.getElementById('notam-block-code').value || '').trim() || 'A01';
+          const sheetField = document.getElementById('notam-sheet-field').value || '__none__';
+          const notamName = (document.getElementById('notam-name-input').value || '').trim();
           const offsetNsNm = Number(document.getElementById('notam-offset-ns').value);
           const offsetEwNm = Number(document.getElementById('notam-offset-ew').value);
           try {
-            const result = window.TGISNotam.computeNotamArea(feats, { notamName, offsetNsNm, offsetEwNm });
+            const result = window.TGISNotam.computeNotamArea(feats, {
+              blockCode,
+              sheetField,
+              notamName,
+              offsetNsNm,
+              offsetEwNm
+            });
             return { lyr, feats, result };
           } catch (err) {
             return { error: err.message };
@@ -10272,7 +10385,17 @@
             return;
           }
           const r = comp.result;
+          const badge = document.getElementById('notam-sheets-badge');
+          if (badge) {
+            badge.textContent = r.sheets.length
+              ? `Sheets (${r.sheets.length}): ${r.sheetsText}`
+              : 'No sheet codes detected';
+          }
           tblWrap.innerHTML = `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:0 0 8px 0;font-size:12px;color:var(--fg-secondary);">
+              <span><strong>Block:</strong> ${escapeXml(r.notamName)}</span>
+              <span class="tabular-stat" style="color:var(--fg-muted);">ZIP: ${escapeXml(r.safeName)}.zip (3 files)</span>
+            </div>
             <table style="width:100%;border-collapse:collapse;font-size:12px;text-align:center;">
               <thead>
                 <tr>
@@ -10298,68 +10421,68 @@
           `;
         }
 
-        function addNotamLayersToProject(result) {
+        async function addNotamBlockToProject(inputFeatures, result) {
           const proj = currentProject();
           const prevActive = proj.activeLayerId;
-          const bufName = `${result.safeName}_Buffer`;
-          const ptsName = `${result.safeName}_Corners`;
+          const blockFeat = await window.TGISNotam.buildDissolvedBlockFeature(inputFeatures, result);
+          const layerName = 'NOTAM_Blocks';
+          let targetLayer = (proj.layers || []).find((l) => l.name === layerName && layerGeomType(l) === 'polygon');
+          let action = 'added';
 
-          // Remove any existing layers with exact same NOTAM names so re-runs stay clean
-          proj.layers = proj.layers.filter((l) => l.name !== bufName && l.name !== ptsName);
+          if (!targetLayer) {
+            targetLayer = createDefaultLayer(layerName, [blockFeat], {
+              geometryType: 'polygon',
+              fillColor: '#f59e0b',
+              fillOpacity: 0.28,
+              strokeColor: '#d97706',
+              strokeWidth: 2.2,
+              fieldSchema: {
+                Block_Code: { type: 'text' },
+                Block_Name: { type: 'text' },
+                Sheets: { type: 'text' },
+                Sheet_Count: { type: 'integer' },
+                Offset_NS_NM: { type: 'float' },
+                Offset_EW_NM: { type: 'float' },
+                NW_Lat: { type: 'text' }, NW_Lon: { type: 'text' },
+                NE_Lat: { type: 'text' }, NE_Lon: { type: 'text' },
+                SE_Lat: { type: 'text' }, SE_Lon: { type: 'text' },
+                SW_Lat: { type: 'text' }, SW_Lon: { type: 'text' }
+              }
+            });
+            targetLayer.labels.enabled = true;
+            targetLayer.labels.field = 'Block_Code';
+            targetLayer.labels.fontSize = 12;
+            targetLayer.labels.color = '#92400e';
 
-          const bufLayer = createDefaultLayer(bufName, [result.bufferFeature], {
-            geometryType: 'polygon',
-            fillColor: '#ff0000',
-            fillOpacity: 0,
-            strokeColor: '#ff0000',
-            strokeWidth: 2.2,
-            fieldSchema: {
-              NOTAM_Name: { type: 'text' },
-              Offset_NS_NM: { type: 'float' },
-              Offset_EW_NM: { type: 'float' },
-              NW_Lat: { type: 'text' }, NW_Lon: { type: 'text' },
-              NE_Lat: { type: 'text' }, NE_Lon: { type: 'text' },
-              SE_Lat: { type: 'text' }, SE_Lon: { type: 'text' },
-              SW_Lat: { type: 'text' }, SW_Lon: { type: 'text' }
+            pushUndo({ kind: 'layer-add', layerId: targetLayer.id, prevActiveLayerId: prevActive });
+            proj.layers.unshift(targetLayer);
+          } else {
+            pushUndo({ kind: 'layer-edit', layer: targetLayer });
+            const normCode = String(result.blockCode || '').trim().toLowerCase();
+            const existingIdx = targetLayer.features.findIndex((f) =>
+              !f.properties?.deleted &&
+              String(f.properties?.Block_Code || '').trim().toLowerCase() === normCode
+            );
+            if (existingIdx >= 0) {
+              blockFeat.properties.uid = targetLayer.features[existingIdx].properties.uid;
+              targetLayer.features[existingIdx] = blockFeat;
+              action = 'updated';
+            } else {
+              targetLayer.features.push(blockFeat);
             }
-          });
+            targetLayer.visible = true;
+          }
 
-          const ptsLayer = createDefaultLayer(ptsName, result.cornerFeatures, {
-            geometryType: 'point',
-            fillColor: '#dc2626',
-            fillOpacity: 0.95,
-            strokeColor: '#ffffff',
-            strokeWidth: 2,
-            pointSize: 7,
-            pointShape: 'circle',
-            fieldSchema: {
-              Corner_Name: { type: 'text' },
-              Lat_DMS: { type: 'text' },
-              Lon_DMS: { type: 'text' },
-              Lat_DD: { type: 'float' },
-              Lon_DD: { type: 'float' }
-            }
-          });
-          ptsLayer.labels.enabled = true;
-          ptsLayer.labels.field = 'Corner_Name';
-          ptsLayer.labels.fontSize = 11;
-          ptsLayer.labels.color = '#991b1b';
-
-          pushUndo({ kind: 'layer-add', layerId: bufLayer.id, prevActiveLayerId: prevActive });
-          proj.layers.unshift(bufLayer);
-          proj.layers.unshift(ptsLayer);
-          proj.activeLayerId = bufLayer.id;
           saveStore();
           syncMapToolbarUI();
-          zoomToSpecificLayer(proj, bufLayer);
           renderMapPage();
           markLayoutDirty();
-          return { bufLayer, ptsLayer };
+          return { layer: targetLayer, feature: blockFeat, action, totalCount: liveFeatures(targetLayer).length };
         }
 
         function openToolboxModal(tab) {
           syncGpToolUI();
-          syncNotamSelectors();
+          syncNotamSelectors(true);
           setToolboxTab(tab || activeToolboxTab);
           document.getElementById('gp-status').style.color = 'var(--fg-muted)';
           document.getElementById('gp-status').textContent = 'Creates a new layer (original data stays untouched).';
@@ -10475,13 +10598,26 @@
         });
 
         // NOTAM Tab live preview & actions
-        ['notam-source-layer', 'notam-scope'].forEach((id) => {
+        document.getElementById('notam-source-layer').addEventListener('change', () => {
+          syncNotamSelectors(false);
+        });
+        ['notam-scope', 'notam-sheet-field'].forEach((id) => {
           document.getElementById(id).addEventListener('change', () => {
-            if (id === 'notam-source-layer') syncNotamSelectors();
-            else updateNotamPreview();
+            notamNameManuallyEdited = false;
+            refreshAutoNotamName();
+            updateNotamPreview();
           });
         });
-        ['notam-name-input', 'notam-offset-ns', 'notam-offset-ew'].forEach((id) => {
+        document.getElementById('notam-block-code').addEventListener('input', () => {
+          notamNameManuallyEdited = false;
+          refreshAutoNotamName();
+          updateNotamPreview();
+        });
+        document.getElementById('notam-name-input').addEventListener('input', () => {
+          notamNameManuallyEdited = true;
+          updateNotamPreview();
+        });
+        ['notam-offset-ns', 'notam-offset-ew'].forEach((id) => {
           document.getElementById(id).addEventListener('input', updateNotamPreview);
         });
 
@@ -10513,18 +10649,28 @@
           }
         });
 
-        document.getElementById('btn-notam-add-map').addEventListener('click', () => {
+        document.getElementById('btn-notam-add-map').addEventListener('click', async () => {
           const comp = getCurrentNotamComputation();
           const statusEl = document.getElementById('notam-status');
+          const btn = document.getElementById('btn-notam-add-map');
           if (comp.error) {
             statusEl.style.color = 'var(--danger)';
             statusEl.textContent = comp.error;
             return;
           }
-          const { bufLayer, ptsLayer } = addNotamLayersToProject(comp.result);
-          statusEl.style.color = 'var(--success)';
-          statusEl.textContent = `Added "${bufLayer.name}" (Red) & "${ptsLayer.name}" (4 Pins) to Map!`;
-          showStatus(`Added NOTAM layers "${bufLayer.name}" & "${ptsLayer.name}"`, false);
+          btn.disabled = true;
+          try {
+            const res = await addNotamBlockToProject(comp.feats, comp.result);
+            statusEl.style.color = 'var(--success)';
+            const verb = res.action === 'updated' ? 'Updated' : 'Added';
+            statusEl.textContent = `${verb} dissolved block "${comp.result.blockCode}" in "${res.layer.name}" (${res.totalCount} total).`;
+            showStatus(`${verb} flight block "${comp.result.notamName}" in NOTAM_Blocks`, false);
+          } catch (err) {
+            statusEl.style.color = 'var(--danger)';
+            statusEl.textContent = 'Error adding block: ' + err.message;
+          } finally {
+            btn.disabled = false;
+          }
         });
 
         document.getElementById('btn-notam-download-zip').addEventListener('click', async () => {
@@ -10541,7 +10687,7 @@
           statusEl.textContent = 'Generating 2 KMLs + Styled Excel (.xlsx) ZIP package…';
           try {
             if (document.getElementById('notam-add-layers-chk').checked) {
-              addNotamLayersToProject(comp.result);
+              await addNotamBlockToProject(comp.feats, comp.result);
             }
             const pkg = await window.TGISNotam.buildNotamZipPackage(comp.lyr.name, comp.feats, comp.result);
             triggerFileDownload(pkg.zipFilename, new Blob([pkg.zipBytes], { type: 'application/zip' }));
@@ -10679,8 +10825,14 @@
         document.getElementById('btn-zoom-in').addEventListener('click', () => zoomMapAround(450, 360, 1.35));
         document.getElementById('btn-zoom-out').addEventListener('click', () => zoomMapAround(450, 360, 1 / 1.35));
         document.getElementById('btn-zoom-fit').addEventListener('click', () => {
-          mapView = { tx: 60, ty: 50, k: 1 };
-          renderMapPage();
+          const proj = currentProject();
+          const vis = (proj.layers || []).filter((l) => l.visible !== false && liveFeatures(l).length > 0);
+          if (vis.length) {
+            zoomToLayers(proj, vis);
+          } else {
+            mapView = { tx: 60, ty: 50, k: 1 };
+            renderMapPage();
+          }
         });
 
         // Symbology & Labels Controls
@@ -11087,7 +11239,29 @@
 
         const fitReport = () => {
           const p = currentProject();
-          p.reportMapView = { ...(p.reportMapView || {}), zoom: 1, panX: 0, panY: 0 };
+          const vis = (p.layers || []).filter((l) => l.visible !== false && liveFeatures(l).length > 0);
+          if (!vis.length) {
+            p.reportMapView = { ...(p.reportMapView || {}), zoom: 1, panX: 0, panY: 0 };
+          } else {
+            const fr = getReportFrame(p);
+            const baseProj = getReportBaseProjection(p);
+            const vb = computeBoundsForLayers(vis);
+            const x1 = baseProj.px(vb.minLon);
+            const x2 = baseProj.px(vb.maxLon);
+            const y1 = baseProj.py(vb.maxLat);
+            const y2 = baseProj.py(vb.minLat);
+            const bw = Math.max(10, Math.abs(x2 - x1));
+            const bh = Math.max(10, Math.abs(y2 - y1));
+            const zoom = Math.min(20, Math.max(0.25, Math.min((fr.frameW * 0.84) / bw, (fr.frameH * 0.84) / bh)));
+            const cx = (x1 + x2) / 2;
+            const cy = (y1 + y2) / 2;
+            p.reportMapView = {
+              ...(p.reportMapView || {}),
+              zoom: +zoom.toFixed(3),
+              panX: +(-cx * zoom).toFixed(1),
+              panY: +(-cy * zoom).toFixed(1)
+            };
+          }
           saveStore();
           scheduleLayoutMapAndGridRender();
           syncLayoutViewInputs(p);

@@ -31,6 +31,59 @@
     return cleaned || fallback || 'NOTAM_Area';
   }
 
+  function normalizeSheetCode(raw) {
+    let s = String(raw ?? '').trim();
+    if (!s) return '';
+    const romanMap = { I: '1', II: '2', III: '3', IV: '4' };
+    s = s.replace(/([\d]+)[\s\-_]+(IV|III|II|I)\b/i, (_, num, rom) => num + (romanMap[rom.toUpperCase()] || rom));
+    return s.replace(/[\s\-]+/g, '');
+  }
+
+  function detectSheetField(features) {
+    if (!Array.isArray(features) || !features.length) return '';
+    const keys = new Set();
+    for (let i = 0; i < Math.min(features.length, 20); i++) {
+      const p = (features[i] && features[i].properties) || {};
+      Object.keys(p).forEach((k) => {
+        if (k !== 'uid' && k !== 'deleted' && k !== 'updated' && !k.startsWith('_lbl_')) keys.add(k);
+      });
+    }
+    const keyList = Array.from(keys);
+    const preferred = ['sheet_dash', 'mapsheet', 'sheet_no', 'sheet', 'sheet_code', 'ระวาง', 'sheet_name'];
+    for (let pi = 0; pi < preferred.length; pi++) {
+      const found = keyList.find((k) => k.toLowerCase() === preferred[pi]);
+      if (found) return found;
+    }
+    const partial = keyList.find((k) => /sheet|ระวาง/i.test(k));
+    return partial || keyList[0] || '';
+  }
+
+  function extractSheetCodes(features, sheetField) {
+    if (sheetField === '__none__') return { field: '', sheets: [] };
+    const field = sheetField || detectSheetField(features);
+    if (!field || !Array.isArray(features)) return { field: field || '', sheets: [] };
+    const seen = new Set();
+    const list = [];
+    features.forEach((f) => {
+      const raw = f && f.properties ? f.properties[field] : '';
+      const code = normalizeSheetCode(raw);
+      if (code && !seen.has(code)) {
+        seen.add(code);
+        list.push(code);
+      }
+    });
+    list.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+    return { field, sheets: list };
+  }
+
+  function composeNotamBlockName(blockCode, sheets) {
+    const cleanCode = sanitizeFilename(blockCode, 'A01');
+    if (Array.isArray(sheets) && sheets.length) {
+      return `${cleanCode}_${sheets.join('_')}`;
+    }
+    return cleanCode;
+  }
+
   function ddToDms(dd, isLatitude) {
     const dir = isLatitude ? (dd >= 0 ? 'N' : 'S') : (dd >= 0 ? 'E' : 'W');
     const abs = Math.abs(dd);
@@ -55,7 +108,11 @@
       throw new Error('No features available to generate NOTAM area.');
     }
 
-    const notamName = String((opts && opts.notamName) || 'NOTAM_Area').trim() || 'NOTAM_Area';
+    const blockCode = String((opts && opts.blockCode) || '').trim();
+    const extracted = extractSheetCodes(features, opts && opts.sheetField);
+    const sheetCodes = Array.isArray(opts && opts.sheets) ? opts.sheets : extracted.sheets;
+    const autoName = blockCode ? composeNotamBlockName(blockCode, sheetCodes) : '';
+    const notamName = String((opts && opts.notamName) || autoName || 'NOTAM_Area').trim() || 'NOTAM_Area';
     const safeName = sanitizeFilename(notamName, 'NOTAM_Area');
     const offsetNsNm = Number(opts && opts.offsetNsNm);
     const offsetEwNm = Number(opts && opts.offsetEwNm);
@@ -167,6 +224,10 @@
     }));
 
     return {
+      blockCode: blockCode || safeName,
+      sheetField: extracted.field,
+      sheets: sheetCodes,
+      sheetsText: sheetCodes.join(', '),
       notamName,
       safeName,
       offsetNsNm,
@@ -523,11 +584,7 @@
     ]);
   }
 
-  // --------------------------------------------------------------------------
-  // 5. Build Complete NOTAM ZIP Package (2 KML + 1 Styled Excel .xlsx)
-  // --------------------------------------------------------------------------
-  async function buildNotamZipPackage(inputLayerName, inputFeatures, result) {
-    const safeInput = sanitizeFilename(inputLayerName, 'input_area');
+  async function dissolveInputPolygons(inputFeatures) {
     let origDissolvedCoords = [];
     if (global.TGISGeoprocessing && typeof global.TGISGeoprocessing.runDissolve === 'function') {
       const d = await global.TGISGeoprocessing.runDissolve(inputFeatures, { field: '' });
@@ -546,12 +603,44 @@
         polys.forEach((p) => origDissolvedCoords.push(p));
       });
     }
+    return origDissolvedCoords;
+  }
 
-    const kmlOrigName = `${safeInput}.kml`;
+  async function buildDissolvedBlockFeature(inputFeatures, result) {
+    const coords = await dissolveInputPolygons(inputFeatures);
+    if (!coords.length) throw new Error('Could not dissolve input polygon features.');
+    return {
+      type: 'Feature',
+      properties: {
+        uid: 'blk_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5),
+        deleted: false,
+        updated: new Date().toISOString(),
+        Block_Code: result.blockCode || result.safeName,
+        Block_Name: result.notamName,
+        Sheets: result.sheetsText || '',
+        Sheet_Count: (result.sheets && result.sheets.length) || inputFeatures.length,
+        Offset_NS_NM: result.offsetNsNm,
+        Offset_EW_NM: result.offsetEwNm,
+        ...result.dmsResults
+      },
+      geometry: {
+        type: 'MultiPolygon',
+        coordinates: coords
+      }
+    };
+  }
+
+  // --------------------------------------------------------------------------
+  // 5. Build Complete NOTAM ZIP Package (2 KML + 1 Styled Excel .xlsx)
+  // --------------------------------------------------------------------------
+  async function buildNotamZipPackage(inputLayerName, inputFeatures, result) {
+    const origDissolvedCoords = await dissolveInputPolygons(inputFeatures);
+
+    const kmlOrigName = `${result.safeName}_area.kml`;
     const kmlNotamName = `${result.safeName}.kml`;
     const xlsxName = `${result.safeName}_coordinates.xlsx`;
 
-    const kmlOrigXml = buildOriginalYellowKml(inputLayerName || safeInput, origDissolvedCoords);
+    const kmlOrigXml = buildOriginalYellowKml(result.safeName, origDissolvedCoords);
     const kmlNotamXml = buildCombinedNotamKml(result);
     const xlsxBytes = buildStyledNotamXlsxBytes(result);
 
@@ -573,10 +662,11 @@
 
   function formatNotamCopyText(result) {
     const lines = [
-      `NOTAM Area: ${result.notamName}`,
+      `Block: ${result.notamName}`,
+      result.sheetsText ? `Sheets: ${result.sheetsText}` : null,
       `Offset: N-S ${result.offsetNsNm} NM / E-W ${result.offsetEwNm} NM`,
       '----------------------------------------'
-    ];
+    ].filter(Boolean);
     result.corners.forEach((c) => {
       lines.push(`${c.cornerName}: ${c.latDms}, ${c.lonDms} (${c.latDd.toFixed(6)}, ${c.lonDd.toFixed(6)})`);
     });
@@ -586,7 +676,13 @@
   global.TGISNotam = {
     ddToDms,
     sanitizeFilename,
+    normalizeSheetCode,
+    detectSheetField,
+    extractSheetCodes,
+    composeNotamBlockName,
     computeNotamArea,
+    dissolveInputPolygons,
+    buildDissolvedBlockFeature,
     buildOriginalYellowKml,
     buildCombinedNotamKml,
     buildStyledNotamXlsxBytes,

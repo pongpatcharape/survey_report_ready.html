@@ -1,10 +1,11 @@
-const CACHE_NAME = 'tgis-geostudio-pwa-v10';
+const CACHE_NAME = 'tgis-geostudio-pwa-v11';
 const APP_SHELL = [
   './',
   './index.html',
   './js/geometry-core.js',
   './js/geoprocessing.js',
   './js/notam.js',
+  './js/io-formats.js',
   './manifest.json',
   './logo.png',
   './index_l7018.json',

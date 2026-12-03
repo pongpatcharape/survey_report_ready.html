@@ -1272,6 +1272,230 @@
       box-shadow: inset 3px 0 0 #2457a7;
     }
 
+    /* Ultra-clean 1-Row Layer Tree, 1-Level Groups, Drag & Popover */
+    .layer-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 7px;
+      min-height: 36px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 9px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: pan-y;
+      position: relative;
+      transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+    .layer-row:hover {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+    }
+    .layer-row.is-active {
+      background: var(--accent-soft);
+      border-color: rgba(36, 87, 167, 0.35);
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+    .layer-row.in-group {
+      margin-left: 14px;
+      background: #ffffff;
+    }
+    .layer-row.in-group.is-active {
+      background: var(--accent-soft);
+    }
+    .layer-row.is-dragging {
+      opacity: 0.35;
+      border-style: dashed;
+    }
+    .layer-row.drop-before::before {
+      content: '';
+      position: absolute;
+      left: 4px;
+      right: 4px;
+      top: -4px;
+      height: 3px;
+      border-radius: 999px;
+      background: var(--accent);
+      pointer-events: none;
+    }
+    .layer-row.drop-after::after {
+      content: '';
+      position: absolute;
+      left: 4px;
+      right: 4px;
+      bottom: -4px;
+      height: 3px;
+      border-radius: 999px;
+      background: var(--accent);
+      pointer-events: none;
+    }
+    .layer-row-name {
+      flex: 1;
+      min-width: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--fg-main);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .layer-row-cnt {
+      font-size: 11px;
+      font-weight: 650;
+      color: var(--fg-muted);
+      background: rgba(15, 23, 42, 0.06);
+      border-radius: 999px;
+      padding: 1px 6px;
+      flex-shrink: 0;
+    }
+    .layer-more-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--fg-muted);
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 0;
+    }
+    .layer-more-btn:hover,
+    .layer-more-btn:active {
+      background: rgba(15, 23, 42, 0.08);
+      color: var(--fg-main);
+    }
+
+    .layer-group-hdr {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 7px;
+      min-height: 34px;
+      background: #eef4fa;
+      border: 1px solid #d5e2f0;
+      border-radius: 9px;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .layer-group-hdr.drop-into {
+      background: #dbeafe;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(36, 87, 167, 0.22);
+    }
+    .layer-group-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border: 0;
+      background: transparent;
+      color: var(--fg-secondary);
+      cursor: pointer;
+      padding: 0;
+      border-radius: 5px;
+      flex-shrink: 0;
+    }
+    .layer-group-toggle:hover {
+      background: rgba(15, 23, 42, 0.07);
+    }
+    .layer-group-title {
+      flex: 1;
+      min-width: 0;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--accent);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .layer-drag-ghost {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1.5px solid var(--accent);
+      border-radius: 10px;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.22);
+      font-size: 13px;
+      font-weight: 650;
+      color: var(--fg-main);
+      max-width: 240px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .layer-popover {
+      position: fixed;
+      z-index: 9500;
+      min-width: 192px;
+      max-height: 70dvh;
+      overflow-y: auto;
+      background: #ffffff;
+      border: 1px solid var(--bd-hairline);
+      border-radius: 11px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .layer-popover.hidden {
+      display: none !important;
+    }
+    .layer-popover-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 7px 9px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--fg-main);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 550;
+      text-align: left;
+      cursor: pointer;
+    }
+    .layer-popover-item:hover,
+    .layer-popover-item:active {
+      background: var(--bg-subtle);
+    }
+    .layer-popover-item.danger {
+      color: var(--danger);
+    }
+    .layer-popover-item.danger:hover {
+      background: #fef2f2;
+    }
+    .layer-popover-sep {
+      height: 1px;
+      background: var(--bd-hairline);
+      margin: 3px 4px;
+    }
+    .layer-popover-lbl {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--fg-muted);
+      padding: 4px 9px 2px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
   </style>
 </head>
 <body>
@@ -1326,7 +1550,7 @@
     </div>
 
     <div class="topbar-group">
-      <button id="btn-upload-json" type="button" class="touch-btn sm soft-active" title="Import GeoJSON, JSON, or GeoPackage (.gpkg)">
+      <button id="btn-upload-json" type="button" class="touch-btn sm soft-active" title="Import GeoJSON, GeoPackage (.gpkg), KML/KMZ, Shapefile (.zip/.shp), CSV, or GPX">
         <span class="ms-icon" style="font-size:15px;">upload_file</span>
         <span>Add Layer</span>
       </button>
@@ -1334,15 +1558,15 @@
         <span class="ms-icon" style="font-size:15px;">cloud_sync</span>
         <span class="lbl-long">Drive &amp; Repo</span><span class="lbl-short">Drive</span>
       </button>
-      <button id="btn-open-export-modal" type="button" class="touch-btn sm" title="Export GeoPackage (.gpkg), JSON, or JPG">
+      <button id="btn-open-export-modal" type="button" class="touch-btn sm" title="Export GPKG, Shapefile (.zip), KML/KMZ, GeoJSON, GPX, JSON, or JPG">
         <span class="ms-icon" style="font-size:15px;">download</span>
-        <span class="lbl-long">Export / GPKG</span><span class="lbl-short">Export</span>
+        <span class="lbl-long">Export</span><span class="lbl-short">Export</span>
       </button>
       <button id="btn-export-png" type="button" class="touch-btn sm active" title="Quick Export Layout JPG">
         <span class="ms-icon" style="font-size:15px;">image</span>
         <span class="lbl-long">Export JPG</span><span class="lbl-short">JPG</span>
       </button>
-      <input id="file-json-input" type="file" multiple accept=".json,.geojson,.gpkg,application/json,application/geo+json,application/geopackage+sqlite3" class="hidden">
+      <input id="file-json-input" type="file" multiple accept=".json,.geojson,.gpkg,.kml,.kmz,.zip,.shp,.dbf,.prj,.cpg,.csv,.gpx,application/json,application/geo+json,application/geopackage+sqlite3,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/zip,text/csv,application/gpx+xml" class="hidden">
     </div>
   </header>
 
@@ -1362,17 +1586,18 @@
     <aside class="left-dock">
       <div class="sheet-mobile-bar hidden"><span class="card-title">Layers &amp; Basemap</span><button type="button" class="touch-btn sm" data-close-sheet>Close</button></div>
       <div class="panel-card">
-        <div class="card-header">
-          <h2 class="card-title" style="white-space:nowrap;">Layers (<span id="layers-total-count">0</span>)</h2>
-          <div style="display:flex;gap:4px;flex-wrap:nowrap;">
-            <button id="btn-open-attr-active" type="button" class="touch-btn sm" title="Open Active Layer Attribute Table">Table</button>
-            <button id="btn-new-empty-layer" type="button" class="touch-btn soft-active sm">+ Layer</button>
+        <div class="card-header" style="gap:4px;">
+          <h2 class="card-title" style="white-space:nowrap;font-size:13.5px;">Layers (<span id="layers-total-count">0</span>)</h2>
+          <div style="display:flex;gap:3px;flex-wrap:nowrap;flex-shrink:0;">
+            <button id="btn-open-attr-active" type="button" class="touch-btn sm" title="Open Active Layer Attribute Table" style="min-height:26px;padding:2px 6px;font-size:11.5px;">Table</button>
+            <button id="btn-new-layer-group" type="button" class="touch-btn sm" title="Create Layer Group" aria-label="Create Layer Group" style="min-height:26px;min-width:26px;padding:2px 4px;"><span class="ms-icon" style="font-size:15px;">create_new_folder</span></button>
+            <button id="btn-new-empty-layer" type="button" class="touch-btn soft-active sm" style="min-height:26px;padding:2px 6px;font-size:11.5px;">+ Layer</button>
           </div>
         </div>
-        <p class="muted-hint" style="margin-top:0;margin-bottom:8px;">
-          Top layers draw above lower layers · Click <b>Edit</b> to set active layer
+        <p class="muted-hint" style="margin-top:0;margin-bottom:7px;font-size:11.5px;">
+          Hold &amp; drag to reorder or group · Tap <b>⋯</b> for options
         </p>
-        <div id="layers-panel-list" style="display:flex;flex-direction:column;gap:7px;"></div>
+        <div id="layers-panel-list" style="display:flex;flex-direction:column;gap:5px;"></div>
       </div>
 
       <div class="panel-card" style="margin-top:auto;">
@@ -2284,34 +2509,44 @@
       </div>
 
       <div class="attr-modal-body" style="padding:14px;display:flex;flex-direction:column;gap:12px;">
-        <!-- 1. GeoPackage (.gpkg) -->
-        <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
+        <!-- 1. Unified Multi-Format Vector Export -->
+        <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:9px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-            <div style="font-weight:700;font-size:14px;display:flex;align-items:center;gap:6px;">
-              <span>GeoPackage (.gpkg)</span>
-              <span class="badge">QGIS · ArcGIS · ArcMap</span>
-            </div>
+            <div style="font-weight:700;font-size:14px;">Vector Export Format</div>
             <div style="display:flex;gap:4px;">
               <button id="btn-gpkg-sel-work" type="button" class="touch-btn sm" style="min-height:26px;padding:2px 7px;">Work Only</button>
               <button id="btn-gpkg-sel-all" type="button" class="touch-btn sm" style="min-height:26px;padding:2px 7px;">Select All</button>
             </div>
           </div>
-          <p class="muted-hint" style="margin:0;">
+
+          <div id="export-format-pills" style="display:flex;flex-wrap:wrap;gap:5px;">
+            <button type="button" class="touch-btn sm active" data-exp-fmt="gpkg">GeoPackage (.gpkg)</button>
+            <button type="button" class="touch-btn sm" data-exp-fmt="shp">Shapefile (.zip)</button>
+            <button type="button" class="touch-btn sm" data-exp-fmt="kml">KML (.kml)</button>
+            <button type="button" class="touch-btn sm" data-exp-fmt="kmz">KMZ (.kmz)</button>
+            <button type="button" class="touch-btn sm" data-exp-fmt="geojson">GeoJSON</button>
+            <button type="button" class="touch-btn sm" data-exp-fmt="gpx">GPX (.gpx)</button>
+          </div>
+
+          <p id="export-format-hint" class="muted-hint" style="margin:0;">
             Exports selected layers into one standard OGC GeoPackage (WGS84 / EPSG:4326, UTF-8 Thai-safe).
           </p>
-          <div id="gpkg-layer-checklist" style="max-height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;padding:2px 0;"></div>
-          <label class="touch-btn sm" style="justify-content:flex-start;">
+
+          <div id="gpkg-layer-checklist" style="max-height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;padding:2px 0;"></div>
+
+          <label id="gpkg-meta-row" class="touch-btn sm" style="justify-content:flex-start;">
             <input id="gpkg-include-meta" type="checkbox" checked style="width:15px;height:15px;accent-color:var(--accent);">
             <span>Embed TGIS project style &amp; layout (re-importable into TGIS)</span>
           </label>
+
           <button id="btn-export-gpkg" type="button" class="touch-btn active" style="width:100%;">
-            <span class="ms-icon" style="font-size:16px;">database</span>
-            <span>Export GeoPackage (.gpkg)</span>
+            <span class="ms-icon" style="font-size:16px;">download</span>
+            <span id="btn-export-primary-label">Export GeoPackage (.gpkg)</span>
           </button>
           <div id="export-modal-status" style="font-size:12.5px;color:var(--fg-muted);min-height:16px;"></div>
         </div>
 
-        <!-- 2. Other Export Formats -->
+        <!-- 2. Quick Report & Full Backup -->
         <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
           <div style="font-weight:700;font-size:14px;">Quick Report &amp; Backup</div>
           <div class="grid-2">
@@ -2324,6 +2559,59 @@
               <span>Full Project (.json)</span>
             </button>
           </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       CSV COORDINATE POINT IMPORT MODAL
+       ===================================================================== -->
+  <div id="csv-import-modal" class="attr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="csv-import-title">
+    <div class="attr-modal-card" style="width:min(620px, 96vw);height:auto;max-height:88dvh;">
+      <div class="attr-modal-header">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="ms-icon" style="color:var(--accent);font-size:20px;">table_view</span>
+          <h2 id="csv-import-title" class="card-title" style="margin:0;">Import CSV Coordinates (Point)</h2>
+          <span id="csv-import-filename" class="badge">file.csv</span>
+        </div>
+        <button id="btn-csv-import-close" type="button" class="touch-btn sm">Cancel</button>
+      </div>
+      <div class="attr-modal-body" style="padding:14px;display:flex;flex-direction:column;gap:10px;">
+        <div class="grid-3">
+          <div>
+            <label class="field-label" for="csv-col-x">X / Longitude / Easting</label>
+            <select id="csv-col-x"></select>
+          </div>
+          <div>
+            <label class="field-label" for="csv-col-y">Y / Latitude / Northing</label>
+            <select id="csv-col-y"></select>
+          </div>
+          <div>
+            <label class="field-label" for="csv-crs-select">Coordinate System</label>
+            <select id="csv-crs-select">
+              <option value="wgs84">WGS84 (Lon / Lat)</option>
+              <option value="utm47">WGS84 / UTM Zone 47N</option>
+              <option value="utm48">WGS84 / UTM Zone 48N</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label" for="csv-layer-name">New Point Layer Name</label>
+          <input id="csv-layer-name" type="text" placeholder="CSV Points">
+        </div>
+
+        <div id="csv-preview-wrap" style="border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);overflow-x:auto;padding:8px;">
+          <div id="csv-preview-table" style="font-size:12px;color:var(--fg-muted);">Previewing first 3 rows…</div>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span id="csv-import-status" style="font-size:12.5px;color:var(--fg-muted);"></span>
+          <button id="btn-csv-import-confirm" type="button" class="touch-btn active sm">
+            <span class="ms-icon" style="font-size:15px;">add_location_alt</span>
+            <span>Import Points</span>
+          </button>
         </div>
       </div>
     </div>
@@ -2638,6 +2926,9 @@
     </div>
   </div>
 
+  <!-- Floating Action Popover for Layer & Group Menus -->
+  <div id="layer-action-popover" class="layer-popover hidden" role="menu"></div>
+
   <!-- Mobile Bottom Bar -->
   <nav id="mobile-nav" aria-label="Bottom Navigation">
     <button type="button" data-sheet="none" class="on">
@@ -2657,6 +2948,7 @@
   <script src="./js/geometry-core.js"></script>
   <script src="./js/geoprocessing.js"></script>
   <script src="./js/notam.js"></script>
+  <script src="./js/io-formats.js"></script>
   <script>
     (function () {
       'use strict';
@@ -2690,6 +2982,7 @@
         return {
           id,
           name: name || 'New Layer',
+          group: String(o.group || '').trim(),
           geometryType: geomType,
           visible: true,
           features: featArr,
@@ -2883,7 +3176,10 @@
               if (lyr.symbology.single.pointSize === undefined) lyr.symbology.single.pointSize = 7;
               if (!lyr.symbology.single.pointShape) lyr.symbology.single.pointShape = 'circle';
             }
+            lyr.group = String(lyr.group || '').trim();
           });
+          p.groupStates = (p.groupStates && typeof p.groupStates === 'object') ? p.groupStates : {};
+          p.layerGroups = Array.isArray(p.layerGroups) ? p.layerGroups.map((g) => String(g || '').trim()).filter(Boolean) : [];
           p.pageConfig = { preset: 'a4_portrait', w: 830, h: 1170, margin: 48, ...(p.pageConfig || {}) };
           p.reportMapView = { zoom: 1, panX: 0, panY: 0, ...(p.reportMapView || {}) };
           p.basemap = { enabled: false, opacity: 0.65, ...(p.basemap || {}) };
@@ -5233,6 +5529,403 @@
         selectEl.innerHTML = html;
       }
 
+      // Layer Groups, Popover Menu & Touch/Mouse Drag Reorder Helpers
+      function getProjectGroupNames(projData) {
+        const set = new Set();
+        (projData.layerGroups || []).forEach((g) => {
+          const s = String(g || '').trim();
+          if (s) set.add(s);
+        });
+        (projData.layers || []).forEach((l) => {
+          const s = String(l.group || '').trim();
+          if (s) set.add(s);
+        });
+        return Array.from(set);
+      }
+
+      function closeLayerPopover() {
+        const pop = document.getElementById('layer-action-popover');
+        if (pop) pop.classList.add('hidden');
+      }
+
+      function positionPopover(pop, anchorEl) {
+        pop.classList.remove('hidden');
+        const aRect = anchorEl.getBoundingClientRect();
+        const pRect = pop.getBoundingClientRect();
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        let left = aRect.right - pRect.width;
+        if (left < 8) left = aRect.left;
+        if (left + pRect.width > vw - 8) left = Math.max(8, vw - pRect.width - 8);
+        let top = aRect.bottom + 4;
+        if (top + pRect.height > vh - 12) top = Math.max(8, aRect.top - pRect.height - 4);
+        pop.style.left = `${Math.round(left)}px`;
+        pop.style.top = `${Math.round(top)}px`;
+      }
+
+      function moveLayerInProject(projData, srcId, targetId, position, targetGroup) {
+        const srcIdx = projData.layers.findIndex((l) => l.id === srcId);
+        if (srcIdx < 0) return;
+        const srcLyr = projData.layers[srcIdx];
+        const nextGroup = String(targetGroup || '').trim();
+        if (srcId === targetId && String(srcLyr.group || '') === nextGroup) return;
+
+        pushUndo();
+        projData.layers.splice(srcIdx, 1);
+        srcLyr.group = nextGroup;
+        if (nextGroup && !(projData.layerGroups || []).includes(nextGroup)) {
+          projData.layerGroups = projData.layerGroups || [];
+          projData.layerGroups.push(nextGroup);
+        }
+
+        if (position === 'into-group') {
+          const firstInGrp = projData.layers.findIndex((l) => String(l.group || '') === nextGroup);
+          if (firstInGrp >= 0) projData.layers.splice(firstInGrp, 0, srcLyr);
+          else projData.layers.unshift(srcLyr);
+          if (projData.groupStates && projData.groupStates[nextGroup]) {
+            projData.groupStates[nextGroup].collapsed = false;
+          }
+        } else if (targetId) {
+          const tIdx = projData.layers.findIndex((l) => l.id === targetId);
+          if (tIdx >= 0) {
+            projData.layers.splice(position === 'after' ? tIdx + 1 : tIdx, 0, srcLyr);
+          } else {
+            projData.layers.push(srcLyr);
+          }
+        } else {
+          projData.layers.push(srcLyr);
+        }
+
+        saveStore();
+        renderMapPage();
+        markLayoutDirty();
+      }
+
+      function openLayerActionPopover(anchorEl, projData, lyr) {
+        const pop = document.getElementById('layer-action-popover');
+        if (!pop) return;
+        const groups = getProjectGroupNames(projData);
+        const curGrp = String(lyr.group || '').trim();
+        const groupButtons = groups.map((g) => `
+          <button type="button" class="layer-popover-item" data-pop-setgrp="${escapeXml(g)}">
+            <span class="ms-icon" style="font-size:15px;color:var(--accent);">${g === curGrp ? 'check' : 'folder'}</span>
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeXml(g)}</span>
+          </button>
+        `).join('');
+
+        pop.innerHTML = `
+          <button type="button" class="layer-popover-item" data-pop-act="attr">
+            <span class="ms-icon" style="font-size:16px;color:var(--accent);">table_chart</span>
+            <span>Attribute Table</span>
+          </button>
+          <button type="button" class="layer-popover-item" data-pop-act="zoom">
+            <span class="ms-icon" style="font-size:16px;">zoom_in</span>
+            <span>Zoom to Layer</span>
+          </button>
+          <button type="button" class="layer-popover-item" data-pop-act="rename">
+            <span class="ms-icon" style="font-size:16px;">edit</span>
+            <span>Rename Layer</span>
+          </button>
+          <button type="button" class="layer-popover-item" data-pop-act="dup">
+            <span class="ms-icon" style="font-size:16px;">content_copy</span>
+            <span>Duplicate Layer</span>
+          </button>
+          <button type="button" class="layer-popover-item" data-pop-act="export">
+            <span class="ms-icon" style="font-size:16px;color:var(--accent);">download</span>
+            <span>Export Layer…</span>
+          </button>
+          <div class="layer-popover-sep"></div>
+          <div class="layer-popover-lbl">Group</div>
+          ${groupButtons}
+          <button type="button" class="layer-popover-item" data-pop-act="newgrp">
+            <span class="ms-icon" style="font-size:15px;">create_new_folder</span>
+            <span>+ New Group…</span>
+          </button>
+          ${curGrp ? `
+            <button type="button" class="layer-popover-item" data-pop-act="ungroup">
+              <span class="ms-icon" style="font-size:15px;">folder_off</span>
+              <span>Remove from Group</span>
+            </button>
+          ` : ''}
+          <div class="layer-popover-sep"></div>
+          <button type="button" class="layer-popover-item danger" data-pop-act="delete">
+            <span class="ms-icon" style="font-size:16px;">delete</span>
+            <span>Delete Layer</span>
+          </button>
+        `;
+        positionPopover(pop, anchorEl);
+
+        pop.querySelectorAll('[data-pop-setgrp]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const grp = b.getAttribute('data-pop-setgrp') || '';
+            closeLayerPopover();
+            moveLayerInProject(projData, lyr.id, null, 'into-group', grp);
+            showStatus(`Moved "${lyr.name}" to group "${grp}"`, false);
+          });
+        });
+
+        pop.querySelectorAll('[data-pop-act]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const act = b.getAttribute('data-pop-act');
+            closeLayerPopover();
+            if (act === 'attr') {
+              openAttrModal(lyr.id);
+            } else if (act === 'zoom') {
+              zoomToSpecificLayer(projData, lyr);
+            } else if (act === 'rename') {
+              const next = prompt('Rename layer:', lyr.name);
+              if (next && next.trim()) {
+                lyr.name = next.trim();
+                saveStore();
+                renderMapPage();
+                markLayoutDirty();
+              }
+            } else if (act === 'dup') {
+              const prevActive = projData.activeLayerId;
+              const copy = JSON.parse(JSON.stringify(lyr));
+              copy.id = 'lyr_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+              copy.name = `${lyr.name} (Copy)`;
+              pushUndo({ kind: 'layer-add', layerId: copy.id, prevActiveLayerId: prevActive });
+              const srcIdx = projData.layers.findIndex((x) => x.id === lyr.id);
+              projData.layers.splice(Math.max(0, srcIdx), 0, copy);
+              projData.activeLayerId = copy.id;
+              saveStore();
+              renderMapPage();
+              markLayoutDirty();
+              showStatus(`Duplicated layer "${copy.name}"`, false);
+            } else if (act === 'export') {
+              openExportModal(lyr.id);
+            } else if (act === 'newgrp') {
+              const name = prompt('New group name:');
+              if (name && name.trim()) {
+                const grp = name.trim();
+                moveLayerInProject(projData, lyr.id, null, 'into-group', grp);
+                showStatus(`Moved "${lyr.name}" into new group "${grp}"`, false);
+              }
+            } else if (act === 'ungroup') {
+              pushUndo();
+              lyr.group = '';
+              saveStore();
+              renderMapPage();
+              showStatus(`Removed "${lyr.name}" from group`, false);
+            } else if (act === 'delete') {
+              const idx = projData.layers.findIndex((l) => l.id === lyr.id);
+              if (idx < 0) return;
+              pushUndo({ kind: 'layer-del', index: idx, layer: lyr, prevActiveLayerId: projData.activeLayerId });
+              projData.layers = projData.layers.filter((l) => l.id !== lyr.id);
+              if (projData.activeLayerId === lyr.id) {
+                projData.activeLayerId = projData.layers[0] ? projData.layers[0].id : null;
+              }
+              if (selectedFeatureRef && selectedFeatureRef.layerId === lyr.id) {
+                clearAllMapSelection();
+              }
+              saveStore();
+              renderMapPage();
+              markLayoutDirty();
+              showStatus(`Deleted layer "${lyr.name}"`, false);
+            }
+          });
+        });
+      }
+
+      function openGroupActionPopover(anchorEl, projData, grpName) {
+        const pop = document.getElementById('layer-action-popover');
+        if (!pop) return;
+        pop.innerHTML = `
+          <button type="button" class="layer-popover-item" data-gpop="rename">
+            <span class="ms-icon" style="font-size:16px;">edit</span>
+            <span>Rename Group</span>
+          </button>
+          <button type="button" class="layer-popover-item" data-gpop="ungroup">
+            <span class="ms-icon" style="font-size:16px;">folder_off</span>
+            <span>Ungroup All Layers</span>
+          </button>
+          <div class="layer-popover-sep"></div>
+          <button type="button" class="layer-popover-item danger" data-gpop="delete">
+            <span class="ms-icon" style="font-size:16px;">delete</span>
+            <span>Delete Group &amp; Layers</span>
+          </button>
+        `;
+        positionPopover(pop, anchorEl);
+
+        pop.querySelectorAll('[data-gpop]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const act = b.getAttribute('data-gpop');
+            closeLayerPopover();
+            if (act === 'rename') {
+              const next = prompt('Rename group:', grpName);
+              if (!next || !next.trim() || next.trim() === grpName) return;
+              const newName = next.trim();
+              pushUndo();
+              projData.layers.forEach((l) => { if (l.group === grpName) l.group = newName; });
+              projData.layerGroups = (projData.layerGroups || []).map((g) => (g === grpName ? newName : g));
+              if (projData.groupStates && projData.groupStates[grpName]) {
+                projData.groupStates[newName] = projData.groupStates[grpName];
+                delete projData.groupStates[grpName];
+              }
+              saveStore();
+              renderMapPage();
+            } else if (act === 'ungroup') {
+              pushUndo();
+              projData.layers.forEach((l) => { if (l.group === grpName) l.group = ''; });
+              projData.layerGroups = (projData.layerGroups || []).filter((g) => g !== grpName);
+              if (projData.groupStates) delete projData.groupStates[grpName];
+              saveStore();
+              renderMapPage();
+              showStatus(`Ungrouped "${grpName}"`, false);
+            } else if (act === 'delete') {
+              const inGrp = projData.layers.filter((l) => l.group === grpName);
+              if (inGrp.length && !confirm(`Delete group "${grpName}" and its ${inGrp.length} layer(s)?`)) return;
+              pushUndo();
+              const delIds = new Set(inGrp.map((l) => l.id));
+              projData.layers = projData.layers.filter((l) => !delIds.has(l.id));
+              projData.layerGroups = (projData.layerGroups || []).filter((g) => g !== grpName);
+              if (projData.groupStates) delete projData.groupStates[grpName];
+              if (delIds.has(projData.activeLayerId)) {
+                projData.activeLayerId = projData.layers[0] ? projData.layers[0].id : null;
+              }
+              saveStore();
+              renderMapPage();
+              markLayoutDirty();
+              showStatus(`Deleted group "${grpName}"`, false);
+            }
+          });
+        });
+      }
+
+      document.addEventListener('pointerdown', (e) => {
+        const pop = document.getElementById('layer-action-popover');
+        if (pop && !pop.classList.contains('hidden')) {
+          if (!e.target.closest('#layer-action-popover') && !e.target.closest('[data-lyr-menu]') && !e.target.closest('[data-grp-menu]')) {
+            closeLayerPopover();
+          }
+        }
+      });
+
+      let suppressLayerRowClickUntil = 0;
+
+      function attachLayerListDrag(layersListEl, projData) {
+        let dragState = null;
+
+        function clearIndicators() {
+          layersListEl.querySelectorAll('.drop-before,.drop-after,.drop-into').forEach((el) => {
+            el.classList.remove('drop-before', 'drop-after', 'drop-into');
+          });
+        }
+
+        function cleanupDrag() {
+          if (!dragState) return;
+          if (dragState.timer) clearTimeout(dragState.timer);
+          if (dragState.ghost) dragState.ghost.remove();
+          if (dragState.srcEl) dragState.srcEl.classList.remove('is-dragging');
+          clearIndicators();
+          window.removeEventListener('pointermove', onMove, { passive: false });
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          dragState = null;
+        }
+
+        function activateDrag(x, y) {
+          if (!dragState || dragState.active) return;
+          dragState.active = true;
+          closeLayerPopover();
+          dragState.srcEl.classList.add('is-dragging');
+          const ghost = document.createElement('div');
+          ghost.className = 'layer-drag-ghost';
+          ghost.textContent = dragState.layerName;
+          ghost.style.left = `${x + 12}px`;
+          ghost.style.top = `${y - 18}px`;
+          document.body.appendChild(ghost);
+          dragState.ghost = ghost;
+        }
+
+        function onMove(e) {
+          if (!dragState) return;
+          const dx = e.clientX - dragState.startX;
+          const dy = e.clientY - dragState.startY;
+          if (!dragState.active) {
+            if (dragState.isTouch) {
+              if (Math.hypot(dx, dy) > 8) cleanupDrag();
+              return;
+            }
+            if (Math.hypot(dx, dy) > 6) activateDrag(e.clientX, e.clientY);
+            else return;
+          }
+          e.preventDefault();
+          if (dragState.ghost) {
+            dragState.ghost.style.left = `${e.clientX + 12}px`;
+            dragState.ghost.style.top = `${e.clientY - 18}px`;
+          }
+          clearIndicators();
+          dragState.dropTarget = null;
+          const under = document.elementFromPoint(e.clientX, e.clientY);
+          if (!under) return;
+          const grpEl = under.closest && under.closest('.layer-group-hdr');
+          if (grpEl && layersListEl.contains(grpEl)) {
+            grpEl.classList.add('drop-into');
+            dragState.dropTarget = {
+              position: 'into-group',
+              targetId: null,
+              targetGroup: grpEl.getAttribute('data-grp-hdr') || ''
+            };
+            return;
+          }
+          const rowEl = under.closest && under.closest('.layer-row');
+          if (rowEl && layersListEl.contains(rowEl)) {
+            const targetId = rowEl.getAttribute('data-lyr-row');
+            if (targetId === dragState.srcId) return;
+            const rect = rowEl.getBoundingClientRect();
+            const pos = (e.clientY < rect.top + rect.height / 2) ? 'before' : 'after';
+            rowEl.classList.add(pos === 'before' ? 'drop-before' : 'drop-after');
+            dragState.dropTarget = {
+              position: pos,
+              targetId,
+              targetGroup: rowEl.getAttribute('data-lyr-group') || ''
+            };
+          }
+        }
+
+        function onUp() {
+          if (!dragState) return;
+          const wasActive = dragState.active;
+          const srcId = dragState.srcId;
+          const dt = dragState.dropTarget;
+          cleanupDrag();
+          if (wasActive) {
+            suppressLayerRowClickUntil = Date.now() + 250;
+            if (dt) {
+              moveLayerInProject(projData, srcId, dt.targetId, dt.position, dt.targetGroup);
+            }
+          }
+        }
+
+        layersListEl.querySelectorAll('.layer-row').forEach((rowEl) => {
+          rowEl.addEventListener('pointerdown', (e) => {
+            if (e.button && e.button !== 0) return;
+            if (e.target.closest('input, button')) return;
+            const srcId = rowEl.getAttribute('data-lyr-row');
+            const lyr = projData.layers.find((l) => l.id === srcId);
+            if (!lyr) return;
+            const isTouch = e.pointerType === 'touch';
+            dragState = {
+              srcId,
+              srcEl: rowEl,
+              layerName: lyr.name,
+              startX: e.clientX,
+              startY: e.clientY,
+              isTouch,
+              active: false,
+              ghost: null,
+              dropTarget: null,
+              timer: isTouch ? setTimeout(() => activateDrag(e.clientX, e.clientY), 210) : null
+            };
+            window.addEventListener('pointermove', onMove, { passive: false });
+            window.addEventListener('pointerup', onUp);
+            window.addEventListener('pointercancel', onUp);
+          });
+        });
+      }
+
       function renderMapSidebar(projData, actLyr) {
         // Active Layer Pill & Category Quick-Chips on Top Map Bar
         const pillEl = document.getElementById('active-layer-pill');
@@ -5268,17 +5961,19 @@
           }
         }
 
-        // 1. Layers Panel List
+        // 1. Layers Panel List (Ultra-clean 1-Row Tree + 1-Level Groups + Press-and-Hold Drag)
         document.getElementById('layers-total-count').textContent = String(projData.layers.length);
         const layersListEl = document.getElementById('layers-panel-list');
-        if (!projData.layers.length) {
+        const emptyGroups = (projData.layerGroups || []).filter((g) => g && !projData.layers.some((l) => l.group === g));
+
+        if (!projData.layers.length && !emptyGroups.length) {
           layersListEl.innerHTML = `
-            <div style="padding:14px 8px;text-align:center;border:1px dashed var(--bd-hairline);border-radius:10px;color:var(--fg-muted);font-size:13.5px;">
+            <div style="padding:14px 8px;text-align:center;border:1px dashed var(--bd-hairline);border-radius:10px;color:var(--fg-muted);font-size:13px;">
               No layers in this project.<br>Click <b>"Add Layer"</b> above or <b>"+ Layer"</b>.
             </div>
           `;
         } else {
-          layersListEl.innerHTML = projData.layers.map((lyr, idx) => {
+          const buildLayerRowHtml = (lyr, inGroup) => {
             const isAct = actLyr && lyr.id === actLyr.id;
             const count = liveFeatures(lyr).length;
             const gKind = layerGeomType(lyr);
@@ -5288,35 +5983,70 @@
               : (gKind === 'line' ? (lyr.symbology.single.strokeColor || '#2563eb') : (lyr.symbology.single.fillOpacity > 0 ? lyr.symbology.single.fillColor : lyr.symbology.single.strokeColor));
 
             return `
-              <div class="layer-item ${isAct ? 'is-active' : ''}">
-                <div style="display:flex;align-items:center;gap:5px;">
-                  <input type="checkbox" data-lyr-vis="${escapeXml(lyr.id)}" ${lyr.visible !== false ? 'checked' : ''} title="Toggle Layer Visibility" style="width:16px;height:16px;accent-color:var(--accent);flex-shrink:0;">
-                  <button type="button" data-lyr-act="${escapeXml(lyr.id)}" class="touch-btn sm ${isAct ? 'active' : ''}" title="Set Active Layer (${gKind})" style="min-height:28px;padding:2px 6px;flex-shrink:0;">
-                    <span class="ms-icon" style="font-size:14px;">edit</span>
-                  </button>
-                  <span class="ms-icon" title="${gKind} layer" style="font-size:15px;color:${swatchColor};flex-shrink:0;">${gIcon}</span>
-                  <input type="text" data-lyr-name="${escapeXml(lyr.id)}" value="${escapeXml(lyr.name)}" style="flex:1;min-width:0;padding:3px 6px;font-weight:650;font-size:13px;background:transparent;border-color:transparent;">
-                  <span class="badge tabular-stat">${count}</span>
-                </div>
-                <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:space-between;padding-top:2px;border-top:1px solid var(--bd-hairline);">
-                  <div style="display:flex;align-items:center;gap:4px;">
-                    <button type="button" data-lyr-attr="${escapeXml(lyr.id)}" class="touch-btn soft-active sm" title="Open Attribute Table" style="min-height:28px;padding:2px 7px;"><span class="ms-icon" style="font-size:14px;">table_chart</span><span>Table</span></button>
-                    <button type="button" data-lyr-zoom="${escapeXml(lyr.id)}" class="touch-btn sm" title="Zoom to Layer" style="min-height:28px;padding:2px 7px;"><span class="ms-icon" style="font-size:14px;">zoom_in</span><span>Zoom</span></button>
-                  </div>
-                  <div style="display:flex;align-items:center;gap:3px;">
-                    <button type="button" data-lyr-up="${idx}" class="touch-btn sm" ${idx === 0 ? 'disabled' : ''} title="Move Up" style="min-height:28px;padding:2px 6px;"><span class="ms-icon" style="font-size:14px;">arrow_upward</span></button>
-                    <button type="button" data-lyr-down="${idx}" class="touch-btn sm" ${idx === projData.layers.length - 1 ? 'disabled' : ''} title="Move Down" style="min-height:28px;padding:2px 6px;"><span class="ms-icon" style="font-size:14px;">arrow_downward</span></button>
-                    <button type="button" data-lyr-dup="${escapeXml(lyr.id)}" class="touch-btn sm" title="Duplicate Layer" style="min-height:28px;padding:2px 6px;"><span class="ms-icon" style="font-size:14px;">content_copy</span></button>
-                    <button type="button" data-lyr-exp="${escapeXml(lyr.id)}" class="touch-btn sm" title="Export GeoJSON" style="min-height:28px;padding:2px 6px;"><span class="ms-icon" style="font-size:14px;">download</span></button>
-                    <button type="button" data-lyr-del="${escapeXml(lyr.id)}" class="touch-btn danger sm" title="Delete Layer" style="min-height:28px;padding:2px 6px;"><span class="ms-icon" style="font-size:14px;">delete</span></button>
-                  </div>
-                </div>
+              <div class="layer-row ${isAct ? 'is-active' : ''} ${inGroup ? 'in-group' : ''}" data-lyr-row="${escapeXml(lyr.id)}" data-lyr-group="${escapeXml(lyr.group || '')}">
+                <input type="checkbox" data-lyr-vis="${escapeXml(lyr.id)}" ${lyr.visible !== false ? 'checked' : ''} title="Toggle Visibility" style="width:15px;height:15px;accent-color:var(--accent);flex-shrink:0;">
+                <span class="ms-icon" title="${gKind} layer" style="font-size:16px;color:${swatchColor};flex-shrink:0;">${gIcon}</span>
+                <span class="layer-row-name" title="${escapeXml(lyr.name)}">${escapeXml(lyr.name)}</span>
+                <span class="layer-row-cnt tabular-stat">${count}</span>
+                <button type="button" class="layer-more-btn" data-lyr-menu="${escapeXml(lyr.id)}" title="Layer Options" aria-label="Layer Options">
+                  <span class="ms-icon" style="font-size:17px;">more_horiz</span>
+                </button>
               </div>
             `;
-          }).join('');
+          };
 
+          const buildGroupHtml = (grpName, members) => {
+            const collapsed = Boolean(projData.groupStates && projData.groupStates[grpName] && projData.groupStates[grpName].collapsed);
+            const visCnt = members.filter((m) => m.visible !== false).length;
+            const allVis = members.length > 0 && visCnt === members.length;
+            const someVis = visCnt > 0 && visCnt < members.length;
+            const header = `
+              <div class="layer-group-hdr" data-grp-hdr="${escapeXml(grpName)}">
+                <button type="button" class="layer-group-toggle" data-grp-toggle="${escapeXml(grpName)}" title="${collapsed ? 'Expand Group' : 'Collapse Group'}">
+                  <span class="ms-icon" style="font-size:17px;">${collapsed ? 'chevron_right' : 'expand_more'}</span>
+                </button>
+                <input type="checkbox" data-grp-vis="${escapeXml(grpName)}" ${allVis ? 'checked' : ''} data-indeterminate="${someVis ? '1' : '0'}" title="Toggle Group Visibility" style="width:15px;height:15px;accent-color:var(--accent);flex-shrink:0;">
+                <span class="ms-icon" style="font-size:16px;color:var(--accent);flex-shrink:0;">${collapsed ? 'folder' : 'folder_open'}</span>
+                <span class="layer-group-title" data-grp-toggle="${escapeXml(grpName)}" title="${escapeXml(grpName)}">${escapeXml(grpName)}</span>
+                <span class="layer-row-cnt tabular-stat">${members.length}</span>
+                <button type="button" class="layer-more-btn" data-grp-menu="${escapeXml(grpName)}" title="Group Options" aria-label="Group Options">
+                  <span class="ms-icon" style="font-size:17px;">more_horiz</span>
+                </button>
+              </div>
+            `;
+            if (collapsed) return header;
+            if (!members.length) {
+              return header + `<div style="margin-left:14px;padding:6px 8px;border:1px dashed var(--bd-hairline);border-radius:8px;font-size:11.5px;color:var(--fg-muted);">Drag a layer onto this group</div>`;
+            }
+            return header + members.map((m) => buildLayerRowHtml(m, true)).join('');
+          };
+
+          const chunks = [];
+          emptyGroups.forEach((g) => chunks.push(buildGroupHtml(g, [])));
+
+          const emittedGroups = new Set();
+          projData.layers.forEach((lyr) => {
+            const g = String(lyr.group || '').trim();
+            if (!g) {
+              chunks.push(buildLayerRowHtml(lyr, false));
+            } else if (!emittedGroups.has(g)) {
+              emittedGroups.add(g);
+              const members = projData.layers.filter((x) => String(x.group || '').trim() === g);
+              chunks.push(buildGroupHtml(g, members));
+            }
+          });
+
+          layersListEl.innerHTML = chunks.join('');
+
+          // Apply indeterminate checkbox state for mixed-visibility groups
+          layersListEl.querySelectorAll('input[data-grp-vis][data-indeterminate="1"]').forEach((chk) => {
+            chk.indeterminate = true;
+          });
+
+          // Toggle single layer visibility
           layersListEl.querySelectorAll('[data-lyr-vis]').forEach((chk) => {
             chk.addEventListener('change', (e) => {
+              e.stopPropagation();
               const id = e.target.getAttribute('data-lyr-vis');
               const lyr = projData.layers.find((l) => l.id === id);
               if (lyr) {
@@ -5328,119 +6058,71 @@
             });
           });
 
-          layersListEl.querySelectorAll('[data-lyr-act]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              projData.activeLayerId = btn.getAttribute('data-lyr-act');
-              selectedVertex = null;
-              draftPoints = [];
-              saveStore();
-              syncMapToolbarUI();
-              renderMapPage();
-            });
-          });
-
-          layersListEl.querySelectorAll('[data-lyr-name]').forEach((inp) => {
-            inp.addEventListener('input', (e) => {
-              const id = e.target.getAttribute('data-lyr-name');
-              const lyr = projData.layers.find((l) => l.id === id);
-              if (lyr) {
-                lyr.name = e.target.value;
-                saveStore();
-                document.getElementById('active-layer-pill').textContent = lyr.name;
-                document.getElementById('style-target-layer-badge').textContent = lyr.name;
-              }
-            });
-          });
-
-          layersListEl.querySelectorAll('[data-lyr-attr]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              openAttrModal(btn.getAttribute('data-lyr-attr'));
-            });
-          });
-
-          layersListEl.querySelectorAll('[data-lyr-zoom]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              const id = btn.getAttribute('data-lyr-zoom');
-              const lyr = projData.layers.find((l) => l.id === id);
-              if (lyr) zoomToSpecificLayer(projData, lyr);
-            });
-          });
-
-          layersListEl.querySelectorAll('[data-lyr-up]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              const idx = Number(btn.getAttribute('data-lyr-up'));
-              if (idx > 0) {
-                pushUndo({ kind: 'layer-swap', i: idx - 1, j: idx });
-                [projData.layers[idx - 1], projData.layers[idx]] = [projData.layers[idx], projData.layers[idx - 1]];
-                saveStore();
-                renderMapPage();
-                markLayoutDirty();
-              }
-            });
-          });
-
-          layersListEl.querySelectorAll('[data-lyr-down]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              const idx = Number(btn.getAttribute('data-lyr-down'));
-              if (idx < projData.layers.length - 1) {
-                pushUndo({ kind: 'layer-swap', i: idx, j: idx + 1 });
-                [projData.layers[idx + 1], projData.layers[idx]] = [projData.layers[idx], projData.layers[idx + 1]];
-                saveStore();
-                renderMapPage();
-                markLayoutDirty();
-              }
-            });
-          });
-
-          layersListEl.querySelectorAll('[data-lyr-dup]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              const id = btn.getAttribute('data-lyr-dup');
-              const src = projData.layers.find((l) => l.id === id);
-              if (src) {
-                const prevActive = projData.activeLayerId;
-                const copy = JSON.parse(JSON.stringify(src));
-                copy.id = 'lyr_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
-                copy.name = `${src.name} (Copy)`;
-                pushUndo({ kind: 'layer-add', layerId: copy.id, prevActiveLayerId: prevActive });
-                projData.layers.unshift(copy);
-                projData.activeLayerId = copy.id;
-                saveStore();
-                renderMapPage();
-                markLayoutDirty();
-                showStatus(`Duplicated layer "${copy.name}"`, false);
-              }
-            });
-          });
-
-          layersListEl.querySelectorAll('[data-lyr-exp]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              const id = btn.getAttribute('data-lyr-exp');
-              const lyr = projData.layers.find((l) => l.id === id);
-              if (lyr) exportSingleLayerGeoJson(lyr);
-            });
-          });
-
-          layersListEl.querySelectorAll('[data-lyr-del]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              const id = btn.getAttribute('data-lyr-del');
-              const idx = projData.layers.findIndex((l) => l.id === id);
-              const lyr = idx >= 0 ? projData.layers[idx] : null;
-              if (!lyr) return;
-              pushUndo({ kind: 'layer-del', index: idx, layer: lyr, prevActiveLayerId: projData.activeLayerId });
-              projData.layers = projData.layers.filter((l) => l.id !== id);
-              if (projData.activeLayerId === id) {
-                projData.activeLayerId = projData.layers[0] ? projData.layers[0].id : null;
-              }
-              if (selectedFeatureRef && selectedFeatureRef.layerId === id) {
-                selectedFeatureRef = null;
-                selectedVertex = null;
-              }
+          // Toggle entire group visibility
+          layersListEl.querySelectorAll('[data-grp-vis]').forEach((chk) => {
+            chk.addEventListener('change', (e) => {
+              e.stopPropagation();
+              const grp = e.target.getAttribute('data-grp-vis');
+              const nextVis = e.target.checked;
+              projData.layers.forEach((l) => {
+                if (String(l.group || '').trim() === grp) l.visible = nextVis;
+              });
               saveStore();
               renderMapPage();
               markLayoutDirty();
-              showStatus(`Deleted layer "${lyr.name}"`, false);
             });
           });
+
+          // Collapse / expand group
+          layersListEl.querySelectorAll('[data-grp-toggle]').forEach((el) => {
+            el.addEventListener('click', (e) => {
+              e.stopPropagation();
+              const grp = el.getAttribute('data-grp-toggle');
+              projData.groupStates = projData.groupStates || {};
+              const prev = Boolean(projData.groupStates[grp] && projData.groupStates[grp].collapsed);
+              projData.groupStates[grp] = { collapsed: !prev };
+              saveStore();
+              renderMapSidebar(projData, actLyr);
+            });
+          });
+
+          // Tap row to select Active Layer
+          layersListEl.querySelectorAll('[data-lyr-row]').forEach((rowEl) => {
+            rowEl.addEventListener('click', (e) => {
+              if (Date.now() < suppressLayerRowClickUntil) return;
+              if (e.target.closest('input, button')) return;
+              const id = rowEl.getAttribute('data-lyr-row');
+              if (projData.activeLayerId !== id) {
+                projData.activeLayerId = id;
+                selectedVertex = null;
+                draftPoints = [];
+                saveStore();
+                syncMapToolbarUI();
+                renderMapPage();
+              }
+            });
+          });
+
+          // Layer ⋯ menu
+          layersListEl.querySelectorAll('[data-lyr-menu]').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              const id = btn.getAttribute('data-lyr-menu');
+              const lyr = projData.layers.find((l) => l.id === id);
+              if (lyr) openLayerActionPopover(btn, projData, lyr);
+            });
+          });
+
+          // Group ⋯ menu
+          layersListEl.querySelectorAll('[data-grp-menu]').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              const grp = btn.getAttribute('data-grp-menu');
+              if (grp) openGroupActionPopover(btn, projData, grp);
+            });
+          });
+
+          attachLayerListDrag(layersListEl, projData);
         }
 
         // 2. Per-Layer Symbology & Labels Card
@@ -7884,6 +8566,7 @@
 
             layerMetaMap[tableName] = {
               name: lyr.name,
+              group: lyr.group || '',
               geometryType: gType,
               visible: lyr.visible !== false,
               symbology: lyr.symbology,
@@ -7908,6 +8591,8 @@
               basemap: projData.basemap,
               reportOptions: projData.reportOptions,
               layoutElements: projData.layoutElements,
+              layerGroups: projData.layerGroups || [],
+              groupStates: projData.groupStates || {},
               layerOrder: Object.keys(layerMetaMap),
               layers: layerMetaMap
             };
@@ -7923,14 +8608,58 @@
         }
       }
 
-      function openExportModal() {
+      const EXPORT_FORMAT_META = {
+        gpkg: {
+          label: 'Export GeoPackage (.gpkg)',
+          hint: 'Exports selected layers into one standard OGC GeoPackage (WGS84 / EPSG:4326, UTF-8 Thai-safe).'
+        },
+        shp: {
+          label: 'Export Shapefile (.zip)',
+          hint: 'Exports selected layers as WGS84 (EPSG:4326) Shapefiles (.shp, .shx, .dbf, .prj, .cpg UTF-8) in one .zip.'
+        },
+        kml: {
+          label: 'Export KML (.kml)',
+          hint: 'Exports selected layers as Google Earth KML with preserved fill/stroke colors, labels & attributes.'
+        },
+        kmz: {
+          label: 'Export KMZ (.kmz)',
+          hint: 'Exports selected layers as a single compressed KMZ package ready for Google Earth & iPad sharing.'
+        },
+        geojson: {
+          label: 'Export GeoJSON',
+          hint: 'Exports 1 layer as .geojson (WGS84) or multiple selected layers packaged cleanly inside one .zip.'
+        },
+        gpx: {
+          label: 'Export GPX (.gpx)',
+          hint: 'Exports Points as Waypoints (<wpt>) and Lines / Polygon outlines as GPS Tracks (<trk>).'
+        }
+      };
+      let activeExportFormat = 'gpkg';
+
+      function setActiveExportFormat(fmt) {
+        activeExportFormat = EXPORT_FORMAT_META[fmt] ? fmt : 'gpkg';
+        const info = EXPORT_FORMAT_META[activeExportFormat];
+        document.querySelectorAll('#export-format-pills [data-exp-fmt]').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-exp-fmt') === activeExportFormat);
+        });
+        const hintEl = document.getElementById('export-format-hint');
+        if (hintEl) hintEl.textContent = info.hint;
+        const lblEl = document.getElementById('btn-export-primary-label');
+        if (lblEl) lblEl.textContent = info.label;
+        const metaRow = document.getElementById('gpkg-meta-row');
+        if (metaRow) metaRow.classList.toggle('hidden', activeExportFormat !== 'gpkg');
+      }
+
+      function openExportModal(onlyLayerId) {
         const proj = currentProject();
         const listEl = document.getElementById('gpkg-layer-checklist');
         const statusEl = document.getElementById('export-modal-status');
         if (statusEl) statusEl.textContent = '';
+        setActiveExportFormat(activeExportFormat);
 
         const refKeys = new Set(['province', 'index_l7018']);
         const layers = proj.layers || [];
+        const singleId = typeof onlyLayerId === 'string' && onlyLayerId ? onlyLayerId : null;
         if (!layers.length) {
           listEl.innerHTML = `<div style="font-size:12.5px;color:var(--fg-muted);padding:8px;text-align:center;">No layers in this project yet.</div>`;
         } else {
@@ -7938,12 +8667,13 @@
           listEl.innerHTML = layers.map((lyr) => {
             const count = liveFeatures(lyr).length;
             const isRef = refKeys.has(String(lyr.name || '').toLowerCase());
-            const checked = hasWorkLayers ? !isRef : true;
+            const checked = singleId ? (lyr.id === singleId) : (hasWorkLayers ? !isRef : true);
             return `
               <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;border:1px solid var(--bd-hairline);background:var(--bg-panel);cursor:pointer;">
                 <span style="display:flex;align-items:center;gap:8px;min-width:0;">
                   <input type="checkbox" data-gpkg-lyr="${escapeXml(lyr.id)}" ${checked ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--accent);flex-shrink:0;">
                   <span style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeXml(lyr.name)}</span>
+                  ${lyr.group ? `<span class="badge" style="background:#eef4fa;color:var(--accent);">${escapeXml(lyr.group)}</span>` : ''}
                   ${isRef ? '<span class="badge" style="background:var(--bg-low);color:var(--fg-muted);">Ref</span>' : ''}
                 </span>
                 <span class="badge tabular-stat">${count}</span>
@@ -7968,29 +8698,65 @@
           statusEl.textContent = 'Select at least one layer to export.';
           return;
         }
-        const includeMeta = Boolean(document.getElementById('gpkg-include-meta')?.checked);
+
+        const safeBase = selectedLayers.length === 1
+          ? window.TGISIO.sanitizeFilename(selectedLayers[0].name, 'Layer')
+          : window.TGISIO.sanitizeFilename(projData.name, 'project');
+        const datePart = (projData.reportDate || '').replace(/-/g, '');
 
         btn.disabled = true;
         statusEl.style.color = 'var(--accent)';
-        statusEl.textContent = 'Loading SQLite / GeoPackage engine…';
         try {
-          const SQL = await ensureSqlJs();
-          statusEl.textContent = `Building GeoPackage (${selectedLayers.length} layer${selectedLayers.length > 1 ? 's' : ''})…`;
-          await new Promise((r) => setTimeout(r, 20)); // let UI paint status
+          if (activeExportFormat === 'gpkg') {
+            const includeMeta = Boolean(document.getElementById('gpkg-include-meta')?.checked);
+            statusEl.textContent = 'Loading SQLite / GeoPackage engine…';
+            const SQL = await ensureSqlJs();
+            statusEl.textContent = `Building GeoPackage (${selectedLayers.length} layer${selectedLayers.length > 1 ? 's' : ''})…`;
+            await new Promise((r) => setTimeout(r, 20));
+            const bytes = buildGpkgDatabaseBytes(SQL, projData, selectedLayers, includeMeta);
+            const filename = `${safeBase}_${datePart || 'export'}.gpkg`;
+            triggerFileDownload(filename, new Blob([bytes], { type: 'application/geopackage+sqlite3' }));
+            statusEl.style.color = 'var(--success)';
+            statusEl.textContent = `Exported ${filename} (${(bytes.byteLength / 1024).toFixed(0)} KB)`;
+          } else if (activeExportFormat === 'shp') {
+            statusEl.textContent = `Building WGS84 Shapefile ZIP (${selectedLayers.length} layer${selectedLayers.length > 1 ? 's' : ''})…`;
+            await new Promise((r) => setTimeout(r, 15));
+            const zipBytes = window.TGISIO.exportLayersToShapefileZip(selectedLayers);
+            const filename = `${safeBase}_SHP.zip`;
+            triggerFileDownload(filename, new Blob([zipBytes], { type: 'application/zip' }));
+            statusEl.style.color = 'var(--success)';
+            statusEl.textContent = `Exported ${filename} (${(zipBytes.byteLength / 1024).toFixed(0)} KB)`;
+          } else if (activeExportFormat === 'kml') {
+            const kmlXml = window.TGISIO.exportLayersToKml(selectedLayers, safeBase);
+            const filename = `${safeBase}.kml`;
+            triggerFileDownload(filename, new Blob([kmlXml], { type: 'application/vnd.google-earth.kml+xml' }));
+            statusEl.style.color = 'var(--success)';
+            statusEl.textContent = `Exported ${filename}`;
+          } else if (activeExportFormat === 'kmz') {
+            const kmzBytes = window.TGISIO.exportLayersToKmz(selectedLayers, safeBase);
+            const filename = `${safeBase}.kmz`;
+            triggerFileDownload(filename, new Blob([kmzBytes], { type: 'application/vnd.google-earth.kmz' }));
+            statusEl.style.color = 'var(--success)';
+            statusEl.textContent = `Exported ${filename} (${(kmzBytes.byteLength / 1024).toFixed(0)} KB)`;
+          } else if (activeExportFormat === 'geojson') {
+            const pkg = window.TGISIO.exportLayersToGeoJsonPackage(selectedLayers, safeBase);
+            triggerFileDownload(pkg.filename, new Blob([pkg.data], { type: pkg.mime }));
+            statusEl.style.color = 'var(--success)';
+            statusEl.textContent = `Exported ${pkg.filename}`;
+          } else if (activeExportFormat === 'gpx') {
+            const gpxXml = window.TGISIO.exportLayersToGpx(selectedLayers, safeBase);
+            const filename = `${safeBase}.gpx`;
+            triggerFileDownload(filename, new Blob([gpxXml], { type: 'application/gpx+xml' }));
+            statusEl.style.color = 'var(--success)';
+            statusEl.textContent = `Exported ${filename}`;
+          }
 
-          const bytes = buildGpkgDatabaseBytes(SQL, projData, selectedLayers, includeMeta);
-          const safeProj = (projData.name || 'project').replace(/[^a-zA-Z0-9ก-๙_-]+/g, '_');
-          const datePart = (projData.reportDate || '').replace(/-/g, '');
-          const filename = `${safeProj}_${datePart || 'export'}.gpkg`;
-          triggerFileDownload(filename, new Blob([bytes], { type: 'application/geopackage+sqlite3' }));
-          statusEl.style.color = 'var(--success)';
-          statusEl.textContent = `Exported ${filename} (${(bytes.byteLength / 1024).toFixed(0)} KB)`;
           setTimeout(() => {
             document.getElementById('export-modal').classList.add('hidden');
-          }, 600);
+          }, 550);
         } catch (err) {
           statusEl.style.color = 'var(--danger)';
-          statusEl.textContent = 'GPKG export error: ' + err.message;
+          statusEl.textContent = 'Export error: ' + err.message;
         } finally {
           btn.disabled = false;
         }
@@ -8107,6 +8873,7 @@
             });
             if (lyrMeta) {
               lyr.visible = lyrMeta.visible !== false;
+              lyr.group = String(lyrMeta.group || '').trim();
               if (lyrMeta.symbology) lyr.symbology = lyrMeta.symbology;
               if (lyrMeta.labels) lyr.labels = lyrMeta.labels;
               lyr.fieldSchema = { ...inferredFieldSchema, ...(lyrMeta.fieldSchema || {}) };
@@ -8131,6 +8898,8 @@
             if (tgisMeta.pageConfig) newProj.pageConfig = { ...newProj.pageConfig, ...tgisMeta.pageConfig };
             if (tgisMeta.reportMapView) newProj.reportMapView = { ...newProj.reportMapView, ...tgisMeta.reportMapView };
             if (tgisMeta.basemap) newProj.basemap = { ...newProj.basemap, ...tgisMeta.basemap };
+            if (Array.isArray(tgisMeta.layerGroups)) newProj.layerGroups = tgisMeta.layerGroups;
+            if (tgisMeta.groupStates && typeof tgisMeta.groupStates === 'object') newProj.groupStates = tgisMeta.groupStates;
             if (tgisMeta.reportOptions) newProj.reportOptions = { ...newProj.reportOptions, ...tgisMeta.reportOptions };
             if (Array.isArray(tgisMeta.layoutElements) && tgisMeta.layoutElements.length) {
               newProj.layoutElements = tgisMeta.layoutElements;
@@ -9766,7 +10535,146 @@
           fetchRepoPresetLayer('./province.json', 'province.json', false);
         });
 
-        // Multi-file JSON Upload
+        // Multi-Format File Upload (GeoJSON, GPKG, KML, KMZ, Shapefile .zip/.shp, CSV, GPX)
+        let pendingCsvImport = null;
+
+        function addImportedLayerSpecsToProject(specs, groupName, sourceLabel) {
+          const proj = currentProject();
+          const wasEmpty = !proj.layers.length;
+          const added = [];
+          pushUndo();
+          if (groupName) {
+            proj.layerGroups = proj.layerGroups || [];
+            if (!proj.layerGroups.includes(groupName)) proj.layerGroups.push(groupName);
+          }
+          specs.forEach((sp, idx) => {
+            const color = CATEGORY_PALETTE[(proj.layers.length + idx) % CATEGORY_PALETTE.length];
+            const gKind = sp.geometryType || 'polygon';
+            const stOpts = sp.styleOptions || {};
+            const lyr = createDefaultLayer(sp.name || 'Imported Layer', sp.features, {
+              group: sp.group || groupName || '',
+              geometryType: gKind,
+              fillColor: stOpts.fillColor || color,
+              fillOpacity: stOpts.fillOpacity !== undefined ? stOpts.fillOpacity : (gKind === 'point' ? 0.85 : 0.35),
+              strokeColor: stOpts.strokeColor || (gKind === 'point' ? '#ffffff' : color),
+              strokeWidth: stOpts.strokeWidth !== undefined ? stOpts.strokeWidth : (gKind === 'line' ? 2.4 : 1.8)
+            });
+            const keys = getLayerPropertyKeys(lyr);
+            if (keys.length) lyr.labels.field = keys[0];
+            proj.layers.unshift(lyr);
+            added.push(lyr);
+          });
+          if (added.length) {
+            proj.activeLayerId = added[0].id;
+            saveStore();
+            syncMapToolbarUI();
+            if (wasEmpty) {
+              proj.baseBounds = null;
+              resetMapView();
+            }
+            renderMapPage();
+            markLayoutDirty();
+            const totalFeats = added.reduce((s, l) => s + l.features.length, 0);
+            const grpNote = groupName ? ` in group "${groupName}"` : '';
+            showStatus(`Imported ${sourceLabel}: ${added.length} layer(s), ${totalFeats} feature(s)${grpNote}`, false);
+          }
+        }
+
+        function updateCsvImportPreview() {
+          if (!pendingCsvImport) return;
+          const xCol = document.getElementById('csv-col-x').value;
+          const yCol = document.getElementById('csv-col-y').value;
+          const crs = document.getElementById('csv-crs-select').value;
+          const tblEl = document.getElementById('csv-preview-table');
+          const statusEl = document.getElementById('csv-import-status');
+          const sample = pendingCsvImport.rows.slice(0, 3);
+          const showCols = [xCol, yCol, ...pendingCsvImport.headers.filter((h) => h !== xCol && h !== yCol).slice(0, 3)];
+          const uniqueCols = Array.from(new Set(showCols.filter(Boolean)));
+          tblEl.innerHTML = `
+            <table style="width:100%;border-collapse:collapse;font-size:11.5px;">
+              <thead>
+                <tr>${uniqueCols.map((c) => `<th style="padding:5px 7px;text-align:left;background:var(--bg-low);border-bottom:1px solid var(--bd-hairline);">${escapeXml(c)}${c === xCol ? ' (X)' : (c === yCol ? ' (Y)' : '')}</th>`).join('')}</tr>
+              </thead>
+              <tbody>
+                ${sample.map((r) => `<tr>${uniqueCols.map((c) => `<td style="padding:4px 7px;border-bottom:1px solid var(--bd-hairline);">${escapeXml(r[c] ?? '')}</td>`).join('')}</tr>`).join('')}
+              </tbody>
+            </table>
+          `;
+          try {
+            const test = window.TGISIO.buildPointFeaturesFromCsv(pendingCsvImport.headers, pendingCsvImport.rows, { xCol, yCol, crs });
+            statusEl.style.color = 'var(--success)';
+            statusEl.textContent = `Valid: ${test.features.length} point(s)` + (test.skipped ? ` (${test.skipped} skipped)` : '');
+          } catch (err) {
+            statusEl.style.color = 'var(--danger)';
+            statusEl.textContent = err.message;
+          }
+        }
+
+        function openCsvImportModal(parsedCsv, filename) {
+          pendingCsvImport = { ...parsedCsv, filename };
+          const detected = window.TGISIO.detectCsvCoordConfig(parsedCsv.headers, parsedCsv.rows, store.utmZone);
+          document.getElementById('csv-import-filename').textContent = filename;
+          document.getElementById('csv-layer-name').value = window.TGISIO.stripExt(filename);
+          const optHtml = parsedCsv.headers.map((h) => `<option value="${escapeXml(h)}">${escapeXml(h)}</option>`).join('');
+          const selX = document.getElementById('csv-col-x');
+          const selY = document.getElementById('csv-col-y');
+          const selCrs = document.getElementById('csv-crs-select');
+          selX.innerHTML = optHtml;
+          selY.innerHTML = optHtml;
+          selX.value = detected.xCol;
+          selY.value = detected.yCol;
+          selCrs.value = detected.crs;
+          updateCsvImportPreview();
+          document.getElementById('csv-import-modal').classList.remove('hidden');
+        }
+
+        ['csv-col-x', 'csv-col-y', 'csv-crs-select'].forEach((id) => {
+          document.getElementById(id).addEventListener('change', updateCsvImportPreview);
+        });
+        document.getElementById('btn-csv-import-close').addEventListener('click', () => {
+          pendingCsvImport = null;
+          document.getElementById('csv-import-modal').classList.add('hidden');
+        });
+        document.getElementById('csv-import-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'csv-import-modal') {
+            pendingCsvImport = null;
+            document.getElementById('csv-import-modal').classList.add('hidden');
+          }
+        });
+        document.getElementById('btn-csv-import-confirm').addEventListener('click', () => {
+          if (!pendingCsvImport) return;
+          const xCol = document.getElementById('csv-col-x').value;
+          const yCol = document.getElementById('csv-col-y').value;
+          const crs = document.getElementById('csv-crs-select').value;
+          const lyrName = (document.getElementById('csv-layer-name').value || '').trim() || window.TGISIO.stripExt(pendingCsvImport.filename);
+          try {
+            const built = window.TGISIO.buildPointFeaturesFromCsv(pendingCsvImport.headers, pendingCsvImport.rows, { xCol, yCol, crs });
+            addImportedLayerSpecsToProject([{
+              name: lyrName,
+              geometryType: 'point',
+              features: built.features
+            }], '', pendingCsvImport.filename);
+            pendingCsvImport = null;
+            document.getElementById('csv-import-modal').classList.add('hidden');
+          } catch (err) {
+            const statusEl = document.getElementById('csv-import-status');
+            statusEl.style.color = 'var(--danger)';
+            statusEl.textContent = err.message;
+          }
+        });
+
+        document.getElementById('btn-new-layer-group').addEventListener('click', () => {
+          const name = prompt('New Layer Group name:');
+          if (!name || !name.trim()) return;
+          const grp = name.trim();
+          const proj = currentProject();
+          proj.layerGroups = proj.layerGroups || [];
+          if (!proj.layerGroups.includes(grp)) proj.layerGroups.push(grp);
+          saveStore();
+          renderMapPage();
+          showStatus(`Created layer group "${grp}" — hold & drag any layer onto it`, false);
+        });
+
         document.getElementById('btn-upload-json').addEventListener('click', () => {
           document.getElementById('file-json-input').click();
         });
@@ -9774,11 +10682,65 @@
         document.getElementById('file-json-input').addEventListener('change', async (e) => {
           const files = Array.from(e.target.files || []);
           e.target.value = '';
-          for (const file of files) {
+          if (!files.length) return;
+
+          // Group loose Shapefile sidecar files (.shp + .dbf + .prj + .cpg) by base name
+          const shpSets = new Map();
+          const otherFiles = [];
+          files.forEach((file) => {
+            const m = file.name.match(/^(.*)\.(shp|dbf|prj|cpg)$/i);
+            if (m) {
+              const key = m[1].toLowerCase();
+              const ext = m[2].toLowerCase();
+              if (!shpSets.has(key)) shpSets.set(key, { baseName: m[1] });
+              shpSets.get(key)[ext] = file;
+            } else {
+              otherFiles.push(file);
+            }
+          });
+
+          for (const set of shpSets.values()) {
+            if (!set.shp) continue;
             try {
-              if (/\.gpkg$/i.test(file.name)) {
+              const shpBuf = new Uint8Array(await set.shp.arrayBuffer());
+              const dbfBuf = set.dbf ? new Uint8Array(await set.dbf.arrayBuffer()) : null;
+              const prjTxt = set.prj ? await set.prj.text() : '';
+              const cpgTxt = set.cpg ? (await set.cpg.text()).trim() : '';
+              const parsed = window.TGISIO.parseSingleShapefile(shpBuf, dbfBuf, prjTxt, cpgTxt, set.baseName, store.utmZone);
+              addImportedLayerSpecsToProject([parsed], '', `${set.baseName}.shp`);
+            } catch (err) {
+              showStatus(`Failed to read Shapefile "${set.baseName}": ${err.message}`, true);
+            }
+          }
+
+          for (const file of otherFiles) {
+            try {
+              const lower = file.name.toLowerCase();
+              if (lower.endsWith('.gpkg')) {
                 const buf = await file.arrayBuffer();
                 await importGpkgArrayBuffer(buf, file.name);
+              } else if (lower.endsWith('.kml')) {
+                const buf = new Uint8Array(await file.arrayBuffer());
+                const text = window.TGISIO.decodeSmartText(buf);
+                const parsed = window.TGISIO.parseKmlText(text, file.name);
+                addImportedLayerSpecsToProject(parsed.layers, parsed.groupName, file.name);
+              } else if (lower.endsWith('.kmz')) {
+                const buf = await file.arrayBuffer();
+                const parsed = await window.TGISIO.parseKmzBytes(buf, file.name);
+                addImportedLayerSpecsToProject(parsed.layers, parsed.groupName, file.name);
+              } else if (lower.endsWith('.zip')) {
+                const buf = await file.arrayBuffer();
+                const parsed = await window.TGISIO.parseShapefileZip(buf, file.name, store.utmZone);
+                addImportedLayerSpecsToProject(parsed.layers, parsed.groupName, file.name);
+              } else if (lower.endsWith('.gpx')) {
+                const text = await file.text();
+                const parsed = window.TGISIO.parseGpxText(text, file.name);
+                addImportedLayerSpecsToProject(parsed.layers, parsed.groupName, file.name);
+              } else if (lower.endsWith('.csv')) {
+                const buf = new Uint8Array(await file.arrayBuffer());
+                const text = window.TGISIO.decodeSmartText(buf);
+                const parsedCsv = window.TGISIO.parseCsvText(text);
+                openCsvImportModal(parsedCsv, file.name);
               } else {
                 const text = await file.text();
                 importJsonFileObject(JSON.parse(text), file.name);
@@ -9789,12 +10751,15 @@
           }
         });
 
-        // Export Studio Modal Controls (GPKG, JSON, JPG)
+        // Export Studio Modal Controls (GPKG, Shapefile, KML, KMZ, GeoJSON, GPX, JSON, JPG)
         const expModal = document.getElementById('export-modal');
-        document.getElementById('btn-open-export-modal').addEventListener('click', openExportModal);
+        document.getElementById('btn-open-export-modal').addEventListener('click', () => openExportModal());
         document.getElementById('btn-export-modal-close').addEventListener('click', () => expModal.classList.add('hidden'));
         expModal.addEventListener('click', (e) => {
           if (e.target.id === 'export-modal') expModal.classList.add('hidden');
+        });
+        document.querySelectorAll('#export-format-pills [data-exp-fmt]').forEach((btn) => {
+          btn.addEventListener('click', () => setActiveExportFormat(btn.getAttribute('data-exp-fmt')));
         });
         document.getElementById('btn-gpkg-sel-all').addEventListener('click', () => {
           expModal.querySelectorAll('input[data-gpkg-lyr]').forEach((chk) => { chk.checked = true; });

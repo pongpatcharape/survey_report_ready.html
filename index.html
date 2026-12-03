@@ -515,6 +515,8 @@
 
     /* Inputs & Controls (16px minimum on mobile to prevent iOS zoom) */
     input[type="text"],
+    input[type="password"],
+    input[type="url"],
     input[type="number"],
     input[type="date"],
     select,
@@ -534,6 +536,8 @@
 
     @media (min-width: 981px) {
       input[type="text"],
+      input[type="password"],
+      input[type="url"],
       input[type="number"],
       input[type="date"],
       select,
@@ -688,6 +692,8 @@
     }
 
     input[type="text"]:focus,
+    input[type="password"]:focus,
+    input[type="url"]:focus,
     input[type="number"]:focus,
     input[type="date"]:focus,
     select:focus,
@@ -1369,6 +1375,66 @@
       background: rgba(15, 23, 42, 0.08);
       color: var(--fg-main);
     }
+    .layer-cloud-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      width: 24px;
+      height: 24px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+      padding: 0;
+    }
+    .layer-cloud-btn:hover {
+      background: rgba(36, 87, 167, 0.1);
+    }
+    .layer-cloud-btn.is-dirty {
+      color: #d97706;
+    }
+    .layer-cloud-btn.is-dirty::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      right: 2px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #f59e0b;
+      border: 1.5px solid #ffffff;
+    }
+    .cloud-item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border: 1px solid var(--bd-hairline);
+      border-radius: 9px;
+      background: var(--bg-panel);
+    }
+    .cloud-item-row:hover {
+      border-color: #cbd5e1;
+      background: #f8fafc;
+    }
+    .cloud-crumb-btn {
+      border: 0;
+      background: transparent;
+      color: var(--accent);
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 650;
+      padding: 2px 5px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .cloud-crumb-btn:hover {
+      background: var(--accent-soft);
+    }
 
     .layer-group-hdr {
       display: flex;
@@ -1554,9 +1620,9 @@
         <span class="ms-icon" style="font-size:15px;">upload_file</span>
         <span>Add Layer</span>
       </button>
-      <button id="btn-gdrive-import" type="button" class="touch-btn sm" title="Import from Google Drive or GitHub">
+      <button id="btn-gdrive-import" type="button" class="touch-btn sm" title="Cloud Hub (Google Drive Sync), Shared Link & Repo Presets">
         <span class="ms-icon" style="font-size:15px;">cloud_sync</span>
-        <span class="lbl-long">Drive &amp; Repo</span><span class="lbl-short">Drive</span>
+        <span class="lbl-long">Cloud Hub</span><span class="lbl-short">Cloud</span>
       </button>
       <button id="btn-open-export-modal" type="button" class="touch-btn sm" title="Export GPKG, Shapefile (.zip), KML/KMZ, GeoJSON, GPX, JSON, or JPG">
         <span class="ms-icon" style="font-size:15px;">download</span>
@@ -2433,63 +2499,204 @@
   </div>
 
   <!-- =====================================================================
-       DRIVE & REPO IMPORT MODAL
+       CLOUD HUB (GOOGLE DRIVE SYNC), SETUP & REPO PRESETS MODAL
        ===================================================================== -->
   <div id="gdrive-modal" class="attr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gdrive-modal-title">
-    <div class="attr-modal-card" style="width:min(620px, 96vw);height:auto;max-height:88dvh;">
+    <div class="attr-modal-card" style="width:min(680px, 96vw);height:auto;max-height:90dvh;">
       <div class="attr-modal-header">
-        <div style="display:flex;align-items:center;gap:8px;">
-          <h2 id="gdrive-modal-title" class="card-title" style="margin:0;">Import JSON / GeoJSON / GPKG</h2>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="ms-icon" style="color:var(--accent);font-size:20px;">cloud_sync</span>
+            <h2 id="gdrive-modal-title" class="card-title" style="margin:0;">Cloud Hub</h2>
+          </div>
+          <div class="toolbar-seg" role="tablist" aria-label="Cloud Hub Tabs">
+            <button id="btn-cloud-tab-browser" type="button" class="touch-btn sm active" data-cloud-tab="browser">
+              <span class="ms-icon" style="font-size:15px;">folder_shared</span>
+              <span>Google Drive</span>
+            </button>
+            <button id="btn-cloud-tab-setup" type="button" class="touch-btn sm" data-cloud-tab="setup">
+              <span class="ms-icon" style="font-size:15px;">settings</span>
+              <span>Setup</span>
+            </button>
+            <button id="btn-cloud-tab-presets" type="button" class="touch-btn sm" data-cloud-tab="presets">
+              <span class="ms-icon" style="font-size:15px;">link</span>
+              <span>Link &amp; Repo</span>
+            </button>
+          </div>
         </div>
         <button id="btn-gdrive-close" type="button" class="touch-btn sm">Close</button>
       </div>
 
       <div class="attr-modal-body" style="padding:14px;display:flex;flex-direction:column;gap:12px;">
-        <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--accent-soft);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-          <div style="font-weight:700;font-size:13px;color:var(--accent);">UTM Import Zone (auto-converted to WGS84)</div>
-          <select id="modal-utm-zone-select" aria-label="UTM Import Zone" style="width:auto;min-width:170px;background:var(--bg-panel);font-weight:600;">
-            <option value="47">UTM Zone 47N (EPSG:32647)</option>
-            <option value="48">UTM Zone 48N (EPSG:32648)</option>
-          </select>
-        </div>
+        <!-- TAB 1: GOOGLE DRIVE CLOUD HUB BROWSER -->
+        <div id="cloud-tab-browser" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);">
+            <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:190px;">
+              <span class="field-label" style="margin:0;white-space:nowrap;">Profile:</span>
+              <select id="cloud-active-profile-select" style="flex:1;min-width:130px;background:var(--bg-panel);font-weight:650;"></select>
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:nowrap;">
+              <button id="btn-cloud-new-folder" type="button" class="touch-btn sm" title="Create Subfolder in Current Folder">
+                <span class="ms-icon" style="font-size:15px;">create_new_folder</span>
+                <span>Folder</span>
+              </button>
+              <button id="btn-cloud-refresh" type="button" class="touch-btn sm" title="Refresh Folder">
+                <span class="ms-icon" style="font-size:15px;">refresh</span>
+              </button>
+            </div>
+          </div>
 
-        <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
-          <div style="font-weight:700;font-size:14px;">1. Local / Files App (iPad &amp; Desktop)</div>
-          <p class="muted-hint" style="margin:0;">
-            Pick <code>.gpkg</code>, <code>.geojson</code>, or <code>.json</code> files directly from your device or Google Drive via the Files picker.
-          </p>
-          <button id="btn-gdrive-browse-files" type="button" class="touch-btn active" style="width:100%;">
-            <span>Choose File(s)</span>
-          </button>
-        </div>
-
-        <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
-          <div style="font-weight:700;font-size:14px;">2. Google Drive Share Link</div>
-          <p class="muted-hint" style="margin:0;">
-            Set file sharing to <b>Anyone with the link</b> in Google Drive, then paste the share URL below:
-          </p>
-          <input id="gdrive-url-input" type="text" placeholder="https://drive.google.com/file/d/1A2B3C.../view?usp=sharing">
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <input id="gdrive-layer-name" type="text" placeholder="Layer name (optional)" style="flex:1;min-width:180px;">
-            <button id="btn-gdrive-fetch" type="button" class="touch-btn soft-active">
-              <span>Fetch from Drive</span>
+          <div id="cloud-not-configured-box" style="padding:16px;border-radius:10px;border:1px dashed var(--bd-hairline);background:var(--bg-subtle);text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;">
+            <span class="ms-icon" style="font-size:32px;color:var(--accent);">cloud_off</span>
+            <div style="font-weight:700;font-size:14px;">ยังไม่ได้เชื่อมต่อ Google Drive Cloud Hub</div>
+            <p class="muted-hint" style="margin:0;max-width:440px;">
+              เชื่อมต่อโฟลเดอร์งานกลางของแผนก หรือโฟลเดอร์ Google Drive ส่วนตัว เพื่อเปิดไฟล์และกด Save ทับได้ทันทีจากทุกเครื่อง
+            </p>
+            <button id="btn-cloud-goto-setup" type="button" class="touch-btn active sm">
+              <span class="ms-icon" style="font-size:15px;">settings</span>
+              <span>ตั้งค่าการเชื่อมต่อ (Setup)</span>
             </button>
           </div>
-          <div id="gdrive-modal-status" style="font-size:12.5px;color:var(--fg-muted);min-height:18px;"></div>
+
+          <div id="cloud-browser-panel" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+            <!-- Breadcrumb Navigation -->
+            <div id="cloud-breadcrumb" style="display:flex;align-items:center;gap:2px;flex-wrap:wrap;padding:5px 8px;border-radius:8px;background:var(--bg-subtle);border:1px solid var(--bd-hairline);min-height:32px;"></div>
+
+            <!-- Folder & File Items -->
+            <div id="cloud-items-list" style="max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:2px 0;"></div>
+
+            <!-- Quick Save Actions to Current Folder -->
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--bd-hairline);">
+              <span id="cloud-browser-status" style="font-size:12px;color:var(--fg-muted);flex:1;min-width:160px;"></span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button id="btn-cloud-save-active-layer" type="button" class="touch-btn soft-active sm" title="Save Active Layer (.geojson) into this folder">
+                  <span class="ms-icon" style="font-size:15px;">cloud_upload</span>
+                  <span>Save Active Layer Here</span>
+                </button>
+                <button id="btn-cloud-save-project" type="button" class="touch-btn active sm" title="Save Full Project (.json) into this folder">
+                  <span class="ms-icon" style="font-size:15px;">save</span>
+                  <span>Save Project Here</span>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
-          <div style="font-weight:700;font-size:14px;">3. GitHub Repository Layers</div>
-          <p class="muted-hint" style="margin:0;">
-            Load <code>index_l7018.json</code> and <code>province.json</code> directly from the repository root:
-          </p>
-          <div class="grid-2">
-            <button id="btn-fetch-gh-l7018" type="button" class="touch-btn soft-active">
-              <span>Load index_l7018.json</span>
+        <!-- TAB 2: CLOUD PROFILES & APPS SCRIPT SETUP -->
+        <div id="cloud-tab-setup" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:9px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:180px;">
+                <span class="field-label" style="margin:0;">Edit Profile:</span>
+                <select id="cloud-setup-profile-select" style="flex:1;background:var(--bg-panel);font-weight:600;"></select>
+              </div>
+              <div style="display:flex;gap:4px;">
+                <button id="btn-cloud-new-profile" type="button" class="touch-btn soft-active sm">+ New Profile</button>
+                <button id="btn-cloud-del-profile" type="button" class="touch-btn danger sm" title="Delete Selected Profile">Delete</button>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div>
+                <label class="field-label" for="cloud-setup-name">Profile Name</label>
+                <input id="cloud-setup-name" type="text" placeholder="เช่น ถังกลางแผนก / Drive ส่วนตัว" style="background:var(--bg-panel);">
+              </div>
+              <div>
+                <label class="field-label" for="cloud-setup-pin">Passcode / PIN</label>
+                <input id="cloud-setup-pin" type="password" placeholder="รหัสผ่านที่ตั้งไว้ใน Apps Script" style="background:var(--bg-panel);">
+              </div>
+            </div>
+
+            <div>
+              <label class="field-label" for="cloud-setup-url">Google Apps Script Web App URL</label>
+              <input id="cloud-setup-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" style="background:var(--bg-panel);">
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                <button id="btn-cloud-copy-config" type="button" class="touch-btn sm" title="Copy Profile Name + URL (without PIN) to share with team">
+                  <span class="ms-icon" style="font-size:15px;">share</span>
+                  <span>Copy Config</span>
+                </button>
+                <button id="btn-cloud-paste-config" type="button" class="touch-btn sm" title="Import shared Profile Config code">
+                  <span class="ms-icon" style="font-size:15px;">content_paste</span>
+                  <span>Paste Config</span>
+                </button>
+              </div>
+              <button id="btn-cloud-save-test" type="button" class="touch-btn active sm">
+                <span class="ms-icon" style="font-size:15px;">check_circle</span>
+                <span>Save &amp; Test Connection</span>
+              </button>
+            </div>
+            <div id="cloud-setup-status" style="font-size:12.5px;color:var(--fg-muted);min-height:16px;"></div>
+          </div>
+
+          <!-- Built-in 4-Step Guide & 1-Click Copy Apps Script for Personal or Team Drive -->
+          <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-panel);display:flex;flex-direction:column;gap:7px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <div style="font-weight:700;font-size:13.5px;">สร้างถังข้อมูลบน Google Drive ของคุณเอง (3 นาที)</div>
+              <button id="btn-cloud-copy-script" type="button" class="touch-btn soft-active sm">
+                <span class="ms-icon" style="font-size:15px;">content_copy</span>
+                <span>Copy Apps Script (.gs)</span>
+              </button>
+            </div>
+            <ol style="margin:0;padding-left:18px;font-size:12px;color:var(--fg-secondary);line-height:1.55;">
+              <li>สร้างโฟลเดอร์ใน Google Drive (เช่น <code>TGIS_Central_Hub</code>) แล้วคัดลอกรหัสหลัง <code>/folders/</code></li>
+              <li>เปิด <code>script.google.com</code> → New project → กด <b>Copy Apps Script</b> ด้านบนมาวาง → ใส่ <code>ROOT_FOLDER_ID</code> และ <code>DEPARTMENT_PIN</code></li>
+              <li>กด <b>Deploy → New deployment → Web app</b> (Execute as: <b>Me</b>, Who has access: <b>Anyone</b>)</li>
+              <li>นำ Web app URL และ PIN มากรอกด้านบนแล้วกด <b>Save &amp; Test Connection</b> (สามารถสร้างหลายโปรไฟล์เพื่อสลับระหว่าง <b>ถังกลางแผนก</b> กับ <b>Drive ส่วนตัว</b> ได้ทันที)</li>
+            </ol>
+          </div>
+        </div>
+
+        <!-- TAB 3: PUBLIC DRIVE LINK, LOCAL FILES & GITHUB PRESETS (EXISTING) -->
+        <div id="cloud-tab-presets" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--accent-soft);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div style="font-weight:700;font-size:13px;color:var(--accent);">UTM Import Zone (auto-converted to WGS84)</div>
+            <select id="modal-utm-zone-select" aria-label="UTM Import Zone" style="width:auto;min-width:170px;background:var(--bg-panel);font-weight:600;">
+              <option value="47">UTM Zone 47N (EPSG:32647)</option>
+              <option value="48">UTM Zone 48N (EPSG:32648)</option>
+            </select>
+          </div>
+
+          <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
+            <div style="font-weight:700;font-size:14px;">1. Local / Files App (iPad &amp; Desktop)</div>
+            <p class="muted-hint" style="margin:0;">
+              Pick <code>.gpkg</code>, <code>.geojson</code>, <code>.kml/.kmz</code>, <code>.zip/.shp</code>, <code>.csv</code>, or <code>.gpx</code> files from your device.
+            </p>
+            <button id="btn-gdrive-browse-files" type="button" class="touch-btn active" style="width:100%;">
+              <span>Choose File(s)</span>
             </button>
-            <button id="btn-fetch-gh-province" type="button" class="touch-btn soft-active">
-              <span>Load province.json</span>
-            </button>
+          </div>
+
+          <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
+            <div style="font-weight:700;font-size:14px;">2. Google Drive Public Share Link</div>
+            <p class="muted-hint" style="margin:0;">
+              Set file sharing to <b>Anyone with the link</b> in Google Drive, then paste the share URL below:
+            </p>
+            <input id="gdrive-url-input" type="text" placeholder="https://drive.google.com/file/d/1A2B3C.../view?usp=sharing">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input id="gdrive-layer-name" type="text" placeholder="Layer name (optional)" style="flex:1;min-width:180px;">
+              <button id="btn-gdrive-fetch" type="button" class="touch-btn soft-active">
+                <span>Fetch from Drive</span>
+              </button>
+            </div>
+            <div id="gdrive-modal-status" style="font-size:12.5px;color:var(--fg-muted);min-height:18px;"></div>
+          </div>
+
+          <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
+            <div style="font-weight:700;font-size:14px;">3. GitHub Repository Layers</div>
+            <p class="muted-hint" style="margin:0;">
+              Load <code>index_l7018.json</code> and <code>province.json</code> directly from the repository root:
+            </p>
+            <div class="grid-2">
+              <button id="btn-fetch-gh-l7018" type="button" class="touch-btn soft-active">
+                <span>Load index_l7018.json</span>
+              </button>
+              <button id="btn-fetch-gh-province" type="button" class="touch-btn soft-active">
+                <span>Load province.json</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -2687,10 +2894,10 @@
   </div>
 
   <!-- =====================================================================
-       CREATE NEW LAYER MODAL (POLYGON / LINE / POINT)
+       CREATE NEW LAYER MODAL (POLYGON / LINE / POINT + STORAGE LOCATION)
        ===================================================================== -->
   <div id="new-layer-modal" class="attr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="new-layer-title">
-    <div class="attr-modal-card" style="width:min(440px, 95vw);height:auto;max-height:85dvh;">
+    <div class="attr-modal-card" style="width:min(470px, 95vw);height:auto;max-height:88dvh;">
       <div class="attr-modal-header">
         <div style="display:flex;align-items:center;gap:8px;">
           <span class="ms-icon" style="color:var(--accent);font-size:19px;">add_box</span>
@@ -2698,7 +2905,7 @@
         </div>
         <button id="btn-new-layer-close" type="button" class="touch-btn sm">Close</button>
       </div>
-      <div class="attr-modal-body" style="padding:14px;display:flex;flex-direction:column;gap:12px;">
+      <div class="attr-modal-body" style="padding:14px;display:flex;flex-direction:column;gap:11px;">
         <div>
           <label class="field-label" for="new-layer-name-input">Layer Name</label>
           <input id="new-layer-name-input" type="text" placeholder="e.g. Flight_Lines, GCP_Points, Work_Area">
@@ -2706,23 +2913,86 @@
         <div>
           <label class="field-label">Geometry Type</label>
           <div class="grid-3" id="new-layer-geom-picker">
-            <button type="button" class="touch-btn active" data-new-geom="polygon" style="flex-direction:column;gap:3px;padding:10px 6px;">
-              <span class="ms-icon" style="font-size:20px;">pentagon</span>
+            <button type="button" class="touch-btn active" data-new-geom="polygon" style="flex-direction:column;gap:3px;padding:9px 6px;">
+              <span class="ms-icon" style="font-size:19px;">pentagon</span>
               <span>Polygon</span>
             </button>
-            <button type="button" class="touch-btn" data-new-geom="line" style="flex-direction:column;gap:3px;padding:10px 6px;">
-              <span class="ms-icon" style="font-size:20px;">polyline</span>
+            <button type="button" class="touch-btn" data-new-geom="line" style="flex-direction:column;gap:3px;padding:9px 6px;">
+              <span class="ms-icon" style="font-size:19px;">polyline</span>
               <span>Line</span>
             </button>
-            <button type="button" class="touch-btn" data-new-geom="point" style="flex-direction:column;gap:3px;padding:10px 6px;">
-              <span class="ms-icon" style="font-size:20px;">location_on</span>
+            <button type="button" class="touch-btn" data-new-geom="point" style="flex-direction:column;gap:3px;padding:9px 6px;">
+              <span class="ms-icon" style="font-size:19px;">location_on</span>
               <span>Point</span>
             </button>
           </div>
         </div>
+        <div>
+          <label class="field-label">Storage Location</label>
+          <div class="grid-3" id="new-layer-storage-picker">
+            <button type="button" class="touch-btn active" data-new-storage="app" style="flex-direction:column;gap:2px;padding:8px 5px;font-size:12px;">
+              <span class="ms-icon" style="font-size:18px;">smartphone</span>
+              <span>In-App</span>
+            </button>
+            <button type="button" class="touch-btn" data-new-storage="cloud" style="flex-direction:column;gap:2px;padding:8px 5px;font-size:12px;">
+              <span class="ms-icon" style="font-size:18px;">cloud_sync</span>
+              <span>Google Drive</span>
+            </button>
+            <button type="button" class="touch-btn" data-new-storage="localfile" style="flex-direction:column;gap:2px;padding:8px 5px;font-size:12px;">
+              <span class="ms-icon" style="font-size:18px;">save</span>
+              <span>Local File</span>
+            </button>
+          </div>
+        </div>
+        <div id="new-layer-cloud-box" class="hidden" style="padding:9px 10px;border-radius:9px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:7px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span style="font-size:12px;font-weight:700;color:var(--accent);" id="new-layer-cloud-profile-lbl">Cloud Profile: —</span>
+            <button id="btn-new-layer-cloud-setup" type="button" class="touch-btn sm" style="min-height:24px;padding:2px 7px;font-size:11.5px;">Setup</button>
+          </div>
+          <div>
+            <label class="field-label" for="new-layer-cloud-folder">Target Drive Folder</label>
+            <select id="new-layer-cloud-folder" style="background:var(--bg-panel);"></select>
+          </div>
+        </div>
+        <div id="new-layer-localfile-hint" class="hidden" style="font-size:12px;color:var(--fg-muted);padding:7px 9px;border-radius:8px;background:var(--bg-subtle);border:1px solid var(--bd-hairline);">
+          PC Chrome/Edge: saves directly over your chosen <code>.geojson</code> file. iPad Safari: tap Save to download updated <code>.geojson</code>.
+        </div>
+        <div id="new-layer-status" style="font-size:12px;color:var(--fg-muted);min-height:14px;"></div>
         <div style="display:flex;justify-content:flex-end;gap:6px;">
           <button id="btn-new-layer-cancel" type="button" class="touch-btn sm">Cancel</button>
           <button id="btn-new-layer-confirm" type="button" class="touch-btn active sm">Create Layer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       CLOUD SYNC CONFLICT RESOLUTION MODAL
+       ===================================================================== -->
+  <div id="cloud-conflict-modal" class="attr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cloud-conflict-title">
+    <div class="attr-modal-card" style="width:min(460px, 95vw);height:auto;max-height:85dvh;">
+      <div class="attr-modal-header">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="ms-icon" style="color:#d97706;font-size:20px;">warning</span>
+          <h2 id="cloud-conflict-title" class="card-title" style="margin:0;">Cloud File Updated</h2>
+        </div>
+        <button id="btn-cloud-conflict-close" type="button" class="touch-btn sm">Cancel</button>
+      </div>
+      <div class="attr-modal-body" style="padding:14px;display:flex;flex-direction:column;gap:10px;">
+        <p id="cloud-conflict-msg" style="margin:0;font-size:13px;line-height:1.5;color:var(--fg-main);"></p>
+        <div style="display:flex;flex-direction:column;gap:7px;">
+          <button id="btn-conflict-pull" type="button" class="touch-btn soft-active" style="justify-content:flex-start;">
+            <span class="ms-icon" style="font-size:17px;">cloud_download</span>
+            <span>Pull Latest from Drive (ดึงเวอร์ชันล่าสุดมาแทน)</span>
+          </button>
+          <button id="btn-conflict-overwrite" type="button" class="touch-btn danger" style="justify-content:flex-start;">
+            <span class="ms-icon" style="font-size:17px;">cloud_upload</span>
+            <span>Overwrite Drive File (บันทึกเวอร์ชันของคุณทับ)</span>
+          </button>
+          <button id="btn-conflict-copy" type="button" class="touch-btn" style="justify-content:flex-start;">
+            <span class="ms-icon" style="font-size:17px;">file_copy</span>
+            <span>Save as New Copy (บันทึกแยกเป็นไฟล์ใหม่)</span>
+          </button>
         </div>
       </div>
     </div>
@@ -2950,6 +3220,7 @@
   <script src="./js/geoprocessing.js"></script>
   <script src="./js/notam.js"></script>
   <script src="./js/io-formats.js"></script>
+  <script src="./js/cloud-hub.js"></script>
   <script>
     (function () {
       'use strict';
@@ -3317,6 +3588,7 @@
       }
 
       function saveStore(immediate) {
+        if (typeof refreshLayerCloudBadges === 'function') refreshLayerCloudBadges();
         // Primary: High-capacity IndexedDB (supports hundreds of MB on iPad Safari/PWA)
         // Avoid synchronous JSON.stringify(store) to localStorage on every interaction —
         // datasets like province.json (>5MB) exceed localStorage quota and freeze the UI thread.
@@ -5530,7 +5802,205 @@
         selectEl.innerHTML = html;
       }
 
-      // Layer Groups, Popover Menu & Touch/Mouse Drag Reorder Helpers
+      // Layer Cloud Sync Fingerprint, Groups, Popover Menu & Touch/Mouse Drag Reorder Helpers
+      function computeLayerCloudSig(lyr) {
+        const live = liveFeatures(lyr);
+        let latestUpd = '';
+        let uidHash = 0;
+        for (let i = 0; i < live.length; i++) {
+          const p = live[i].properties || {};
+          const u = String(p.updated || '');
+          if (u > latestUpd) latestUpd = u;
+          const idStr = String(p.uid || i);
+          for (let j = 0; j < idStr.length; j++) uidHash = ((uidHash << 5) - uidHash + idStr.charCodeAt(j)) | 0;
+        }
+        return `${lyr.name}|${lyr.group || ''}|${live.length}|${latestUpd}|${uidHash}|${JSON.stringify(lyr.symbology || {})}|${JSON.stringify(lyr.labels || {})}|${JSON.stringify(lyr.fieldSchema || {})}`;
+      }
+
+      function isLayerCloudDirty(lyr) {
+        if (!lyr || !lyr.cloud || !lyr.cloud.provider) return false;
+        return lyr.cloud.syncedSig !== computeLayerCloudSig(lyr);
+      }
+
+      function markLayerCloudSynced(lyr, patch) {
+        lyr.cloud = {
+          ...(lyr.cloud || {}),
+          ...(patch || {}),
+          syncedSig: computeLayerCloudSig(lyr)
+        };
+      }
+
+      function refreshLayerCloudBadges() {
+        const proj = currentProject();
+        if (!proj) return;
+        document.querySelectorAll('#layers-panel-list [data-lyr-cloud-save]').forEach((btn) => {
+          const id = btn.getAttribute('data-lyr-cloud-save');
+          const lyr = (proj.layers || []).find((l) => l.id === id);
+          if (!lyr || !lyr.cloud) return;
+          const dirty = isLayerCloudDirty(lyr);
+          btn.classList.toggle('is-dirty', dirty);
+          const icon = btn.querySelector('.ms-icon');
+          if (icon && lyr.cloud.provider === 'gdrive') {
+            icon.textContent = dirty ? 'cloud_upload' : 'cloud_done';
+          }
+          btn.title = dirty
+            ? 'Unsaved edits — tap to Save now'
+            : (lyr.cloud.provider === 'localfile' ? 'Local File — tap to Save' : 'Synced with Google Drive — tap to Save');
+        });
+      }
+
+      let pendingCloudConflict = null;
+      let openCloudHubModal = () => {};
+
+      function openCloudConflictModal(lyr, remoteUpdatedAt, onPull, onOverwrite, onCopy) {
+        pendingCloudConflict = { lyr, onPull, onOverwrite, onCopy };
+        const tStr = window.TGISCloud ? window.TGISCloud.formatCloudTime(remoteUpdatedAt) : remoteUpdatedAt;
+        document.getElementById('cloud-conflict-msg').innerHTML =
+          `ไฟล์ <b>${escapeXml((lyr.cloud && lyr.cloud.fileName) || lyr.name)}</b> บน Google Drive มีการอัปเดตใหม่กว่าเมื่อ <b>${escapeXml(tStr)}</b><br>เลือกวิธีจัดการเพื่อป้องกันข้อมูลทับกัน:`;
+        document.getElementById('cloud-conflict-modal').classList.remove('hidden');
+      }
+
+      function closeCloudConflictModal() {
+        pendingCloudConflict = null;
+        document.getElementById('cloud-conflict-modal').classList.add('hidden');
+      }
+
+      async function saveLayerToStorage(lyr, opts) {
+        const o = opts || {};
+        if (!lyr) return false;
+        if (lyr.cloud && lyr.cloud.provider === 'localfile' && !o.profile) {
+          try {
+            const res = await window.TGISCloud.saveLayerToLocalFile(lyr, triggerFileDownload);
+            if (!res.saved) return false;
+            markLayerCloudSynced(lyr, { provider: 'localfile', fileName: res.fileName, updatedAt: new Date().toISOString() });
+            saveStore();
+            renderMapPage();
+            showStatus(res.mode === 'direct' ? `Saved "${res.fileName}" directly to disk` : `Downloaded updated "${res.fileName}"`, false);
+            return true;
+          } catch (err) {
+            showStatus('Local file save failed: ' + err.message, true);
+            return false;
+          }
+        }
+
+        const profile = o.profile || (lyr.cloud && lyr.cloud.profileId ? window.TGISCloud.getProfileById(lyr.cloud.profileId) : window.TGISCloud.getActiveProfile());
+        if (!profile || !profile.url) {
+          showStatus('Cloud Hub not connected — opening Setup…', true);
+          openCloudHubModal('setup');
+          return false;
+        }
+
+        const isNewCopy = Boolean(o.saveAsNew);
+        const existingFileId = (!isNewCopy && !o.folderId && lyr.cloud && lyr.cloud.provider === 'gdrive') ? lyr.cloud.fileId : '';
+        const targetFolderId = o.folderId || (lyr.cloud && lyr.cloud.folderId) || profile.layersFolderId || profile.rootFolderId || '';
+        let fileName = o.fileName || (lyr.cloud && lyr.cloud.fileName) || `${window.TGISIO.sanitizeFilename(lyr.name, 'Layer')}.geojson`;
+        if (!/\.(geojson|json)$/i.test(fileName)) fileName += '.geojson';
+        if (isNewCopy) {
+          const stamp = new Date().toISOString().slice(11, 16).replace(':', '');
+          fileName = fileName.replace(/\.(geojson|json)$/i, `_copy_${stamp}.geojson`);
+        }
+
+        showStatus(`Saving "${lyr.name}" to Google Drive…`, false);
+        try {
+          const content = window.TGISCloud.serializeLayerForCloud(lyr);
+          const res = await window.TGISCloud.saveTextFile(profile, {
+            fileId: existingFileId,
+            folderId: targetFolderId,
+            fileName,
+            mimeType: 'application/geo+json',
+            content,
+            expectedUpdatedAt: (!isNewCopy && lyr.cloud) ? (lyr.cloud.updatedAt || '') : '',
+            force: Boolean(o.force)
+          });
+
+          if (res && res.conflict) {
+            openCloudConflictModal(
+              lyr,
+              res.remoteUpdatedAt,
+              () => pullLayerFromCloud(lyr),
+              () => saveLayerToStorage(lyr, { ...o, force: true }),
+              () => saveLayerToStorage(lyr, { ...o, folderId: targetFolderId, saveAsNew: true })
+            );
+            return false;
+          }
+
+          markLayerCloudSynced(lyr, {
+            provider: 'gdrive',
+            profileId: profile.id,
+            fileId: res.file.id,
+            folderId: targetFolderId,
+            fileName: res.file.name,
+            updatedAt: res.file.updatedAt
+          });
+          saveStore();
+          renderMapPage();
+          showStatus(`Saved "${res.file.name}" to ${profile.name}`, false);
+          return true;
+        } catch (err) {
+          showStatus('Cloud save failed: ' + err.message, true);
+          return false;
+        }
+      }
+
+      async function pullLayerFromCloud(lyr) {
+        if (!lyr || !lyr.cloud || lyr.cloud.provider !== 'gdrive' || !lyr.cloud.fileId) {
+          showStatus('This layer is not linked to Google Drive.', true);
+          return false;
+        }
+        const profile = window.TGISCloud.getProfileById(lyr.cloud.profileId) || window.TGISCloud.getActiveProfile();
+        if (!profile || !profile.url) {
+          showStatus('Cloud Hub profile missing — open Setup to reconnect.', true);
+          return false;
+        }
+        showStatus(`Pulling latest "${lyr.name}" from Google Drive…`, false);
+        try {
+          const res = await window.TGISCloud.readFile(profile, lyr.cloud.fileId);
+          const parsed = JSON.parse(res.file.content);
+          const rawFeats = Array.isArray(parsed.features) ? parsed.features : [];
+          const nextFeats = [];
+          rawFeats.forEach((f, idx) => {
+            if (!f || !f.geometry) return;
+            const norm = normalizeGeometry(f.geometry, store.utmZone);
+            if (!norm) return;
+            nextFeats.push({
+              type: 'Feature',
+              properties: {
+                uid: (f.properties && f.properties.uid) || `cloud_${Date.now().toString(36)}_${idx}`,
+                deleted: false,
+                updated: (f.properties && f.properties.updated) || res.file.updatedAt,
+                ...(f.properties || {})
+              },
+              geometry: norm
+            });
+          });
+          pushUndo({ kind: 'layer-edit', layer: lyr });
+          lyr.features = nextFeats;
+          const meta = parsed.tgisLayerMeta;
+          if (meta && typeof meta === 'object') {
+            if (meta.symbology) lyr.symbology = meta.symbology;
+            if (meta.labels) lyr.labels = meta.labels;
+            if (meta.fieldSchema) lyr.fieldSchema = meta.fieldSchema;
+            if (meta.group !== undefined) lyr.group = String(meta.group || '').trim();
+          }
+          markLayerCloudSynced(lyr, {
+            provider: 'gdrive',
+            profileId: profile.id,
+            fileId: res.file.id,
+            fileName: res.file.name,
+            updatedAt: res.file.updatedAt
+          });
+          saveStore();
+          syncMapToolbarUI();
+          renderMapPage();
+          markLayoutDirty();
+          showStatus(`Pulled latest "${res.file.name}" (${nextFeats.length} features)`, false);
+          return true;
+        } catch (err) {
+          showStatus('Pull from Cloud failed: ' + err.message, true);
+          return false;
+        }
+      }
+
       function getProjectGroupNames(projData) {
         const set = new Set();
         (projData.layerGroups || []).forEach((g) => {
@@ -5614,6 +6084,34 @@
           </button>
         `).join('');
 
+        const isCloudLinked = Boolean(lyr.cloud && lyr.cloud.provider);
+        const isGdrive = Boolean(lyr.cloud && lyr.cloud.provider === 'gdrive');
+        const dirty = isLayerCloudDirty(lyr);
+        const cloudSection = isCloudLinked ? `
+          <div class="layer-popover-sep"></div>
+          <div class="layer-popover-lbl">${isGdrive ? 'Google Drive Sync' : 'Local File'}</div>
+          <button type="button" class="layer-popover-item" data-pop-act="cloud-save">
+            <span class="ms-icon" style="font-size:16px;color:${dirty ? '#d97706' : 'var(--accent)'};">${isGdrive ? 'cloud_upload' : 'save'}</span>
+            <span>${isGdrive ? (dirty ? 'Save to Drive (Unsaved)' : 'Save to Drive') : 'Save Local File'}</span>
+          </button>
+          ${isGdrive ? `
+            <button type="button" class="layer-popover-item" data-pop-act="cloud-pull">
+              <span class="ms-icon" style="font-size:16px;">cloud_download</span>
+              <span>Pull Latest from Drive</span>
+            </button>
+          ` : ''}
+          <button type="button" class="layer-popover-item" data-pop-act="cloud-unlink">
+            <span class="ms-icon" style="font-size:15px;">cloud_off</span>
+            <span>Unlink Storage</span>
+          </button>
+        ` : `
+          <div class="layer-popover-sep"></div>
+          <button type="button" class="layer-popover-item" data-pop-act="cloud-push-new">
+            <span class="ms-icon" style="font-size:16px;color:var(--accent);">cloud_upload</span>
+            <span>Save to Cloud Hub…</span>
+          </button>
+        `;
+
         pop.innerHTML = `
           <button type="button" class="layer-popover-item" data-pop-act="attr">
             <span class="ms-icon" style="font-size:16px;color:var(--accent);">table_chart</span>
@@ -5635,6 +6133,7 @@
             <span class="ms-icon" style="font-size:16px;color:var(--accent);">download</span>
             <span>Export Layer…</span>
           </button>
+          ${cloudSection}
           <div class="layer-popover-sep"></div>
           <div class="layer-popover-lbl">Group</div>
           ${groupButtons}
@@ -5696,6 +6195,20 @@
               showStatus(`Duplicated layer "${copy.name}"`, false);
             } else if (act === 'export') {
               openExportModal(lyr.id);
+            } else if (act === 'cloud-save') {
+              saveLayerToStorage(lyr);
+            } else if (act === 'cloud-pull') {
+              pullLayerFromCloud(lyr);
+            } else if (act === 'cloud-unlink') {
+              delete lyr.cloud;
+              saveStore();
+              renderMapPage();
+              showStatus(`Unlinked "${lyr.name}" from storage (kept in app)`, false);
+            } else if (act === 'cloud-push-new') {
+              projData.activeLayerId = lyr.id;
+              saveStore();
+              renderMapPage();
+              openCloudHubModal('browser');
             } else if (act === 'newgrp') {
               const name = prompt('New group name:');
               if (name && name.trim()) {
@@ -5983,11 +6496,21 @@
               ? ((lyr.symbology.categorized.categories[0] && lyr.symbology.categorized.categories[0].fillColor) || '#2563eb')
               : (gKind === 'line' ? (lyr.symbology.single.strokeColor || '#2563eb') : (lyr.symbology.single.fillOpacity > 0 ? lyr.symbology.single.fillColor : lyr.symbology.single.strokeColor));
 
+            const hasCloud = Boolean(lyr.cloud && lyr.cloud.provider);
+            const cloudDirty = hasCloud && isLayerCloudDirty(lyr);
+            const cloudIcon = hasCloud
+              ? (lyr.cloud.provider === 'localfile' ? 'save' : (cloudDirty ? 'cloud_upload' : 'cloud_done'))
+              : '';
+            const cloudTitle = hasCloud
+              ? (cloudDirty ? 'Unsaved edits — tap to Save now' : (lyr.cloud.provider === 'localfile' ? 'Local File — tap to Save' : 'Synced with Google Drive — tap to Save'))
+              : '';
+
             return `
               <div class="layer-row ${isAct ? 'is-active' : ''} ${inGroup ? 'in-group' : ''}" data-lyr-row="${escapeXml(lyr.id)}" data-lyr-group="${escapeXml(lyr.group || '')}">
                 <input type="checkbox" data-lyr-vis="${escapeXml(lyr.id)}" ${lyr.visible !== false ? 'checked' : ''} title="Toggle Visibility" style="width:15px;height:15px;accent-color:var(--accent);flex-shrink:0;">
                 <span class="ms-icon" title="${gKind} layer" style="font-size:16px;color:${swatchColor};flex-shrink:0;">${gIcon}</span>
                 <span class="layer-row-name" title="${escapeXml(lyr.name)}">${escapeXml(lyr.name)}</span>
+                ${hasCloud ? `<button type="button" class="layer-cloud-btn ${cloudDirty ? 'is-dirty' : ''}" data-lyr-cloud-save="${escapeXml(lyr.id)}" title="${escapeXml(cloudTitle)}" aria-label="Save Layer"><span class="ms-icon" style="font-size:15px;">${cloudIcon}</span></button>` : ''}
                 <span class="layer-row-cnt tabular-stat">${count}</span>
                 <button type="button" class="layer-more-btn" data-lyr-menu="${escapeXml(lyr.id)}" title="Layer Options" aria-label="Layer Options">
                   <span class="ms-icon" style="font-size:17px;">more_horiz</span>
@@ -6101,6 +6624,16 @@
                 syncMapToolbarUI();
                 renderMapPage();
               }
+            });
+          });
+
+          // Quick Save click on Cloud / Local File badge icon
+          layersListEl.querySelectorAll('[data-lyr-cloud-save]').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              const id = btn.getAttribute('data-lyr-cloud-save');
+              const lyr = projData.layers.find((l) => l.id === id);
+              if (lyr) saveLayerToStorage(lyr);
             });
           });
 
@@ -10507,20 +11040,442 @@
           renderProjectDropdown();
         });
 
-        // Google Drive Import Modal Controls
-        document.getElementById('btn-gdrive-import').addEventListener('click', () => {
+        // Cloud Hub Modal Controls (Google Drive Sync Browser, Multi-Profile Setup, Link & Repo)
+        let activeCloudTab = 'browser';
+        let cloudCurrentFolderId = '';
+        let cloudEditingProfileId = null;
+
+        function setCloudHubTab(tab) {
+          activeCloudTab = (tab === 'setup' || tab === 'presets') ? tab : 'browser';
+          document.querySelectorAll('[data-cloud-tab]').forEach((b) => {
+            b.classList.toggle('active', b.getAttribute('data-cloud-tab') === activeCloudTab);
+          });
+          document.getElementById('cloud-tab-browser').classList.toggle('hidden', activeCloudTab !== 'browser');
+          document.getElementById('cloud-tab-setup').classList.toggle('hidden', activeCloudTab !== 'setup');
+          document.getElementById('cloud-tab-presets').classList.toggle('hidden', activeCloudTab !== 'presets');
+          if (activeCloudTab === 'browser') refreshCloudHubBrowser();
+          if (activeCloudTab === 'setup') syncCloudSetupForm();
+        }
+
+        function renderCloudProfileDropdowns() {
+          const profiles = window.TGISCloud.getProfiles();
+          const active = window.TGISCloud.getActiveProfile();
+          const browserSel = document.getElementById('cloud-active-profile-select');
+          const setupSel = document.getElementById('cloud-setup-profile-select');
+          const opts = profiles.length
+            ? profiles.map((p) => `<option value="${escapeXml(p.id)}">${escapeXml(p.name)}</option>`).join('')
+            : '<option value="">-- No Profile --</option>';
+          if (browserSel) {
+            browserSel.innerHTML = opts;
+            if (active) browserSel.value = active.id;
+          }
+          if (setupSel) {
+            setupSel.innerHTML = opts;
+            if (cloudEditingProfileId && profiles.some((p) => p.id === cloudEditingProfileId)) {
+              setupSel.value = cloudEditingProfileId;
+            } else if (active) {
+              setupSel.value = active.id;
+              cloudEditingProfileId = active.id;
+            } else {
+              cloudEditingProfileId = null;
+            }
+          }
+        }
+
+        function syncCloudSetupForm(forceNew) {
+          renderCloudProfileDropdowns();
+          const prof = forceNew ? null : window.TGISCloud.getProfileById(cloudEditingProfileId);
+          document.getElementById('cloud-setup-name').value = prof ? prof.name : (window.TGISCloud.getProfiles().length ? 'Drive ส่วนตัว' : 'ถังกลางแผนก');
+          document.getElementById('cloud-setup-url').value = prof ? prof.url : '';
+          document.getElementById('cloud-setup-pin').value = prof ? prof.pin : '';
+          document.getElementById('btn-cloud-del-profile').disabled = !prof;
+          if (forceNew) cloudEditingProfileId = null;
+        }
+
+        async function loadCloudFileIntoProject(profile, fileItem, currentFolderId) {
+          const statusEl = document.getElementById('cloud-browser-status');
+          statusEl.style.color = 'var(--accent)';
+          statusEl.textContent = `Loading "${fileItem.name}" from Google Drive…`;
+          try {
+            const res = await window.TGISCloud.readFile(profile, fileItem.id);
+            const f = res.file;
+            const lower = f.name.toLowerCase();
+            if (lower.endsWith('.gpkg')) {
+              const bytes = window.TGISCloud.decodeBase64ToUint8Array(f.content);
+              await importGpkgArrayBuffer(bytes.buffer, f.name);
+            } else if (lower.endsWith('.kmz')) {
+              const bytes = window.TGISCloud.decodeBase64ToUint8Array(f.content);
+              const parsed = await window.TGISIO.parseKmzBytes(bytes.buffer, f.name);
+              addImportedLayerSpecsToProject(parsed.layers, parsed.groupName, f.name);
+            } else if (lower.endsWith('.zip')) {
+              const bytes = window.TGISCloud.decodeBase64ToUint8Array(f.content);
+              const parsed = await window.TGISIO.parseShapefileZip(bytes.buffer, f.name, store.utmZone);
+              addImportedLayerSpecsToProject(parsed.layers, parsed.groupName, f.name);
+            } else if (lower.endsWith('.kml')) {
+              const parsed = window.TGISIO.parseKmlText(f.content, f.name);
+              addImportedLayerSpecsToProject(parsed.layers, parsed.groupName, f.name);
+            } else if (lower.endsWith('.gpx')) {
+              const parsed = window.TGISIO.parseGpxText(f.content, f.name);
+              addImportedLayerSpecsToProject(parsed.layers, parsed.groupName, f.name);
+            } else if (lower.endsWith('.csv')) {
+              const parsedCsv = window.TGISIO.parseCsvText(f.content);
+              document.getElementById('gdrive-modal').classList.add('hidden');
+              openCsvImportModal(parsedCsv, f.name);
+              return;
+            } else {
+              const parsed = JSON.parse(f.content);
+              if (parsed && parsed.type === 'GISReportStudioProject') {
+                importJsonFileObject(parsed, f.name);
+              } else {
+                const proj = currentProject();
+                const wasEmpty = !proj.layers.length;
+                const rawFeats = Array.isArray(parsed.features) ? parsed.features : [];
+                const normFeats = [];
+                rawFeats.forEach((feat, idx) => {
+                  if (!feat || !feat.geometry) return;
+                  const norm = normalizeGeometry(feat.geometry, store.utmZone);
+                  if (!norm) return;
+                  normFeats.push({
+                    type: 'Feature',
+                    properties: {
+                      uid: (feat.properties && feat.properties.uid) || `cld_${Date.now().toString(36)}_${idx}`,
+                      deleted: false,
+                      updated: (feat.properties && feat.properties.updated) || f.updatedAt,
+                      ...(feat.properties || {})
+                    },
+                    geometry: norm
+                  });
+                });
+                const meta = parsed.tgisLayerMeta || {};
+                const color = CATEGORY_PALETTE[proj.layers.length % CATEGORY_PALETTE.length];
+                const gKind = meta.geometryType || window.TGISGeo.inferLayerGeomType(normFeats, 'polygon');
+                const lyr = createDefaultLayer(meta.name || window.TGISIO.stripExt(f.name), normFeats, {
+                  group: meta.group || '',
+                  geometryType: gKind,
+                  fillColor: color,
+                  fillOpacity: gKind === 'point' ? 0.85 : 0.35,
+                  strokeColor: gKind === 'point' ? '#ffffff' : color,
+                  strokeWidth: gKind === 'line' ? 2.4 : 1.8
+                });
+                if (meta.symbology) lyr.symbology = meta.symbology;
+                if (meta.labels) lyr.labels = meta.labels;
+                if (meta.fieldSchema) lyr.fieldSchema = meta.fieldSchema;
+                if (meta.visible !== undefined) lyr.visible = Boolean(meta.visible);
+                markLayerCloudSynced(lyr, {
+                  provider: 'gdrive',
+                  profileId: profile.id,
+                  fileId: f.id,
+                  folderId: currentFolderId || profile.layersFolderId || profile.rootFolderId || '',
+                  fileName: f.name,
+                  updatedAt: f.updatedAt
+                });
+                pushUndo({ kind: 'layer-add', layerId: lyr.id, prevActiveLayerId: proj.activeLayerId });
+                proj.layers.unshift(lyr);
+                proj.activeLayerId = lyr.id;
+                saveStore();
+                syncMapToolbarUI();
+                if (wasEmpty) { proj.baseBounds = null; resetMapView(); }
+                renderMapPage();
+                markLayoutDirty();
+                showStatus(`Loaded "${lyr.name}" from ${profile.name} (Cloud Sync linked)`, false);
+              }
+            }
+            document.getElementById('gdrive-modal').classList.add('hidden');
+          } catch (err) {
+            statusEl.style.color = 'var(--danger)';
+            statusEl.textContent = 'Load failed: ' + err.message;
+          }
+        }
+
+        async function refreshCloudHubBrowser(targetFolderId) {
+          renderCloudProfileDropdowns();
+          const profile = window.TGISCloud.getActiveProfile();
+          const notCfg = document.getElementById('cloud-not-configured-box');
+          const panel = document.getElementById('cloud-browser-panel');
+          if (!profile || !profile.url) {
+            notCfg.classList.remove('hidden');
+            panel.classList.add('hidden');
+            return;
+          }
+          notCfg.classList.add('hidden');
+          panel.classList.remove('hidden');
+
+          if (targetFolderId !== undefined) cloudCurrentFolderId = targetFolderId;
+          const statusEl = document.getElementById('cloud-browser-status');
+          const listEl = document.getElementById('cloud-items-list');
+          const crumbEl = document.getElementById('cloud-breadcrumb');
+          statusEl.style.color = 'var(--accent)';
+          statusEl.textContent = `Loading ${profile.name}…`;
+
+          try {
+            const res = await window.TGISCloud.listFolder(profile, cloudCurrentFolderId);
+            cloudCurrentFolderId = (res.folder && res.folder.id) || cloudCurrentFolderId;
+            const crumbs = Array.isArray(res.breadcrumb) ? res.breadcrumb : [];
+            crumbEl.innerHTML = crumbs.map((c, idx) =>
+              `${idx > 0 ? '<span style="color:var(--fg-muted);font-size:12px;">/</span>' : ''}<button type="button" class="cloud-crumb-btn" data-cloud-crumb="${escapeXml(c.id)}">${escapeXml(c.name)}</button>`
+            ).join('');
+            crumbEl.querySelectorAll('[data-cloud-crumb]').forEach((b) => {
+              b.addEventListener('click', () => refreshCloudHubBrowser(b.getAttribute('data-cloud-crumb')));
+            });
+
+            const folders = res.folders || [];
+            const files = res.files || [];
+            if (!folders.length && !files.length) {
+              listEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--fg-muted);font-size:13px;border:1px dashed var(--bd-hairline);border-radius:9px;">โฟลเดอร์นี้ยังว่างอยู่ — กดสร้างโฟลเดอร์ย่อยหรือกด Save Layer/Project ลงที่นี่ได้เลย</div>`;
+            } else {
+              const folderHtml = folders.map((f) => `
+                <div class="cloud-item-row" data-cloud-open-folder="${escapeXml(f.id)}" style="cursor:pointer;">
+                  <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+                    <span class="ms-icon" style="font-size:19px;color:var(--accent);flex-shrink:0;">folder</span>
+                    <span style="font-weight:650;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeXml(f.name)}</span>
+                  </div>
+                  <span class="ms-icon" style="font-size:18px;color:var(--fg-muted);">chevron_right</span>
+                </div>
+              `).join('');
+              const fileHtml = files.map((f) => `
+                <div class="cloud-item-row">
+                  <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+                    <span class="ms-icon" style="font-size:18px;color:var(--fg-secondary);flex-shrink:0;">description</span>
+                    <div style="min-width:0;">
+                      <div style="font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeXml(f.name)}</div>
+                      <div style="font-size:11px;color:var(--fg-muted);">${window.TGISCloud.formatFileSize(f.size)} · ${window.TGISCloud.formatCloudTime(f.updatedAt)}</div>
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:4px;flex-shrink:0;">
+                    <button type="button" class="touch-btn soft-active sm" data-cloud-load="${escapeXml(f.id)}" style="min-height:28px;padding:2px 9px;">Load</button>
+                    <button type="button" class="touch-btn danger sm" data-cloud-trash="${escapeXml(f.id)}" title="Move to Drive Trash" style="min-height:28px;padding:2px 6px;"><span class="ms-icon" style="font-size:15px;">delete</span></button>
+                  </div>
+                </div>
+              `).join('');
+              listEl.innerHTML = folderHtml + fileHtml;
+
+              listEl.querySelectorAll('[data-cloud-open-folder]').forEach((row) => {
+                row.addEventListener('click', () => refreshCloudHubBrowser(row.getAttribute('data-cloud-open-folder')));
+              });
+              listEl.querySelectorAll('[data-cloud-load]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                  const item = files.find((x) => x.id === btn.getAttribute('data-cloud-load'));
+                  if (item) loadCloudFileIntoProject(profile, item, cloudCurrentFolderId);
+                });
+              });
+              listEl.querySelectorAll('[data-cloud-trash]').forEach((btn) => {
+                btn.addEventListener('click', async () => {
+                  const item = files.find((x) => x.id === btn.getAttribute('data-cloud-trash'));
+                  if (!item) return;
+                  if (!confirm(`ย้ายไฟล์ "${item.name}" ลงถังขยะ Google Drive (กู้คืนได้ภายใน 30 วัน)?`)) return;
+                  statusEl.style.color = 'var(--accent)';
+                  statusEl.textContent = `Moving "${item.name}" to Drive Trash…`;
+                  try {
+                    await window.TGISCloud.trashFile(profile, item.id);
+                    await refreshCloudHubBrowser(cloudCurrentFolderId);
+                    showStatus(`Moved "${item.name}" to Google Drive Trash`, false);
+                  } catch (err) {
+                    statusEl.style.color = 'var(--danger)';
+                    statusEl.textContent = 'Trash failed: ' + err.message;
+                  }
+                });
+              });
+            }
+            statusEl.style.color = 'var(--fg-muted)';
+            statusEl.textContent = `${folders.length} folder(s) · ${files.length} file(s)`;
+          } catch (err) {
+            statusEl.style.color = 'var(--danger)';
+            statusEl.textContent = 'Error: ' + err.message;
+          }
+        }
+
+        openCloudHubModal = function (defaultTab) {
           syncUtmZoneUI();
           document.getElementById('gdrive-modal-status').textContent = '';
+          document.getElementById('cloud-setup-status').textContent = '';
           document.getElementById('gdrive-modal').classList.remove('hidden');
-        });
+          const hasProfile = Boolean(window.TGISCloud.getActiveProfile()?.url);
+          setCloudHubTab(defaultTab || (hasProfile ? 'browser' : 'setup'));
+        }
+
+        document.getElementById('btn-gdrive-import').addEventListener('click', () => openCloudHubModal());
         document.getElementById('btn-gdrive-close').addEventListener('click', () => {
           document.getElementById('gdrive-modal').classList.add('hidden');
         });
         document.getElementById('gdrive-modal').addEventListener('click', (e) => {
-          if (e.target.id === 'gdrive-modal') {
-            document.getElementById('gdrive-modal').classList.add('hidden');
+          if (e.target.id === 'gdrive-modal') document.getElementById('gdrive-modal').classList.add('hidden');
+        });
+        document.querySelectorAll('[data-cloud-tab]').forEach((b) => {
+          b.addEventListener('click', () => setCloudHubTab(b.getAttribute('data-cloud-tab')));
+        });
+        document.getElementById('btn-cloud-goto-setup').addEventListener('click', () => setCloudHubTab('setup'));
+        document.getElementById('cloud-active-profile-select').addEventListener('change', (e) => {
+          window.TGISCloud.setActiveProfile(e.target.value);
+          cloudCurrentFolderId = '';
+          refreshCloudHubBrowser('');
+        });
+        document.getElementById('btn-cloud-refresh').addEventListener('click', () => refreshCloudHubBrowser(cloudCurrentFolderId));
+        document.getElementById('btn-cloud-new-folder').addEventListener('click', async () => {
+          const profile = window.TGISCloud.getActiveProfile();
+          if (!profile || !profile.url) return setCloudHubTab('setup');
+          const name = prompt('New subfolder name:');
+          if (!name || !name.trim()) return;
+          const statusEl = document.getElementById('cloud-browser-status');
+          statusEl.style.color = 'var(--accent)';
+          statusEl.textContent = `Creating folder "${name.trim()}"…`;
+          try {
+            await window.TGISCloud.createFolder(profile, cloudCurrentFolderId, name.trim());
+            await refreshCloudHubBrowser(cloudCurrentFolderId);
+          } catch (err) {
+            statusEl.style.color = 'var(--danger)';
+            statusEl.textContent = 'Create folder failed: ' + err.message;
           }
         });
+        document.getElementById('btn-cloud-save-active-layer').addEventListener('click', async () => {
+          const profile = window.TGISCloud.getActiveProfile();
+          const act = activeLayer(currentProject());
+          if (!act) { showStatus('No active layer to save.', true); return; }
+          const ok = await saveLayerToStorage(act, { profile, folderId: cloudCurrentFolderId });
+          if (ok) await refreshCloudHubBrowser(cloudCurrentFolderId);
+        });
+        document.getElementById('btn-cloud-save-project').addEventListener('click', async () => {
+          const profile = window.TGISCloud.getActiveProfile();
+          if (!profile || !profile.url) return setCloudHubTab('setup');
+          const projData = currentProject();
+          const statusEl = document.getElementById('cloud-browser-status');
+          const safeName = `${window.TGISIO.sanitizeFilename(projData.name, 'TGIS_Project')}.json`;
+          const payload = JSON.stringify({
+            type: 'GISReportStudioProject',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            project: projData
+          }, null, 2);
+          statusEl.style.color = 'var(--accent)';
+          statusEl.textContent = `Saving project "${safeName}" to Google Drive…`;
+          try {
+            const folderId = cloudCurrentFolderId || profile.projectsFolderId || profile.rootFolderId || '';
+            const res = await window.TGISCloud.saveTextFile(profile, {
+              fileId: (projData.cloud && projData.cloud.profileId === profile.id && projData.cloud.folderId === folderId) ? projData.cloud.fileId : '',
+              folderId,
+              fileName: safeName,
+              mimeType: 'application/json',
+              content: payload,
+              force: true
+            });
+            projData.cloud = { profileId: profile.id, fileId: res.file.id, folderId, fileName: res.file.name, updatedAt: res.file.updatedAt };
+            saveStore();
+            await refreshCloudHubBrowser(cloudCurrentFolderId);
+            showStatus(`Saved full project "${res.file.name}" to ${profile.name}`, false);
+          } catch (err) {
+            statusEl.style.color = 'var(--danger)';
+            statusEl.textContent = 'Project save failed: ' + err.message;
+          }
+        });
+
+        // Cloud Setup Tab Listeners
+        document.getElementById('cloud-setup-profile-select').addEventListener('change', (e) => {
+          cloudEditingProfileId = e.target.value || null;
+          syncCloudSetupForm(false);
+        });
+        document.getElementById('btn-cloud-new-profile').addEventListener('click', () => syncCloudSetupForm(true));
+        document.getElementById('btn-cloud-del-profile').addEventListener('click', () => {
+          if (!cloudEditingProfileId) return;
+          const p = window.TGISCloud.getProfileById(cloudEditingProfileId);
+          if (p && !confirm(`Delete Cloud Profile "${p.name}" from this device? (Files on Google Drive stay untouched)`)) return;
+          window.TGISCloud.deleteProfile(cloudEditingProfileId);
+          cloudEditingProfileId = window.TGISCloud.getActiveProfile()?.id || null;
+          cloudCurrentFolderId = '';
+          syncCloudSetupForm(false);
+          document.getElementById('cloud-setup-status').textContent = 'Profile removed from this device.';
+        });
+        document.getElementById('btn-cloud-save-test').addEventListener('click', async () => {
+          const statusEl = document.getElementById('cloud-setup-status');
+          const name = (document.getElementById('cloud-setup-name').value || '').trim() || 'ถังกลางแผนก';
+          const url = (document.getElementById('cloud-setup-url').value || '').trim();
+          const pin = (document.getElementById('cloud-setup-pin').value || '').trim();
+          if (!url) {
+            statusEl.style.color = 'var(--danger)';
+            statusEl.textContent = 'Please paste your Google Apps Script Web App URL.';
+            return;
+          }
+          statusEl.style.color = 'var(--accent)';
+          statusEl.textContent = 'Testing connection to Google Drive…';
+          try {
+            const saved = window.TGISCloud.upsertProfile({ id: cloudEditingProfileId, name, url, pin });
+            cloudEditingProfileId = saved.id;
+            const pingRes = await window.TGISCloud.ping(saved);
+            cloudCurrentFolderId = pingRes.root ? pingRes.root.id : '';
+            renderCloudProfileDropdowns();
+            statusEl.style.color = 'var(--success)';
+            statusEl.textContent = `Connected to "${(pingRes.root && pingRes.root.name) || name}"! (Layers & Projects folders ready)`;
+            showStatus(`Connected Cloud Hub "${name}"`, false);
+          } catch (err) {
+            statusEl.style.color = 'var(--danger)';
+            statusEl.textContent = 'Connection failed: ' + err.message;
+          }
+        });
+        document.getElementById('btn-cloud-copy-config').addEventListener('click', async () => {
+          const statusEl = document.getElementById('cloud-setup-status');
+          try {
+            const code = window.TGISCloud.encodeShareConfig({
+              name: document.getElementById('cloud-setup-name').value,
+              url: document.getElementById('cloud-setup-url').value
+            });
+            if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(code);
+            statusEl.style.color = 'var(--success)';
+            statusEl.textContent = 'Copied Config Code (without PIN) — send to teammates & tell them the PIN!';
+          } catch (err) {
+            statusEl.style.color = 'var(--danger)';
+            statusEl.textContent = err.message;
+          }
+        });
+        document.getElementById('btn-cloud-paste-config').addEventListener('click', () => {
+          const raw = prompt('Paste TGIS Cloud Config Code (TGIS-CLOUD-V1:...):');
+          if (!raw) return;
+          const statusEl = document.getElementById('cloud-setup-status');
+          try {
+            const cfg = window.TGISCloud.decodeShareConfig(raw);
+            cloudEditingProfileId = null;
+            document.getElementById('cloud-setup-name').value = cfg.name;
+            document.getElementById('cloud-setup-url').value = cfg.url;
+            document.getElementById('cloud-setup-pin').value = '';
+            document.getElementById('cloud-setup-pin').focus();
+            statusEl.style.color = 'var(--success)';
+            statusEl.textContent = `Imported "${cfg.name}" — now enter PIN and click Save & Test Connection.`;
+          } catch (err) {
+            statusEl.style.color = 'var(--danger)';
+            statusEl.textContent = err.message;
+          }
+        });
+        document.getElementById('btn-cloud-copy-script').addEventListener('click', async () => {
+          const statusEl = document.getElementById('cloud-setup-status');
+          try {
+            const code = await window.TGISCloud.fetchAppsScriptTemplate();
+            if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(code);
+            statusEl.style.color = 'var(--success)';
+            statusEl.textContent = 'Copied TGIS_Drive_Bridge.gs to clipboard! Paste into script.google.com.';
+          } catch (err) {
+            statusEl.style.color = 'var(--danger)';
+            statusEl.textContent = err.message;
+          }
+        });
+
+        // Cloud Conflict Resolution Modal Listeners
+        document.getElementById('btn-cloud-conflict-close').addEventListener('click', closeCloudConflictModal);
+        document.getElementById('cloud-conflict-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'cloud-conflict-modal') closeCloudConflictModal();
+        });
+        document.getElementById('btn-conflict-pull').addEventListener('click', () => {
+          const fn = pendingCloudConflict && pendingCloudConflict.onPull;
+          closeCloudConflictModal();
+          if (fn) fn();
+        });
+        document.getElementById('btn-conflict-overwrite').addEventListener('click', () => {
+          const fn = pendingCloudConflict && pendingCloudConflict.onOverwrite;
+          closeCloudConflictModal();
+          if (fn) fn();
+        });
+        document.getElementById('btn-conflict-copy').addEventListener('click', () => {
+          const fn = pendingCloudConflict && pendingCloudConflict.onCopy;
+          closeCloudConflictModal();
+          if (fn) fn();
+        });
+
         document.getElementById('btn-gdrive-browse-files').addEventListener('click', () => {
           document.getElementById('gdrive-modal').classList.add('hidden');
           document.getElementById('file-json-input').click();
@@ -11191,15 +12146,50 @@
           showStatus(`Deleted column "${targetCol}"`, false);
         });
 
-        // Create New Layer Modal (Polygon / Line / Point)
+        // Create New Layer Modal (Polygon / Line / Point + Storage Location)
         let pendingNewLayerGeom = 'polygon';
+        let pendingNewLayerStorage = 'app';
+
+        async function syncNewLayerStorageUI() {
+          document.querySelectorAll('[data-new-storage]').forEach((b) => {
+            b.classList.toggle('active', b.getAttribute('data-new-storage') === pendingNewLayerStorage);
+          });
+          const cloudBox = document.getElementById('new-layer-cloud-box');
+          const localHint = document.getElementById('new-layer-localfile-hint');
+          cloudBox.classList.toggle('hidden', pendingNewLayerStorage !== 'cloud');
+          localHint.classList.toggle('hidden', pendingNewLayerStorage !== 'localfile');
+
+          if (pendingNewLayerStorage === 'cloud') {
+            const prof = window.TGISCloud.getActiveProfile();
+            const lbl = document.getElementById('new-layer-cloud-profile-lbl');
+            const sel = document.getElementById('new-layer-cloud-folder');
+            if (!prof || !prof.url) {
+              lbl.textContent = 'Not connected — click Setup';
+              sel.innerHTML = '<option value="">-- Configure Cloud Hub first --</option>';
+              return;
+            }
+            lbl.textContent = `Cloud Profile: ${prof.name}`;
+            const defaultFid = prof.layersFolderId || prof.rootFolderId || '';
+            sel.innerHTML = `<option value="${escapeXml(defaultFid)}">Layers/ (Default)</option>`;
+            try {
+              const listRes = await window.TGISCloud.listFolder(prof, defaultFid);
+              const subs = listRes.folders || [];
+              sel.innerHTML = `<option value="${escapeXml(defaultFid)}">${escapeXml((listRes.folder && listRes.folder.name) || 'Layers')}/ (Root)</option>` +
+                subs.map((sf) => `<option value="${escapeXml(sf.id)}">${escapeXml((listRes.folder && listRes.folder.name) || 'Layers')}/${escapeXml(sf.name)}</option>`).join('');
+            } catch (_) {}
+          }
+        }
+
         function openNewLayerModal() {
           const proj = currentProject();
           pendingNewLayerGeom = 'polygon';
+          pendingNewLayerStorage = 'app';
           document.getElementById('new-layer-name-input').value = `New Layer ${proj.layers.length + 1}`;
+          document.getElementById('new-layer-status').textContent = '';
           document.querySelectorAll('[data-new-geom]').forEach((b) => {
             b.classList.toggle('active', b.getAttribute('data-new-geom') === pendingNewLayerGeom);
           });
+          syncNewLayerStorageUI();
           document.getElementById('new-layer-modal').classList.remove('hidden');
           document.getElementById('new-layer-name-input').focus();
         }
@@ -11218,11 +12208,33 @@
             document.querySelectorAll('[data-new-geom]').forEach((b) => b.classList.toggle('active', b === btn));
           });
         });
-        document.getElementById('btn-new-layer-confirm').addEventListener('click', () => {
+        document.querySelectorAll('[data-new-storage]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            pendingNewLayerStorage = btn.getAttribute('data-new-storage') || 'app';
+            syncNewLayerStorageUI();
+          });
+        });
+        document.getElementById('btn-new-layer-cloud-setup').addEventListener('click', () => {
+          closeNewLayerModal();
+          openCloudHubModal('setup');
+        });
+        document.getElementById('btn-new-layer-confirm').addEventListener('click', async () => {
           const proj = currentProject();
           const prevActive = proj.activeLayerId;
           const color = CATEGORY_PALETTE[proj.layers.length % CATEGORY_PALETTE.length];
           const typedName = (document.getElementById('new-layer-name-input').value || '').trim() || `New Layer ${proj.layers.length + 1}`;
+          const statusEl = document.getElementById('new-layer-status');
+          const confirmBtn = document.getElementById('btn-new-layer-confirm');
+
+          if (pendingNewLayerStorage === 'cloud') {
+            const prof = window.TGISCloud.getActiveProfile();
+            if (!prof || !prof.url) {
+              statusEl.style.color = 'var(--danger)';
+              statusEl.textContent = 'Connect Google Drive Cloud Hub in Setup first.';
+              return;
+            }
+          }
+
           const lyr = createDefaultLayer(typedName, [], {
             geometryType: pendingNewLayerGeom,
             fillColor: color,
@@ -11230,6 +12242,40 @@
             strokeColor: pendingNewLayerGeom === 'point' ? '#ffffff' : color,
             strokeWidth: pendingNewLayerGeom === 'line' ? 2.6 : 1.8
           });
+
+          if (pendingNewLayerStorage === 'cloud') {
+            confirmBtn.disabled = true;
+            statusEl.style.color = 'var(--accent)';
+            statusEl.textContent = 'Creating layer file on Google Drive…';
+            const prof = window.TGISCloud.getActiveProfile();
+            const folderId = document.getElementById('new-layer-cloud-folder').value || prof.layersFolderId || prof.rootFolderId || '';
+            const ok = await saveLayerToStorage(lyr, { profile: prof, folderId });
+            confirmBtn.disabled = false;
+            if (!ok) {
+              statusEl.style.color = 'var(--danger)';
+              statusEl.textContent = 'Could not create file on Google Drive.';
+              return;
+            }
+          } else if (pendingNewLayerStorage === 'localfile') {
+            const safeName = `${window.TGISIO.sanitizeFilename(lyr.name, 'Layer')}.geojson`;
+            if (window.TGISCloud.supportsDirectLocalFileSave()) {
+              try {
+                const handle = await window.TGISCloud.pickLocalFileHandle(safeName);
+                if (handle) {
+                  window.TGISCloud.setLocalFileHandle(lyr.id, handle);
+                  markLayerCloudSynced(lyr, { provider: 'localfile', fileName: handle.name || safeName, updatedAt: new Date().toISOString() });
+                  await window.TGISCloud.saveLayerToLocalFile(lyr, triggerFileDownload);
+                } else {
+                  markLayerCloudSynced(lyr, { provider: 'localfile', fileName: safeName, updatedAt: new Date().toISOString() });
+                }
+              } catch (_) {
+                markLayerCloudSynced(lyr, { provider: 'localfile', fileName: safeName, updatedAt: new Date().toISOString() });
+              }
+            } else {
+              markLayerCloudSynced(lyr, { provider: 'localfile', fileName: safeName, updatedAt: new Date().toISOString() });
+            }
+          }
+
           pushUndo({ kind: 'layer-add', layerId: lyr.id, prevActiveLayerId: prevActive });
           proj.layers.unshift(lyr);
           proj.activeLayerId = lyr.id;
@@ -11238,7 +12284,8 @@
           syncMapToolbarUI();
           renderMapPage();
           markLayoutDirty();
-          showStatus(`Created ${pendingNewLayerGeom} layer "${lyr.name}" — switch to "Create" mode to draw`, false);
+          const stNote = pendingNewLayerStorage === 'cloud' ? ' (linked to Google Drive)' : (pendingNewLayerStorage === 'localfile' ? ' (Local File)' : '');
+          showStatus(`Created ${pendingNewLayerGeom} layer "${lyr.name}"${stNote}`, false);
         });
 
         // Toolbox Modal (Geoprocessing 7 Tools + NOTAM Area Generator)

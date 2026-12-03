@@ -1,7 +1,10 @@
-const CACHE_NAME = 'tgis-geostudio-pwa-v6';
+const CACHE_NAME = 'tgis-geostudio-pwa-v8';
 const APP_SHELL = [
   './',
   './index.html',
+  './js/geometry-core.js',
+  './js/geoprocessing.js',
+  './js/notam.js',
   './manifest.json',
   './logo.png',
   './index_l7018.json',
@@ -30,10 +33,11 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // Cache-first for versioned sql.js WASM engine and Google Fonts (Material Symbols, Sarabun, Inter) so GeoPackage & icons work offline on iPad
+  // Cache-first for versioned sql.js WASM, polygon-clipping UMD, and Google Fonts so GeoPackage, Geoprocessing & icons work offline on iPad
   if (url.origin !== self.location.origin) {
     if (
       url.pathname.includes('sql-wasm.') ||
+      url.pathname.includes('polygon-clipping') ||
       url.hostname === 'fonts.googleapis.com' ||
       url.hostname === 'fonts.gstatic.com'
     ) {

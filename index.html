@@ -1278,8 +1278,8 @@
       <div class="sheet-mobile-bar hidden"><span class="card-title">Layers &amp; Basemap</span><button type="button" class="touch-btn sm" data-close-sheet>Close</button></div>
       <div class="panel-card">
         <div class="card-header">
-          <h2 class="card-title">Layers (<span id="layers-total-count">0</span>)</h2>
-          <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          <h2 class="card-title" style="white-space:nowrap;">Layers (<span id="layers-total-count">0</span>)</h2>
+          <div style="display:flex;gap:4px;flex-wrap:nowrap;">
             <button id="btn-open-attr-active" type="button" class="touch-btn sm" title="Open Active Layer Attribute Table">Table</button>
             <button id="btn-new-empty-layer" type="button" class="touch-btn soft-active sm">+ Layer</button>
           </div>
@@ -1312,39 +1312,39 @@
     <!-- Center: Map Canvas + Floating Toolbars + HUD Overlays -->
     <div class="stage-col">
       <div class="map-floating-top">
+        <!-- Row 1: Primary 4-Group Map Toolbar (Select · Create · Edit · Toolbox) -->
         <div class="toolbar-card">
           <div class="toolbar-seg" role="group" aria-label="Map Tool Mode">
-            <button type="button" class="touch-btn sm active" data-map-mode="select" title="Select / Edit Vertices">
+            <button type="button" class="touch-btn sm active" data-map-mode="select" title="Select features (safe view/inspect)">
               <span class="ms-icon" style="font-size:15px;">near_me</span>
               <span>Select</span>
             </button>
-            <button type="button" class="touch-btn sm" data-map-mode="draw" title="Draw Polygon / Rectangle">
-              <span class="ms-icon" style="font-size:15px;">polyline</span>
-              <span>Draw</span>
+            <button type="button" class="touch-btn sm" data-map-mode="create" title="Create new Point / Line / Polygon or Copy feature">
+              <span class="ms-icon" style="font-size:15px;">add_circle</span>
+              <span>Create</span>
             </button>
-            <button type="button" class="touch-btn sm" data-map-mode="copy" title="Copy Feature to Active Layer">
-              <span class="ms-icon" style="font-size:15px;">content_copy</span>
-              <span>Copy</span>
+            <button type="button" class="touch-btn sm" data-map-mode="edit" title="Edit Vector (Vertex, Move, Reshape, Label)">
+              <span class="ms-icon" style="font-size:15px;">edit</span>
+              <span>Edit</span>
             </button>
-            <button type="button" class="touch-btn sm" data-map-mode="move_label" title="Move Feature Labels">
-              <span class="ms-icon" style="font-size:15px;">format_letter_spacing</span>
-              <span>Label</span>
-            </button>
-          </div>
-
-          <div id="draw-submodes" class="hidden" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding-left:6px;border-left:1px solid var(--bd-hairline);">
-            <button type="button" class="touch-btn soft-active sm" data-draw-shape="poly">Polygon</button>
-            <button type="button" class="touch-btn sm" data-draw-shape="rect2">2-Pt Rect</button>
-            <button type="button" class="touch-btn sm" data-draw-shape="rect3">3-Pt Rect</button>
-            <button id="btn-finish-poly" type="button" class="touch-btn active sm">Finish</button>
-            <button id="btn-cancel-poly" type="button" class="touch-btn danger sm">Cancel</button>
           </div>
 
           <div class="toolbar-sep"></div>
 
+          <button id="btn-clear-selection" type="button" class="touch-btn sm" title="Clear / Unselect All" disabled>
+            <span class="ms-icon" style="font-size:15px;">deselect</span>
+            <span class="lbl-long">Clear</span>
+          </button>
           <button id="btn-snap" type="button" class="touch-btn sm active" title="Vertex & Edge Snap">
             <span>Snap</span>
           </button>
+          <button id="btn-open-toolbox" type="button" class="touch-btn sm soft-active" title="Open Geoprocessing & NOTAM Toolbox">
+            <span class="ms-icon" style="font-size:15px;">handyman</span>
+            <span>Toolbox</span>
+          </button>
+
+          <div class="toolbar-sep"></div>
+
           <button id="btn-undo" type="button" class="touch-btn sm" title="Undo">
             <span class="ms-icon" style="font-size:15px;">undo</span>
             <span class="lbl-long">Undo</span>
@@ -1354,10 +1354,45 @@
           <button id="btn-zoom-fit" type="button" class="touch-btn sm" title="Fit All Layers">Fit</button>
         </div>
 
-        <div class="toolbar-card" style="padding:4px 9px;">
-          <span style="font-size:11.5px;font-weight:700;color:var(--fg-muted);">Active Layer:</span>
+        <!-- Row 2: Contextual Mode Sub-bar (Select / Create / Edit) -->
+        <div id="select-submodes" class="toolbar-card" style="padding:4px 8px;">
+          <button id="btn-multi-select" type="button" class="touch-btn sm" title="Tap multiple features to select together">
+            <span class="ms-icon" style="font-size:14px;">checklist</span>
+            <span>Multi-Select</span>
+          </button>
+          <span id="sel-count-pill" class="badge hidden" style="background:#fef3c7;color:#92400e;">0 selected</span>
+          <span class="toolbar-sep"></span>
+          <span style="font-size:11.5px;font-weight:700;color:var(--fg-muted);">Active:</span>
           <span id="active-layer-pill" class="badge">No Active Layer</span>
-          <div id="active-category-chips" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-left:4px;"></div>
+          <div id="active-category-chips" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;"></div>
+        </div>
+
+        <div id="draw-submodes" class="toolbar-card hidden" style="padding:4px 8px;">
+          <span style="font-size:11.5px;font-weight:700;color:var(--accent);">Create:</span>
+          <button type="button" class="touch-btn soft-active sm" data-draw-shape="poly">Polygon</button>
+          <button type="button" class="touch-btn sm" data-draw-shape="rect2">2-Pt Rect</button>
+          <button type="button" class="touch-btn sm" data-draw-shape="rect3">3-Pt Rect</button>
+          <button type="button" class="touch-btn sm hidden" data-draw-shape="line">Draw Line</button>
+          <button type="button" class="touch-btn sm hidden" data-draw-shape="point">Add Point</button>
+          <button type="button" class="touch-btn sm" data-draw-shape="copy" title="Copy feature from any layer into Active Layer">
+            <span class="ms-icon" style="font-size:14px;">content_copy</span>
+            <span>Copy Feature</span>
+          </button>
+          <span class="toolbar-sep"></span>
+          <button id="btn-finish-poly" type="button" class="touch-btn active sm">Finish</button>
+          <button id="btn-cancel-poly" type="button" class="touch-btn danger sm">Cancel</button>
+        </div>
+
+        <div id="edit-submodes" class="toolbar-card hidden" style="padding:4px 8px;">
+          <span style="font-size:11.5px;font-weight:700;color:var(--accent);">Edit:</span>
+          <button type="button" class="touch-btn soft-active sm" data-edit-tool="vertex" title="Drag vertices, tap midpoints to insert">Vertex</button>
+          <button type="button" class="touch-btn sm" data-edit-tool="move" title="Drag entire feature to new position">Move</button>
+          <button type="button" class="touch-btn sm" data-edit-tool="reshape" title="Draw line across edge to reshape Polygon or Line">Reshape</button>
+          <button type="button" class="touch-btn sm" data-edit-tool="move_label" title="Drag feature label positions">Label</button>
+          <span id="edit-actions-sep" class="toolbar-sep hidden"></span>
+          <button id="btn-edit-merge-sel" type="button" class="touch-btn sm hidden" title="Merge 2+ selected features in Active Layer into one">Merge Selected</button>
+          <button id="btn-finish-reshape" type="button" class="touch-btn active sm hidden">Apply Reshape</button>
+          <button id="btn-cancel-reshape" type="button" class="touch-btn danger sm hidden">Cancel</button>
         </div>
       </div>
 
@@ -1405,8 +1440,8 @@
       <!-- 1. Per-Layer Symbology & Labels Editor -->
       <div id="layer-style-card" class="panel-card hidden">
         <div class="card-header">
-          <h2 class="card-title">Symbology &amp; Labels</h2>
-          <span id="style-target-layer-badge" class="badge">-</span>
+          <h2 class="card-title" style="white-space:nowrap;">Symbology &amp; Labels</h2>
+          <span id="style-target-layer-badge" class="badge" style="max-width:130px;overflow:hidden;text-overflow:ellipsis;">-</span>
         </div>
 
         <div style="margin-bottom:8px;">
@@ -1419,11 +1454,11 @@
 
         <div id="sym-single-panel" style="display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:9px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);margin-bottom:8px;">
           <div class="grid-3">
-            <div>
+            <div id="sym-fill-color-wrap">
               <label class="field-label" for="single-fill-color">Fill Color</label>
               <input id="single-fill-color" type="color" value="#2457a7">
             </div>
-            <div>
+            <div id="sym-fill-opacity-wrap">
               <label class="field-label" for="single-fill-opacity">Fill Opacity</label>
               <input id="single-fill-opacity" type="number" step="0.05" min="0" max="1" value="0.35">
             </div>
@@ -1444,6 +1479,21 @@
                 <option value="dashed">Dashed</option>
                 <option value="dotted">Dotted</option>
               </select>
+            </div>
+          </div>
+          <div id="sym-point-row" class="grid-2 hidden">
+            <div>
+              <label class="field-label" for="single-point-shape">Point Shape</label>
+              <select id="single-point-shape">
+                <option value="circle">Circle</option>
+                <option value="square">Square</option>
+                <option value="triangle">Triangle</option>
+                <option value="diamond">Diamond</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="single-point-size">Point Size (px)</label>
+              <input id="single-point-size" type="number" step="1" min="3" max="24" value="7">
             </div>
           </div>
         </div>
@@ -2250,6 +2300,233 @@
     </div>
   </div>
 
+  <!-- =====================================================================
+       CREATE NEW LAYER MODAL (POLYGON / LINE / POINT)
+       ===================================================================== -->
+  <div id="new-layer-modal" class="attr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="new-layer-title">
+    <div class="attr-modal-card" style="width:min(440px, 95vw);height:auto;max-height:85dvh;">
+      <div class="attr-modal-header">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="ms-icon" style="color:var(--accent);font-size:19px;">add_box</span>
+          <h2 id="new-layer-title" class="card-title" style="margin:0;">Create New Layer</h2>
+        </div>
+        <button id="btn-new-layer-close" type="button" class="touch-btn sm">Close</button>
+      </div>
+      <div class="attr-modal-body" style="padding:14px;display:flex;flex-direction:column;gap:12px;">
+        <div>
+          <label class="field-label" for="new-layer-name-input">Layer Name</label>
+          <input id="new-layer-name-input" type="text" placeholder="e.g. Flight_Lines, GCP_Points, Work_Area">
+        </div>
+        <div>
+          <label class="field-label">Geometry Type</label>
+          <div class="grid-3" id="new-layer-geom-picker">
+            <button type="button" class="touch-btn active" data-new-geom="polygon" style="flex-direction:column;gap:3px;padding:10px 6px;">
+              <span class="ms-icon" style="font-size:20px;">pentagon</span>
+              <span>Polygon</span>
+            </button>
+            <button type="button" class="touch-btn" data-new-geom="line" style="flex-direction:column;gap:3px;padding:10px 6px;">
+              <span class="ms-icon" style="font-size:20px;">polyline</span>
+              <span>Line</span>
+            </button>
+            <button type="button" class="touch-btn" data-new-geom="point" style="flex-direction:column;gap:3px;padding:10px 6px;">
+              <span class="ms-icon" style="font-size:20px;">location_on</span>
+              <span>Point</span>
+            </button>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:6px;">
+          <button id="btn-new-layer-cancel" type="button" class="touch-btn sm">Cancel</button>
+          <button id="btn-new-layer-confirm" type="button" class="touch-btn active sm">Create Layer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       TOOLBOX MODAL (GEOPROCESSING 7 TOOLS + NOTAM AREA GENERATOR)
+       ===================================================================== -->
+  <div id="toolbox-modal" class="attr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="toolbox-modal-title">
+    <div class="attr-modal-card" style="width:min(720px, 96vw);height:auto;max-height:90dvh;">
+      <div class="attr-modal-header">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="ms-icon" style="color:var(--accent);font-size:20px;">handyman</span>
+            <h2 id="toolbox-modal-title" class="card-title" style="margin:0;">TGIS Toolbox</h2>
+          </div>
+          <div class="toolbar-seg" role="tablist" aria-label="Toolbox Tabs">
+            <button id="btn-tb-tab-gp" type="button" class="touch-btn sm active" data-tb-tab="gp">
+              <span class="ms-icon" style="font-size:15px;">layers</span>
+              <span>Geoprocessing</span>
+            </button>
+            <button id="btn-tb-tab-notam" type="button" class="touch-btn sm" data-tb-tab="notam">
+              <span class="ms-icon" style="font-size:15px;">flight_takeoff</span>
+              <span>NOTAM Area</span>
+            </button>
+          </div>
+        </div>
+        <button id="btn-toolbox-close" type="button" class="touch-btn sm">Close</button>
+      </div>
+
+      <div id="toolbox-modal-body" class="attr-modal-body" style="padding:14px;display:flex;flex-direction:column;gap:12px;">
+        <!-- TAB 1: CORE GEOPROCESSING (7 TOOLS) -->
+        <div id="toolbox-tab-gp" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="calc-chip-row" role="group" aria-label="Geoprocessing Tools">
+            <button type="button" class="touch-btn sm active" data-gp-tool="dissolve">Dissolve</button>
+            <button type="button" class="touch-btn sm" data-gp-tool="merge">Merge</button>
+            <button type="button" class="touch-btn sm" data-gp-tool="clip">Clip</button>
+            <button type="button" class="touch-btn sm" data-gp-tool="erase">Erase</button>
+            <button type="button" class="touch-btn sm" data-gp-tool="intersect">Intersect</button>
+            <button type="button" class="touch-btn sm" data-gp-tool="buffer">Buffer</button>
+            <button type="button" class="touch-btn sm" data-gp-tool="spatial_join">Spatial Join</button>
+          </div>
+
+          <div id="gp-tool-desc" style="padding:8px 11px;border-radius:8px;border:1px solid var(--bd-hairline);background:var(--accent-soft);color:var(--accent);font-size:12.5px;font-weight:600;"></div>
+
+          <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:10px;">
+            <!-- Input Layer A (used by all tools except Merge) -->
+            <div id="gp-row-input-a" class="grid-2">
+              <div>
+                <label id="gp-label-input-a" class="field-label" for="gp-input-a">Input Layer</label>
+                <select id="gp-input-a" style="background:var(--bg-panel);"></select>
+              </div>
+              <div id="gp-row-scope-a">
+                <label class="field-label" for="gp-scope-a">Input Scope</label>
+                <select id="gp-scope-a" style="background:var(--bg-panel);">
+                  <option value="all">All features in layer</option>
+                  <option value="selected">Selected features only</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Merge Multi-Layer Checklist -->
+            <div id="gp-row-merge-list" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
+              <label class="field-label" style="margin:0;">Select 2+ Layers of the same Geometry Type to Merge</label>
+              <div id="gp-merge-checklist" style="max-height:170px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;"></div>
+            </div>
+
+            <!-- Input Layer B (Clip Mask / Erase Layer / Intersect Overlay / Join Layer) -->
+            <div id="gp-row-input-b" class="hidden">
+              <label id="gp-label-input-b" class="field-label" for="gp-input-b">Overlay Polygon Layer</label>
+              <select id="gp-input-b" style="background:var(--bg-panel);"></select>
+            </div>
+
+            <!-- Dissolve Field -->
+            <div id="gp-row-dissolve-field" class="hidden">
+              <label class="field-label" for="gp-dissolve-field">Dissolve Field (optional)</label>
+              <select id="gp-dissolve-field" style="background:var(--bg-panel);"></select>
+            </div>
+
+            <!-- Buffer Distance + Unit + Dissolve Option -->
+            <div id="gp-row-buffer" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+              <div class="grid-2">
+                <div>
+                  <label class="field-label" for="gp-buffer-dist">Buffer Distance</label>
+                  <input id="gp-buffer-dist" type="number" step="any" value="1" style="background:var(--bg-panel);">
+                </div>
+                <div>
+                  <label class="field-label" for="gp-buffer-unit">Unit</label>
+                  <select id="gp-buffer-unit" style="background:var(--bg-panel);">
+                    <option value="m">Meters (m)</option>
+                    <option value="km" selected>Kilometers (km)</option>
+                    <option value="NM">Nautical Miles (NM)</option>
+                  </select>
+                </div>
+              </div>
+              <label class="touch-btn sm" style="justify-content:flex-start;background:var(--bg-panel);">
+                <input id="gp-buffer-dissolve" type="checkbox" style="width:15px;height:15px;accent-color:var(--accent);">
+                <span>Dissolve overlapping buffers into a single polygon</span>
+              </label>
+            </div>
+
+            <!-- Spatial Join Option -->
+            <div id="gp-row-sjoin" class="hidden">
+              <label class="touch-btn sm" style="justify-content:flex-start;background:var(--bg-panel);">
+                <input id="gp-sjoin-keep-unmatched" type="checkbox" checked style="width:15px;height:15px;accent-color:var(--accent);">
+                <span>Keep unmatched target features (Left Join)</span>
+              </label>
+            </div>
+
+            <!-- Output Layer Name -->
+            <div>
+              <label class="field-label" for="gp-output-name">Output New Layer Name</label>
+              <input id="gp-output-name" type="text" placeholder="Output layer name..." style="background:var(--bg-panel);">
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <span id="gp-status" style="font-size:12.5px;color:var(--fg-muted);flex:1;min-width:180px;">Creates a new layer (original data stays untouched).</span>
+              <button id="btn-gp-run" type="button" class="touch-btn active">
+                <span class="ms-icon" style="font-size:16px;">play_arrow</span>
+                <span>Run Tool</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: NOTAM AREA GENERATOR -->
+        <div id="toolbox-tab-notam" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:9px;">
+            <div class="grid-2">
+              <div>
+                <label class="field-label" for="notam-source-layer">Source Polygon Layer</label>
+                <select id="notam-source-layer" style="background:var(--bg-panel);"></select>
+              </div>
+              <div>
+                <label class="field-label" for="notam-scope">Feature Scope</label>
+                <select id="notam-scope" style="background:var(--bg-panel);">
+                  <option value="all">All features in layer</option>
+                  <option value="selected">Selected features only</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid-3">
+              <div>
+                <label class="field-label" for="notam-name-input">NOTAM Name</label>
+                <input id="notam-name-input" type="text" value="NOTAM_Area" placeholder="e.g. NOTAM_Sukhothai" style="background:var(--bg-panel);">
+              </div>
+              <div>
+                <label class="field-label" for="notam-offset-ns">Offset N–S (NM)</label>
+                <input id="notam-offset-ns" type="number" step="0.5" min="0" value="5" style="background:var(--bg-panel);">
+              </div>
+              <div>
+                <label class="field-label" for="notam-offset-ew">Offset E–W (NM)</label>
+                <input id="notam-offset-ew" type="number" step="0.5" min="0" value="5" style="background:var(--bg-panel);">
+              </div>
+            </div>
+
+            <label class="touch-btn sm" style="justify-content:flex-start;background:var(--bg-panel);">
+              <input id="notam-add-layers-chk" type="checkbox" checked style="width:15px;height:15px;accent-color:var(--accent);">
+              <span>Add Red NOTAM Buffer (Polygon) &amp; 4 Corner Pins (Point) to Map</span>
+            </label>
+          </div>
+
+          <!-- Live 4-Corner Coordinate Preview -->
+          <div id="notam-preview-wrap" style="border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-panel);overflow-x:auto;">
+            <div id="notam-preview-table" style="padding:10px;font-size:12.5px;color:var(--fg-muted);">Select a Polygon layer to preview NOTAM corners.</div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span id="notam-status" style="font-size:12.5px;color:var(--fg-muted);flex:1;min-width:180px;">ZIP contains 2 KMLs (Yellow Original + Red NOTAM &amp; Pins) + Styled Excel (.xlsx).</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="btn-notam-copy-dms" type="button" class="touch-btn sm">
+                <span class="ms-icon" style="font-size:15px;">content_copy</span>
+                <span>Copy DMS</span>
+              </button>
+              <button id="btn-notam-add-map" type="button" class="touch-btn soft-active sm">
+                <span class="ms-icon" style="font-size:15px;">add_location_alt</span>
+                <span>Add to Map</span>
+              </button>
+              <button id="btn-notam-download-zip" type="button" class="touch-btn active sm">
+                <span class="ms-icon" style="font-size:15px;">folder_zip</span>
+                <span>Generate &amp; Download .zip</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Mobile Bottom Bar -->
   <nav id="mobile-nav" aria-label="Bottom Navigation">
     <button type="button" data-sheet="none" class="on">
@@ -2266,6 +2543,9 @@
     </button>
   </nav>
 
+  <script src="./js/geometry-core.js"></script>
+  <script src="./js/geoprocessing.js"></script>
+  <script src="./js/notam.js"></script>
   <script>
     (function () {
       'use strict';
@@ -2291,20 +2571,27 @@
       function createDefaultLayer(name, features, opts) {
         const id = 'lyr_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
         const o = opts || {};
+        const featArr = Array.isArray(features) ? features : [];
+        const geomType = (o.geometryType === 'point' || o.geometryType === 'line' || o.geometryType === 'polygon')
+          ? o.geometryType
+          : (window.TGISGeo ? window.TGISGeo.inferLayerGeomType(featArr, 'polygon') : 'polygon');
         return {
           id,
           name: name || 'New Layer',
+          geometryType: geomType,
           visible: true,
-          features: Array.isArray(features) ? features : [],
+          features: featArr,
           fieldSchema: o.fieldSchema && typeof o.fieldSchema === 'object' ? JSON.parse(JSON.stringify(o.fieldSchema)) : {},
           symbology: {
             mode: o.mode || 'single', // 'single' | 'categorized'
             single: {
               fillColor: o.fillColor || '#2563eb',
-              fillOpacity: o.fillOpacity !== undefined ? o.fillOpacity : 0.35,
-              strokeColor: o.strokeColor || '#1e3a8a',
-              strokeWidth: o.strokeWidth !== undefined ? o.strokeWidth : 1.6,
-              strokeDash: o.strokeDash || 'solid' // 'solid' | 'dashed' | 'dotted'
+              fillOpacity: o.fillOpacity !== undefined ? o.fillOpacity : (geomType === 'point' ? 0.85 : 0.35),
+              strokeColor: o.strokeColor || (geomType === 'point' ? '#ffffff' : '#1e3a8a'),
+              strokeWidth: o.strokeWidth !== undefined ? o.strokeWidth : (geomType === 'line' ? 2.4 : 1.6),
+              strokeDash: o.strokeDash || 'solid', // 'solid' | 'dashed' | 'dotted'
+              pointSize: o.pointSize !== undefined ? o.pointSize : 7,
+              pointShape: o.pointShape || 'circle' // 'circle' | 'square' | 'triangle' | 'diamond'
             },
             categorized: {
               field: o.catField || '',
@@ -2476,6 +2763,15 @@
         }
         parsed.projects.forEach((p) => {
           p.layers = Array.isArray(p.layers) ? p.layers : [];
+          p.layers.forEach((lyr) => {
+            if (!lyr.geometryType) {
+              lyr.geometryType = window.TGISGeo ? window.TGISGeo.inferLayerGeomType(lyr.features, 'polygon') : 'polygon';
+            }
+            if (lyr.symbology && lyr.symbology.single) {
+              if (lyr.symbology.single.pointSize === undefined) lyr.symbology.single.pointSize = 7;
+              if (!lyr.symbology.single.pointShape) lyr.symbology.single.pointShape = 'circle';
+            }
+          });
           p.pageConfig = { preset: 'a4_portrait', w: 830, h: 1170, margin: 48, ...(p.pageConfig || {}) };
           p.reportMapView = { zoom: 1, panX: 0, panY: 0, ...(p.reportMapView || {}) };
           p.basemap = { enabled: false, opacity: 0.65, ...(p.basemap || {}) };
@@ -2510,14 +2806,49 @@
       let idbPendingSave = false;
 
       // Map interactive state
-      let mapMode = 'select'; // 'select' | 'draw' | 'copy'
-      let drawShape = 'poly'; // 'poly' | 'rect2' | 'rect3'
-      let selectedFeatureRef = null; // { layerId, uid }
-      let selectedVertex = null; // [polyIdx, ringIdx, vtxIdx]
+      let mapMode = 'select'; // 'select' | 'create' | 'edit'
+      let drawShape = 'poly'; // 'poly' | 'rect2' | 'rect3' | 'line' | 'point' | 'copy'
+      let editTool = 'vertex'; // 'vertex' | 'move' | 'reshape' | 'move_label'
+      let multiSelectEnabled = false;
+      let selectedFeatureRef = null; // primary { layerId, uid }
+      let selectedFeatureRefs = []; // multi-selection [{ layerId, uid }, ...]
+      let selectedVertex = null; // [partIdx, ringIdx, vtxIdx]
       let draftPoints = [];
       let hoverPoint = null;
       let snapEnabled = true;
       let mapView = { tx: 60, ty: 50, k: 1 };
+
+      function isFeatureSelected(layerId, uid) {
+        if (selectedFeatureRef && selectedFeatureRef.layerId === layerId && selectedFeatureRef.uid === uid) return true;
+        return selectedFeatureRefs.some((r) => r.layerId === layerId && r.uid === uid);
+      }
+
+      function clearAllMapSelection() {
+        selectedFeatureRef = null;
+        selectedFeatureRefs = [];
+        selectedVertex = null;
+      }
+
+      function setSingleSelection(layerId, uid) {
+        selectedFeatureRef = { layerId, uid };
+        selectedFeatureRefs = [{ layerId, uid }];
+        selectedVertex = null;
+      }
+
+      function toggleMultiSelection(layerId, uid) {
+        const idx = selectedFeatureRefs.findIndex((r) => r.layerId === layerId && r.uid === uid);
+        if (idx >= 0) {
+          selectedFeatureRefs.splice(idx, 1);
+          if (selectedFeatureRef && selectedFeatureRef.layerId === layerId && selectedFeatureRef.uid === uid) {
+            selectedFeatureRef = selectedFeatureRefs.length ? selectedFeatureRefs[selectedFeatureRefs.length - 1] : null;
+          }
+        } else {
+          const ref = { layerId, uid };
+          selectedFeatureRefs.push(ref);
+          selectedFeatureRef = ref;
+        }
+        selectedVertex = null;
+      }
 
       // Report interactive state
       let reportInteractionMode = 'map'; // 'map' | 'box'
@@ -2751,126 +3082,26 @@
       }
 
       // =====================================================================
-      // AUTOMATIC UTM ZONE 47N / 48N (EPSG:32647 / 32648) -> WGS84 CONVERSION
+      // GEOMETRY CORE BRIDGE (DELEGATED TO js/geometry-core.js)
       // =====================================================================
       function utmToWgs84(easting, northing, zone) {
-        const z = Number(zone) === 48 ? 48 : 47;
-        const a = 6378137.0;
-        const f = 1 / 298.257223563;
-        const k0 = 0.9996;
-        const e2 = f * (2 - f);
-        const e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
-        const x = easting - 500000.0;
-        const y = northing;
-        const M = y / k0;
-        const mu = M / (a * (1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * e2 * e2 * e2 / 256));
-
-        const phi1 = mu
-          + (3 * e1 / 2 - 27 * Math.pow(e1, 3) / 32) * Math.sin(2 * mu)
-          + (21 * e1 * e1 / 16 - 55 * Math.pow(e1, 4) / 32) * Math.sin(4 * mu)
-          + (151 * Math.pow(e1, 3) / 96) * Math.sin(6 * mu)
-          + (1097 * Math.pow(e1, 4) / 512) * Math.sin(8 * mu);
-
-        const sin1 = Math.sin(phi1);
-        const cos1 = Math.cos(phi1);
-        const tan1 = Math.tan(phi1);
-        const ep2 = e2 / (1 - e2);
-        const C1 = ep2 * cos1 * cos1;
-        const T1 = tan1 * tan1;
-        const N1 = a / Math.sqrt(1 - e2 * sin1 * sin1);
-        const R1 = a * (1 - e2) / Math.pow(1 - e2 * sin1 * sin1, 1.5);
-        const D = x / (N1 * k0);
-
-        const latRad = phi1 - (N1 * tan1 / R1) * (
-          D * D / 2
-          - (5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * ep2) * Math.pow(D, 4) / 24
-          + (61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * ep2 - 3 * C1 * C1) * Math.pow(D, 6) / 720
-        );
-
-        const lon0 = (z === 48 ? 105.0 : 99.0) * DEG2RAD;
-        const lonRad = lon0 + (
-          D
-          - (1 + 2 * T1 + C1) * Math.pow(D, 3) / 6
-          + (5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * ep2 + 24 * T1 * T1) * Math.pow(D, 5) / 120
-        ) / cos1;
-
-        return [+(lonRad / DEG2RAD).toFixed(6), +(latRad / DEG2RAD).toFixed(6)];
+        return window.TGISGeo.utmToWgs84(easting, northing, zone);
       }
 
       function wgs84ToUtm(lon, lat, zone) {
-        const z = Number(zone) === 48 ? 48 : 47;
-        const a = 6378137.0;
-        const f = 1 / 298.257223563;
-        const k0 = 0.9996;
-        const e2 = f * (2 - f);
-        const ep2 = e2 / (1 - e2);
-        const phi = lat * DEG2RAD;
-        const lam = lon * DEG2RAD;
-        const lon0 = (z === 48 ? 105.0 : 99.0) * DEG2RAD;
-        const sinP = Math.sin(phi);
-        const cosP = Math.cos(phi);
-        const tanP = Math.tan(phi);
-        const N = a / Math.sqrt(1 - e2 * sinP * sinP);
-        const T = tanP * tanP;
-        const C = ep2 * cosP * cosP;
-        const A = cosP * (lam - lon0);
-        const M = a * (
-          (1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * Math.pow(e2, 3) / 256) * phi
-          - (3 * e2 / 8 + 3 * e2 * e2 / 32 + 45 * Math.pow(e2, 3) / 1024) * Math.sin(2 * phi)
-          + (15 * e2 * e2 / 256 + 45 * Math.pow(e2, 3) / 1024) * Math.sin(4 * phi)
-          - (35 * Math.pow(e2, 3) / 3072) * Math.sin(6 * phi)
-        );
-        const easting = 500000.0 + k0 * N * (
-          A
-          + (1 - T + C) * Math.pow(A, 3) / 6
-          + (5 - 18 * T + T * T + 72 * C - 58 * ep2) * Math.pow(A, 5) / 120
-        );
-        let northing = k0 * (
-          M + N * tanP * (
-            A * A / 2
-            + (5 - T + 9 * C + 4 * C * C) * Math.pow(A, 4) / 24
-            + (61 - 58 * T + T * T + 600 * C - 330 * ep2) * Math.pow(A, 6) / 720
-          )
-        );
-        if (lat < 0) northing += 10000000.0;
-        return { easting, northing, zone: z };
+        return window.TGISGeo.wgs84ToUtm(lon, lat, zone);
       }
 
-      function convertRingIfUtm(ring, utmZone) {
-        const z = utmZone || store.utmZone || 47;
-        const out = ring.map((pt) => {
-          const x = Number(pt[0]);
-          const y = Number(pt[1]);
-          if (Math.abs(x) > 100000 || Math.abs(y) > 500000 || Math.abs(x) > 180 || Math.abs(y) > 90) {
-            return utmToWgs84(x, y, z);
-          }
-          return [x, y];
-        });
-        if (out.length >= 3) {
-          const first = out[0];
-          const last = out[out.length - 1];
-          if (first[0] !== last[0] || first[1] !== last[1]) {
-            out.push([first[0], first[1]]);
-          }
+      function layerGeomType(lyr) {
+        if (!lyr) return 'polygon';
+        if (lyr.geometryType === 'point' || lyr.geometryType === 'line' || lyr.geometryType === 'polygon') {
+          return lyr.geometryType;
         }
-        return out;
+        return window.TGISGeo.inferLayerGeomType(lyr.features, 'polygon');
       }
 
       function normalizeGeometry(geom, utmZone) {
-        if (!geom || !geom.type) return null;
-        if (geom.type === 'MultiPolygon' && Array.isArray(geom.coordinates)) {
-          return {
-            type: 'MultiPolygon',
-            coordinates: geom.coordinates.map((poly) => poly.map((r) => convertRingIfUtm(r, utmZone)))
-          };
-        }
-        if (geom.type === 'Polygon' && Array.isArray(geom.coordinates)) {
-          return {
-            type: 'MultiPolygon',
-            coordinates: [geom.coordinates.map((r) => convertRingIfUtm(r, utmZone))]
-          };
-        }
-        return null;
+        return window.TGISGeo.normalizeGeometry(geom, utmZone || store.utmZone || 47);
       }
 
       function syncUtmZoneUI() {
@@ -2881,68 +3112,20 @@
         if (modSel) modSel.value = z;
       }
 
-      // =====================================================================
-      // GEODETIC AREA CALCULATION (WGS84 ELLIPSOID)
-      // =====================================================================
-      const WGS84_E2 = 0.00669437999014;
-      const WGS84_E = Math.sqrt(WGS84_E2);
-      const EARTH_R = 6371007.1809;
-
-      function authLatTerm(latDeg) {
-        const s = Math.sin(latDeg * DEG2RAD);
-        return (1 - WGS84_E2) * (
-          s / (1 - WGS84_E2 * s * s) -
-          Math.log((1 - WGS84_E * s) / (1 + WGS84_E * s)) / (2 * WGS84_E)
-        );
-      }
-      const QP_TERM = authLatTerm(90);
-
       function ringAreaSqKm(ring) {
-        if (!Array.isArray(ring) || ring.length < 3) return 0;
-        let sum = 0;
-        for (let i = 0; i < ring.length - 1; i++) {
-          const p1 = ring[i];
-          const p2 = ring[i + 1];
-          sum += (p2[0] - p1[0]) * DEG2RAD * (authLatTerm(p1[1]) + authLatTerm(p2[1])) / QP_TERM;
-        }
-        return Math.abs(sum) * EARTH_R * EARTH_R / 2 / 1e6;
+        return window.TGISGeo.ringAreaSqKm(ring);
       }
 
       const featureMetricsCache = new WeakMap();
 
       function getFeatureMetrics(feat) {
         if (!feat || !feat.geometry || !Array.isArray(feat.geometry.coordinates)) {
-          return { minLon: Infinity, minLat: Infinity, maxLon: -Infinity, maxLat: -Infinity, areaSqKm: 0 };
+          return { minLon: Infinity, minLat: Infinity, maxLon: -Infinity, maxLat: -Infinity, areaSqKm: 0, lengthKm: 0, perimeterKm: 0, centroid: { lon: 0, lat: 0 } };
         }
         const sig = (feat.properties && feat.properties.updated) || '__init__';
         const cached = featureMetricsCache.get(feat);
         if (cached && cached.sig === sig) return cached;
-
-        const polys = feat.geometry.type === 'Polygon' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
-        let minLon = Infinity, minLat = Infinity, maxLon = -Infinity, maxLat = -Infinity;
-        let totalArea = 0;
-
-        for (let p = 0; p < polys.length; p++) {
-          const poly = polys[p];
-          if (!Array.isArray(poly)) continue;
-          for (let r = 0; r < poly.length; r++) {
-            const ring = poly[r];
-            if (!Array.isArray(ring) || !ring.length) continue;
-            totalArea += (r === 0 ? 1 : -1) * ringAreaSqKm(ring);
-            for (let i = 0; i < ring.length; i++) {
-              const lon = ring[i][0];
-              const lat = ring[i][1];
-              if (typeof lon === 'number' && typeof lat === 'number' && isFinite(lon) && isFinite(lat)) {
-                if (lon < minLon) minLon = lon;
-                if (lat < minLat) minLat = lat;
-                if (lon > maxLon) maxLon = lon;
-                if (lat > maxLat) maxLat = lat;
-              }
-            }
-          }
-        }
-
-        const entry = { sig, minLon, minLat, maxLon, maxLat, areaSqKm: totalArea };
+        const entry = { sig, ...window.TGISGeo.computeFeatureMetrics(feat) };
         featureMetricsCache.set(feat, entry);
         return entry;
       }
@@ -2951,8 +3134,16 @@
         return getFeatureMetrics(feat).areaSqKm;
       }
 
+      function featureLengthKm(feat) {
+        return getFeatureMetrics(feat).lengthKm;
+      }
+
       function layerTotalSqKm(layer) {
         return liveFeatures(layer).reduce((sum, f) => sum + featureAreaSqKm(f), 0);
+      }
+
+      function layerTotalLengthKm(layer) {
+        return liveFeatures(layer).reduce((sum, f) => sum + featureLengthKm(f), 0);
       }
 
       function sqKmToRai(sqKm) {
@@ -2960,72 +3151,15 @@
       }
 
       function haversineKm(lon1, lat1, lon2, lat2) {
-        const R = 6371.0088;
-        const dLat = (lat2 - lat1) * DEG2RAD;
-        const dLon = (lon2 - lon1) * DEG2RAD;
-        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
-          + Math.cos(lat1 * DEG2RAD) * Math.cos(lat2 * DEG2RAD) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-        return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+        return window.TGISGeo.haversineKm(lon1, lat1, lon2, lat2);
       }
 
       function featurePerimeterKm(feat) {
-        if (!feat || !feat.geometry || !Array.isArray(feat.geometry.coordinates)) return 0;
-        const polys = feat.geometry.type === 'Polygon' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
-        let totalKm = 0;
-        for (let p = 0; p < polys.length; p++) {
-          const poly = polys[p];
-          if (!Array.isArray(poly)) continue;
-          for (let r = 0; r < poly.length; r++) {
-            const ring = poly[r];
-            if (!Array.isArray(ring) || ring.length < 2) continue;
-            for (let i = 1; i < ring.length; i++) {
-              const a = ring[i - 1], b = ring[i];
-              if (a && b && isFinite(a[0]) && isFinite(a[1]) && isFinite(b[0]) && isFinite(b[1])) {
-                totalKm += haversineKm(a[0], a[1], b[0], b[1]);
-              }
-            }
-          }
-        }
-        return totalKm;
+        return getFeatureMetrics(feat).perimeterKm;
       }
 
       function featureCentroidWgs84(feat) {
-        const m = getFeatureMetrics(feat);
-        if (!feat || !feat.geometry || !Array.isArray(feat.geometry.coordinates)) {
-          return { lon: 0, lat: 0 };
-        }
-        const polys = feat.geometry.type === 'Polygon' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
-        let bestRing = null;
-        let bestArea = -1;
-        for (let p = 0; p < polys.length; p++) {
-          const ring = polys[p] && polys[p][0];
-          if (!Array.isArray(ring) || ring.length < 3) continue;
-          const a = ringAreaSqKm(ring);
-          if (a > bestArea) {
-            bestArea = a;
-            bestRing = ring;
-          }
-        }
-        if (bestRing && bestRing.length >= 3) {
-          let twiceArea = 0, cx = 0, cy = 0;
-          for (let i = 0; i < bestRing.length - 1; i++) {
-            const x0 = bestRing[i][0], y0 = bestRing[i][1];
-            const x1 = bestRing[i + 1][0], y1 = bestRing[i + 1][1];
-            const f = x0 * y1 - x1 * y0;
-            twiceArea += f;
-            cx += (x0 + x1) * f;
-            cy += (y0 + y1) * f;
-          }
-          if (Math.abs(twiceArea) > 1e-12) {
-            const lon = cx / (3 * twiceArea);
-            const lat = cy / (3 * twiceArea);
-            if (isFinite(lon) && isFinite(lat)) return { lon, lat };
-          }
-        }
-        if (isFinite(m.minLon) && isFinite(m.maxLon) && isFinite(m.minLat) && isFinite(m.maxLat)) {
-          return { lon: (m.minLon + m.maxLon) / 2, lat: (m.minLat + m.maxLat) / 2 };
-        }
-        return { lon: 0, lat: 0 };
+        return getFeatureMetrics(feat).centroid;
       }
 
       // =====================================================================
@@ -3255,7 +3389,9 @@
           fillOpacity: s.fillOpacity !== undefined ? Number(s.fillOpacity) : 0.35,
           strokeColor: s.strokeColor || '#1e3a8a',
           strokeWidth: s.strokeWidth !== undefined ? Number(s.strokeWidth) : 1.6,
-          strokeDash: s.strokeDash || 'solid'
+          strokeDash: s.strokeDash || 'solid',
+          pointSize: s.pointSize !== undefined ? Number(s.pointSize) : 7,
+          pointShape: s.pointShape || 'circle'
         };
       }
 
@@ -3447,9 +3583,40 @@
         return inside;
       }
 
-      function pointInFeature(feat, lon, lat) {
+      function pointInFeature(feat, lon, lat, projArg) {
         if (!feat || !feat.geometry || !Array.isArray(feat.geometry.coordinates)) return false;
+        const kind = window.TGISGeo.geomKindOf(feat.geometry);
         const m = getFeatureMetrics(feat);
+        const proj = projArg || getEditorProjection(currentProject());
+        const tolPx = (window.matchMedia('(pointer: coarse)').matches ? 22 : 13) / mapView.k;
+        const px = proj.px(lon), py = proj.py(lat);
+
+        if (kind === 'point') {
+          const pts = feat.geometry.type === 'Point' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
+          for (let i = 0; i < pts.length; i++) {
+            const d = Math.hypot(proj.px(pts[i][0]) - px, proj.py(pts[i][1]) - py);
+            if (d <= tolPx) return true;
+          }
+          return false;
+        }
+
+        if (kind === 'line') {
+          const tolLon = Math.abs(proj.toLon(px + tolPx) - proj.toLon(px));
+          const tolLat = Math.abs(proj.toLat(py - tolPx) - proj.toLat(py));
+          if (lon < m.minLon - tolLon || lon > m.maxLon + tolLon || lat < m.minLat - tolLat || lat > m.maxLat + tolLat) return false;
+          const lines = feat.geometry.type === 'LineString' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
+          const tolSq = tolPx * tolPx;
+          for (let li = 0; li < lines.length; li++) {
+            const line = lines[li];
+            for (let i = 1; i < line.length; i++) {
+              const ax = proj.px(line[i - 1][0]), ay = proj.py(line[i - 1][1]);
+              const bx = proj.px(line[i][0]), by = proj.py(line[i][1]);
+              if (window.TGISGeo.pointToSegmentDistSq(px, py, ax, ay, bx, by) <= tolSq) return true;
+            }
+          }
+          return false;
+        }
+
         if (lon < m.minLon || lon > m.maxLon || lat < m.minLat || lat > m.maxLat) return false;
         const polys = feat.geometry.type === 'Polygon' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
         return polys.some((poly) => {
@@ -3463,32 +3630,16 @@
       }
 
       function featureCentroidPx(feat, pxFn, pyFn) {
-        const polys = feat.geometry.type === 'Polygon' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
-        const ring = polys[0] && polys[0][0];
-        if (!ring || !ring.length) return [0, 0];
-        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-        ring.forEach(([lon, lat]) => {
-          const x = pxFn(lon);
-          const y = pyFn(lat);
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
-        });
-        return [(minX + maxX) / 2, (minY + maxY) / 2];
+        const c = featureCentroidWgs84(feat);
+        return [pxFn(c.lon), pyFn(c.lat)];
       }
 
       function featureScreenWidthPx(feat, pxFn) {
-        const polys = feat.geometry.type === 'Polygon' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
-        const ring = polys[0] && polys[0][0];
-        if (!ring || !ring.length) return 0;
-        let minX = Infinity, maxX = -Infinity;
-        ring.forEach(([lon]) => {
-          const x = pxFn(lon);
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-        });
-        return Math.abs(maxX - minX);
+        if (!feat || !feat.geometry) return 0;
+        if (window.TGISGeo.geomKindOf(feat.geometry) === 'point') return 999;
+        const m = getFeatureMetrics(feat);
+        if (!isFinite(m.minLon) || !isFinite(m.maxLon)) return 0;
+        return Math.abs(pxFn(m.maxLon) - pxFn(m.minLon));
       }
 
       function snapCoordinate(proj, lonLat, skipUid) {
@@ -3507,6 +3658,7 @@
         let bestD = tol;
 
         const rings = [];
+        const snapPts = [];
         projData.layers.forEach((lyr) => {
           if (lyr.visible === false) return;
           const feats = liveFeatures(lyr);
@@ -3515,15 +3667,32 @@
             if (f.properties && f.properties.uid === skipUid) continue;
             const m = getFeatureMetrics(f);
             if (m.maxLon < qMinLon || m.minLon > qMaxLon || m.maxLat < qMinLat || m.minLat > qMaxLat) continue;
-            const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
-            for (let pi = 0; pi < polys.length; pi++) {
-              for (let ri = 0; ri < polys[pi].length; ri++) {
-                rings.push(polys[pi][ri]);
+            const kind = window.TGISGeo.geomKindOf(f.geometry);
+            if (kind === 'point') {
+              const pts = f.geometry.type === 'Point' ? [f.geometry.coordinates] : f.geometry.coordinates;
+              for (let i = 0; i < pts.length; i++) snapPts.push(pts[i]);
+            } else if (kind === 'line') {
+              const lines = f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates;
+              for (let li = 0; li < lines.length; li++) rings.push(lines[li]);
+            } else {
+              const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+              for (let pi = 0; pi < polys.length; pi++) {
+                for (let ri = 0; ri < polys[pi].length; ri++) {
+                  rings.push(polys[pi][ri]);
+                }
               }
             }
           }
         });
         if (draftPoints.length) rings.push(draftPoints);
+
+        for (let i = 0; i < snapPts.length; i++) {
+          const d = Math.hypot(proj.px(snapPts[i][0]) - px, proj.py(snapPts[i][1]) - py);
+          if (d < bestD) {
+            bestD = d;
+            best = [snapPts[i][0], snapPts[i][1]];
+          }
+        }
 
         for (let r = 0; r < rings.length; r++) {
           const ring = rings[r];
@@ -3886,8 +4055,67 @@
         const updatedSig = `${projSig}|${(feat.properties && feat.properties.updated) || ''}`;
         if (entry && entry.sig === updatedSig) return entry;
 
-        const path = new Path2D();
+        const kind = window.TGISGeo.geomKindOf(feat.geometry);
         let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        const trackXY = (x, y) => {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        };
+
+        if (kind === 'point') {
+          const rawPts = feat.geometry.type === 'Point' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
+          const pts = [];
+          for (let i = 0; i < rawPts.length; i++) {
+            const pt = rawPts[i];
+            if (!pt || !isFinite(pt[0]) || !isFinite(pt[1])) continue;
+            const x = proj.px(pt[0]), y = proj.py(pt[1]);
+            trackXY(x, y);
+            pts.push([x, y]);
+          }
+          entry = {
+            sig: updatedSig,
+            kind: 'point',
+            path: null,
+            points: pts,
+            minX, maxX, minY, maxY,
+            cx: pts.length ? (minX + maxX) / 2 : 0,
+            cy: pts.length ? (minY + maxY) / 2 : 0,
+            screenW: 999
+          };
+          cacheMap.set(feat, entry);
+          return entry;
+        }
+
+        const path = new Path2D();
+        if (kind === 'line') {
+          const lines = feat.geometry.type === 'LineString' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
+          for (let li = 0; li < lines.length; li++) {
+            const line = lines[li];
+            if (!line || line.length < 2) continue;
+            for (let i = 0; i < line.length; i++) {
+              const x = proj.px(line[i][0]), y = proj.py(line[i][1]);
+              trackXY(x, y);
+              if (i === 0) path.moveTo(x, y);
+              else path.lineTo(x, y);
+            }
+          }
+          const c = featureCentroidWgs84(feat);
+          entry = {
+            sig: updatedSig,
+            kind: 'line',
+            path,
+            points: null,
+            minX, maxX, minY, maxY,
+            cx: proj.px(c.lon),
+            cy: proj.py(c.lat),
+            screenW: Math.max(40, Math.abs(maxX - minX))
+          };
+          cacheMap.set(feat, entry);
+          return entry;
+        }
+
         const polys = feat.geometry.type === 'Polygon' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
         for (let pi = 0; pi < polys.length; pi++) {
           const poly = polys[pi];
@@ -3897,10 +4125,7 @@
             for (let i = 0; i < ring.length; i++) {
               const x = proj.px(ring[i][0]);
               const y = proj.py(ring[i][1]);
-              if (x < minX) minX = x;
-              if (x > maxX) maxX = x;
-              if (y < minY) minY = y;
-              if (y > maxY) maxY = y;
+              trackXY(x, y);
               if (i === 0) path.moveTo(x, y);
               else path.lineTo(x, y);
             }
@@ -3910,17 +4135,119 @@
 
         entry = {
           sig: updatedSig,
+          kind: 'polygon',
           path,
-          minX,
-          maxX,
-          minY,
-          maxY,
+          points: null,
+          minX, maxX, minY, maxY,
           cx: (minX + maxX) / 2,
           cy: (minY + maxY) / 2,
           screenW: Math.abs(maxX - minX)
         };
         cacheMap.set(feat, entry);
         return entry;
+      }
+
+      function drawPointMarkerOnCanvas(ctx, x, y, radius, shape) {
+        ctx.beginPath();
+        if (shape === 'square') {
+          ctx.rect(x - radius, y - radius, radius * 2, radius * 2);
+        } else if (shape === 'triangle') {
+          ctx.moveTo(x, y - radius * 1.25);
+          ctx.lineTo(x + radius * 1.15, y + radius * 0.95);
+          ctx.lineTo(x - radius * 1.15, y + radius * 0.95);
+          ctx.closePath();
+        } else if (shape === 'diamond') {
+          ctx.moveTo(x, y - radius * 1.25);
+          ctx.lineTo(x + radius * 1.15, y);
+          ctx.lineTo(x, y + radius * 1.25);
+          ctx.lineTo(x - radius * 1.15, y);
+          ctx.closePath();
+        } else {
+          ctx.arc(x, y, radius, 0, Math.PI * 2);
+        }
+      }
+
+      function drawFeatureCacheOnCanvas(ctx, cache, st, unitMul, isSel) {
+        if (cache.kind === 'point') {
+          const pts = cache.points || [];
+          const r = (Number(st.pointSize) || 7) * unitMul;
+          const shape = st.pointShape || 'circle';
+          const sw = Math.max(1.2, Number(st.strokeWidth) || 1.6) * unitMul;
+          for (let i = 0; i < pts.length; i++) {
+            const [x, y] = pts[i];
+            if (isSel) {
+              ctx.globalAlpha = 0.95;
+              ctx.strokeStyle = '#f59e0b';
+              ctx.lineWidth = 3 * unitMul;
+              ctx.beginPath();
+              ctx.arc(x, y, r + 4.5 * unitMul, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            drawPointMarkerOnCanvas(ctx, x, y, r, shape);
+            if (st.fillOpacity > 0) {
+              ctx.globalAlpha = Math.max(0, Math.min(1, Number(st.fillOpacity)));
+              ctx.fillStyle = st.fillColor || '#2563eb';
+              ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            ctx.lineWidth = sw;
+            ctx.strokeStyle = isSel ? '#0f172a' : (st.strokeColor || '#ffffff');
+            ctx.stroke();
+          }
+          return;
+        }
+
+        if (cache.kind === 'line') {
+          const sw = (isSel ? Math.max(3.2, (st.strokeWidth || 2) + 1.4) : (st.strokeWidth || 2.2)) * unitMul;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          if (isSel) {
+            ctx.globalAlpha = 0.45;
+            ctx.lineWidth = sw + 5 * unitMul;
+            ctx.strokeStyle = '#f59e0b';
+            ctx.setLineDash([]);
+            ctx.stroke(cache.path);
+          }
+          ctx.globalAlpha = 1;
+          ctx.lineWidth = sw;
+          ctx.strokeStyle = isSel ? '#0f172a' : (st.strokeColor || st.fillColor || '#2563eb');
+          if (st.strokeDash === 'dashed') {
+            ctx.setLineDash([sw * 4, sw * 3]);
+          } else if (st.strokeDash === 'dotted') {
+            ctx.setLineDash([sw, sw * 2.2]);
+          } else {
+            ctx.setLineDash([]);
+          }
+          ctx.stroke(cache.path);
+          ctx.setLineDash([]);
+          ctx.lineCap = 'butt';
+          ctx.lineJoin = 'miter';
+          return;
+        }
+
+        // Polygon
+        const sw = (isSel ? 2.8 : st.strokeWidth) * unitMul;
+        if (st.fillOpacity > 0) {
+          ctx.globalAlpha = Math.max(0, Math.min(1, Number(st.fillOpacity)));
+          ctx.fillStyle = st.fillColor || '#2563eb';
+          ctx.fill(cache.path, 'evenodd');
+        }
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = sw;
+        ctx.strokeStyle = isSel ? '#0f172a' : (st.strokeColor || '#1e3a8a');
+        if (isSel) {
+          ctx.setLineDash([6 * unitMul, 4 * unitMul]);
+        } else if (st.strokeDash === 'dashed') {
+          ctx.setLineDash([sw * 4, sw * 3]);
+        } else if (st.strokeDash === 'dotted') {
+          ctx.setLineDash([sw, sw * 2.2]);
+          ctx.lineCap = 'round';
+        } else {
+          ctx.setLineDash([]);
+        }
+        ctx.stroke(cache.path);
+        ctx.setLineDash([]);
+        ctx.lineCap = 'butt';
       }
 
       function getFeatureCanvasCache(feat, proj, projSig) {
@@ -4005,31 +4332,8 @@
             }
 
             const uid = f.properties && f.properties.uid;
-            const isSel = selectedFeatureRef && selectedFeatureRef.layerId === lyr.id && selectedFeatureRef.uid === uid;
-            const sw = (isSel ? 2.8 : st.strokeWidth) * invK;
-
-            if (st.fillOpacity > 0) {
-              ctx.globalAlpha = Math.max(0, Math.min(1, Number(st.fillOpacity)));
-              ctx.fillStyle = st.fillColor || '#2563eb';
-              ctx.fill(cache.path, 'evenodd');
-            }
-
-            ctx.globalAlpha = 1;
-            ctx.lineWidth = sw;
-            ctx.strokeStyle = isSel ? '#0f172a' : (st.strokeColor || '#1e3a8a');
-            if (isSel) {
-              ctx.setLineDash([6 * invK, 4 * invK]);
-            } else if (st.strokeDash === 'dashed') {
-              ctx.setLineDash([sw * 4, sw * 3]);
-            } else if (st.strokeDash === 'dotted') {
-              ctx.setLineDash([sw, sw * 2.2]);
-              ctx.lineCap = 'round';
-            } else {
-              ctx.setLineDash([]);
-            }
-            ctx.stroke(cache.path);
-            ctx.setLineDash([]);
-            ctx.lineCap = 'butt';
+            const isSel = isFeatureSelected(lyr.id, uid);
+            drawFeatureCacheOnCanvas(ctx, cache, st, invK, isSel);
 
             if (wantLabels) {
               const rawVal = f.properties ? f.properties[lbl.field] : '';
@@ -4198,27 +4502,7 @@
               continue;
             }
 
-            if (st.fillOpacity > 0) {
-              ctx.globalAlpha = Math.max(0, Math.min(1, Number(st.fillOpacity)));
-              ctx.fillStyle = st.fillColor || '#2563eb';
-              ctx.fill(cache.path, 'evenodd');
-            }
-
-            const sw = st.strokeWidth * fscale * invZ;
-            ctx.globalAlpha = 1;
-            ctx.lineWidth = sw;
-            ctx.strokeStyle = st.strokeColor || '#1e3a8a';
-            if (st.strokeDash === 'dashed') {
-              ctx.setLineDash([sw * 4, sw * 3]);
-            } else if (st.strokeDash === 'dotted') {
-              ctx.setLineDash([sw, sw * 2.2]);
-              ctx.lineCap = 'round';
-            } else {
-              ctx.setLineDash([]);
-            }
-            ctx.stroke(cache.path);
-            ctx.setLineDash([]);
-            ctx.lineCap = 'butt';
+            drawFeatureCacheOnCanvas(ctx, cache, st, fscale * invZ, false);
 
             if (wantLabels) {
               const rawVal = f.properties ? f.properties[lbl.field] : '';
@@ -4664,52 +4948,100 @@
         const invK = 1 / mapView.k;
 
         let handlesHtml = '';
-        if (selectedFeatureRef && mapMode === 'select') {
+        // Vertex & midpoint handles ONLY appear in Edit -> Vertex mode (keeps Select mode 100% safe!)
+        if (selectedFeatureRef && mapMode === 'edit' && editTool === 'vertex') {
           const selLyr = projData.layers.find((l) => l.id === selectedFeatureRef.layerId);
           const selFeat = selLyr && liveFeatures(selLyr).find((f) => f.properties && f.properties.uid === selectedFeatureRef.uid);
-          if (selFeat) {
-            const polys = selFeat.geometry.type === 'Polygon' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
-            polys.forEach((poly, pi) => {
-              poly.forEach((ring, ri) => {
-                const segCount = (ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1])
-                  ? ring.length - 1
-                  : ring.length;
-                for (let i = 0; i < segCount; i++) {
-                  const nextIdx = (i + 1) % ring.length;
-                  const mx = (proj.px(ring[i][0]) + proj.px(ring[nextIdx][0])) / 2;
-                  const my = (proj.py(ring[i][1]) + proj.py(ring[nextIdx][1])) / 2;
-                  handlesHtml += `<circle data-mid="${pi},${ri},${i}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${18 * invK}" fill="transparent" stroke="none"/>`;
-                  handlesHtml += `<circle data-mid="${pi},${ri},${i}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${8 * invK}" fill="#ffffff" stroke="#0f172a" stroke-width="${1.8 * invK}"/>`;
+          if (selFeat && selFeat.geometry) {
+            const gKind = window.TGISGeo.geomKindOf(selFeat.geometry);
+            if (gKind === 'point') {
+              const pts = selFeat.geometry.type === 'Point' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
+              pts.forEach((pt, vi) => {
+                const vx = proj.px(pt[0]), vy = proj.py(pt[1]);
+                const isAct = selectedVertex && selectedVertex[0] === 0 && selectedVertex[1] === 0 && selectedVertex[2] === vi;
+                handlesHtml += `<circle data-vtx="0,0,${vi}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${20 * invK}" fill="transparent" stroke="none"/>`;
+                handlesHtml += `<circle data-vtx="0,0,${vi}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${(isAct ? 12 : 9.5) * invK}" fill="${isAct ? '#dc2626' : '#ffffff'}" stroke="#dc2626" stroke-width="${2.6 * invK}"/>`;
+              });
+            } else if (gKind === 'line') {
+              const lines = selFeat.geometry.type === 'LineString' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
+              lines.forEach((line, li) => {
+                for (let i = 0; i < line.length - 1; i++) {
+                  const mx = (proj.px(line[i][0]) + proj.px(line[i + 1][0])) / 2;
+                  const my = (proj.py(line[i][1]) + proj.py(line[i + 1][1])) / 2;
+                  handlesHtml += `<circle data-mid="${li},0,${i}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${18 * invK}" fill="transparent" stroke="none"/>`;
+                  handlesHtml += `<circle data-mid="${li},0,${i}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${8 * invK}" fill="#ffffff" stroke="#0f172a" stroke-width="${1.8 * invK}"/>`;
                 }
-                for (let i = 0; i < segCount; i++) {
-                  const vx = proj.px(ring[i][0]);
-                  const vy = proj.py(ring[i][1]);
-                  const isAct = selectedVertex && selectedVertex[0] === pi && selectedVertex[1] === ri && selectedVertex[2] === i;
-                  handlesHtml += `<circle data-vtx="${pi},${ri},${i}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${18 * invK}" fill="transparent" stroke="none"/>`;
-                  handlesHtml += `<circle data-vtx="${pi},${ri},${i}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${(isAct ? 12 : 9.5) * invK}" fill="${isAct ? '#dc2626' : '#ffffff'}" stroke="#dc2626" stroke-width="${2.6 * invK}"/>`;
+                for (let i = 0; i < line.length; i++) {
+                  const vx = proj.px(line[i][0]), vy = proj.py(line[i][1]);
+                  const isAct = selectedVertex && selectedVertex[0] === li && selectedVertex[1] === 0 && selectedVertex[2] === i;
+                  handlesHtml += `<circle data-vtx="${li},0,${i}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${18 * invK}" fill="transparent" stroke="none"/>`;
+                  handlesHtml += `<circle data-vtx="${li},0,${i}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${(isAct ? 12 : 9.5) * invK}" fill="${isAct ? '#dc2626' : '#ffffff'}" stroke="#dc2626" stroke-width="${2.6 * invK}"/>`;
                 }
               });
-            });
+            } else {
+              const polys = selFeat.geometry.type === 'Polygon' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
+              polys.forEach((poly, pi) => {
+                poly.forEach((ring, ri) => {
+                  const segCount = (ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1])
+                    ? ring.length - 1
+                    : ring.length;
+                  for (let i = 0; i < segCount; i++) {
+                    const nextIdx = (i + 1) % ring.length;
+                    const mx = (proj.px(ring[i][0]) + proj.px(ring[nextIdx][0])) / 2;
+                    const my = (proj.py(ring[i][1]) + proj.py(ring[nextIdx][1])) / 2;
+                    handlesHtml += `<circle data-mid="${pi},${ri},${i}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${18 * invK}" fill="transparent" stroke="none"/>`;
+                    handlesHtml += `<circle data-mid="${pi},${ri},${i}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${8 * invK}" fill="#ffffff" stroke="#0f172a" stroke-width="${1.8 * invK}"/>`;
+                  }
+                  for (let i = 0; i < segCount; i++) {
+                    const vx = proj.px(ring[i][0]);
+                    const vy = proj.py(ring[i][1]);
+                    const isAct = selectedVertex && selectedVertex[0] === pi && selectedVertex[1] === ri && selectedVertex[2] === i;
+                    handlesHtml += `<circle data-vtx="${pi},${ri},${i}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${18 * invK}" fill="transparent" stroke="none"/>`;
+                    handlesHtml += `<circle data-vtx="${pi},${ri},${i}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${(isAct ? 12 : 9.5) * invK}" fill="${isAct ? '#dc2626' : '#ffffff'}" stroke="#dc2626" stroke-width="${2.6 * invK}"/>`;
+                  }
+                });
+              });
+            }
           }
         }
 
-        if (mapMode === 'draw' && actLyr) {
+        const isCreateDrawing = mapMode === 'create' && drawShape !== 'copy' && actLyr;
+        const isReshapeDrawing = mapMode === 'edit' && editTool === 'reshape';
+
+        if (isCreateDrawing) {
           let previewColor = '#2563eb';
           if (actLyr.symbology.mode === 'categorized' && projData.activeCategoryValue !== null) {
             const cat = (actLyr.symbology.categorized.categories || []).find((c) => String(c.value) === String(projData.activeCategoryValue));
             if (cat) previewColor = cat.fillColor;
           } else {
-            previewColor = actLyr.symbology.single.fillColor || '#2563eb';
+            previewColor = actLyr.symbology.single.fillColor || actLyr.symbology.single.strokeColor || '#2563eb';
           }
 
-          const rectRing = drawShape === 'poly' ? null : buildDraftRing(draftPoints, hoverPoint ? hoverPoint.coord : null, proj);
-          const previewPts = rectRing ? rectRing : [...draftPoints, ...(hoverPoint ? [hoverPoint.coord] : [])];
-          if (previewPts.length >= 2) {
-            const polyStr = previewPts.map(([lo, la]) => `${proj.px(lo).toFixed(1)},${proj.py(la).toFixed(1)}`).join(' ');
-            handlesHtml += `<polygon points="${polyStr}" fill="${previewColor}" fill-opacity="0.38" stroke="#0f172a" stroke-width="${2 * invK}" stroke-dasharray="${5 * invK} ${4 * invK}"/>`;
+          if (drawShape === 'line') {
+            const previewPts = [...draftPoints, ...(hoverPoint ? [hoverPoint.coord] : [])];
+            if (previewPts.length >= 2) {
+              const polyStr = previewPts.map(([lo, la]) => `${proj.px(lo).toFixed(1)},${proj.py(la).toFixed(1)}`).join(' ');
+              handlesHtml += `<polyline points="${polyStr}" fill="none" stroke="${previewColor}" stroke-width="${3 * invK}" stroke-dasharray="${6 * invK} ${4 * invK}" stroke-linecap="round" stroke-linejoin="round"/>`;
+            }
+          } else if (drawShape === 'poly' || drawShape === 'rect2' || drawShape === 'rect3') {
+            const rectRing = drawShape === 'poly' ? null : buildDraftRing(draftPoints, hoverPoint ? hoverPoint.coord : null, proj);
+            const previewPts = rectRing ? rectRing : [...draftPoints, ...(hoverPoint ? [hoverPoint.coord] : [])];
+            if (previewPts.length >= 2) {
+              const polyStr = previewPts.map(([lo, la]) => `${proj.px(lo).toFixed(1)},${proj.py(la).toFixed(1)}`).join(' ');
+              handlesHtml += `<polygon points="${polyStr}" fill="${previewColor}" fill-opacity="0.38" stroke="#0f172a" stroke-width="${2 * invK}" stroke-dasharray="${5 * invK} ${4 * invK}"/>`;
+            }
           }
           draftPoints.forEach(([lo, la], idx) => {
             handlesHtml += `<circle cx="${proj.px(lo).toFixed(1)}" cy="${proj.py(la).toFixed(1)}" r="${(idx === 0 ? 10 : 7) * invK}" fill="${idx === 0 ? '#dc2626' : '#ffffff'}" stroke="#0f172a" stroke-width="${1.8 * invK}"/>`;
+          });
+        } else if (isReshapeDrawing) {
+          const previewPts = [...draftPoints, ...(hoverPoint ? [hoverPoint.coord] : [])];
+          if (previewPts.length >= 2) {
+            const polyStr = previewPts.map(([lo, la]) => `${proj.px(lo).toFixed(1)},${proj.py(la).toFixed(1)}`).join(' ');
+            handlesHtml += `<polyline points="${polyStr}" fill="none" stroke="#ea580c" stroke-width="${3 * invK}" stroke-dasharray="${6 * invK} ${4 * invK}" stroke-linecap="round"/>`;
+          }
+          draftPoints.forEach(([lo, la], idx) => {
+            handlesHtml += `<circle cx="${proj.px(lo).toFixed(1)}" cy="${proj.py(la).toFixed(1)}" r="${7.5 * invK}" fill="#ea580c" stroke="#ffffff" stroke-width="${2 * invK}"/>`;
           });
         }
 
@@ -4777,19 +5109,21 @@
           layersListEl.innerHTML = projData.layers.map((lyr, idx) => {
             const isAct = actLyr && lyr.id === actLyr.id;
             const count = liveFeatures(lyr).length;
+            const gKind = layerGeomType(lyr);
+            const gIcon = gKind === 'point' ? 'location_on' : (gKind === 'line' ? 'polyline' : 'pentagon');
             const swatchColor = lyr.symbology.mode === 'categorized'
               ? ((lyr.symbology.categorized.categories[0] && lyr.symbology.categorized.categories[0].fillColor) || '#2563eb')
-              : (lyr.symbology.single.fillOpacity > 0 ? lyr.symbology.single.fillColor : lyr.symbology.single.strokeColor);
+              : (gKind === 'line' ? (lyr.symbology.single.strokeColor || '#2563eb') : (lyr.symbology.single.fillOpacity > 0 ? lyr.symbology.single.fillColor : lyr.symbology.single.strokeColor));
 
             return `
               <div class="layer-item ${isAct ? 'is-active' : ''}">
-                <div style="display:flex;align-items:center;gap:6px;">
+                <div style="display:flex;align-items:center;gap:5px;">
                   <input type="checkbox" data-lyr-vis="${escapeXml(lyr.id)}" ${lyr.visible !== false ? 'checked' : ''} title="Toggle Layer Visibility" style="width:16px;height:16px;accent-color:var(--accent);flex-shrink:0;">
-                  <button type="button" data-lyr-act="${escapeXml(lyr.id)}" class="touch-btn sm ${isAct ? 'active' : ''}" title="Set Active Layer" style="min-height:28px;padding:2px 7px;flex-shrink:0;">
+                  <button type="button" data-lyr-act="${escapeXml(lyr.id)}" class="touch-btn sm ${isAct ? 'active' : ''}" title="Set Active Layer (${gKind})" style="min-height:28px;padding:2px 6px;flex-shrink:0;">
                     <span class="ms-icon" style="font-size:14px;">edit</span>
                   </button>
-                  <span style="width:11px;height:11px;border-radius:3px;border:1px solid rgba(24,37,54,0.16);background:${swatchColor};flex-shrink:0;"></span>
-                  <input type="text" data-lyr-name="${escapeXml(lyr.id)}" value="${escapeXml(lyr.name)}" style="flex:1;min-width:0;padding:3px 7px;font-weight:650;font-size:13px;background:transparent;border-color:transparent;">
+                  <span class="ms-icon" title="${gKind} layer" style="font-size:15px;color:${swatchColor};flex-shrink:0;">${gIcon}</span>
+                  <input type="text" data-lyr-name="${escapeXml(lyr.id)}" value="${escapeXml(lyr.name)}" style="flex:1;min-width:0;padding:3px 6px;font-weight:650;font-size:13px;background:transparent;border-color:transparent;">
                   <span class="badge tabular-stat">${count}</span>
                 </div>
                 <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:space-between;padding-top:2px;border-top:1px solid var(--bd-hairline);">
@@ -4828,6 +5162,7 @@
               selectedVertex = null;
               draftPoints = [];
               saveStore();
+              syncMapToolbarUI();
               renderMapPage();
             });
           });
@@ -4949,7 +5284,15 @@
           document.getElementById('sym-single-panel').classList.toggle('hidden', sym.mode === 'categorized');
           document.getElementById('sym-cat-panel').classList.toggle('hidden', sym.mode !== 'categorized');
 
-          // Single controls
+          // Single controls (adapt cleanly for Point / Line / Polygon)
+          const actKind = layerGeomType(actLyr);
+          const fillWrap = document.getElementById('sym-fill-color-wrap');
+          const opWrap = document.getElementById('sym-fill-opacity-wrap');
+          const ptRow = document.getElementById('sym-point-row');
+          if (fillWrap) fillWrap.classList.toggle('hidden', actKind === 'line');
+          if (opWrap) opWrap.classList.toggle('hidden', actKind === 'line');
+          if (ptRow) ptRow.classList.toggle('hidden', actKind !== 'point');
+
           document.getElementById('single-fill-color').value = sym.single.fillColor || '#2563eb';
           const sfo = document.getElementById('single-fill-opacity');
           if (document.activeElement !== sfo) sfo.value = String(sym.single.fillOpacity ?? 0.35);
@@ -4957,6 +5300,10 @@
           const ssw = document.getElementById('single-stroke-width');
           if (document.activeElement !== ssw) ssw.value = String(sym.single.strokeWidth ?? 1.6);
           document.getElementById('single-stroke-dash').value = sym.single.strokeDash || 'solid';
+          const sps = document.getElementById('single-point-shape');
+          if (sps) sps.value = sym.single.pointShape || 'circle';
+          const spz = document.getElementById('single-point-size');
+          if (spz && document.activeElement !== spz) spz.value = String(sym.single.pointSize ?? 7);
 
           // Categorized controls
           const keys = getLayerPropertyKeys(actLyr);
@@ -5136,9 +5483,19 @@
           selCard.classList.add('hidden');
         } else {
           selCard.classList.remove('hidden');
-          const sqkm = featureAreaSqKm(selFeat);
-          document.getElementById('sel-feat-area-badge').textContent = `${formatNum(sqkm)} km² (${formatNum(sqKmToRai(sqkm), 1)} Rai)`;
-          document.getElementById('sel-feat-layer-info').textContent = `Layer: ${selLyr.name}`;
+          const selKind = window.TGISGeo.geomKindOf(selFeat.geometry);
+          const badgeEl = document.getElementById('sel-feat-area-badge');
+          if (selKind === 'point') {
+            const c = featureCentroidWgs84(selFeat);
+            badgeEl.textContent = `${c.lat.toFixed(5)}, ${c.lon.toFixed(5)}`;
+          } else if (selKind === 'line') {
+            const km = featureLengthKm(selFeat);
+            badgeEl.textContent = km >= 1 ? `${formatNum(km)} km` : `${formatNum(km * 1000, 1)} m`;
+          } else {
+            const sqkm = featureAreaSqKm(selFeat);
+            badgeEl.textContent = `${formatNum(sqkm)} km² (${formatNum(sqKmToRai(sqkm), 1)} Rai)`;
+          }
+          document.getElementById('sel-feat-layer-info').textContent = `Layer: ${selLyr.name} (${selKind})`;
 
           const props = selFeat.properties || {};
           const schemaKeys = getLayerPropertyKeys(selLyr);
@@ -5966,7 +6323,7 @@
         const projData = currentProject();
         const proj = getEditorProjection(projData);
         const invK = 1 / mapView.k;
-        if (hoverPoint && (mapMode === 'draw' || (mapDrag && mapDrag.kind === 'vertex'))) {
+        if (hoverPoint && ((mapMode === 'create' && drawShape !== 'copy') || (mapMode === 'edit' && editTool === 'reshape') || (mapDrag && mapDrag.kind === 'vertex'))) {
           retEl.innerHTML = buildReticleSvgMarkup(proj, invK, hoverPoint, rawTouchLl);
         } else {
           retEl.innerHTML = '';
@@ -6010,7 +6367,8 @@
           return;
         }
 
-        if (mapPointers.size === 1 && mapMode === 'draw') {
+        const isDrawingSketch = (mapMode === 'create' && drawShape !== 'copy') || (mapMode === 'edit' && editTool === 'reshape');
+        if (mapPointers.size === 1 && isDrawingSketch) {
           drawTouchAiming = true;
           try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {}
           const ll = mapScreenToLonLat(projData, sx, sy);
@@ -6021,7 +6379,7 @@
           return;
         }
 
-        if (mapPointers.size === 1 && mapMode === 'move_label') {
+        if (mapPointers.size === 1 && mapMode === 'edit' && editTool === 'move_label') {
           // Find if we clicked near a label of the active layer
           const actLyr = activeLayer(projData);
           if (actLyr && actLyr.labels && actLyr.labels.enabled && actLyr.labels.field) {
@@ -6031,12 +6389,12 @@
             let bestDist = 40; // 40 SCREEN pixels touch tolerance
             let bestOrigLon = 0;
             let bestOrigLat = 0;
-            
+
             for (let i = feats.length - 1; i >= 0; i--) {
               const f = feats[i];
               const rawVal = f.properties ? f.properties[actLyr.labels.field] : '';
               if (rawVal === undefined || rawVal === null || String(rawVal).trim() === '') continue;
-              
+
               const [cx, cy] = featureCentroidPx(f, proj.px, proj.py);
               let fx = cx;
               let fy = cy;
@@ -6044,10 +6402,9 @@
                 fx = proj.px(f.properties._lbl_lon);
                 fy = proj.py(f.properties._lbl_lat);
               }
-              // fx, fy are World Coordinates. Map to screen for touch detection:
               let screenFx = fx * mapView.k + mapView.tx;
               let screenFy = fy * mapView.k + mapView.ty;
-              
+
               const dist = Math.hypot(sx - screenFx, sy - screenFy);
               if (dist < bestDist) {
                 bestDist = dist;
@@ -6056,7 +6413,7 @@
                 bestOrigLat = f.properties._lbl_lat !== undefined ? f.properties._lbl_lat : proj.toLat(cy);
               }
             }
-            
+
             if (bestFeat) {
               try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {}
               mapSvg.style.cursor = 'grabbing';
@@ -6082,7 +6439,53 @@
           }
         }
 
-        if (mapPointers.size === 1 && mapMode === 'select' && vtxAttr && selectedFeatureRef) {
+        // Edit -> Move entire feature drag
+        if (mapPointers.size === 1 && mapMode === 'edit' && editTool === 'move') {
+          const ll = mapScreenToLonLat(projData, sx, sy);
+          const proj = getEditorProjection(projData);
+          let targetLyr = null;
+          let targetFeat = null;
+          if (selectedFeatureRef) {
+            const sl = projData.layers.find((l) => l.id === selectedFeatureRef.layerId);
+            const sf = sl && liveFeatures(sl).find((f) => f.properties && f.properties.uid === selectedFeatureRef.uid);
+            if (sf && pointInFeature(sf, ll[0], ll[1], proj)) {
+              targetLyr = sl;
+              targetFeat = sf;
+            }
+          }
+          if (!targetFeat) {
+            const actLyr = activeLayer(projData);
+            if (actLyr && actLyr.visible !== false) {
+              const found = [...liveFeatures(actLyr)].reverse().find((f) => pointInFeature(f, ll[0], ll[1], proj));
+              if (found) {
+                targetLyr = actLyr;
+                targetFeat = found;
+                setSingleSelection(actLyr.id, found.properties.uid);
+              }
+            }
+          }
+          if (targetFeat && targetLyr) {
+            try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {}
+            mapSvg.style.cursor = 'grabbing';
+            mapDrag = {
+              kind: 'move_feature',
+              layer: targetLyr,
+              feat: targetFeat,
+              lastLl: ll,
+              snapshot: {
+                projectId: projData.id,
+                kind: 'layer-edit',
+                layerId: targetLyr.id,
+                layerJson: JSON.stringify(targetLyr)
+              },
+              moved: false
+            };
+            renderMapVisualsOnly();
+            return;
+          }
+        }
+
+        if (mapPointers.size === 1 && mapMode === 'edit' && editTool === 'vertex' && vtxAttr && selectedFeatureRef) {
           const selLyr = projData.layers.find((l) => l.id === selectedFeatureRef.layerId);
           try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {}
           mapDrag = {
@@ -6106,9 +6509,10 @@
         document.getElementById('map-coord-readout').textContent =
           `Coords: ${formatDms(ll[1], 'lat')} · ${formatDms(ll[0], 'lon')} · Zoom ${mapView.k.toFixed(1)}x`;
 
+        const isDrawingSketch = (mapMode === 'create' && drawShape !== 'copy') || (mapMode === 'edit' && editTool === 'reshape');
         const p = mapPointers.get(e.pointerId);
         if (!p) {
-          if (mapMode === 'draw' && e.pointerType === 'mouse') {
+          if (isDrawingSketch && e.pointerType === 'mouse') {
             const proj = getEditorProjection(projData);
             hoverPoint = snapCoordinate(proj, ll, null);
             renderMapHandlesOnly(projData, activeLayer(projData), proj);
@@ -6140,12 +6544,26 @@
               renderMapTransformOnly();
             }
           }
-        } else if (mapMode === 'draw' && drawTouchAiming && mapPointers.size === 1) {
-          // 1-finger touch-and-slide aiming in draw mode: move crosshair & lock onto snap target
+        } else if (isDrawingSketch && drawTouchAiming && mapPointers.size === 1) {
           const proj = getEditorProjection(projData);
           hoverPoint = snapCoordinate(proj, ll, null);
           renderMapHandlesOnly(projData, activeLayer(projData), proj);
           renderMapReticleOnly(ll);
+        } else if (mapDrag && mapDrag.kind === 'move_feature') {
+          if (mapDrag.moved || Math.hypot(e.clientX - p.clientX, e.clientY - p.clientY) >= 4) {
+            mapDrag.moved = true;
+            p.moved = true;
+            const dLon = ll[0] - mapDrag.lastLl[0];
+            const dLat = ll[1] - mapDrag.lastLl[1];
+            mapDrag.lastLl = ll;
+            window.TGISGeo.translateGeometry(mapDrag.feat.geometry, dLon, dLat);
+            if (mapDrag.feat.properties) {
+              if (mapDrag.feat.properties._lbl_lon !== undefined) mapDrag.feat.properties._lbl_lon += dLon;
+              if (mapDrag.feat.properties._lbl_lat !== undefined) mapDrag.feat.properties._lbl_lat += dLat;
+              mapDrag.feat.properties.updated = new Date().toISOString();
+            }
+            renderMapVisualsOnly();
+          }
         } else if (mapDrag && mapDrag.kind === 'move_label') {
           if (mapDrag.moved || Math.hypot(e.clientX - p.clientX, e.clientY - p.clientY) >= 3) {
             mapDrag.moved = true;
@@ -6164,18 +6582,40 @@
             p.moved = true;
             const selLyr = projData.layers.find((l) => l.id === selectedFeatureRef.layerId);
             const selFeat = selLyr && liveFeatures(selLyr).find((f) => f.properties && f.properties.uid === selectedFeatureRef.uid);
-            if (selFeat) {
+            if (selFeat && selFeat.geometry) {
               const proj = getEditorProjection(projData);
               const snapped = snapCoordinate(proj, ll, selectedFeatureRef.uid);
               hoverPoint = snapped;
               const [pi, ri, vi] = mapDrag.vtx;
-              const polys = selFeat.geometry.type === 'Polygon' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
-              const ring = polys[pi] && polys[pi][ri];
-              if (ring && ring[vi]) {
-                const newPt = [+snapped.coord[0].toFixed(6), +snapped.coord[1].toFixed(6)];
-                const isClosed = ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1];
-                ring[vi] = newPt;
-                if (vi === 0 && isClosed) ring[ring.length - 1] = [...newPt];
+              const gKind = window.TGISGeo.geomKindOf(selFeat.geometry);
+              const newPt = [+snapped.coord[0].toFixed(6), +snapped.coord[1].toFixed(6)];
+              let mutated = false;
+              if (gKind === 'point') {
+                if (selFeat.geometry.type === 'Point') {
+                  selFeat.geometry.coordinates = newPt;
+                  mutated = true;
+                } else if (selFeat.geometry.coordinates[vi]) {
+                  selFeat.geometry.coordinates[vi] = newPt;
+                  mutated = true;
+                }
+              } else if (gKind === 'line') {
+                const lines = selFeat.geometry.type === 'LineString' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
+                const line = lines[pi];
+                if (line && line[vi]) {
+                  line[vi] = newPt;
+                  mutated = true;
+                }
+              } else {
+                const polys = selFeat.geometry.type === 'Polygon' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
+                const ring = polys[pi] && polys[pi][ri];
+                if (ring && ring[vi]) {
+                  const isClosed = ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1];
+                  ring[vi] = newPt;
+                  if (vi === 0 && isClosed) ring[ring.length - 1] = [...newPt];
+                  mutated = true;
+                }
+              }
+              if (mutated) {
                 selFeat.properties.updated = new Date().toISOString();
                 renderMapVisualsOnly();
                 renderMapHandlesOnly(projData, activeLayer(projData), proj);
@@ -6188,9 +6628,8 @@
             p.moved = true;
           }
           if (p.moved) {
-            if (mapMode === 'move_label') {
-               // Prevent map from panning wildly if they missed the label touch target
-               return;
+            if (mapMode === 'edit' && editTool === 'move_label') {
+              return;
             }
             mapView.tx += sx - p.sx;
             mapView.ty += sy - p.sy;
@@ -6213,10 +6652,28 @@
 
         if (!p) return;
 
+        if (mapDrag && mapDrag.kind === 'move_feature') {
+          const ds = mapDrag;
+          mapDrag = null;
+          syncMapToolbarUI();
+          if (ds.moved) {
+            if (ds.snapshot) {
+              undoStack.push(ds.snapshot);
+              if (undoStack.length > 25) undoStack.shift();
+            }
+            saveStore();
+            renderMapPage();
+            markLayoutDirty();
+          } else {
+            renderMapPage();
+          }
+          return;
+        }
+
         if (mapDrag && mapDrag.kind === 'move_label') {
           const ds = mapDrag;
           mapDrag = null;
-          if (mapMode === 'move_label') mapSvg.style.cursor = 'grab';
+          if (mapMode === 'edit' && editTool === 'move_label') mapSvg.style.cursor = 'grab';
           if (ds.moved) {
             if (ds.snapshot) {
               undoStack.push(ds.snapshot);
@@ -6251,7 +6708,8 @@
           return;
         }
 
-        if (mapMode === 'draw' && drawTouchAiming && !p.pinched && e.type === 'pointerup') {
+        const isDrawingSketch = (mapMode === 'create' && drawShape !== 'copy') || (mapMode === 'edit' && editTool === 'reshape');
+        if (isDrawingSketch && drawTouchAiming && !p.pinched && e.type === 'pointerup') {
           drawTouchAiming = false;
           const aimX = p.sx;
           const aimY = p.sy;
@@ -6286,6 +6744,11 @@
       function buildDefaultPropsForLayer(projData, layer, baseProps) {
         const uid = 'feat_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
         const props = { ...(baseProps || {}), uid, deleted: false, updated: new Date().toISOString() };
+        if (layer.fieldSchema && typeof layer.fieldSchema === 'object') {
+          Object.keys(layer.fieldSchema).forEach((k) => {
+            if (!(k in props)) props[k] = '';
+          });
+        }
         if (layer.symbology.mode === 'categorized' && layer.symbology.categorized.field) {
           const field = layer.symbology.categorized.field;
           const cats = layer.symbology.categorized.categories || [];
@@ -6301,22 +6764,29 @@
         const proj = getEditorProjection(projData);
         const ll = mapScreenToLonLat(projData, sx, sy);
 
-        // Insert midpoint vertex
+        // Insert midpoint vertex (Edit -> Vertex only)
         const midAttr = target && target.getAttribute && target.getAttribute('data-mid');
-        if (midAttr && mapMode === 'select' && selectedFeatureRef) {
+        if (midAttr && mapMode === 'edit' && editTool === 'vertex' && selectedFeatureRef) {
           const selLyr = projData.layers.find((l) => l.id === selectedFeatureRef.layerId);
           const selFeat = selLyr && liveFeatures(selLyr).find((f) => f.properties && f.properties.uid === selectedFeatureRef.uid);
-          if (selFeat) {
+          if (selFeat && selFeat.geometry) {
             const [pi, ri, idx] = midAttr.split(',').map(Number);
-            const polys = selFeat.geometry.type === 'Polygon' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
-            const ring = polys[pi] && polys[pi][ri];
-            if (ring && ring[idx] && ring[idx + 1]) {
+            const gKind = window.TGISGeo.geomKindOf(selFeat.geometry);
+            let arr = null;
+            if (gKind === 'line') {
+              const lines = selFeat.geometry.type === 'LineString' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
+              arr = lines[pi];
+            } else if (gKind === 'polygon') {
+              const polys = selFeat.geometry.type === 'Polygon' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
+              arr = polys[pi] && polys[pi][ri];
+            }
+            if (arr && arr[idx] && arr[idx + 1]) {
               pushUndo({ kind: 'layer-edit', layer: selLyr });
               const midPt = [
-                +((ring[idx][0] + ring[idx + 1][0]) / 2).toFixed(6),
-                +((ring[idx][1] + ring[idx + 1][1]) / 2).toFixed(6)
+                +((arr[idx][0] + arr[idx + 1][0]) / 2).toFixed(6),
+                +((arr[idx][1] + arr[idx + 1][1]) / 2).toFixed(6)
               ];
-              ring.splice(idx + 1, 0, midPt);
+              arr.splice(idx + 1, 0, midPt);
               selFeat.properties.updated = new Date().toISOString();
               saveStore();
               renderMapPage();
@@ -6326,13 +6796,110 @@
           }
         }
 
-        // Draw into Active Layer
-        if (mapMode === 'draw') {
+        // Edit -> Reshape sketch point placement
+        if (mapMode === 'edit' && editTool === 'reshape') {
+          if (!selectedFeatureRef) {
+            // Allow tapping a feature first to select it for reshaping
+            if (actLyr && actLyr.visible !== false) {
+              const found = [...liveFeatures(actLyr)].reverse().find((f) => pointInFeature(f, ll[0], ll[1], proj));
+              if (found) {
+                setSingleSelection(actLyr.id, found.properties.uid);
+                syncMapToolbarUI();
+                renderMapPage();
+                showStatus('Selected feature — sketch a line crossing its boundary, then click "Apply Reshape".', false);
+                return;
+              }
+            }
+            showStatus('Select a Polygon or Line feature first before reshaping.', true);
+            return;
+          }
+          const snapped = snapCoordinate(proj, ll, null);
+          draftPoints.push([+snapped.coord[0].toFixed(6), +snapped.coord[1].toFixed(6)]);
+          syncMapToolbarUI();
+          renderMapPage();
+          return;
+        }
+
+        // Create Mode (Point / Line / Polygon / Rect / Copy Feature)
+        if (mapMode === 'create') {
           if (!actLyr) {
-            showStatus('Select or create an active layer before drawing.', true);
+            showStatus('Select or create an active layer before creating features.', true);
+            return;
+          }
+          const actKind = layerGeomType(actLyr);
+
+          if (drawShape === 'copy') {
+            let sourceLyr = null;
+            let hitFeat = null;
+            for (const lyr of projData.layers) {
+              if (lyr.visible === false) continue;
+              if (lyr.id === actLyr.id && projData.layers.length > 1) continue;
+              const found = [...liveFeatures(lyr)].reverse().find((f) => pointInFeature(f, ll[0], ll[1], proj));
+              if (found) {
+                sourceLyr = lyr;
+                hitFeat = found;
+                break;
+              }
+            }
+            if (!hitFeat) {
+              showStatus('Tap on a visible feature to copy it into the active layer.', true);
+              return;
+            }
+            const srcKind = window.TGISGeo.geomKindOf(hitFeat.geometry);
+            if (srcKind !== actKind) {
+              showStatus(`Cannot copy ${srcKind} into ${actKind} layer "${actLyr.name}".`, true);
+              return;
+            }
+            pushUndo({ kind: 'layer-edit', layer: actLyr });
+            const geomCopy = JSON.parse(JSON.stringify(normalizeGeometry(hitFeat.geometry, store.utmZone || 47)));
+            const props = buildDefaultPropsForLayer(projData, actLyr, hitFeat.properties || {});
+            actLyr.features.push({ type: 'Feature', properties: props, geometry: geomCopy });
+            setSingleSelection(actLyr.id, props.uid);
+            saveStore();
+            renderMapPage();
+            markLayoutDirty();
+            showStatus(`Copied feature from "${sourceLyr.name}" to "${actLyr.name}"`, false);
             return;
           }
 
+          const snapped = snapCoordinate(proj, ll, null);
+          const pt = [+snapped.coord[0].toFixed(6), +snapped.coord[1].toFixed(6)];
+
+          // Point creation (1 tap!)
+          if (actKind === 'point' || drawShape === 'point') {
+            pushUndo({ kind: 'layer-edit', layer: actLyr });
+            const props = buildDefaultPropsForLayer(projData, actLyr, {});
+            actLyr.features.push({
+              type: 'Feature',
+              properties: props,
+              geometry: { type: 'MultiPoint', coordinates: [pt] }
+            });
+            setSingleSelection(actLyr.id, props.uid);
+            saveStore();
+            syncMapToolbarUI();
+            renderMapPage();
+            markLayoutDirty();
+            showStatus(`Added point (${pt[1].toFixed(5)}, ${pt[0].toFixed(5)}) to "${actLyr.name}"`, false);
+            return;
+          }
+
+          // Line creation
+          if (actKind === 'line' || drawShape === 'line') {
+            if (draftPoints.length >= 2) {
+              const lastPt = draftPoints[draftPoints.length - 1];
+              const dLast = Math.hypot(proj.px(ll[0]) - proj.px(lastPt[0]), proj.py(ll[1]) - proj.py(lastPt[1])) * mapView.k;
+              if (dLast < 16) {
+                finishDraftPolygon();
+                return;
+              }
+            }
+            draftPoints.push(pt);
+            syncMapToolbarUI();
+            renderMapPage();
+            return;
+          }
+
+          // Polygon / Rectangle creation
           if (drawShape === 'poly' && draftPoints.length >= 3) {
             const dFirst = Math.hypot(
               proj.px(ll[0]) - proj.px(draftPoints[0][0]),
@@ -6344,9 +6911,7 @@
             }
           }
 
-          const snapped = snapCoordinate(proj, ll, null);
-          draftPoints.push([+snapped.coord[0].toFixed(6), +snapped.coord[1].toFixed(6)]);
-
+          draftPoints.push(pt);
           const reqPts = drawShape === 'rect2' ? 2 : (drawShape === 'rect3' ? 3 : 0);
           if (reqPts > 0 && draftPoints.length === reqPts) {
             const ring = buildDraftRing(draftPoints, null, proj);
@@ -6360,9 +6925,9 @@
                 properties: props,
                 geometry: { type: 'MultiPolygon', coordinates: [[ring]] }
               });
-              selectedFeatureRef = { layerId: actLyr.id, uid: props.uid };
-              selectedVertex = null;
+              setSingleSelection(actLyr.id, props.uid);
               saveStore();
+              syncMapToolbarUI();
               renderMapPage();
               markLayoutDirty();
               showStatus(`Added new feature to "${actLyr.name}"`, false);
@@ -6373,77 +6938,48 @@
             return;
           }
 
+          syncMapToolbarUI();
           renderMapPage();
           return;
         }
 
-        // Copy Feature from any visible layer into Active Layer
-        if (mapMode === 'copy') {
-          if (!actLyr) {
-            showStatus('Select or create a target layer before copying.', true);
-            return;
-          }
-
-          let sourceLyr = null;
-          let hitFeat = null;
-          for (const lyr of projData.layers) {
-            if (lyr.visible === false) continue;
-            if (lyr.id === actLyr.id && projData.layers.length > 1) continue;
-            const found = [...liveFeatures(lyr)].reverse().find((f) => pointInFeature(f, ll[0], ll[1]));
-            if (found) {
-              sourceLyr = lyr;
-              hitFeat = found;
-              break;
-            }
-          }
-
-          if (!hitFeat) {
-            showStatus('Tap inside a visible feature to copy it into the active layer.', true);
-            return;
-          }
-
-          pushUndo({ kind: 'layer-edit', layer: actLyr });
-          const geomCopy = JSON.parse(JSON.stringify(
-            hitFeat.geometry.type === 'Polygon'
-              ? { type: 'MultiPolygon', coordinates: [hitFeat.geometry.coordinates] }
-              : hitFeat.geometry
-          ));
-          const props = buildDefaultPropsForLayer(projData, actLyr, hitFeat.properties || {});
-          actLyr.features.push({
-            type: 'Feature',
-            properties: props,
-            geometry: geomCopy
-          });
-          selectedFeatureRef = { layerId: actLyr.id, uid: props.uid };
-          selectedVertex = null;
-          saveStore();
-          renderMapPage();
-          markLayoutDirty();
-          showStatus(`Copied feature from "${sourceLyr.name}" to "${actLyr.name}"`, false);
-          return;
-        }
-
-        // Select Feature (prioritize active layer first, then any visible layer)
-        selectedFeatureRef = null;
-        selectedVertex = null;
-
+        // Select Feature (Select mode or Edit->Vertex/Move tap to switch selection)
         const searchOrder = actLyr
           ? [actLyr, ...projData.layers.filter((l) => l.id !== actLyr.id)]
           : projData.layers;
 
+        let hitLyr = null;
+        let hitFeat = null;
         for (const lyr of searchOrder) {
           if (lyr.visible === false) continue;
           const feats = liveFeatures(lyr);
           for (let i = feats.length - 1; i >= 0; i--) {
-            if (pointInFeature(feats[i], ll[0], ll[1])) {
-              selectedFeatureRef = { layerId: lyr.id, uid: feats[i].properties.uid };
-              projData.activeLayerId = lyr.id;
-              saveStore();
-              renderMapPage();
-              return;
+            if (pointInFeature(feats[i], ll[0], ll[1], proj)) {
+              hitLyr = lyr;
+              hitFeat = feats[i];
+              break;
             }
           }
+          if (hitFeat) break;
         }
+
+        if (hitFeat && hitLyr) {
+          if (mapMode === 'select' && multiSelectEnabled) {
+            toggleMultiSelection(hitLyr.id, hitFeat.properties.uid);
+          } else {
+            setSingleSelection(hitLyr.id, hitFeat.properties.uid);
+          }
+          projData.activeLayerId = hitLyr.id;
+          saveStore();
+          syncMapToolbarUI();
+          renderMapPage();
+          return;
+        }
+
+        if (!(mapMode === 'select' && multiSelectEnabled)) {
+          clearAllMapSelection();
+        }
+        syncMapToolbarUI();
         renderMapPage();
       }
 
@@ -6451,6 +6987,32 @@
         const projData = currentProject();
         const actLyr = activeLayer(projData);
         if (!actLyr) return;
+        const actKind = layerGeomType(actLyr);
+
+        if (actKind === 'line' || drawShape === 'line') {
+          if (draftPoints.length < 2) {
+            showStatus('Place at least 2 points to create a line.', true);
+            return;
+          }
+          pushUndo({ kind: 'layer-edit', layer: actLyr });
+          const props = buildDefaultPropsForLayer(projData, actLyr, {});
+          const feat = {
+            type: 'Feature',
+            properties: props,
+            geometry: { type: 'MultiLineString', coordinates: [draftPoints.map((p) => [...p])] }
+          };
+          actLyr.features.push(feat);
+          setSingleSelection(actLyr.id, props.uid);
+          draftPoints = [];
+          hoverPoint = null;
+          syncMapToolbarUI();
+          saveStore();
+          renderMapPage();
+          markLayoutDirty();
+          showStatus(`Saved line (${featureLengthKm(feat).toFixed(2)} km) to "${actLyr.name}"`, false);
+          return;
+        }
+
         if (draftPoints.length < 3) {
           showStatus('Place at least 3 vertices to close a polygon.', true);
           return;
@@ -6467,8 +7029,7 @@
           properties: props,
           geometry: { type: 'MultiPolygon', coordinates: [[closed]] }
         });
-        selectedFeatureRef = { layerId: actLyr.id, uid: props.uid };
-        selectedVertex = null;
+        setSingleSelection(actLyr.id, props.uid);
         draftPoints = [];
         hoverPoint = null;
         mapMode = 'select';
@@ -6477,6 +7038,98 @@
         renderMapPage();
         markLayoutDirty();
         showStatus(`Saved feature to "${actLyr.name}"`, false);
+      }
+
+      function applyReshapeSketch() {
+        const projData = currentProject();
+        if (!selectedFeatureRef) {
+          showStatus('Select a Polygon or Line feature first.', true);
+          return;
+        }
+        if (draftPoints.length < 2) {
+          showStatus('Sketch a line with at least 2 points crossing the feature boundary.', true);
+          return;
+        }
+        const selLyr = projData.layers.find((l) => l.id === selectedFeatureRef.layerId);
+        const selFeat = selLyr && liveFeatures(selLyr).find((f) => f.properties && f.properties.uid === selectedFeatureRef.uid);
+        if (!selFeat || !selFeat.geometry) return;
+
+        const gKind = window.TGISGeo.geomKindOf(selFeat.geometry);
+        let nextGeom = null;
+        if (gKind === 'polygon') {
+          nextGeom = window.TGISGeo.reshapePolygonByLine(selFeat.geometry, draftPoints);
+        } else if (gKind === 'line') {
+          nextGeom = window.TGISGeo.reshapeLineByLine(selFeat.geometry, draftPoints);
+        } else {
+          showStatus('Reshape applies to Polygon or Line features only.', true);
+          return;
+        }
+        if (!nextGeom) {
+          showStatus('Reshape line must cross the feature boundary at least twice.', true);
+          return;
+        }
+        pushUndo({ kind: 'layer-edit', layer: selLyr });
+        selFeat.geometry = nextGeom;
+        selFeat.properties.updated = new Date().toISOString();
+        draftPoints = [];
+        hoverPoint = null;
+        saveStore();
+        syncMapToolbarUI();
+        renderMapPage();
+        markLayoutDirty();
+        showStatus(`Reshaped feature in "${selLyr.name}"`, false);
+      }
+
+      async function mergeSelectedFeaturesInActiveLayer() {
+        const projData = currentProject();
+        const actLyr = activeLayer(projData);
+        if (!actLyr) return;
+        const activeSelUids = selectedFeatureRefs
+          .filter((r) => r.layerId === actLyr.id)
+          .map((r) => r.uid);
+        const targetFeats = liveFeatures(actLyr).filter((f) => f.properties && activeSelUids.includes(f.properties.uid));
+        if (targetFeats.length < 2) {
+          showStatus('Select at least 2 features in the active layer (use Multi-Select) to merge.', true);
+          return;
+        }
+        const gKind = layerGeomType(actLyr);
+        pushUndo({ kind: 'layer-edit', layer: actLyr });
+        const keep = targetFeats[0];
+
+        if (gKind === 'polygon' && window.TGISGeoprocessing && typeof window.TGISGeoprocessing.polyUnion === 'function') {
+          const mpList = targetFeats
+            .map((f) => {
+              const norm = normalizeGeometry(f.geometry, store.utmZone || 47);
+              return norm && norm.type === 'MultiPolygon' ? norm.coordinates : [];
+            })
+            .filter((m) => m.length > 0);
+          const unioned = await window.TGISGeoprocessing.polyUnion(mpList);
+          if (unioned && unioned.length) {
+            keep.geometry = { type: 'MultiPolygon', coordinates: unioned };
+          }
+        } else {
+          const mergedCoords = [];
+          targetFeats.forEach((f) => {
+            const norm = normalizeGeometry(f.geometry, store.utmZone || 47);
+            if (norm && Array.isArray(norm.coordinates)) {
+              norm.coordinates.forEach((part) => mergedCoords.push(JSON.parse(JSON.stringify(part))));
+            }
+          });
+          const geomTypeName = gKind === 'point' ? 'MultiPoint' : (gKind === 'line' ? 'MultiLineString' : 'MultiPolygon');
+          keep.geometry = { type: geomTypeName, coordinates: mergedCoords };
+        }
+
+        keep.properties.updated = new Date().toISOString();
+        for (let i = 1; i < targetFeats.length; i++) {
+          targetFeats[i].properties.deleted = true;
+          targetFeats[i].properties.updated = new Date().toISOString();
+        }
+        setSingleSelection(actLyr.id, keep.properties.uid);
+        saveStore();
+        syncMapToolbarUI();
+        renderMapPage();
+        markLayoutDirty();
+        showStatus(`Merged & fused ${targetFeats.length} features in "${actLyr.name}"`, false);
       }
 
       // Report SVG Pointer Handlers
@@ -6912,164 +7565,16 @@
         return `"${String(ident).replace(/"/g, '""')}"`;
       }
 
+      function encodeGeoPackageGeometry(geom) {
+        return window.TGISGeo.encodeGeoPackageGeometry(geom);
+      }
+
       function encodeGeoPackageMultiPolygon(geom) {
-        if (!geom || !Array.isArray(geom.coordinates)) return null;
-        const rawPolys = geom.type === 'Polygon' ? [geom.coordinates] : (geom.type === 'MultiPolygon' ? geom.coordinates : []);
-        const polys = [];
-        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-
-        for (let pi = 0; pi < rawPolys.length; pi++) {
-          const rawPoly = rawPolys[pi];
-          if (!Array.isArray(rawPoly) || !rawPoly.length) continue;
-          const rings = [];
-          for (let ri = 0; ri < rawPoly.length; ri++) {
-            const rawRing = rawPoly[ri];
-            if (!Array.isArray(rawRing) || rawRing.length < 3) continue;
-            const ring = [];
-            for (let i = 0; i < rawRing.length; i++) {
-              const x = Number(rawRing[i][0]);
-              const y = Number(rawRing[i][1]);
-              if (!isFinite(x) || !isFinite(y)) continue;
-              if (x < minX) minX = x;
-              if (x > maxX) maxX = x;
-              if (y < minY) minY = y;
-              if (y > maxY) maxY = y;
-              ring.push([x, y]);
-            }
-            if (ring.length < 3) continue;
-            const first = ring[0], last = ring[ring.length - 1];
-            if (first[0] !== last[0] || first[1] !== last[1]) ring.push([first[0], first[1]]);
-            if (ring.length >= 4) rings.push(ring);
-          }
-          if (rings.length) polys.push(rings);
-        }
-        if (!polys.length || !isFinite(minX)) return null;
-
-        // Calculate exact byte size: 40-byte GP header (with 4-double XY envelope) + WKB MultiPolygon
-        let wkbBytes = 1 + 4 + 4; // byteOrder + type(6) + numPolygons
-        for (let pi = 0; pi < polys.length; pi++) {
-          wkbBytes += 1 + 4 + 4; // byteOrder + type(3) + numRings
-          for (let ri = 0; ri < polys[pi].length; ri++) {
-            wkbBytes += 4 + polys[pi][ri].length * 16; // numPoints + points(x,y)
-          }
-        }
-
-        const totalBytes = 40 + wkbBytes;
-        const buf = new ArrayBuffer(totalBytes);
-        const u8 = new Uint8Array(buf);
-        const dv = new DataView(buf);
-
-        // GeoPackage Binary Header (OGC 12-128r18)
-        u8[0] = 0x47; // 'G'
-        u8[1] = 0x50; // 'P'
-        u8[2] = 0x00; // version 0
-        u8[3] = 0x03; // little-endian (1) + XY envelope indicator (1 << 1)
-        dv.setInt32(4, 4326, true); // srs_id = 4326 (WGS84)
-        dv.setFloat64(8, minX, true);
-        dv.setFloat64(16, maxX, true);
-        dv.setFloat64(24, minY, true);
-        dv.setFloat64(32, maxY, true);
-
-        let off = 40;
-        u8[off++] = 1; // WKB little-endian
-        dv.setUint32(off, 6, true); off += 4; // wkbMultiPolygon
-        dv.setUint32(off, polys.length, true); off += 4;
-
-        for (let pi = 0; pi < polys.length; pi++) {
-          const rings = polys[pi];
-          u8[off++] = 1; // WKB little-endian
-          dv.setUint32(off, 3, true); off += 4; // wkbPolygon
-          dv.setUint32(off, rings.length, true); off += 4;
-          for (let ri = 0; ri < rings.length; ri++) {
-            const ring = rings[ri];
-            dv.setUint32(off, ring.length, true); off += 4;
-            for (let i = 0; i < ring.length; i++) {
-              dv.setFloat64(off, ring[i][0], true); off += 8;
-              dv.setFloat64(off, ring[i][1], true); off += 8;
-            }
-          }
-        }
-
-        return { bytes: u8, minX, maxX, minY, maxY };
+        return window.TGISGeo.encodeGeoPackageGeometry(geom);
       }
 
       function decodeGeoPackageGeometry(rawBlob) {
-        if (!rawBlob || rawBlob.length < 9) return null;
-        const u8 = rawBlob instanceof Uint8Array ? rawBlob : new Uint8Array(rawBlob);
-        const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
-        let off = 0;
-
-        // Parse GeoPackage Binary header if present ('G','P')
-        if (u8[0] === 0x47 && u8[1] === 0x50) {
-          const flags = u8[3];
-          const isEmpty = (flags & 0x10) !== 0;
-          if (isEmpty) return null;
-          const envCode = (flags >> 1) & 0x07;
-          const envBytesMap = [0, 32, 48, 48, 64];
-          const envBytes = envBytesMap[envCode] || 0;
-          off = 8 + envBytes;
-        }
-
-        if (off + 5 > u8.byteLength) return null;
-
-        function readWkbGeometry() {
-          const le = u8[off++] === 1;
-          const rawType = dv.getUint32(off, le);
-          off += 4;
-
-          let hasZ = false, hasM = false, hasSrid = false;
-          let baseType = rawType;
-          if (rawType & 0x80000000) hasZ = true;
-          if (rawType & 0x40000000) hasM = true;
-          if (rawType & 0x20000000) hasSrid = true;
-          baseType = rawType & 0x0FFFFFFF;
-          if (baseType >= 3000) { hasZ = true; hasM = true; baseType -= 3000; }
-          else if (baseType >= 2000) { hasM = true; baseType -= 2000; }
-          else if (baseType >= 1000) { hasZ = true; baseType -= 1000; }
-
-          if (hasSrid) off += 4;
-          const ptStride = 16 + (hasZ ? 8 : 0) + (hasM ? 8 : 0);
-
-          const readRing = () => {
-            const nPts = dv.getUint32(off, le);
-            off += 4;
-            const ring = [];
-            for (let i = 0; i < nPts; i++) {
-              const x = dv.getFloat64(off, le);
-              const y = dv.getFloat64(off + 8, le);
-              off += ptStride;
-              ring.push([x, y]);
-            }
-            return ring;
-          };
-
-          if (baseType === 3) { // Polygon
-            const nRings = dv.getUint32(off, le);
-            off += 4;
-            const rings = [];
-            for (let r = 0; r < nRings; r++) rings.push(readRing());
-            return { type: 'MultiPolygon', coordinates: [rings] };
-          }
-          if (baseType === 6) { // MultiPolygon
-            const nPolys = dv.getUint32(off, le);
-            off += 4;
-            const polys = [];
-            for (let p = 0; p < nPolys; p++) {
-              const sub = readWkbGeometry();
-              if (sub && sub.coordinates) {
-                for (let k = 0; k < sub.coordinates.length; k++) polys.push(sub.coordinates[k]);
-              }
-            }
-            return { type: 'MultiPolygon', coordinates: polys };
-          }
-          return null;
-        }
-
-        try {
-          return readWkbGeometry();
-        } catch (_) {
-          return null;
-        }
+        return window.TGISGeo.decodeGeoPackageGeometry(rawBlob);
       }
 
       function buildGpkgDatabaseBytes(SQL, projData, selectedLayers, includeMeta) {
@@ -7140,8 +7645,10 @@
               return { rawKey: k, sqlCol, sqlType };
             });
 
+            const gType = layerGeomType(lyr);
+            const gpkgGeomName = gType === 'point' ? 'MULTIPOINT' : (gType === 'line' ? 'MULTILINESTRING' : 'MULTIPOLYGON');
             const colsSql = colDefs.map((c) => `, ${quoteSqlIdent(c.sqlCol)} ${c.sqlType}`).join('');
-            db.run(`CREATE TABLE ${quoteSqlIdent(tableName)} ("fid" INTEGER PRIMARY KEY AUTOINCREMENT, "geom" MULTIPOLYGON${colsSql});`);
+            db.run(`CREATE TABLE ${quoteSqlIdent(tableName)} ("fid" INTEGER PRIMARY KEY AUTOINCREMENT, "geom" ${gpkgGeomName}${colsSql});`);
 
             const placeholders = ['?'].concat(colDefs.map(() => '?')).join(', ');
             const insertColsSql = ['"geom"'].concat(colDefs.map((c) => quoteSqlIdent(c.sqlCol))).join(', ');
@@ -7152,7 +7659,7 @@
 
             for (let fi = 0; fi < feats.length; fi++) {
               const f = feats[fi];
-              const enc = encodeGeoPackageMultiPolygon(f.geometry);
+              const enc = encodeGeoPackageGeometry(f.geometry);
               if (!enc) continue;
               if (enc.minX < lyrMinX) lyrMinX = enc.minX;
               if (enc.minY < lyrMinY) lyrMinY = enc.minY;
@@ -7200,11 +7707,12 @@
             cStmt.free();
 
             const gStmt = db.prepare('INSERT INTO gpkg_geometry_columns (table_name, column_name, geometry_type_name, srs_id, z, m) VALUES (?, ?, ?, ?, ?, ?);');
-            gStmt.run([tableName, 'geom', 'MULTIPOLYGON', 4326, 0, 0]);
+            gStmt.run([tableName, 'geom', gpkgGeomName, 4326, 0, 0]);
             gStmt.free();
 
             layerMetaMap[tableName] = {
               name: lyr.name,
+              geometryType: gType,
               visible: lyr.visible !== false,
               symbology: lyr.symbology,
               labels: lyr.labels,
@@ -7416,11 +7924,14 @@
             if (!features.length && !lyrMeta) continue;
             const color = CATEGORY_PALETTE[(importedLayers.length) % CATEGORY_PALETTE.length];
             const layerName = (lyrMeta && lyrMeta.name) || description || identifier || tableName;
+            const inferredGeomType = (lyrMeta && lyrMeta.geometryType)
+              || window.TGISGeo.inferLayerGeomType(features, 'polygon');
             const lyr = createDefaultLayer(layerName, features, {
+              geometryType: inferredGeomType,
               fillColor: color,
-              fillOpacity: 0.35,
-              strokeColor: color,
-              strokeWidth: 1.8
+              fillOpacity: inferredGeomType === 'point' ? 0.85 : 0.35,
+              strokeColor: inferredGeomType === 'point' ? '#ffffff' : color,
+              strokeWidth: inferredGeomType === 'line' ? 2.4 : 1.8
             });
             if (lyrMeta) {
               lyr.visible = lyrMeta.visible !== false;
@@ -7869,39 +8380,49 @@
           .filter(Boolean);
 
         if (!features.length) {
-          showStatus(`No Polygon or MultiPolygon features found in "${filename}"`, true);
+          showStatus(`No Point, Line, or Polygon features found in "${filename}"`, true);
           return;
         }
 
+        // Group features by geometry kind so mixed GeoJSON cleanly becomes typed layers
+        const byKind = { polygon: [], line: [], point: [] };
+        features.forEach((f) => {
+          const k = window.TGISGeo.geomKindOf(f.geometry);
+          byKind[k].push(f);
+        });
+        const nonEmptyKinds = Object.keys(byKind).filter((k) => byKind[k].length > 0);
         const cleanName = (data.name || filename || 'New Layer').replace(/\.(geo)?json$/i, '');
-        const color = CATEGORY_PALETTE[projData.layers.length % CATEGORY_PALETTE.length];
-        const newLayer = createDefaultLayer(cleanName, features, {
-          fillColor: color,
-          fillOpacity: 0.35,
-          strokeColor: color,
-          strokeWidth: 1.8
+        const prevActive = projData.activeLayerId;
+        let firstAdded = null;
+
+        nonEmptyKinds.forEach((kind) => {
+          const subFeats = byKind[kind];
+          const color = CATEGORY_PALETTE[projData.layers.length % CATEGORY_PALETTE.length];
+          const suffix = nonEmptyKinds.length > 1 ? ` (${kind})` : '';
+          const newLayer = createDefaultLayer(cleanName + suffix, subFeats, {
+            geometryType: kind,
+            fillColor: color,
+            fillOpacity: kind === 'point' ? 0.85 : 0.35,
+            strokeColor: kind === 'point' ? '#ffffff' : color,
+            strokeWidth: kind === 'line' ? 2.4 : 1.8
+          });
+          const keys = getLayerPropertyKeys(newLayer);
+          if (keys.length) newLayer.labels.field = keys[0];
+          pushUndo({ kind: 'layer-add', layerId: newLayer.id, prevActiveLayerId: prevActive });
+          projData.layers.unshift(newLayer);
+          if (!firstAdded) firstAdded = newLayer;
         });
 
-        // Pre-populate default label field from first available property key
-        const keys = getLayerPropertyKeys(newLayer);
-        if (keys.length) {
-          newLayer.labels.field = keys[0];
-        }
-
-        const prevActive = projData.activeLayerId;
-        pushUndo({ kind: 'layer-add', layerId: newLayer.id, prevActiveLayerId: prevActive });
-
-        // Insert new layer at top of Layers Panel and set as Active Layer
-        projData.layers.unshift(newLayer);
-        projData.activeLayerId = newLayer.id;
+        projData.activeLayerId = firstAdded.id;
         selectedFeatureRef = null;
+        selectedFeatureRefs = [];
         selectedVertex = null;
         mapView = { tx: 60, ty: 50, k: 1 };
 
         saveStore();
         renderMapPage();
         markLayoutDirty();
-        showStatus(`Added layer "${newLayer.name}" (${features.length} features, UTM ${importZone}N)`, false);
+        showStatus(`Added "${cleanName}" (${features.length} features, UTM ${importZone}N)`, false);
       }
 
       // =====================================================================
@@ -7929,20 +8450,94 @@
       }
 
       function syncMapToolbarUI() {
+        const projData = currentProject();
+        const actLyr = activeLayer(projData);
+        const actKind = layerGeomType(actLyr);
+
+        // Auto-align drawShape with active layer geometry type when entering Create mode
+        if (mapMode === 'create' && drawShape !== 'copy') {
+          if (actKind === 'point' && drawShape !== 'point') drawShape = 'point';
+          else if (actKind === 'line' && drawShape !== 'line') drawShape = 'line';
+          else if (actKind === 'polygon' && (drawShape === 'point' || drawShape === 'line')) drawShape = 'poly';
+        }
+
         document.querySelectorAll('[data-map-mode]').forEach((btn) => {
           btn.classList.toggle('active', btn.getAttribute('data-map-mode') === mapMode);
         });
-        document.getElementById('draw-submodes').classList.toggle('hidden', mapMode !== 'draw');
+
+        const selSub = document.getElementById('select-submodes');
+        const drawSub = document.getElementById('draw-submodes');
+        const editSub = document.getElementById('edit-submodes');
+        if (selSub) selSub.classList.toggle('hidden', mapMode !== 'select');
+        if (drawSub) drawSub.classList.toggle('hidden', mapMode !== 'create');
+        if (editSub) editSub.classList.toggle('hidden', mapMode !== 'edit');
+
+        // Show only Create shape buttons matching Active Layer geometry type
         document.querySelectorAll('[data-draw-shape]').forEach((btn) => {
-          btn.classList.toggle('soft-active', btn.getAttribute('data-draw-shape') === drawShape);
+          const sh = btn.getAttribute('data-draw-shape');
+          let visible = true;
+          if (sh === 'poly' || sh === 'rect2' || sh === 'rect3') visible = (actKind === 'polygon');
+          else if (sh === 'line') visible = (actKind === 'line');
+          else if (sh === 'point') visible = (actKind === 'point');
+          btn.classList.toggle('hidden', !visible);
+          btn.classList.toggle('soft-active', sh === drawShape);
         });
+
+        // Show Finish/Cancel in Create bar only for multi-point drafting (Polygon/Line)
+        const finPoly = document.getElementById('btn-finish-poly');
+        const canPoly = document.getElementById('btn-cancel-poly');
+        const showPolyDraftBtns = mapMode === 'create' && drawShape !== 'copy' && drawShape !== 'point';
+        if (finPoly) finPoly.classList.toggle('hidden', !showPolyDraftBtns);
+        if (canPoly) canPoly.classList.toggle('hidden', !showPolyDraftBtns);
+
+        // Edit sub-mode buttons
+        document.querySelectorAll('[data-edit-tool]').forEach((btn) => {
+          btn.classList.toggle('soft-active', btn.getAttribute('data-edit-tool') === editTool);
+        });
+
+        // Selection indicators & Clear button
+        const selCount = selectedFeatureRefs.length || (selectedFeatureRef ? 1 : 0);
+        const clearBtn = document.getElementById('btn-clear-selection');
+        if (clearBtn) clearBtn.disabled = (selCount === 0);
+        const multiBtn = document.getElementById('btn-multi-select');
+        if (multiBtn) multiBtn.classList.toggle('active', multiSelectEnabled);
+        const selPill = document.getElementById('sel-count-pill');
+        if (selPill) {
+          selPill.textContent = `${selCount} selected`;
+          selPill.classList.toggle('hidden', selCount === 0);
+        }
+
+        // Merge Selected button (visible when >=2 features selected in Active Layer)
+        const mergeBtn = document.getElementById('btn-edit-merge-sel');
+        if (mergeBtn) {
+          const actSelCount = actLyr ? selectedFeatureRefs.filter((r) => r.layerId === actLyr.id).length : 0;
+          mergeBtn.classList.toggle('hidden', actSelCount < 2);
+        }
+
+        // Reshape Apply/Cancel buttons & separator
+        const finReshape = document.getElementById('btn-finish-reshape');
+        const canReshape = document.getElementById('btn-cancel-reshape');
+        const showReshapeBtns = mapMode === 'edit' && editTool === 'reshape' && draftPoints.length > 0;
+        if (finReshape) finReshape.classList.toggle('hidden', !showReshapeBtns);
+        if (canReshape) canReshape.classList.toggle('hidden', !showReshapeBtns);
+        const editSep = document.getElementById('edit-actions-sep');
+        if (editSep) {
+          const showMerge = mergeBtn && !mergeBtn.classList.contains('hidden');
+          editSep.classList.toggle('hidden', !showMerge && !showReshapeBtns);
+        }
+
+        // Cursor feedback
         const svg = document.getElementById('map-svg');
         if (svg) {
-          if (mapMode === 'select') svg.style.cursor = 'default';
-          else if (mapMode === 'draw') svg.style.cursor = 'crosshair';
-          else if (mapMode === 'copy') svg.style.cursor = 'copy';
-          else if (mapMode === 'move_label') svg.style.cursor = 'grab';
-          else svg.style.cursor = 'default';
+          if (mapMode === 'create') {
+            svg.style.cursor = drawShape === 'copy' ? 'copy' : 'crosshair';
+          } else if (mapMode === 'edit') {
+            if (editTool === 'move' || editTool === 'move_label') svg.style.cursor = 'grab';
+            else if (editTool === 'reshape') svg.style.cursor = 'crosshair';
+            else svg.style.cursor = 'default';
+          } else {
+            svg.style.cursor = 'default';
+          }
         }
       }
 
@@ -8117,7 +8712,7 @@
         '__field', '__if',
         'round', 'floor', 'ceil', 'abs', 'min', 'max', 'num',
         'str', 'concat', 'upper', 'lower', 'trim', 'replace', 'left', 'right', 'pad', 'coalesce',
-        '$area_km2', '$area_rai', '$area_m2', '$perimeter_km',
+        '$area_km2', '$area_rai', '$area_m2', '$perimeter_km', '$length_km', '$length_m',
         '$lat', '$lon', '$utm_e', '$utm_n', '$utm_zone',
         '$row', '$count', '$today', '$date_th', '$layer'
       ];
@@ -8135,6 +8730,8 @@
         const rai = sqKmToRai(sqkm);
         const sqm = sqkm * 1e6;
         const perimKm = featurePerimeterKm(feat);
+        const lenKm = featureLengthKm(feat);
+        const lenM = lenKm * 1000;
         const c = featureCentroidWgs84(feat);
         const zone = store.utmZone || 47;
         const utm = wgs84ToUtm(c.lon, c.lat, zone);
@@ -8186,7 +8783,7 @@
           __field, __if,
           round, floor, ceil, abs, min, max, num,
           str, concat, upper, lower, trim, replace, left, right, pad, coalesce,
-          sqkm, rai, sqm, perimKm,
+          sqkm, rai, sqm, perimKm, lenKm, lenM,
           c.lat, c.lon, utm.easting, utm.northing, zone,
           rowIdx + 1, totalCount, todayIso, dateTh, (lyr && lyr.name) || ''
         );
@@ -8484,6 +9081,9 @@
         const allVisChecked = displayFeats.length > 0 && displayFeats.every((f) => f.properties && attrCheckedUids.has(f.properties.uid));
         const sortIcon = (k) => (attrSortKey === k ? (attrSortDir > 0 ? ' ▲' : ' ▼') : '');
 
+        const lyrKind = layerGeomType(lyr);
+        const metricColLabel = lyrKind === 'point' ? 'Lat, Lon' : (lyrKind === 'line' ? 'Length (km)' : 'Area (km²)');
+
         let html = `<table class="attr-grid"><thead><tr>
           <th style="width:36px;text-align:center;"><input id="attr-chk-all" type="checkbox" ${allVisChecked ? 'checked' : ''} aria-label="Select all visible rows" style="width:15px;height:15px;accent-color:var(--accent);cursor:pointer;"></th>
           <th style="width:44px;text-align:center;">#</th>
@@ -8498,7 +9098,7 @@
             }
             return `<th class="sortable" data-tbl-sort="${escapeXml(k)}" title="Click to sort by ${escapeXml(k)}">${escapeXml(k)}${pillHtml}${sortIcon(k)}</th>`;
           }).join('')}
-          <th class="sortable" data-tbl-sort="__area__" style="width:112px;text-align:right;" title="Click to sort by Area">Area (km²)${sortIcon('__area__')}</th>
+          <th class="sortable" data-tbl-sort="__area__" style="width:128px;text-align:right;" title="Click to sort">${metricColLabel}${sortIcon('__area__')}</th>
           <th style="width:124px;text-align:center;">Actions</th>
         </tr></thead><tbody>`;
 
@@ -8507,7 +9107,9 @@
           const uid = props.uid;
           const isSel = selectedFeatureRef && selectedFeatureRef.layerId === lyr.id && selectedFeatureRef.uid === uid;
           const isChk = attrCheckedUids.has(uid);
-          const liveSqkm = featureAreaSqKm(f);
+          const metricStr = lyrKind === 'point'
+            ? (() => { const c = featureCentroidWgs84(f); return `${c.lat.toFixed(4)}, ${c.lon.toFixed(4)}`; })()
+            : (lyrKind === 'line' ? formatNum(featureLengthKm(f)) : formatNum(featureAreaSqKm(f)));
 
           html += `<tr class="${isSel ? 'is-row-selected' : (isChk ? 'is-row-checked' : '')}">
             <td style="text-align:center;"><input type="checkbox" data-tbl-chk="${escapeXml(uid)}" ${isChk ? 'checked' : ''} aria-label="Check row ${visIdx + 1}" style="width:15px;height:15px;accent-color:var(--accent);cursor:pointer;"></td>
@@ -8519,7 +9121,7 @@
             html += `<td>${renderTypedFieldControlHtml('data-tbl-key', `data-tbl-uid="${escapeXml(uid)}"`, k, val, sch, catField, catOptions)}</td>`;
           });
 
-          html += `<td style="text-align:right;font-weight:600;padding-right:10px;" class="tabular-stat">${formatNum(liveSqkm)}</td>
+          html += `<td style="text-align:right;font-weight:600;padding-right:10px;white-space:nowrap;" class="tabular-stat">${metricStr}</td>
             <td style="text-align:center;white-space:nowrap;">
               <button type="button" data-tbl-focus="${escapeXml(uid)}" class="touch-btn sm" title="Select and zoom to feature">Select</button>
               <button type="button" data-tbl-del="${escapeXml(uid)}" class="touch-btn danger sm" title="Delete row"><span class="ms-icon" style="font-size:15px;">delete</span></button>
@@ -9440,27 +10042,521 @@
           showStatus(`Deleted column "${targetCol}"`, false);
         });
 
-        // Create Empty Layer
-        document.getElementById('btn-new-empty-layer').addEventListener('click', () => {
+        // Create New Layer Modal (Polygon / Line / Point)
+        let pendingNewLayerGeom = 'polygon';
+        function openNewLayerModal() {
+          const proj = currentProject();
+          pendingNewLayerGeom = 'polygon';
+          document.getElementById('new-layer-name-input').value = `New Layer ${proj.layers.length + 1}`;
+          document.querySelectorAll('[data-new-geom]').forEach((b) => {
+            b.classList.toggle('active', b.getAttribute('data-new-geom') === pendingNewLayerGeom);
+          });
+          document.getElementById('new-layer-modal').classList.remove('hidden');
+          document.getElementById('new-layer-name-input').focus();
+        }
+        function closeNewLayerModal() {
+          document.getElementById('new-layer-modal').classList.add('hidden');
+        }
+        document.getElementById('btn-new-empty-layer').addEventListener('click', openNewLayerModal);
+        document.getElementById('btn-new-layer-close').addEventListener('click', closeNewLayerModal);
+        document.getElementById('btn-new-layer-cancel').addEventListener('click', closeNewLayerModal);
+        document.getElementById('new-layer-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'new-layer-modal') closeNewLayerModal();
+        });
+        document.querySelectorAll('[data-new-geom]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            pendingNewLayerGeom = btn.getAttribute('data-new-geom') || 'polygon';
+            document.querySelectorAll('[data-new-geom]').forEach((b) => b.classList.toggle('active', b === btn));
+          });
+        });
+        document.getElementById('btn-new-layer-confirm').addEventListener('click', () => {
           const proj = currentProject();
           const prevActive = proj.activeLayerId;
           const color = CATEGORY_PALETTE[proj.layers.length % CATEGORY_PALETTE.length];
-          const lyr = createDefaultLayer(`New Layer ${proj.layers.length + 1}`, [], {
+          const typedName = (document.getElementById('new-layer-name-input').value || '').trim() || `New Layer ${proj.layers.length + 1}`;
+          const lyr = createDefaultLayer(typedName, [], {
+            geometryType: pendingNewLayerGeom,
             fillColor: color,
-            fillOpacity: 0.45,
-            strokeColor: color,
-            strokeWidth: 1.8
+            fillOpacity: pendingNewLayerGeom === 'point' ? 0.85 : 0.45,
+            strokeColor: pendingNewLayerGeom === 'point' ? '#ffffff' : color,
+            strokeWidth: pendingNewLayerGeom === 'line' ? 2.6 : 1.8
           });
           pushUndo({ kind: 'layer-add', layerId: lyr.id, prevActiveLayerId: prevActive });
           proj.layers.unshift(lyr);
           proj.activeLayerId = lyr.id;
+          closeNewLayerModal();
           saveStore();
+          syncMapToolbarUI();
           renderMapPage();
           markLayoutDirty();
-          showStatus(`Created empty layer "${lyr.name}" — click "Draw Polygon" to begin`, false);
+          showStatus(`Created ${pendingNewLayerGeom} layer "${lyr.name}" — switch to "Create" mode to draw`, false);
         });
 
-        // Map Toolbar Controls
+        // Toolbox Modal (Geoprocessing 7 Tools + NOTAM Area Generator)
+        let activeToolboxTab = 'gp';
+        let activeGpTool = 'dissolve';
+
+        const GP_TOOL_INFO = {
+          dissolve:     { desc: 'Dissolve — หลอมรวมเส้นขอบแปลงที่ติด/ทับกันเป็นแผ่นเดียว (ทั้งหมดหรือแยกตามคอลัมน์) → สร้าง Layer ใหม่', suffix: '_dissolved' },
+          merge:        { desc: 'Merge — รวม 2 Layer ขึ้นไป (ชนิดเดียวกัน) มาอยู่ใน Layer ใหม่ชั้นเดียวโดยไม่ยุบเส้นขอบ', suffix: '_merged' },
+          clip:         { desc: 'Clip — ตัดข้อมูล Input (Point / Line / Polygon) ให้เหลือเฉพาะส่วนที่อยู่ด้านในกรอบ Mask', suffix: '_clipped' },
+          erase:        { desc: 'Erase — หักพื้นที่ที่ทับกับ Erase Layer ออก (เช่น work_area ลบ complete = พื้นที่คงเหลือ)', suffix: '_erased' },
+          intersect:    { desc: 'Intersect — หาส่วนที่ทับซ้อนกันพร้อมนำคอลัมน์ Attribute ของทั้ง 2 Layer มารวมกัน', suffix: '_intersect' },
+          buffer:       { desc: 'Buffer — สร้างระยะกันชนรอบ Point / Line / Polygon รองรับหน่วย m, km และ NM', suffix: '_buffer' },
+          spatial_join: { desc: 'Spatial Join — ดึงคอลัมน์ Attribute จาก Join Layer มาแปะให้ Target Layer โดยไม่ตัดรูปทรงเดิม', suffix: '_sjoin' }
+        };
+
+        function getScopedFeaturesForLayer(lyr, scope) {
+          const all = liveFeatures(lyr);
+          if (scope === 'selected') {
+            const selUids = new Set(selectedFeatureRefs.filter((r) => r.layerId === lyr.id).map((r) => r.uid));
+            if (selectedFeatureRef && selectedFeatureRef.layerId === lyr.id) selUids.add(selectedFeatureRef.uid);
+            return all.filter((f) => f.properties && selUids.has(f.properties.uid));
+          }
+          return all;
+        }
+
+        function setToolboxTab(tab) {
+          activeToolboxTab = tab === 'notam' ? 'notam' : 'gp';
+          document.querySelectorAll('[data-tb-tab]').forEach((b) => {
+            b.classList.toggle('active', b.getAttribute('data-tb-tab') === activeToolboxTab);
+          });
+          document.getElementById('toolbox-tab-gp').classList.toggle('hidden', activeToolboxTab !== 'gp');
+          document.getElementById('toolbox-tab-notam').classList.toggle('hidden', activeToolboxTab !== 'notam');
+          if (activeToolboxTab === 'notam') updateNotamPreview();
+        }
+
+        function syncGpToolUI() {
+          const proj = currentProject();
+          const layers = proj.layers || [];
+          const polyLayers = layers.filter((l) => layerGeomType(l) === 'polygon');
+          const info = GP_TOOL_INFO[activeGpTool] || GP_TOOL_INFO.dissolve;
+
+          document.querySelectorAll('[data-gp-tool]').forEach((b) => {
+            b.classList.toggle('active', b.getAttribute('data-gp-tool') === activeGpTool);
+          });
+          document.getElementById('gp-tool-desc').textContent = info.desc;
+
+          const isMerge = activeGpTool === 'merge';
+          const needsB = activeGpTool === 'clip' || activeGpTool === 'erase' || activeGpTool === 'intersect' || activeGpTool === 'spatial_join';
+          document.getElementById('gp-row-input-a').classList.toggle('hidden', isMerge);
+          document.getElementById('gp-row-merge-list').classList.toggle('hidden', !isMerge);
+          document.getElementById('gp-row-input-b').classList.toggle('hidden', !needsB);
+          document.getElementById('gp-row-dissolve-field').classList.toggle('hidden', activeGpTool !== 'dissolve');
+          document.getElementById('gp-row-buffer').classList.toggle('hidden', activeGpTool !== 'buffer');
+          document.getElementById('gp-row-sjoin').classList.toggle('hidden', activeGpTool !== 'spatial_join');
+
+          const lblA = document.getElementById('gp-label-input-a');
+          const lblB = document.getElementById('gp-label-input-b');
+          if (activeGpTool === 'clip') { lblA.textContent = 'Input Layer (to be clipped)'; lblB.textContent = 'Clip Mask Layer (Polygon)'; }
+          else if (activeGpTool === 'erase') { lblA.textContent = 'Input Layer (base)'; lblB.textContent = 'Erase Layer (Polygon to subtract)'; }
+          else if (activeGpTool === 'intersect') { lblA.textContent = 'Input Layer A'; lblB.textContent = 'Overlay Layer B (Polygon)'; }
+          else if (activeGpTool === 'spatial_join') { lblA.textContent = 'Target Layer (keeps geometry)'; lblB.textContent = 'Join Layer (Polygon attributes)'; }
+          else { lblA.textContent = 'Input Layer'; }
+
+          const selA = document.getElementById('gp-input-a');
+          const selB = document.getElementById('gp-input-b');
+          const prevA = selA.value || proj.activeLayerId || (layers[0] && layers[0].id) || '';
+          const prevB = selB.value || '';
+
+          const renderLyrOpt = (l) => `<option value="${escapeXml(l.id)}">${escapeXml(l.name)} (${layerGeomType(l)}, ${liveFeatures(l).length})</option>`;
+          selA.innerHTML = layers.length ? layers.map(renderLyrOpt).join('') : '<option value="">-- No layers --</option>';
+          if (layers.some((l) => l.id === prevA)) selA.value = prevA;
+
+          selB.innerHTML = polyLayers.length ? polyLayers.map(renderLyrOpt).join('') : '<option value="">-- No Polygon layers --</option>';
+          if (polyLayers.some((l) => l.id === prevB)) {
+            selB.value = prevB;
+          } else {
+            const altPoly = polyLayers.find((l) => l.id !== selA.value) || polyLayers[0];
+            if (altPoly) selB.value = altPoly.id;
+          }
+
+          // Update scope counts & dissolve field options based on selected Input A
+          const lyrA = layers.find((l) => l.id === selA.value) || null;
+          const scopeSel = document.getElementById('gp-scope-a');
+          if (lyrA && scopeSel) {
+            const allCnt = liveFeatures(lyrA).length;
+            const selCnt = getScopedFeaturesForLayer(lyrA, 'selected').length;
+            const prevScope = scopeSel.value;
+            scopeSel.innerHTML = `
+              <option value="all">All features (${allCnt})</option>
+              <option value="selected" ${selCnt === 0 ? 'disabled' : ''}>Selected only (${selCnt})</option>
+            `;
+            scopeSel.value = (prevScope === 'selected' && selCnt > 0) ? 'selected' : (selCnt > 0 && (activeGpTool === 'dissolve' || activeGpTool === 'buffer') ? 'selected' : 'all');
+          }
+
+          const dFieldSel = document.getElementById('gp-dissolve-field');
+          if (dFieldSel && lyrA) {
+            const keys = getLayerPropertyKeys(lyrA);
+            dFieldSel.innerHTML = `<option value="">(Dissolve All into 1 Feature)</option>` +
+              keys.map((k) => `<option value="${escapeXml(k)}">Group by: ${escapeXml(k)}</option>`).join('');
+          }
+
+          // Merge checklist
+          const mergeListEl = document.getElementById('gp-merge-checklist');
+          if (mergeListEl && isMerge) {
+            const actKind = layerGeomType(activeLayer(proj));
+            mergeListEl.innerHTML = layers.map((l) => {
+              const lk = layerGeomType(l);
+              const checked = (lk === actKind && layers.filter((x) => layerGeomType(x) === actKind).length >= 2) ? 'checked' : '';
+              return `
+                <label class="touch-btn sm" style="justify-content:space-between;background:var(--bg-panel);">
+                  <span style="display:flex;align-items:center;gap:7px;min-width:0;">
+                    <input type="checkbox" data-gp-merge="${escapeXml(l.id)}" ${checked} style="width:15px;height:15px;accent-color:var(--accent);">
+                    <span style="font-weight:650;overflow:hidden;text-overflow:ellipsis;">${escapeXml(l.name)}</span>
+                    <span class="field-type-pill">${lk}</span>
+                  </span>
+                  <span class="badge tabular-stat">${liveFeatures(l).length}</span>
+                </label>
+              `;
+            }).join('');
+          }
+
+          // Suggested output layer name
+          const baseName = isMerge ? 'Merged_Layers' : ((lyrA && lyrA.name) || 'Output');
+          document.getElementById('gp-output-name').value = `${baseName}${info.suffix}`;
+        }
+
+        function syncNotamSelectors() {
+          const proj = currentProject();
+          const polyLayers = (proj.layers || []).filter((l) => layerGeomType(l) === 'polygon');
+          const sel = document.getElementById('notam-source-layer');
+          const prev = sel.value || proj.activeLayerId || '';
+          sel.innerHTML = polyLayers.length
+            ? polyLayers.map((l) => `<option value="${escapeXml(l.id)}">${escapeXml(l.name)} (${liveFeatures(l).length} polygons)</option>`).join('')
+            : '<option value="">-- No Polygon layers --</option>';
+          if (polyLayers.some((l) => l.id === prev)) sel.value = prev;
+
+          const lyr = polyLayers.find((l) => l.id === sel.value) || null;
+          const scopeSel = document.getElementById('notam-scope');
+          if (lyr && scopeSel) {
+            const allCnt = liveFeatures(lyr).length;
+            const selCnt = getScopedFeaturesForLayer(lyr, 'selected').length;
+            scopeSel.innerHTML = `
+              <option value="all">All features (${allCnt})</option>
+              <option value="selected" ${selCnt === 0 ? 'disabled' : ''}>Selected only (${selCnt})</option>
+            `;
+            scopeSel.value = selCnt > 0 ? 'selected' : 'all';
+            const nameInp = document.getElementById('notam-name-input');
+            if (nameInp && (!nameInp.value.trim() || nameInp.value === 'NOTAM_Area')) {
+              nameInp.value = `NOTAM_${lyr.name}`;
+            }
+          }
+          updateNotamPreview();
+        }
+
+        function getCurrentNotamComputation() {
+          const proj = currentProject();
+          const lyrId = document.getElementById('notam-source-layer').value;
+          const lyr = (proj.layers || []).find((l) => l.id === lyrId);
+          if (!lyr) return { error: 'Select a Polygon layer first.' };
+          const scope = document.getElementById('notam-scope').value || 'all';
+          const feats = getScopedFeaturesForLayer(lyr, scope);
+          if (!feats.length) return { error: 'No features match the selected scope.' };
+          const notamName = (document.getElementById('notam-name-input').value || '').trim() || `NOTAM_${lyr.name}`;
+          const offsetNsNm = Number(document.getElementById('notam-offset-ns').value);
+          const offsetEwNm = Number(document.getElementById('notam-offset-ew').value);
+          try {
+            const result = window.TGISNotam.computeNotamArea(feats, { notamName, offsetNsNm, offsetEwNm });
+            return { lyr, feats, result };
+          } catch (err) {
+            return { error: err.message };
+          }
+        }
+
+        function updateNotamPreview() {
+          const tblWrap = document.getElementById('notam-preview-table');
+          const comp = getCurrentNotamComputation();
+          if (comp.error) {
+            tblWrap.innerHTML = `<div style="color:var(--danger);font-weight:600;">${escapeXml(comp.error)}</div>`;
+            return;
+          }
+          const r = comp.result;
+          tblWrap.innerHTML = `
+            <table style="width:100%;border-collapse:collapse;font-size:12px;text-align:center;">
+              <thead>
+                <tr>
+                  <th style="padding:6px 8px;background:#4682B4;color:#ffffff;border:1px solid #ffffff;">Corner Position</th>
+                  <th style="padding:6px 8px;background:#4196B4;color:#ffffff;border:1px solid #ffffff;">Latitude (DMS)</th>
+                  <th style="padding:6px 8px;background:#4196B4;color:#ffffff;border:1px solid #ffffff;">Longitude (DMS)</th>
+                  <th style="padding:6px 8px;background:#1F497D;color:#ffffff;border:1px solid #ffffff;">Lat (DD)</th>
+                  <th style="padding:6px 8px;background:#1F497D;color:#ffffff;border:1px solid #ffffff;">Lon (DD)</th>
+                </tr>
+              </thead>
+              <tbody class="tabular-stat">
+                ${r.corners.map((c) => `
+                  <tr>
+                    <td style="padding:5px 8px;background:#E6F0FA;font-weight:700;border:1px solid #ffffff;">${escapeXml(c.cornerName)}</td>
+                    <td style="padding:5px 8px;background:#E0F2F1;border:1px solid #ffffff;">${escapeXml(c.latDms)}</td>
+                    <td style="padding:5px 8px;background:#E0F2F1;border:1px solid #ffffff;">${escapeXml(c.lonDms)}</td>
+                    <td style="padding:5px 8px;background:#DCE6F1;border:1px solid #ffffff;">${c.latDd.toFixed(6)}</td>
+                    <td style="padding:5px 8px;background:#DCE6F1;border:1px solid #ffffff;">${c.lonDd.toFixed(6)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          `;
+        }
+
+        function addNotamLayersToProject(result) {
+          const proj = currentProject();
+          const prevActive = proj.activeLayerId;
+          const bufName = `${result.safeName}_Buffer`;
+          const ptsName = `${result.safeName}_Corners`;
+
+          // Remove any existing layers with exact same NOTAM names so re-runs stay clean
+          proj.layers = proj.layers.filter((l) => l.name !== bufName && l.name !== ptsName);
+
+          const bufLayer = createDefaultLayer(bufName, [result.bufferFeature], {
+            geometryType: 'polygon',
+            fillColor: '#ff0000',
+            fillOpacity: 0,
+            strokeColor: '#ff0000',
+            strokeWidth: 2.2,
+            fieldSchema: {
+              NOTAM_Name: { type: 'text' },
+              Offset_NS_NM: { type: 'float' },
+              Offset_EW_NM: { type: 'float' },
+              NW_Lat: { type: 'text' }, NW_Lon: { type: 'text' },
+              NE_Lat: { type: 'text' }, NE_Lon: { type: 'text' },
+              SE_Lat: { type: 'text' }, SE_Lon: { type: 'text' },
+              SW_Lat: { type: 'text' }, SW_Lon: { type: 'text' }
+            }
+          });
+
+          const ptsLayer = createDefaultLayer(ptsName, result.cornerFeatures, {
+            geometryType: 'point',
+            fillColor: '#dc2626',
+            fillOpacity: 0.95,
+            strokeColor: '#ffffff',
+            strokeWidth: 2,
+            pointSize: 7,
+            pointShape: 'circle',
+            fieldSchema: {
+              Corner_Name: { type: 'text' },
+              Lat_DMS: { type: 'text' },
+              Lon_DMS: { type: 'text' },
+              Lat_DD: { type: 'float' },
+              Lon_DD: { type: 'float' }
+            }
+          });
+          ptsLayer.labels.enabled = true;
+          ptsLayer.labels.field = 'Corner_Name';
+          ptsLayer.labels.fontSize = 11;
+          ptsLayer.labels.color = '#991b1b';
+
+          pushUndo({ kind: 'layer-add', layerId: bufLayer.id, prevActiveLayerId: prevActive });
+          proj.layers.unshift(bufLayer);
+          proj.layers.unshift(ptsLayer);
+          proj.activeLayerId = bufLayer.id;
+          saveStore();
+          syncMapToolbarUI();
+          zoomToSpecificLayer(proj, bufLayer);
+          renderMapPage();
+          markLayoutDirty();
+          return { bufLayer, ptsLayer };
+        }
+
+        function openToolboxModal(tab) {
+          syncGpToolUI();
+          syncNotamSelectors();
+          setToolboxTab(tab || activeToolboxTab);
+          document.getElementById('gp-status').style.color = 'var(--fg-muted)';
+          document.getElementById('gp-status').textContent = 'Creates a new layer (original data stays untouched).';
+          document.getElementById('toolbox-modal').classList.remove('hidden');
+        }
+
+        document.getElementById('btn-open-toolbox').addEventListener('click', () => openToolboxModal());
+        document.getElementById('btn-toolbox-close').addEventListener('click', () => {
+          document.getElementById('toolbox-modal').classList.add('hidden');
+        });
+        document.getElementById('toolbox-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'toolbox-modal') document.getElementById('toolbox-modal').classList.add('hidden');
+        });
+
+        document.querySelectorAll('[data-tb-tab]').forEach((btn) => {
+          btn.addEventListener('click', () => setToolboxTab(btn.getAttribute('data-tb-tab')));
+        });
+        document.querySelectorAll('[data-gp-tool]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activeGpTool = btn.getAttribute('data-gp-tool') || 'dissolve';
+            syncGpToolUI();
+          });
+        });
+        document.getElementById('gp-input-a').addEventListener('change', syncGpToolUI);
+
+        document.getElementById('btn-gp-run').addEventListener('click', async () => {
+          const proj = currentProject();
+          const statusEl = document.getElementById('gp-status');
+          const runBtn = document.getElementById('btn-gp-run');
+          const outName = (document.getElementById('gp-output-name').value || '').trim() || `GP_${activeGpTool}`;
+
+          runBtn.disabled = true;
+          statusEl.style.color = 'var(--accent)';
+          statusEl.textContent = `Running ${activeGpTool}…`;
+
+          try {
+            let res = null;
+            if (activeGpTool === 'merge') {
+              const checkedIds = Array.from(document.querySelectorAll('#gp-merge-checklist input[data-gp-merge]:checked'))
+                .map((el) => el.getAttribute('data-gp-merge'));
+              const chosen = (proj.layers || []).filter((l) => checkedIds.includes(l.id));
+              res = await window.TGISGeoprocessing.runMerge(chosen);
+            } else {
+              const lyrA = (proj.layers || []).find((l) => l.id === document.getElementById('gp-input-a').value);
+              if (!lyrA) throw new Error('Select an Input Layer first.');
+              const scopeA = document.getElementById('gp-scope-a').value || 'all';
+              const featsA = getScopedFeaturesForLayer(lyrA, scopeA);
+              if (!featsA.length) throw new Error('Input layer has no features in the selected scope.');
+
+              if (activeGpTool === 'dissolve') {
+                const field = document.getElementById('gp-dissolve-field').value || '';
+                res = await window.TGISGeoprocessing.runDissolve(featsA, { field });
+              } else if (activeGpTool === 'buffer') {
+                const distance = Number(document.getElementById('gp-buffer-dist').value);
+                const unit = document.getElementById('gp-buffer-unit').value || 'km';
+                const dissolve = document.getElementById('gp-buffer-dissolve').checked;
+                res = await window.TGISGeoprocessing.runBuffer(featsA, { distance, unit, dissolve });
+              } else {
+                const lyrB = (proj.layers || []).find((l) => l.id === document.getElementById('gp-input-b').value);
+                if (!lyrB) throw new Error('Select an Overlay / Mask Polygon Layer.');
+                const featsB = liveFeatures(lyrB);
+                if (!featsB.length) throw new Error('Overlay / Mask layer has no features.');
+                if (activeGpTool === 'clip') {
+                  res = await window.TGISGeoprocessing.runClip(featsA, featsB);
+                } else if (activeGpTool === 'erase') {
+                  res = await window.TGISGeoprocessing.runErase(featsA, featsB);
+                } else if (activeGpTool === 'intersect') {
+                  res = await window.TGISGeoprocessing.runIntersect(featsA, featsB, { prefixB: 'b_' });
+                } else if (activeGpTool === 'spatial_join') {
+                  const keepUnmatched = document.getElementById('gp-sjoin-keep-unmatched').checked;
+                  res = await window.TGISGeoprocessing.runSpatialJoin(featsA, featsB, { prefix: 'join_', keepUnmatched });
+                }
+              }
+            }
+
+            if (!res || !res.features || !res.features.length) {
+              statusEl.style.color = 'var(--danger)';
+              statusEl.textContent = 'No output features produced (no overlap or empty result).';
+              return;
+            }
+
+            const prevActive = proj.activeLayerId;
+            const color = CATEGORY_PALETTE[proj.layers.length % CATEGORY_PALETTE.length];
+            const outGeomType = res.geometryType || 'polygon';
+            const newLyr = createDefaultLayer(outName, res.features, {
+              geometryType: outGeomType,
+              fieldSchema: res.fieldSchema || {},
+              fillColor: color,
+              fillOpacity: outGeomType === 'point' ? 0.85 : 0.38,
+              strokeColor: outGeomType === 'point' ? '#ffffff' : color,
+              strokeWidth: outGeomType === 'line' ? 2.4 : 1.8
+            });
+            const outKeys = getLayerPropertyKeys(newLyr);
+            if (outKeys.length) newLyr.labels.field = outKeys[0];
+
+            pushUndo({ kind: 'layer-add', layerId: newLyr.id, prevActiveLayerId: prevActive });
+            proj.layers.unshift(newLyr);
+            proj.activeLayerId = newLyr.id;
+            saveStore();
+            syncMapToolbarUI();
+            renderMapPage();
+            markLayoutDirty();
+
+            statusEl.style.color = 'var(--success)';
+            statusEl.textContent = `Created "${newLyr.name}" (${newLyr.features.length} features)!`;
+            showStatus(`Geoprocessing "${activeGpTool}" created "${newLyr.name}" (${newLyr.features.length} features)`, false);
+          } catch (err) {
+            statusEl.style.color = 'var(--danger)';
+            statusEl.textContent = 'Error: ' + err.message;
+          } finally {
+            runBtn.disabled = false;
+          }
+        });
+
+        // NOTAM Tab live preview & actions
+        ['notam-source-layer', 'notam-scope'].forEach((id) => {
+          document.getElementById(id).addEventListener('change', () => {
+            if (id === 'notam-source-layer') syncNotamSelectors();
+            else updateNotamPreview();
+          });
+        });
+        ['notam-name-input', 'notam-offset-ns', 'notam-offset-ew'].forEach((id) => {
+          document.getElementById(id).addEventListener('input', updateNotamPreview);
+        });
+
+        document.getElementById('btn-notam-copy-dms').addEventListener('click', async () => {
+          const comp = getCurrentNotamComputation();
+          const statusEl = document.getElementById('notam-status');
+          if (comp.error) {
+            statusEl.style.color = 'var(--danger)';
+            statusEl.textContent = comp.error;
+            return;
+          }
+          const txt = window.TGISNotam.formatNotamCopyText(comp.result);
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(txt);
+            } else {
+              const ta = document.createElement('textarea');
+              ta.value = txt;
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand('copy');
+              document.body.removeChild(ta);
+            }
+            statusEl.style.color = 'var(--success)';
+            statusEl.textContent = 'Copied 4-corner NOTAM coordinates (DMS & DD) to clipboard!';
+          } catch (_) {
+            statusEl.style.color = 'var(--accent)';
+            statusEl.textContent = 'Ready to copy from preview table above.';
+          }
+        });
+
+        document.getElementById('btn-notam-add-map').addEventListener('click', () => {
+          const comp = getCurrentNotamComputation();
+          const statusEl = document.getElementById('notam-status');
+          if (comp.error) {
+            statusEl.style.color = 'var(--danger)';
+            statusEl.textContent = comp.error;
+            return;
+          }
+          const { bufLayer, ptsLayer } = addNotamLayersToProject(comp.result);
+          statusEl.style.color = 'var(--success)';
+          statusEl.textContent = `Added "${bufLayer.name}" (Red) & "${ptsLayer.name}" (4 Pins) to Map!`;
+          showStatus(`Added NOTAM layers "${bufLayer.name}" & "${ptsLayer.name}"`, false);
+        });
+
+        document.getElementById('btn-notam-download-zip').addEventListener('click', async () => {
+          const comp = getCurrentNotamComputation();
+          const statusEl = document.getElementById('notam-status');
+          const btn = document.getElementById('btn-notam-download-zip');
+          if (comp.error) {
+            statusEl.style.color = 'var(--danger)';
+            statusEl.textContent = comp.error;
+            return;
+          }
+          btn.disabled = true;
+          statusEl.style.color = 'var(--accent)';
+          statusEl.textContent = 'Generating 2 KMLs + Styled Excel (.xlsx) ZIP package…';
+          try {
+            if (document.getElementById('notam-add-layers-chk').checked) {
+              addNotamLayersToProject(comp.result);
+            }
+            const pkg = await window.TGISNotam.buildNotamZipPackage(comp.lyr.name, comp.feats, comp.result);
+            triggerFileDownload(pkg.zipFilename, new Blob([pkg.zipBytes], { type: 'application/zip' }));
+            statusEl.style.color = 'var(--success)';
+            statusEl.textContent = `Downloaded ${pkg.zipFilename} (${pkg.files.join(' · ')})`;
+            showStatus(`Exported NOTAM package "${pkg.zipFilename}"`, false);
+          } catch (err) {
+            statusEl.style.color = 'var(--danger)';
+            statusEl.textContent = 'NOTAM Export Error: ' + err.message;
+          } finally {
+            btn.disabled = false;
+          }
+        });
+
+        // Map Toolbar Controls (Select · Create · Edit · Clear · Multi-Select)
         document.querySelectorAll('[data-map-mode]').forEach((btn) => {
           btn.addEventListener('click', () => {
             mapMode = btn.getAttribute('data-map-mode');
@@ -9482,10 +10578,43 @@
           });
         });
 
+        document.querySelectorAll('[data-edit-tool]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            editTool = btn.getAttribute('data-edit-tool') || 'vertex';
+            draftPoints = [];
+            hoverPoint = null;
+            selectedVertex = null;
+            syncMapToolbarUI();
+            renderMapPage();
+          });
+        });
+
+        document.getElementById('btn-clear-selection').addEventListener('click', () => {
+          clearAllMapSelection();
+          syncMapToolbarUI();
+          renderMapPage();
+        });
+
+        document.getElementById('btn-multi-select').addEventListener('click', () => {
+          multiSelectEnabled = !multiSelectEnabled;
+          syncMapToolbarUI();
+          showStatus(multiSelectEnabled ? 'Multi-Select ON — tap multiple features to select together' : 'Multi-Select OFF', false);
+        });
+
+        document.getElementById('btn-edit-merge-sel').addEventListener('click', mergeSelectedFeaturesInActiveLayer);
+        document.getElementById('btn-finish-reshape').addEventListener('click', applyReshapeSketch);
+        document.getElementById('btn-cancel-reshape').addEventListener('click', () => {
+          draftPoints = [];
+          hoverPoint = null;
+          syncMapToolbarUI();
+          renderMapPage();
+        });
+
         document.getElementById('btn-finish-poly').addEventListener('click', finishDraftPolygon);
         document.getElementById('btn-cancel-poly').addEventListener('click', () => {
           draftPoints = [];
           hoverPoint = null;
+          syncMapToolbarUI();
           renderMapPage();
         });
 
@@ -9611,6 +10740,26 @@
           saveStore();
           renderMapVisualsOnly();
           markLayoutDirty();
+        });
+
+        document.getElementById('single-point-shape').addEventListener('change', (e) => {
+          const lyr = activeLayer();
+          if (!lyr) return;
+          lyr.symbology.single.pointShape = e.target.value;
+          saveStore();
+          renderMapVisualsOnly();
+          markLayoutDirty();
+        });
+
+        document.getElementById('single-point-size').addEventListener('input', (e) => {
+          const lyr = activeLayer();
+          const v = Number(e.target.value);
+          if (lyr && !Number.isNaN(v) && v >= 2 && v <= 30) {
+            lyr.symbology.single.pointSize = v;
+            saveStore();
+            renderMapVisualsOnly();
+            markLayoutDirty();
+          }
         });
 
         document.getElementById('cat-field-select').addEventListener('change', (e) => {
@@ -9812,23 +10961,43 @@
         document.getElementById('btn-del-vertex').addEventListener('click', () => {
           const proj = currentProject();
           if (!selectedFeatureRef || !selectedVertex) {
-            showStatus('Tap a red vertex node first.', true);
+            showStatus('Switch to Edit → Vertex and tap a red vertex node first.', true);
             return;
           }
           const selLyr = proj.layers.find((l) => l.id === selectedFeatureRef.layerId);
           const selFeat = selLyr && liveFeatures(selLyr).find((f) => f.properties && f.properties.uid === selectedFeatureRef.uid);
-          if (!selFeat) return;
+          if (!selFeat || !selFeat.geometry) return;
 
           const [pi, ri, vi] = selectedVertex;
-          const polys = selFeat.geometry.type === 'Polygon' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
-          const ring = polys[pi] && polys[pi][ri];
-          if (!ring || ring.length <= 4) {
-            showStatus('A polygon requires at least 3 vertices.', true);
-            return;
+          const gKind = window.TGISGeo.geomKindOf(selFeat.geometry);
+          if (gKind === 'point') {
+            const pts = selFeat.geometry.type === 'Point' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
+            if (pts.length <= 1) {
+              showStatus('Use "Delete Feature" to remove a single-point feature.', true);
+              return;
+            }
+            pushUndo({ kind: 'layer-edit', layer: selLyr });
+            pts.splice(vi, 1);
+          } else if (gKind === 'line') {
+            const lines = selFeat.geometry.type === 'LineString' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
+            const line = lines[pi];
+            if (!line || line.length <= 2) {
+              showStatus('A line requires at least 2 vertices.', true);
+              return;
+            }
+            pushUndo({ kind: 'layer-edit', layer: selLyr });
+            line.splice(vi, 1);
+          } else {
+            const polys = selFeat.geometry.type === 'Polygon' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
+            const ring = polys[pi] && polys[pi][ri];
+            if (!ring || ring.length <= 4) {
+              showStatus('A polygon requires at least 3 vertices.', true);
+              return;
+            }
+            pushUndo({ kind: 'layer-edit', layer: selLyr });
+            ring.splice(vi, 1);
+            if (vi === 0 || vi === ring.length) ring[ring.length - 1] = [...ring[0]];
           }
-          pushUndo({ kind: 'layer-edit', layer: selLyr });
-          ring.splice(vi, 1);
-          if (vi === 0 || vi === ring.length) ring[ring.length - 1] = [...ring[0]];
           selectedVertex = null;
           selFeat.properties.updated = new Date().toISOString();
           saveStore();
@@ -9845,9 +11014,11 @@
           pushUndo({ kind: 'layer-edit', layer: selLyr });
           selFeat.properties.deleted = true;
           selFeat.properties.updated = new Date().toISOString();
-          selectedFeatureRef = null;
+          selectedFeatureRefs = selectedFeatureRefs.filter((r) => !(r.layerId === selLyr.id && r.uid === selFeat.properties.uid));
+          selectedFeatureRef = selectedFeatureRefs.length ? selectedFeatureRefs[selectedFeatureRefs.length - 1] : null;
           selectedVertex = null;
           saveStore();
+          syncMapToolbarUI();
           renderMapPage();
           markLayoutDirty();
           showStatus('Deleted selected feature', false);

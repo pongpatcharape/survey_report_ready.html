@@ -870,6 +870,73 @@
       background-color: var(--accent-soft);
     }
 
+    table.attr-grid tbody tr.is-row-checked {
+      background-color: #f0f7ff;
+    }
+
+    table.attr-grid thead th.sortable {
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: background-color 0.12s ease;
+    }
+
+    table.attr-grid thead th.sortable:hover {
+      background-color: var(--bg-low);
+    }
+
+    .attr-subpanel {
+      flex: 0 0 auto;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--bd-hairline);
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .calc-chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .calc-chip {
+      min-height: 26px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--bd-hairline);
+      background: var(--bg-panel);
+      color: var(--fg-main);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .calc-chip:hover,
+    .calc-chip.is-preset-active {
+      background: var(--accent-soft);
+      border-color: rgba(36, 87, 167, 0.35);
+      color: var(--accent);
+    }
+
+    .calc-preview-box {
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--bd-hairline);
+      background: var(--bg-panel);
+      font-size: 12px;
+      color: var(--fg-main);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
     table.attr-grid tbody input[type="text"],
     table.attr-grid tbody select {
       min-width: 110px;
@@ -1132,9 +1199,7 @@
       <div class="topbar-divider">
         <select id="project-select" aria-label="Select Project" style="width:auto;min-width:130px;max-width:190px;min-height:32px;padding:4px 8px;font-weight:600;"></select>
         <button id="btn-new-project" type="button" class="touch-btn sm icon-btn" title="New Project" aria-label="New Project"><span class="ms-icon" style="font-size:16px;">add</span></button>
-        <button id="btn-rename-project" type="button" class="touch-btn sm icon-btn" title="Rename Project" aria-label="Rename Project"><span class="ms-icon" style="font-size:15px;">edit</span></button>
-        <button id="btn-dup-project" type="button" class="touch-btn sm icon-btn" title="Clone Project" aria-label="Clone Project"><span class="ms-icon" style="font-size:15px;">content_copy</span></button>
-        <button id="btn-del-project" type="button" class="touch-btn danger sm icon-btn" title="Delete Project" aria-label="Delete Project"><span class="ms-icon" style="font-size:15px;">delete</span></button>
+        <button id="btn-manage-project" type="button" class="touch-btn sm icon-btn" title="Manage Project (Rename, Clone, Delete)" aria-label="Manage Project"><span class="ms-icon" style="font-size:16px;">more_horiz</span></button>
       </div>
     </div>
 
@@ -1739,7 +1804,7 @@
   </main>
 
   <!-- =====================================================================
-       ATTRIBUTE TABLE MODAL
+       ATTRIBUTE TABLE PRO MODAL (FIELD CALCULATOR, SORT, SELECT, EXPORT CSV)
        ===================================================================== -->
   <div id="attr-modal" class="attr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="attr-modal-title">
     <div class="attr-modal-card">
@@ -1748,15 +1813,128 @@
           <h2 id="attr-modal-title" class="card-title" style="margin:0;">Attribute Table</h2>
           <span id="attr-modal-layer-badge" class="badge">-</span>
           <span id="attr-modal-count-badge" class="badge tabular-stat">0 rows</span>
+          <span id="attr-modal-checked-badge" class="badge hidden" style="background:#fef3c7;color:#92400e;">0 checked</span>
         </div>
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <button id="btn-attr-calc-area" type="button" class="touch-btn soft-active sm">Calculate Area (km² / Rai)</button>
-          <button id="btn-attr-add-col" type="button" class="touch-btn sm">+ Column</button>
-          <button id="btn-attr-del-col" type="button" class="touch-btn danger sm">- Column</button>
+        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+          <button id="btn-attr-toggle-calc" type="button" class="touch-btn soft-active sm" title="Open Field Calculator">
+            <span class="ms-icon" style="font-size:15px;">calculate</span>
+            <span>Field Calc</span>
+          </button>
+          <button id="btn-attr-toggle-csv" type="button" class="touch-btn sm" title="Export Attribute Table to CSV">
+            <span class="ms-icon" style="font-size:15px;">download</span>
+            <span>Export CSV</span>
+          </button>
+          <button id="btn-attr-add-col" type="button" class="touch-btn sm" title="Add New Column">+ Col</button>
+          <button id="btn-attr-del-col" type="button" class="touch-btn danger sm" title="Delete Column">- Col</button>
           <button id="btn-attr-close" type="button" class="touch-btn sm">Close</button>
         </div>
       </div>
 
+      <!-- Collapsible: Field Calculator Panel -->
+      <div id="attr-calc-panel" class="attr-subpanel hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span style="font-size:12.5px;font-weight:700;color:var(--accent);display:inline-flex;align-items:center;gap:4px;">
+              <span class="ms-icon" style="font-size:16px;">calculate</span>
+              <span>Field Calculator</span>
+            </span>
+            <button id="btn-attr-calc-area" type="button" class="calc-chip" title="Instant: Create/Update both Area_SqKm & Area_Rai">⚡ Quick Area (km² + ไร่)</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span class="field-label" style="margin:0;">Scope:</span>
+            <select id="attr-calc-scope" style="width:auto;min-width:130px;padding:4px 8px;font-size:12px;background:var(--bg-panel);">
+              <option value="all">All rows</option>
+              <option value="filtered">Filtered rows</option>
+              <option value="checked">Checked rows</option>
+            </select>
+            <button id="btn-attr-calc-close" type="button" class="touch-btn sm" style="min-height:26px;padding:2px 8px;">Hide</button>
+          </div>
+        </div>
+
+        <!-- Target Column & Expression Row -->
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <select id="attr-calc-target-select" style="width:auto;min-width:165px;background:var(--bg-panel);font-weight:600;"></select>
+          <input id="attr-calc-new-name" type="text" placeholder="New field name (e.g. Area_Rai)" style="width:170px;background:var(--bg-panel);">
+          <span style="font-weight:700;color:var(--fg-muted);">=</span>
+          <input id="attr-calc-expr" type="text" placeholder="Formula e.g. round($area_rai, 2) or concat([SHEET], '_OK')" style="flex:1;min-width:220px;background:var(--bg-panel);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;">
+          <select id="attr-calc-insert-field" aria-label="Insert Field" style="width:auto;min-width:128px;background:var(--bg-panel);font-size:12px;">
+            <option value="">+ Insert Field</option>
+          </select>
+          <button id="btn-attr-calc-run" type="button" class="touch-btn active sm">
+            <span class="ms-icon" style="font-size:15px;">play_arrow</span>
+            <span>Apply</span>
+          </button>
+        </div>
+
+        <!-- 1-Tap Touch Presets (No typing required on iPad) -->
+        <div class="calc-chip-row">
+          <span style="font-size:11px;font-weight:700;color:var(--fg-muted);margin-right:2px;">Presets:</span>
+          <button type="button" class="calc-chip" data-calc-preset="area_km2">Area (km²)</button>
+          <button type="button" class="calc-chip" data-calc-preset="area_rai">Area (ไร่)</button>
+          <button type="button" class="calc-chip" data-calc-preset="area_m2">Area (ตร.ม.)</button>
+          <button type="button" class="calc-chip" data-calc-preset="perimeter_km">Perimeter (km)</button>
+          <button type="button" class="calc-chip" data-calc-preset="lat">Centroid Lat</button>
+          <button type="button" class="calc-chip" data-calc-preset="lon">Centroid Lon</button>
+          <button type="button" class="calc-chip" data-calc-preset="utm_e">UTM Easting</button>
+          <button type="button" class="calc-chip" data-calc-preset="utm_n">UTM Northing</button>
+          <button type="button" class="calc-chip" data-calc-preset="row_no">Row #</button>
+          <button type="button" class="calc-chip" data-calc-preset="today">Today</button>
+          <button type="button" class="calc-chip" data-calc-preset="date_th">วันที่ไทย</button>
+        </div>
+
+        <!-- Quick Functions / Formula Helpers -->
+        <div class="calc-chip-row">
+          <span style="font-size:11px;font-weight:700;color:var(--fg-muted);margin-right:2px;">Functions:</span>
+          <button type="button" class="calc-chip" data-calc-snip="round(, 2)">round()</button>
+          <button type="button" class="calc-chip" data-calc-snip="concat(, '')">concat()</button>
+          <button type="button" class="calc-chip" data-calc-snip="if( > 0, 'Yes', 'No')">if()</button>
+          <button type="button" class="calc-chip" data-calc-snip="replace(, '', '')">replace()</button>
+          <button type="button" class="calc-chip" data-calc-snip="upper()">upper()</button>
+          <button type="button" class="calc-chip" data-calc-snip="num()">num()</button>
+          <button type="button" class="calc-chip" data-calc-snip="pad($row, 3, '0')">pad()</button>
+        </div>
+
+        <!-- Live Preview -->
+        <div id="attr-calc-preview" class="calc-preview-box">
+          <span style="color:var(--fg-muted);">Select a Preset or type a formula above to preview results.</span>
+        </div>
+      </div>
+
+      <!-- Collapsible: Export CSV Panel -->
+      <div id="attr-csv-bar" class="attr-subpanel hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <div style="font-size:12.5px;font-weight:700;color:var(--accent);display:inline-flex;align-items:center;gap:5px;">
+            <span class="ms-icon" style="font-size:16px;">table_view</span>
+            <span>Export CSV (Excel &amp; Spreadsheet Ready)</span>
+          </div>
+          <button id="btn-attr-csv-close" type="button" class="touch-btn sm" style="min-height:26px;padding:2px 8px;">Hide</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+          <select id="attr-csv-scope" style="width:auto;min-width:140px;background:var(--bg-panel);font-size:12px;">
+            <option value="all">All rows</option>
+            <option value="filtered">Filtered rows</option>
+            <option value="checked">Checked rows</option>
+          </select>
+          <label class="touch-btn sm" style="min-height:29px;background:var(--bg-panel);">
+            <input id="attr-csv-inc-area" type="checkbox" checked style="width:14px;height:14px;accent-color:var(--accent);">
+            <span>Include Area (km² / ไร่)</span>
+          </label>
+          <label class="touch-btn sm" style="min-height:29px;background:var(--bg-panel);">
+            <input id="attr-csv-inc-centroid" type="checkbox" style="width:14px;height:14px;accent-color:var(--accent);">
+            <span>Include Centroid (Lat / Lon)</span>
+          </label>
+          <label class="touch-btn sm" style="min-height:29px;background:var(--bg-panel);">
+            <input id="attr-csv-bom" type="checkbox" checked style="width:14px;height:14px;accent-color:var(--accent);">
+            <span>UTF-8 BOM (Excel ภาษาไทย)</span>
+          </label>
+          <button id="btn-attr-csv-download" type="button" class="touch-btn active sm" style="margin-left:auto;">
+            <span class="ms-icon" style="font-size:15px;">download</span>
+            <span>Download .csv</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Collapsible: Add Column Bar -->
       <div id="attr-add-col-bar" class="hidden" style="padding:8px 14px;border-bottom:1px solid var(--bd-hairline);background:var(--bg-panel);display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
         <input id="attr-new-col-name" type="text" placeholder="New column name (e.g. Status, Notes)" style="flex:1;min-width:180px;">
         <input id="attr-new-col-default" type="text" placeholder="Default value (optional)" style="flex:1;min-width:150px;">
@@ -1764,6 +1942,7 @@
         <button id="btn-attr-cancel-col" type="button" class="touch-btn sm">Cancel</button>
       </div>
 
+      <!-- Collapsible: Delete Column Bar -->
       <div id="attr-del-col-bar" class="hidden" style="padding:8px 14px;border-bottom:1px solid var(--bd-hairline);background:var(--bg-panel);display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
         <span style="font-size:13px;font-weight:700;color:var(--danger);">Select column to remove:</span>
         <select id="attr-del-col-select" style="flex:1;min-width:180px;"></select>
@@ -1771,9 +1950,14 @@
         <button id="btn-attr-cancel-del-col" type="button" class="touch-btn sm">Cancel</button>
       </div>
 
+      <!-- Search, Filter & Selection Sub-bar -->
       <div style="padding:6px 14px;border-bottom:1px solid var(--bd-hairline);background:var(--bg-panel);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-        <input id="attr-search-input" type="text" placeholder="Search attributes..." style="max-width:340px;padding:6px 10px;">
-        <span style="font-size:12px;color:var(--fg-muted);">Edit cells inline · Click <b>Select</b> to zoom &amp; highlight on map</span>
+        <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:220px;flex-wrap:wrap;">
+          <input id="attr-search-input" type="text" placeholder="Search attributes..." style="max-width:280px;padding:5px 10px;">
+          <button id="btn-attr-filter-checked" type="button" class="touch-btn sm" style="min-height:29px;" title="Show only checked rows">Checked Only</button>
+          <button id="btn-attr-clear-checked" type="button" class="touch-btn sm hidden" style="min-height:29px;" title="Uncheck all rows">Clear Check</button>
+        </div>
+        <span style="font-size:12px;color:var(--fg-muted);">Click column header to sort · Edit cells inline · Check rows for batch calc/CSV</span>
       </div>
 
       <div id="attr-table-body" class="attr-modal-body"></div>
@@ -1897,6 +2081,74 @@
               <span class="ms-icon" style="font-size:16px;">data_object</span>
               <span>Full Project (.json)</span>
             </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       PROJECT MANAGEMENT & SAFE DELETE MODAL
+       ===================================================================== -->
+  <div id="project-manage-modal" class="attr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="project-manage-title">
+    <div class="attr-modal-card" style="width:min(480px, 96vw);height:auto;max-height:88dvh;">
+      <div class="attr-modal-header">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="ms-icon" style="color:var(--accent);font-size:19px;">folder_managed</span>
+          <h2 id="project-manage-title" class="card-title" style="margin:0;">Manage Project</h2>
+        </div>
+        <button id="btn-project-manage-close" type="button" class="touch-btn sm">Close</button>
+      </div>
+
+      <div class="attr-modal-body" style="padding:14px;display:flex;flex-direction:column;gap:12px;">
+        <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span class="field-label" style="margin:0;">Project Name</span>
+            <span id="proj-manage-summary" class="badge tabular-stat">0 layers</span>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input id="proj-manage-name" type="text" placeholder="Project name..." style="flex:1;background:var(--bg-panel);">
+            <button id="btn-rename-project" type="button" class="touch-btn active sm">Save</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <button id="btn-dup-project" type="button" class="touch-btn">
+            <span class="ms-icon" style="font-size:16px;">content_copy</span>
+            <span>Clone Project</span>
+          </button>
+          <button id="btn-proj-backup-gpkg" type="button" class="touch-btn soft-active">
+            <span class="ms-icon" style="font-size:16px;">database</span>
+            <span>Backup (.gpkg)</span>
+          </button>
+        </div>
+
+        <!-- Danger Zone (Double-Check Delete) -->
+        <div style="padding:12px;border-radius:10px;border:1px solid rgba(194,65,75,0.28);background:#fff5f5;display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="font-size:12.5px;font-weight:700;color:var(--danger);display:flex;align-items:center;gap:5px;">
+              <span class="ms-icon" style="font-size:16px;">warning</span>
+              <span>Danger Zone</span>
+            </div>
+            <button id="btn-proj-del-reveal" type="button" class="touch-btn danger sm">Delete Project...</button>
+          </div>
+          <div id="proj-del-only-one-hint" class="muted-hint hidden" style="margin:0;color:var(--fg-muted);">
+            At least one project must remain in the workspace.
+          </div>
+
+          <div id="proj-del-confirm-box" class="hidden" style="display:flex;flex-direction:column;gap:8px;padding-top:6px;border-top:1px dashed rgba(194,65,75,0.3);">
+            <div id="proj-del-warning-text" style="font-size:12.5px;color:#7f1d1d;line-height:1.45;"></div>
+            <label class="touch-btn sm" style="justify-content:flex-start;white-space:normal;text-align:left;border-color:rgba(194,65,75,0.28);background:#ffffff;color:#7f1d1d;">
+              <input id="proj-del-confirm-chk" type="checkbox" style="width:16px;height:16px;accent-color:var(--danger);flex-shrink:0;">
+              <span>ยืนยันการลบโปรเจกต์นี้ถาวร (ไม่สามารถกู้คืนได้)</span>
+            </label>
+            <div style="display:flex;gap:6px;justify-content:flex-end;">
+              <button id="btn-proj-del-cancel" type="button" class="touch-btn sm">Cancel</button>
+              <button id="btn-del-project" type="button" class="touch-btn sm" disabled style="background:var(--danger);border-color:var(--danger);color:#ffffff;">
+                <span class="ms-icon" style="font-size:15px;">delete_forever</span>
+                <span>Delete Permanently</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -2180,6 +2432,10 @@
       // Attribute Table Modal state
       let attrModalLayerId = null;
       let attrSearchQuery = '';
+      let attrSortKey = null;
+      let attrSortDir = 1;
+      let attrCheckedUids = new Set();
+      let attrCheckedOnly = false;
 
       // Pointer tracking
       const mapPointers = new Map();
@@ -2445,6 +2701,45 @@
         return [+(lonRad / DEG2RAD).toFixed(6), +(latRad / DEG2RAD).toFixed(6)];
       }
 
+      function wgs84ToUtm(lon, lat, zone) {
+        const z = Number(zone) === 48 ? 48 : 47;
+        const a = 6378137.0;
+        const f = 1 / 298.257223563;
+        const k0 = 0.9996;
+        const e2 = f * (2 - f);
+        const ep2 = e2 / (1 - e2);
+        const phi = lat * DEG2RAD;
+        const lam = lon * DEG2RAD;
+        const lon0 = (z === 48 ? 105.0 : 99.0) * DEG2RAD;
+        const sinP = Math.sin(phi);
+        const cosP = Math.cos(phi);
+        const tanP = Math.tan(phi);
+        const N = a / Math.sqrt(1 - e2 * sinP * sinP);
+        const T = tanP * tanP;
+        const C = ep2 * cosP * cosP;
+        const A = cosP * (lam - lon0);
+        const M = a * (
+          (1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * Math.pow(e2, 3) / 256) * phi
+          - (3 * e2 / 8 + 3 * e2 * e2 / 32 + 45 * Math.pow(e2, 3) / 1024) * Math.sin(2 * phi)
+          + (15 * e2 * e2 / 256 + 45 * Math.pow(e2, 3) / 1024) * Math.sin(4 * phi)
+          - (35 * Math.pow(e2, 3) / 3072) * Math.sin(6 * phi)
+        );
+        const easting = 500000.0 + k0 * N * (
+          A
+          + (1 - T + C) * Math.pow(A, 3) / 6
+          + (5 - 18 * T + T * T + 72 * C - 58 * ep2) * Math.pow(A, 5) / 120
+        );
+        let northing = k0 * (
+          M + N * tanP * (
+            A * A / 2
+            + (5 - T + 9 * C + 4 * C * C) * Math.pow(A, 4) / 24
+            + (61 - 58 * T + T * T + 600 * C - 330 * ep2) * Math.pow(A, 6) / 720
+          )
+        );
+        if (lat < 0) northing += 10000000.0;
+        return { easting, northing, zone: z };
+      }
+
       function convertRingIfUtm(ring, utmZone) {
         const z = utmZone || store.utmZone || 47;
         const out = ring.map((pt) => {
@@ -2566,6 +2861,75 @@
 
       function sqKmToRai(sqKm) {
         return sqKm * 625;
+      }
+
+      function haversineKm(lon1, lat1, lon2, lat2) {
+        const R = 6371.0088;
+        const dLat = (lat2 - lat1) * DEG2RAD;
+        const dLon = (lon2 - lon1) * DEG2RAD;
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+          + Math.cos(lat1 * DEG2RAD) * Math.cos(lat2 * DEG2RAD) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+      }
+
+      function featurePerimeterKm(feat) {
+        if (!feat || !feat.geometry || !Array.isArray(feat.geometry.coordinates)) return 0;
+        const polys = feat.geometry.type === 'Polygon' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
+        let totalKm = 0;
+        for (let p = 0; p < polys.length; p++) {
+          const poly = polys[p];
+          if (!Array.isArray(poly)) continue;
+          for (let r = 0; r < poly.length; r++) {
+            const ring = poly[r];
+            if (!Array.isArray(ring) || ring.length < 2) continue;
+            for (let i = 1; i < ring.length; i++) {
+              const a = ring[i - 1], b = ring[i];
+              if (a && b && isFinite(a[0]) && isFinite(a[1]) && isFinite(b[0]) && isFinite(b[1])) {
+                totalKm += haversineKm(a[0], a[1], b[0], b[1]);
+              }
+            }
+          }
+        }
+        return totalKm;
+      }
+
+      function featureCentroidWgs84(feat) {
+        const m = getFeatureMetrics(feat);
+        if (!feat || !feat.geometry || !Array.isArray(feat.geometry.coordinates)) {
+          return { lon: 0, lat: 0 };
+        }
+        const polys = feat.geometry.type === 'Polygon' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
+        let bestRing = null;
+        let bestArea = -1;
+        for (let p = 0; p < polys.length; p++) {
+          const ring = polys[p] && polys[p][0];
+          if (!Array.isArray(ring) || ring.length < 3) continue;
+          const a = ringAreaSqKm(ring);
+          if (a > bestArea) {
+            bestArea = a;
+            bestRing = ring;
+          }
+        }
+        if (bestRing && bestRing.length >= 3) {
+          let twiceArea = 0, cx = 0, cy = 0;
+          for (let i = 0; i < bestRing.length - 1; i++) {
+            const x0 = bestRing[i][0], y0 = bestRing[i][1];
+            const x1 = bestRing[i + 1][0], y1 = bestRing[i + 1][1];
+            const f = x0 * y1 - x1 * y0;
+            twiceArea += f;
+            cx += (x0 + x1) * f;
+            cy += (y0 + y1) * f;
+          }
+          if (Math.abs(twiceArea) > 1e-12) {
+            const lon = cx / (3 * twiceArea);
+            const lat = cy / (3 * twiceArea);
+            if (isFinite(lon) && isFinite(lat)) return { lon, lat };
+          }
+        }
+        if (isFinite(m.minLon) && isFinite(m.maxLon) && isFinite(m.minLat) && isFinite(m.maxLat)) {
+          return { lon: (m.minLon + m.maxLon) / 2, lat: (m.minLat + m.maxLat) / 2 };
+        }
+        return { lon: 0, lat: 0 };
       }
 
       // =====================================================================
@@ -7317,8 +7681,461 @@
 
 
       // =====================================================================
-      // ATTRIBUTE TABLE MODAL (VIEW, EDIT, ADD/DELETE COLUMNS, CALC AREA)
       // =====================================================================
+      // ATTRIBUTE TABLE PRO (FIELD CALCULATOR, SORT, SELECT, EXPORT CSV)
+      // =====================================================================
+      const FIELD_CALC_PRESETS = {
+        area_km2:     { name: 'Area_SqKm',    expr: 'round($area_km2, 4)' },
+        area_rai:     { name: 'Area_Rai',     expr: 'round($area_rai, 2)' },
+        area_m2:      { name: 'Area_SqM',     expr: 'round($area_m2, 2)' },
+        perimeter_km: { name: 'Perimeter_km', expr: 'round($perimeter_km, 4)' },
+        lat:          { name: 'Centroid_Lat', expr: 'round($lat, 6)' },
+        lon:          { name: 'Centroid_Lon', expr: 'round($lon, 6)' },
+        utm_e:        { name: 'UTM_E',        expr: 'round($utm_e, 2)' },
+        utm_n:        { name: 'UTM_N',        expr: 'round($utm_n, 2)' },
+        row_no:       { name: 'Row_No',       expr: '$row' },
+        today:        { name: 'Calc_Date',    expr: '$today' },
+        date_th:      { name: 'Date_TH',      expr: '$date_th' }
+      };
+
+      const ATTR_SUBPANEL_IDS = ['attr-calc-panel', 'attr-csv-bar', 'attr-add-col-bar', 'attr-del-col-bar'];
+
+      function closeAllAttrSubpanels(exceptId) {
+        ATTR_SUBPANEL_IDS.forEach((id) => {
+          if (id === exceptId) return;
+          const el = document.getElementById(id);
+          if (el) el.classList.add('hidden');
+        });
+      }
+
+      function getAttrLayer() {
+        const projData = currentProject();
+        return projData.layers.find((l) => l.id === attrModalLayerId) || null;
+      }
+
+      function compareAttrValues(aVal, bVal, dir) {
+        const aEmpty = aVal === null || aVal === undefined || aVal === '';
+        const bEmpty = bVal === null || bVal === undefined || bVal === '';
+        if (aEmpty && bEmpty) return 0;
+        if (aEmpty) return 1;
+        if (bEmpty) return -1;
+        const aNum = typeof aVal === 'number' ? aVal : Number(String(aVal).replace(/,/g, ''));
+        const bNum = typeof bVal === 'number' ? bVal : Number(String(bVal).replace(/,/g, ''));
+        if (isFinite(aNum) && isFinite(bNum) && String(aVal).trim() !== '' && String(bVal).trim() !== '') {
+          return (aNum - bNum) * dir;
+        }
+        return String(aVal).localeCompare(String(bVal), 'th', { numeric: true, sensitivity: 'base' }) * dir;
+      }
+
+      function getAttrComputedRows(lyr) {
+        const allFeats = liveFeatures(lyr);
+        const liveUidSet = new Set(allFeats.map((f) => f.properties && f.properties.uid).filter(Boolean));
+        Array.from(attrCheckedUids).forEach((uid) => {
+          if (!liveUidSet.has(uid)) attrCheckedUids.delete(uid);
+        });
+
+        const keys = getLayerPropertyKeys(lyr);
+        const q = (attrSearchQuery || '').trim().toLowerCase();
+        const filteredFeats = q
+          ? allFeats.filter((f) => {
+              const p = f.properties || {};
+              return keys.some((k) => String(p[k] ?? '').toLowerCase().includes(q));
+            })
+          : allFeats.slice();
+
+        let displayFeats = attrCheckedOnly
+          ? filteredFeats.filter((f) => f.properties && attrCheckedUids.has(f.properties.uid))
+          : filteredFeats.slice();
+
+        if (attrSortKey) {
+          displayFeats.sort((fa, fb) => {
+            if (attrSortKey === '__area__') {
+              return (featureAreaSqKm(fa) - featureAreaSqKm(fb)) * attrSortDir;
+            }
+            const av = fa.properties ? fa.properties[attrSortKey] : '';
+            const bv = fb.properties ? fb.properties[attrSortKey] : '';
+            return compareAttrValues(av, bv, attrSortDir);
+          });
+        }
+
+        return { allFeats, filteredFeats, displayFeats, keys };
+      }
+
+      function getAttrScopeFeatures(lyr, scope) {
+        const { allFeats, displayFeats } = getAttrComputedRows(lyr);
+        if (scope === 'checked') {
+          const checked = displayFeats.filter((f) => f.properties && attrCheckedUids.has(f.properties.uid));
+          if (checked.length) return checked;
+          return allFeats.filter((f) => f.properties && attrCheckedUids.has(f.properties.uid));
+        }
+        if (scope === 'filtered') {
+          return displayFeats;
+        }
+        if (attrSortKey) {
+          const sortedAll = allFeats.slice();
+          sortedAll.sort((fa, fb) => {
+            if (attrSortKey === '__area__') return (featureAreaSqKm(fa) - featureAreaSqKm(fb)) * attrSortDir;
+            return compareAttrValues(fa.properties ? fa.properties[attrSortKey] : '', fb.properties ? fb.properties[attrSortKey] : '', attrSortDir);
+          });
+          return sortedAll;
+        }
+        return allFeats;
+      }
+
+      const FIELD_CALC_BLOCKED_IDENTS = new Set([
+        'window', 'document', 'globalThis', 'self', 'Function', 'eval',
+        'fetch', 'XMLHttpRequest', 'localStorage', 'sessionStorage', 'indexedDB',
+        'import', 'constructor', '__proto__', 'prototype', 'this', 'alert', 'prompt', 'confirm'
+      ]);
+
+      function transformFieldExprOutsideStrings(rawExpr) {
+        const src = String(rawExpr || '');
+        let out = '';
+        let i = 0;
+        const n = src.length;
+        while (i < n) {
+          const ch = src[i];
+          if (ch === '\'' || ch === '"') {
+            const quote = ch;
+            out += ch;
+            i += 1;
+            while (i < n) {
+              const c = src[i];
+              out += c;
+              i += 1;
+              if (c === '\\' && i < n) {
+                out += src[i];
+                i += 1;
+              } else if (c === quote) {
+                break;
+              }
+            }
+            continue;
+          }
+          if (ch === '[') {
+            const endIdx = src.indexOf(']', i + 1);
+            if (endIdx === -1) {
+              throw new Error('Unclosed "[" in field reference');
+            }
+            const fieldName = src.slice(i + 1, endIdx);
+            if (!fieldName.length) {
+              throw new Error('Empty field reference "[]"');
+            }
+            out += `__field(${JSON.stringify(fieldName)})`;
+            i = endIdx + 1;
+            continue;
+          }
+          if (/[A-Za-z_$]/.test(ch)) {
+            let j = i + 1;
+            while (j < n && /[A-Za-z0-9_$]/.test(src[j])) j += 1;
+            const ident = src.slice(i, j);
+            if (FIELD_CALC_BLOCKED_IDENTS.has(ident)) {
+              throw new Error(`Identifier "${ident}" is not allowed in Field Calculator`);
+            }
+            if (ident === 'if' && src.slice(j).trimStart().startsWith('(')) {
+              out += '__if';
+            } else {
+              out += ident;
+            }
+            i = j;
+            continue;
+          }
+          out += ch;
+          i += 1;
+        }
+        return out;
+      }
+
+      const FIELD_CALC_HELPER_NAMES = [
+        '__field', '__if',
+        'round', 'floor', 'ceil', 'abs', 'min', 'max', 'num',
+        'str', 'concat', 'upper', 'lower', 'trim', 'replace', 'left', 'right', 'pad', 'coalesce',
+        '$area_km2', '$area_rai', '$area_m2', '$perimeter_km',
+        '$lat', '$lon', '$utm_e', '$utm_n', '$utm_zone',
+        '$row', '$count', '$today', '$date_th', '$layer'
+      ];
+
+      function compileFieldExpression(rawExpr) {
+        const trimmed = String(rawExpr || '').trim();
+        if (!trimmed) throw new Error('Formula is empty');
+        const jsExpr = transformFieldExprOutsideStrings(trimmed);
+        return new Function(...FIELD_CALC_HELPER_NAMES, `"use strict"; return (${jsExpr});`);
+      }
+
+      function evaluateFieldExpression(compiledFn, feat, rowIdx, totalCount, lyr) {
+        const props = (feat && feat.properties) || {};
+        const sqkm = featureAreaSqKm(feat);
+        const rai = sqKmToRai(sqkm);
+        const sqm = sqkm * 1e6;
+        const perimKm = featurePerimeterKm(feat);
+        const c = featureCentroidWgs84(feat);
+        const zone = store.utmZone || 47;
+        const utm = wgs84ToUtm(c.lon, c.lat, zone);
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const dateTh = formatThaiDate(todayIso);
+
+        const __field = (name) => {
+          const v = props[name];
+          if (v === undefined || v === null) return '';
+          return v;
+        };
+        const __if = (cond, a, b) => (cond ? a : b);
+        const num = (v) => {
+          if (typeof v === 'number') return isFinite(v) ? v : 0;
+          const n = Number(String(v ?? '').replace(/,/g, '').trim());
+          return isFinite(n) ? n : 0;
+        };
+        const round = (v, d = 0) => {
+          const n = num(v);
+          const p = Math.pow(10, Math.max(0, Math.min(10, Number(d) || 0)));
+          return Math.round(n * p) / p;
+        };
+        const floor = (v) => Math.floor(num(v));
+        const ceil = (v) => Math.ceil(num(v));
+        const abs = (v) => Math.abs(num(v));
+        const min = (...args) => Math.min(...args.map(num));
+        const max = (...args) => Math.max(...args.map(num));
+        const str = (v) => (v === null || v === undefined ? '' : String(v));
+        const concat = (...args) => args.map(str).join('');
+        const upper = (v) => str(v).toUpperCase();
+        const lower = (v) => str(v).toLowerCase();
+        const trim = (v) => str(v).trim();
+        const replace = (v, find, rep) => str(v).split(str(find)).join(str(rep));
+        const left = (v, n) => str(v).slice(0, Math.max(0, Number(n) || 0));
+        const right = (v, n) => {
+          const s = str(v);
+          const k = Math.max(0, Number(n) || 0);
+          return k === 0 ? '' : s.slice(-k);
+        };
+        const pad = (v, len, ch = '0') => str(v).padStart(Math.max(0, Number(len) || 0), str(ch) || '0');
+        const coalesce = (...args) => {
+          for (let i = 0; i < args.length; i++) {
+            if (args[i] !== null && args[i] !== undefined && args[i] !== '') return args[i];
+          }
+          return '';
+        };
+
+        const val = compiledFn(
+          __field, __if,
+          round, floor, ceil, abs, min, max, num,
+          str, concat, upper, lower, trim, replace, left, right, pad, coalesce,
+          sqkm, rai, sqm, perimKm,
+          c.lat, c.lon, utm.easting, utm.northing, zone,
+          rowIdx + 1, totalCount, todayIso, dateTh, (lyr && lyr.name) || ''
+        );
+        if (val === undefined || val === null) return '';
+        if (typeof val === 'number') return isFinite(val) ? val : '';
+        if (typeof val === 'boolean') return val ? 'true' : 'false';
+        return String(val);
+      }
+
+      function syncAttrSelectionAndScopeUI(lyr) {
+        if (!lyr) return;
+        const { allFeats, displayFeats, keys } = getAttrComputedRows(lyr);
+        const checkedCount = attrCheckedUids.size;
+
+        const chkBadge = document.getElementById('attr-modal-checked-badge');
+        const clearChkBtn = document.getElementById('btn-attr-clear-checked');
+        const filterChkBtn = document.getElementById('btn-attr-filter-checked');
+        if (chkBadge) {
+          chkBadge.textContent = `${checkedCount} checked`;
+          chkBadge.classList.toggle('hidden', checkedCount === 0);
+        }
+        if (clearChkBtn) clearChkBtn.classList.toggle('hidden', checkedCount === 0);
+        if (filterChkBtn) {
+          filterChkBtn.classList.toggle('active', attrCheckedOnly);
+          filterChkBtn.textContent = checkedCount > 0 ? `Checked (${checkedCount})` : 'Checked Only';
+        }
+
+        const updateScopeSelect = (selId) => {
+          const sel = document.getElementById(selId);
+          if (!sel) return;
+          const prev = sel.value || 'all';
+          sel.innerHTML = `
+            <option value="all">All rows (${allFeats.length})</option>
+            <option value="filtered">Filtered rows (${displayFeats.length})</option>
+            <option value="checked" ${checkedCount === 0 ? 'disabled' : ''}>Checked rows (${checkedCount})</option>
+          `;
+          if (prev === 'checked' && checkedCount === 0) {
+            sel.value = 'all';
+          } else {
+            sel.value = prev;
+          }
+        };
+        updateScopeSelect('attr-calc-scope');
+        updateScopeSelect('attr-csv-scope');
+
+        // Sync Field Calculator field selectors
+        const targetSel = document.getElementById('attr-calc-target-select');
+        const newNameInp = document.getElementById('attr-calc-new-name');
+        const insertSel = document.getElementById('attr-calc-insert-field');
+        if (targetSel) {
+          const prevTarget = targetSel.value || '__new__';
+          targetSel.innerHTML = `<option value="__new__">+ New Field...</option>` +
+            keys.map((k) => `<option value="${escapeXml(k)}">Update: ${escapeXml(k)}</option>`).join('');
+          targetSel.value = (prevTarget === '__new__' || keys.includes(prevTarget)) ? prevTarget : '__new__';
+          if (newNameInp) {
+            newNameInp.classList.toggle('hidden', targetSel.value !== '__new__');
+          }
+        }
+        if (insertSel) {
+          insertSel.innerHTML = `<option value="">+ Insert Field</option>` +
+            keys.map((k) => `<option value="${escapeXml(k)}">[${escapeXml(k)}]</option>`).join('');
+        }
+      }
+
+      function updateAttrCalcPreview() {
+        const previewEl = document.getElementById('attr-calc-preview');
+        const lyr = getAttrLayer();
+        if (!previewEl || !lyr) return;
+        const expr = (document.getElementById('attr-calc-expr').value || '').trim();
+        if (!expr) {
+          previewEl.innerHTML = `<span style="color:var(--fg-muted);">Select a Preset or type a formula above to preview results.</span>`;
+          return;
+        }
+        const scope = document.getElementById('attr-calc-scope').value || 'all';
+        const targetFeats = getAttrScopeFeatures(lyr, scope);
+        if (!targetFeats.length) {
+          previewEl.innerHTML = `<span style="color:var(--danger);">No rows match the selected scope.</span>`;
+          return;
+        }
+        try {
+          const fn = compileFieldExpression(expr);
+          const samples = targetFeats.slice(0, 3).map((f, idx) => {
+            const res = evaluateFieldExpression(fn, f, idx, targetFeats.length, lyr);
+            return `<span class="badge" style="background:var(--bg-low);color:var(--fg-main);font-weight:600;">Row ${idx + 1}: <b style="color:var(--accent);">${escapeXml(String(res))}</b></span>`;
+          });
+          previewEl.innerHTML = `<span style="font-weight:700;color:var(--success);">Preview (${targetFeats.length} rows):</span> ${samples.join(' ')}`;
+        } catch (err) {
+          previewEl.innerHTML = `<span style="color:var(--danger);font-weight:600;">Formula error: ${escapeXml(err.message)}</span>`;
+        }
+      }
+
+      function runFieldCalculator() {
+        const lyr = getAttrLayer();
+        if (!lyr) return;
+        const targetMode = document.getElementById('attr-calc-target-select').value;
+        const colName = targetMode === '__new__'
+          ? (document.getElementById('attr-calc-new-name').value || '').trim()
+          : targetMode;
+        if (!colName) {
+          showStatus('Please enter a target field name first.', true);
+          const inp = document.getElementById('attr-calc-new-name');
+          if (inp) inp.focus();
+          return;
+        }
+        if (colName === 'uid' || colName === 'deleted' || colName === 'updated') {
+          showStatus(`Column name "${colName}" is reserved.`, true);
+          return;
+        }
+        const expr = (document.getElementById('attr-calc-expr').value || '').trim();
+        if (!expr) {
+          showStatus('Please select a preset or enter a formula.', true);
+          return;
+        }
+        const scope = document.getElementById('attr-calc-scope').value || 'all';
+        const targetFeats = getAttrScopeFeatures(lyr, scope);
+        if (!targetFeats.length) {
+          showStatus('No rows in the selected scope to update.', true);
+          return;
+        }
+        let compiledFn;
+        try {
+          compiledFn = compileFieldExpression(expr);
+          // Dry-run validate all rows before mutating
+          const results = targetFeats.map((f, idx) => evaluateFieldExpression(compiledFn, f, idx, targetFeats.length, lyr));
+          pushUndo({ kind: 'layer-edit', layer: lyr });
+          const nowIso = new Date().toISOString();
+          targetFeats.forEach((f, idx) => {
+            if (!f.properties) f.properties = {};
+            f.properties[colName] = results[idx];
+            f.properties.updated = nowIso;
+          });
+          saveStore();
+          // Switch target dropdown to the updated/created column cleanly
+          renderAttrModalTable();
+          const targetSel = document.getElementById('attr-calc-target-select');
+          if (targetSel && Array.from(targetSel.options).some((o) => o.value === colName)) {
+            targetSel.value = colName;
+            document.getElementById('attr-calc-new-name').classList.add('hidden');
+          }
+          updateAttrCalcPreview();
+          renderMapPage();
+          markLayoutDirty();
+          showStatus(`Field Calculator updated "${colName}" for ${targetFeats.length} rows`, false);
+        } catch (err) {
+          showStatus(`Field Calculator error: ${err.message}`, true);
+        }
+      }
+
+      function escapeCsvCell(val) {
+        const s = val === null || val === undefined ? '' : String(val);
+        if (/[",\r\n]/.test(s)) {
+          return '"' + s.replace(/"/g, '""') + '"';
+        }
+        return s;
+      }
+
+      function buildAttrCsvText(lyr, feats, keys, opts) {
+        const includeArea = !!(opts && opts.includeArea);
+        const includeCentroid = !!(opts && opts.includeCentroid);
+        const useBom = !!(opts && opts.useBom);
+
+        const existingLower = new Set(keys.map((k) => k.toLowerCase()));
+        const extraCols = [];
+        if (includeArea) {
+          if (!existingLower.has('area_sqkm')) extraCols.push({ header: 'Area_SqKm', fn: (f) => +featureAreaSqKm(f).toFixed(4) });
+          if (!existingLower.has('area_rai')) extraCols.push({ header: 'Area_Rai', fn: (f) => +sqKmToRai(featureAreaSqKm(f)).toFixed(2) });
+        }
+        if (includeCentroid) {
+          if (!existingLower.has('centroid_lat')) extraCols.push({ header: 'Centroid_Lat', fn: (f) => +featureCentroidWgs84(f).lat.toFixed(6) });
+          if (!existingLower.has('centroid_lon')) extraCols.push({ header: 'Centroid_Lon', fn: (f) => +featureCentroidWgs84(f).lon.toFixed(6) });
+        }
+
+        const headers = [...keys, ...extraCols.map((c) => c.header)];
+        const lines = [headers.map(escapeCsvCell).join(',')];
+
+        feats.forEach((f) => {
+          const p = (f && f.properties) || {};
+          const rowVals = [
+            ...keys.map((k) => p[k] ?? ''),
+            ...extraCols.map((c) => c.fn(f))
+          ];
+          lines.push(rowVals.map(escapeCsvCell).join(','));
+        });
+
+        return (useBom ? '\uFEFF' : '') + lines.join('\r\n');
+      }
+
+      function exportAttrTableCsv() {
+        const lyr = getAttrLayer();
+        if (!lyr) return;
+        const scope = document.getElementById('attr-csv-scope').value || 'all';
+        const feats = getAttrScopeFeatures(lyr, scope);
+        if (!feats.length) {
+          showStatus('No rows available to export in the selected scope.', true);
+          return;
+        }
+        const keys = getLayerPropertyKeys(lyr);
+        const includeArea = document.getElementById('attr-csv-inc-area').checked;
+        const includeCentroid = document.getElementById('attr-csv-inc-centroid').checked;
+        const useBom = document.getElementById('attr-csv-bom').checked;
+
+        const csvText = buildAttrCsvText(lyr, feats, keys, { includeArea, includeCentroid, useBom });
+        const safeName = String(lyr.name || 'layer').replace(/[^a-zA-Z0-9\u0E00-\u0E7F_-]+/g, '_').replace(/^_+|_+$/g, '') || 'layer';
+        const filename = `${safeName}_attributes.csv`;
+        const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        showStatus(`Exported ${feats.length} rows to "${filename}"`, false);
+      }
+
       function openAttrModal(layerId) {
         const projData = currentProject();
         const targetId = layerId || projData.activeLayerId || (projData.layers[0] && projData.layers[0].id);
@@ -7330,10 +8147,13 @@
         projData.activeLayerId = lyr.id;
         attrModalLayerId = lyr.id;
         attrSearchQuery = '';
+        attrSortKey = null;
+        attrSortDir = 1;
+        attrCheckedUids = new Set();
+        attrCheckedOnly = false;
         const searchInp = document.getElementById('attr-search-input');
         if (searchInp) searchInp.value = '';
-        document.getElementById('attr-add-col-bar').classList.add('hidden');
-        document.getElementById('attr-del-col-bar').classList.add('hidden');
+        closeAllAttrSubpanels(null);
         document.getElementById('attr-modal').classList.remove('hidden');
         renderAttrModalTable();
       }
@@ -7354,45 +8174,48 @@
           return;
         }
 
-        const allFeats = liveFeatures(lyr);
-        const q = (attrSearchQuery || '').trim().toLowerCase();
-        const keys = getLayerPropertyKeys(lyr);
-
-        const filteredFeats = q
-          ? allFeats.filter((f) => {
-              const p = f.properties || {};
-              return keys.some((k) => String(p[k] ?? '').toLowerCase().includes(q));
-            })
-          : allFeats;
+        const { allFeats, displayFeats, keys } = getAttrComputedRows(lyr);
+        const q = (attrSearchQuery || '').trim();
 
         document.getElementById('attr-modal-layer-badge').textContent = lyr.name;
-        document.getElementById('attr-modal-count-badge').textContent = q
-          ? `${filteredFeats.length} / ${allFeats.length} rows`
+        document.getElementById('attr-modal-count-badge').textContent = (q || attrCheckedOnly)
+          ? `${displayFeats.length} / ${allFeats.length} rows`
           : `${allFeats.length} rows · ${keys.length} cols`;
+
+        syncAttrSelectionAndScopeUI(lyr);
 
         const bodyEl = document.getElementById('attr-table-body');
         if (!allFeats.length) {
           bodyEl.innerHTML = `<div style="padding:28px;text-align:center;color:var(--fg-muted);">No features in layer "${escapeXml(lyr.name)}"</div>`;
           return;
         }
+        if (!displayFeats.length) {
+          bodyEl.innerHTML = `<div style="padding:28px;text-align:center;color:var(--fg-muted);">No matching rows found</div>`;
+          return;
+        }
 
         const catField = lyr.symbology.mode === 'categorized' ? lyr.symbology.categorized.field : '';
         const catOptions = lyr.symbology.mode === 'categorized' ? (lyr.symbology.categorized.categories || []) : [];
+        const allVisChecked = displayFeats.length > 0 && displayFeats.every((f) => f.properties && attrCheckedUids.has(f.properties.uid));
+        const sortIcon = (k) => (attrSortKey === k ? (attrSortDir > 0 ? ' ▲' : ' ▼') : '');
 
         let html = `<table class="attr-grid"><thead><tr>
-          <th style="width:46px;text-align:center;">#</th>
-          ${keys.map((k) => `<th>${escapeXml(k)}</th>`).join('')}
-          <th style="width:110px;text-align:right;">Area (km²)</th>
-          <th style="width:130px;text-align:center;">Actions</th>
+          <th style="width:36px;text-align:center;"><input id="attr-chk-all" type="checkbox" ${allVisChecked ? 'checked' : ''} aria-label="Select all visible rows" style="width:15px;height:15px;accent-color:var(--accent);cursor:pointer;"></th>
+          <th style="width:44px;text-align:center;">#</th>
+          ${keys.map((k) => `<th class="sortable" data-tbl-sort="${escapeXml(k)}" title="Click to sort by ${escapeXml(k)}">${escapeXml(k)}${sortIcon(k)}</th>`).join('')}
+          <th class="sortable" data-tbl-sort="__area__" style="width:112px;text-align:right;" title="Click to sort by Area">Area (km²)${sortIcon('__area__')}</th>
+          <th style="width:124px;text-align:center;">Actions</th>
         </tr></thead><tbody>`;
 
-        filteredFeats.forEach((f, visIdx) => {
+        displayFeats.forEach((f, visIdx) => {
           const props = f.properties || {};
           const uid = props.uid;
           const isSel = selectedFeatureRef && selectedFeatureRef.layerId === lyr.id && selectedFeatureRef.uid === uid;
+          const isChk = attrCheckedUids.has(uid);
           const liveSqkm = featureAreaSqKm(f);
 
-          html += `<tr class="${isSel ? 'is-row-selected' : ''}">
+          html += `<tr class="${isSel ? 'is-row-selected' : (isChk ? 'is-row-checked' : '')}">
+            <td style="text-align:center;"><input type="checkbox" data-tbl-chk="${escapeXml(uid)}" ${isChk ? 'checked' : ''} aria-label="Check row ${visIdx + 1}" style="width:15px;height:15px;accent-color:var(--accent);cursor:pointer;"></td>
             <td style="text-align:center;color:var(--fg-muted);font-weight:600;" class="tabular-stat">${visIdx + 1}</td>`;
 
           keys.forEach((k) => {
@@ -7422,6 +8245,63 @@
         html += `</tbody></table>`;
         bodyEl.innerHTML = html;
 
+        // Column header sorting
+        bodyEl.querySelectorAll('[data-tbl-sort]').forEach((th) => {
+          th.addEventListener('click', () => {
+            const k = th.getAttribute('data-tbl-sort');
+            if (attrSortKey === k) {
+              attrSortDir = -attrSortDir;
+            } else {
+              attrSortKey = k;
+              attrSortDir = 1;
+            }
+            renderAttrModalTable();
+            if (!document.getElementById('attr-calc-panel').classList.contains('hidden')) {
+              updateAttrCalcPreview();
+            }
+          });
+        });
+
+        // Header select-all checkbox
+        const chkAllEl = document.getElementById('attr-chk-all');
+        if (chkAllEl) {
+          chkAllEl.addEventListener('change', (e) => {
+            const checked = e.target.checked;
+            displayFeats.forEach((f) => {
+              const uid = f.properties && f.properties.uid;
+              if (!uid) return;
+              if (checked) attrCheckedUids.add(uid);
+              else attrCheckedUids.delete(uid);
+            });
+            renderAttrModalTable();
+            if (!document.getElementById('attr-calc-panel').classList.contains('hidden')) {
+              updateAttrCalcPreview();
+            }
+          });
+        }
+
+        // Row checkboxes
+        bodyEl.querySelectorAll('[data-tbl-chk]').forEach((chk) => {
+          chk.addEventListener('change', (e) => {
+            const uid = e.target.getAttribute('data-tbl-chk');
+            if (e.target.checked) attrCheckedUids.add(uid);
+            else attrCheckedUids.delete(uid);
+            const tr = e.target.closest('tr');
+            if (tr && !tr.classList.contains('is-row-selected')) {
+              tr.classList.toggle('is-row-checked', e.target.checked);
+            }
+            syncAttrSelectionAndScopeUI(lyr);
+            const chkAll = document.getElementById('attr-chk-all');
+            if (chkAll) {
+              chkAll.checked = displayFeats.length > 0 && displayFeats.every((f) => f.properties && attrCheckedUids.has(f.properties.uid));
+            }
+            if (!document.getElementById('attr-calc-panel').classList.contains('hidden')) {
+              updateAttrCalcPreview();
+            }
+          });
+        });
+
+        // Inline cell editing
         bodyEl.querySelectorAll('[data-tbl-uid]').forEach((inp) => {
           const evName = inp.tagName === 'SELECT' ? 'change' : 'input';
           inp.addEventListener(evName, (e) => {
@@ -7434,6 +8314,9 @@
               saveStore();
               renderMapVisualsOnly();
               markLayoutDirty();
+              if (!document.getElementById('attr-calc-panel').classList.contains('hidden')) {
+                updateAttrCalcPreview();
+              }
             }
           });
         });
@@ -7461,6 +8344,7 @@
             pushUndo({ kind: 'layer-edit', layer: lyr });
             feat.properties.deleted = true;
             feat.properties.updated = new Date().toISOString();
+            attrCheckedUids.delete(uid);
             if (selectedFeatureRef && selectedFeatureRef.uid === uid) {
               selectedFeatureRef = null;
               selectedVertex = null;
@@ -7471,6 +8355,10 @@
             markLayoutDirty();
           });
         });
+
+        if (!document.getElementById('attr-calc-panel').classList.contains('hidden')) {
+          updateAttrCalcPreview();
+        }
       }
 
       function calculateAreaColumnsForLayer(layer) {
@@ -7665,16 +8553,50 @@
           showStatus(`Created "${fresh.name}"`, false);
         });
 
+        // Project Management & Safe Double-Check Delete Modal
+        function openProjectManageModal() {
+          const proj = currentProject();
+          const featTotal = (proj.layers || []).reduce((sum, l) => sum + liveFeatures(l).length, 0);
+          document.getElementById('proj-manage-name').value = proj.name || '';
+          document.getElementById('proj-manage-summary').textContent = `${(proj.layers || []).length} layers · ${featTotal} features`;
+          const canDelete = store.projects.length > 1;
+          const revealBtn = document.getElementById('btn-proj-del-reveal');
+          const onlyOneHint = document.getElementById('proj-del-only-one-hint');
+          const confirmBox = document.getElementById('proj-del-confirm-box');
+          const confirmChk = document.getElementById('proj-del-confirm-chk');
+          const delBtn = document.getElementById('btn-del-project');
+          confirmBox.classList.add('hidden');
+          confirmChk.checked = false;
+          delBtn.disabled = true;
+          revealBtn.disabled = !canDelete;
+          onlyOneHint.classList.toggle('hidden', canDelete);
+          document.getElementById('proj-del-warning-text').innerHTML =
+            `กำลังจะลบโปรเจกต์ <b>"${escapeXml(proj.name || 'Untitled')}"</b> (${(proj.layers || []).length} เลเยอร์, ${featTotal} ฟีเจอร์) ออกจากเครื่องอย่างถาวร แนะนำให้กด <b>Backup (.gpkg)</b> เก็บไว้ก่อนหากยังต้องใช้งานต่อ`;
+          document.getElementById('project-manage-modal').classList.remove('hidden');
+        }
+
+        function closeProjectManageModal() {
+          document.getElementById('project-manage-modal').classList.add('hidden');
+        }
+
+        document.getElementById('btn-manage-project').addEventListener('click', openProjectManageModal);
+        document.getElementById('btn-project-manage-close').addEventListener('click', closeProjectManageModal);
+        document.getElementById('project-manage-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'project-manage-modal') closeProjectManageModal();
+        });
+
         document.getElementById('btn-rename-project').addEventListener('click', () => {
           const proj = currentProject();
-          const typed = window.prompt('Rename project:', proj.name || '');
-          if (typed === null) return;
-          const nextName = typed.trim();
-          if (!nextName) return;
+          const nextName = (document.getElementById('proj-manage-name').value || '').trim();
+          if (!nextName) {
+            showStatus('Please enter a project name.', true);
+            return;
+          }
           proj.name = nextName;
           saveStore();
           renderProjectDropdown();
           renderMapPage();
+          closeProjectManageModal();
           showStatus(`Renamed project to "${nextName}"`, false);
         });
 
@@ -7689,7 +8611,36 @@
           renderProjectDropdown();
           renderMapPage();
           markLayoutDirty();
+          closeProjectManageModal();
           showStatus(`Cloned as "${copy.name}"`, false);
+        });
+
+        document.getElementById('btn-proj-backup-gpkg').addEventListener('click', () => {
+          closeProjectManageModal();
+          openExportModal();
+        });
+
+        document.getElementById('btn-proj-del-reveal').addEventListener('click', () => {
+          if (store.projects.length <= 1) {
+            showStatus('At least one project must remain.', true);
+            return;
+          }
+          const confirmBox = document.getElementById('proj-del-confirm-box');
+          const confirmChk = document.getElementById('proj-del-confirm-chk');
+          const delBtn = document.getElementById('btn-del-project');
+          confirmChk.checked = false;
+          delBtn.disabled = true;
+          confirmBox.classList.remove('hidden');
+        });
+
+        document.getElementById('btn-proj-del-cancel').addEventListener('click', () => {
+          document.getElementById('proj-del-confirm-box').classList.add('hidden');
+          document.getElementById('proj-del-confirm-chk').checked = false;
+          document.getElementById('btn-del-project').disabled = true;
+        });
+
+        document.getElementById('proj-del-confirm-chk').addEventListener('change', (e) => {
+          document.getElementById('btn-del-project').disabled = !e.target.checked;
         });
 
         document.getElementById('btn-del-project').addEventListener('click', () => {
@@ -7697,6 +8648,7 @@
             showStatus('At least one project must remain.', true);
             return;
           }
+          if (!document.getElementById('proj-del-confirm-chk').checked) return;
           const cur = currentProject();
           store.projects = store.projects.filter((p) => p.id !== cur.id);
           store.activeProjectId = store.projects[0].id;
@@ -7706,6 +8658,7 @@
           renderProjectDropdown();
           renderMapPage();
           markLayoutDirty();
+          closeProjectManageModal();
           showStatus(`Deleted project "${cur.name}"`, false);
         });
 
@@ -7832,7 +8785,7 @@
         document.getElementById('map-basemap-opacity').addEventListener('input', (e) => handleBasemapOpacity(e.target.value));
         document.getElementById('rep-basemap-opacity').addEventListener('input', (e) => handleBasemapOpacity(e.target.value));
 
-        // Attribute Table Modal Controls
+        // Attribute Table Pro Modal Controls
         document.getElementById('btn-open-attr-active').addEventListener('click', () => {
           openAttrModal();
         });
@@ -7844,6 +8797,117 @@
           attrSearchQuery = e.target.value;
           renderAttrModalTable();
         });
+
+        document.getElementById('btn-attr-filter-checked').addEventListener('click', () => {
+          if (!attrCheckedOnly && attrCheckedUids.size === 0) {
+            showStatus('Check one or more rows first to filter checked items.', true);
+            return;
+          }
+          attrCheckedOnly = !attrCheckedOnly;
+          renderAttrModalTable();
+        });
+        document.getElementById('btn-attr-clear-checked').addEventListener('click', () => {
+          attrCheckedUids.clear();
+          attrCheckedOnly = false;
+          renderAttrModalTable();
+        });
+
+        // Field Calculator Panel Toggle & Controls
+        document.getElementById('btn-attr-toggle-calc').addEventListener('click', () => {
+          const panel = document.getElementById('attr-calc-panel');
+          const willOpen = panel.classList.contains('hidden');
+          closeAllAttrSubpanels('attr-calc-panel');
+          panel.classList.toggle('hidden');
+          if (willOpen) {
+            const lyr = getAttrLayer();
+            if (lyr) {
+              syncAttrSelectionAndScopeUI(lyr);
+              const scopeSel = document.getElementById('attr-calc-scope');
+              if (scopeSel && attrCheckedUids.size > 0) scopeSel.value = 'checked';
+              else if (scopeSel && (attrSearchQuery || '').trim()) scopeSel.value = 'filtered';
+              updateAttrCalcPreview();
+            }
+          }
+        });
+        document.getElementById('btn-attr-calc-close').addEventListener('click', () => {
+          document.getElementById('attr-calc-panel').classList.add('hidden');
+        });
+        document.getElementById('attr-calc-target-select').addEventListener('change', (e) => {
+          const newInp = document.getElementById('attr-calc-new-name');
+          newInp.classList.toggle('hidden', e.target.value !== '__new__');
+          if (e.target.value === '__new__') newInp.focus();
+        });
+        document.getElementById('attr-calc-scope').addEventListener('change', updateAttrCalcPreview);
+        document.getElementById('attr-calc-expr').addEventListener('input', updateAttrCalcPreview);
+        document.getElementById('attr-calc-expr').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            runFieldCalculator();
+          }
+        });
+
+        function insertTextAtCursor(inputEl, snippet) {
+          const start = typeof inputEl.selectionStart === 'number' ? inputEl.selectionStart : inputEl.value.length;
+          const end = typeof inputEl.selectionEnd === 'number' ? inputEl.selectionEnd : inputEl.value.length;
+          inputEl.value = inputEl.value.slice(0, start) + snippet + inputEl.value.slice(end);
+          const nextPos = start + snippet.length;
+          inputEl.focus();
+          try { inputEl.setSelectionRange(nextPos, nextPos); } catch (_) {}
+          updateAttrCalcPreview();
+        }
+
+        document.getElementById('attr-calc-insert-field').addEventListener('change', (e) => {
+          const fname = e.target.value;
+          if (!fname) return;
+          insertTextAtCursor(document.getElementById('attr-calc-expr'), `[${fname}]`);
+          e.target.value = '';
+        });
+
+        document.querySelectorAll('[data-calc-preset]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-calc-preset');
+            const preset = FIELD_CALC_PRESETS[key];
+            if (!preset) return;
+            document.querySelectorAll('[data-calc-preset]').forEach((b) => b.classList.toggle('is-preset-active', b === btn));
+            document.getElementById('attr-calc-expr').value = preset.expr;
+            const targetSel = document.getElementById('attr-calc-target-select');
+            const newNameInp = document.getElementById('attr-calc-new-name');
+            if (targetSel && targetSel.value === '__new__' && newNameInp) {
+              newNameInp.value = preset.name;
+            }
+            updateAttrCalcPreview();
+          });
+        });
+
+        document.querySelectorAll('[data-calc-snip]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const snip = btn.getAttribute('data-calc-snip') || '';
+            insertTextAtCursor(document.getElementById('attr-calc-expr'), snip);
+          });
+        });
+
+        document.getElementById('btn-attr-calc-run').addEventListener('click', runFieldCalculator);
+
+        // Export CSV Panel Toggle & Download
+        document.getElementById('btn-attr-toggle-csv').addEventListener('click', () => {
+          const bar = document.getElementById('attr-csv-bar');
+          const willOpen = bar.classList.contains('hidden');
+          closeAllAttrSubpanels('attr-csv-bar');
+          bar.classList.toggle('hidden');
+          if (willOpen) {
+            const lyr = getAttrLayer();
+            if (lyr) {
+              syncAttrSelectionAndScopeUI(lyr);
+              const scopeSel = document.getElementById('attr-csv-scope');
+              if (scopeSel && attrCheckedUids.size > 0) scopeSel.value = 'checked';
+              else if (scopeSel && (attrSearchQuery || '').trim()) scopeSel.value = 'filtered';
+            }
+          }
+        });
+        document.getElementById('btn-attr-csv-close').addEventListener('click', () => {
+          document.getElementById('attr-csv-bar').classList.add('hidden');
+        });
+        document.getElementById('btn-attr-csv-download').addEventListener('click', exportAttrTableCsv);
 
         document.getElementById('btn-attr-calc-area').addEventListener('click', () => {
           const proj = currentProject();
@@ -7857,7 +8921,7 @@
         });
 
         document.getElementById('btn-attr-add-col').addEventListener('click', () => {
-          document.getElementById('attr-del-col-bar').classList.add('hidden');
+          closeAllAttrSubpanels('attr-add-col-bar');
           document.getElementById('attr-add-col-bar').classList.toggle('hidden');
           document.getElementById('attr-new-col-name').focus();
         });
@@ -7905,7 +8969,7 @@
             showStatus('No columns available to delete.', true);
             return;
           }
-          document.getElementById('attr-add-col-bar').classList.add('hidden');
+          closeAllAttrSubpanels('attr-del-col-bar');
           const sel = document.getElementById('attr-del-col-select');
           sel.innerHTML = keys.map((k) => `<option value="${escapeXml(k)}">${escapeXml(k)}</option>`).join('');
           document.getElementById('attr-del-col-bar').classList.remove('hidden');
@@ -8820,7 +9884,7 @@
           menu.setAttribute('aria-expanded', String(o));
         });
         topbar.addEventListener('click', (e) => {
-          if (e.target.closest('.topbar-group:last-child button, #btn-new-project, #btn-dup-project, #btn-del-project')) {
+          if (e.target.closest('.topbar-group:last-child button, #btn-new-project, #btn-manage-project')) {
             setTimeout(() => topbar.classList.remove('open'), 0);
           }
         });

@@ -938,6 +938,8 @@
     }
 
     table.attr-grid tbody input[type="text"],
+    table.attr-grid tbody input[type="number"],
+    table.attr-grid tbody input[type="date"],
     table.attr-grid tbody select {
       min-width: 110px;
       padding: 5px 8px;
@@ -946,10 +948,45 @@
       background-color: transparent;
     }
 
+    table.attr-grid tbody input[type="date"] {
+      min-width: 136px;
+    }
+
     table.attr-grid tbody input[type="text"]:focus,
+    table.attr-grid tbody input[type="number"]:focus,
+    table.attr-grid tbody input[type="date"]:focus,
     table.attr-grid tbody select:focus {
       border-color: var(--accent);
       background-color: var(--bg-panel);
+    }
+
+    .field-type-pill {
+      display: inline-block;
+      margin-left: 4px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--bg-low);
+      border: 1px solid var(--bd-hairline);
+      color: var(--fg-muted);
+      font-size: 9.5px;
+      font-weight: 700;
+      vertical-align: middle;
+      letter-spacing: 0.02em;
+    }
+    .field-type-pill.is-dropdown {
+      background: #fef3c7;
+      border-color: rgba(180, 83, 9, 0.25);
+      color: #92400e;
+    }
+    .field-type-pill.is-date {
+      background: #e0f2fe;
+      border-color: rgba(3, 105, 161, 0.22);
+      color: #0369a1;
+    }
+    .field-type-pill.is-num {
+      background: #ecfdf5;
+      border-color: rgba(22, 128, 93, 0.22);
+      color: #16805d;
     }
 
     /* Tablet / Mobile Responsive Bottom Sheets */
@@ -1820,9 +1857,13 @@
             <span class="ms-icon" style="font-size:15px;">calculate</span>
             <span>Field Calc</span>
           </button>
+          <button id="btn-attr-edit-col" type="button" class="touch-btn sm" title="Configure Field Type & Dropdown Options">
+            <span class="ms-icon" style="font-size:15px;">tune</span>
+            <span>Field Types</span>
+          </button>
           <button id="btn-attr-toggle-csv" type="button" class="touch-btn sm" title="Export Attribute Table to CSV">
             <span class="ms-icon" style="font-size:15px;">download</span>
-            <span>Export CSV</span>
+            <span>CSV</span>
           </button>
           <button id="btn-attr-add-col" type="button" class="touch-btn sm" title="Add New Column">+ Col</button>
           <button id="btn-attr-del-col" type="button" class="touch-btn danger sm" title="Delete Column">- Col</button>
@@ -1853,10 +1894,17 @@
 
         <!-- Target Column & Expression Row -->
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-          <select id="attr-calc-target-select" style="width:auto;min-width:165px;background:var(--bg-panel);font-weight:600;"></select>
-          <input id="attr-calc-new-name" type="text" placeholder="New field name (e.g. Area_Rai)" style="width:170px;background:var(--bg-panel);">
+          <select id="attr-calc-target-select" style="width:auto;min-width:150px;background:var(--bg-panel);font-weight:600;"></select>
+          <input id="attr-calc-new-name" type="text" placeholder="New field name" style="width:142px;background:var(--bg-panel);">
+          <select id="attr-calc-new-type" aria-label="New Field Type" style="width:auto;min-width:112px;background:var(--bg-panel);font-size:12px;">
+            <option value="auto">Type: Auto</option>
+            <option value="text">Text</option>
+            <option value="integer">Integer (Long)</option>
+            <option value="float">Float (Double)</option>
+            <option value="date">Date</option>
+          </select>
           <span style="font-weight:700;color:var(--fg-muted);">=</span>
-          <input id="attr-calc-expr" type="text" placeholder="Formula e.g. round($area_rai, 2) or concat([SHEET], '_OK')" style="flex:1;min-width:220px;background:var(--bg-panel);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;">
+          <input id="attr-calc-expr" type="text" placeholder="Formula e.g. round($area_rai, 2) or concat([SHEET], '_OK')" style="flex:1;min-width:200px;background:var(--bg-panel);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;">
           <select id="attr-calc-insert-field" aria-label="Insert Field" style="width:auto;min-width:128px;background:var(--bg-panel);font-size:12px;">
             <option value="">+ Insert Field</option>
           </select>
@@ -1934,12 +1982,59 @@
         </div>
       </div>
 
+      <!-- Collapsible: Field Type & Dropdown Settings Panel -->
+      <div id="attr-edit-col-bar" class="attr-subpanel hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <div style="font-size:12.5px;font-weight:700;color:var(--accent);display:inline-flex;align-items:center;gap:5px;">
+            <span class="ms-icon" style="font-size:16px;">tune</span>
+            <span>Field Type &amp; Dropdown Settings</span>
+          </div>
+          <button id="btn-attr-cancel-edit-col" type="button" class="touch-btn sm" style="min-height:26px;padding:2px 8px;">Hide</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+          <select id="attr-edit-col-select" aria-label="Select Field" style="width:auto;min-width:170px;background:var(--bg-panel);font-weight:600;"></select>
+          <select id="attr-edit-col-type" aria-label="Field Type" style="width:auto;min-width:155px;background:var(--bg-panel);">
+            <option value="text">Text (ข้อความ)</option>
+            <option value="integer">Integer / Long (จำนวนเต็ม)</option>
+            <option value="float">Float / Double (ทศนิยม)</option>
+            <option value="date">Date (วันที่ YYYY-MM-DD)</option>
+            <option value="dropdown">Dropdown List (ตัวเลือก)</option>
+          </select>
+          <label class="touch-btn sm" style="min-height:30px;background:var(--bg-panel);">
+            <input id="attr-edit-col-convert" type="checkbox" checked style="width:14px;height:14px;accent-color:var(--accent);">
+            <span>Convert existing values</span>
+          </label>
+          <button id="btn-attr-confirm-edit-col" type="button" class="touch-btn active sm" style="margin-left:auto;">Save Type</button>
+        </div>
+        <div id="attr-edit-col-opts-row" class="hidden" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+          <span class="field-label" style="margin:0;">Dropdown Options:</span>
+          <input id="attr-edit-col-options" type="text" placeholder="คั่นด้วยลูกน้ำ เช่น รอดำเนินการ, กำลังบิน, บินเสร็จแล้ว, ส่งงานแล้ว" style="flex:1;min-width:240px;background:var(--bg-panel);">
+          <button id="btn-attr-autofill-opts" type="button" class="touch-btn soft-active sm" title="Extract unique values from existing rows">Auto-fill from rows</button>
+        </div>
+      </div>
+
       <!-- Collapsible: Add Column Bar -->
-      <div id="attr-add-col-bar" class="hidden" style="padding:8px 14px;border-bottom:1px solid var(--bd-hairline);background:var(--bg-panel);display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
-        <input id="attr-new-col-name" type="text" placeholder="New column name (e.g. Status, Notes)" style="flex:1;min-width:180px;">
-        <input id="attr-new-col-default" type="text" placeholder="Default value (optional)" style="flex:1;min-width:150px;">
-        <button id="btn-attr-confirm-col" type="button" class="touch-btn active sm">Add Column</button>
-        <button id="btn-attr-cancel-col" type="button" class="touch-btn sm">Cancel</button>
+      <div id="attr-add-col-bar" class="attr-subpanel hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <div style="font-size:12.5px;font-weight:700;color:var(--accent);">+ Add New Column</div>
+          <button id="btn-attr-cancel-col" type="button" class="touch-btn sm" style="min-height:26px;padding:2px 8px;">Hide</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+          <input id="attr-new-col-name" type="text" placeholder="Column name (e.g. Status, Fly_Date)" style="flex:1;min-width:170px;background:var(--bg-panel);">
+          <select id="attr-new-col-type" aria-label="New Column Type" style="width:auto;min-width:155px;background:var(--bg-panel);">
+            <option value="text">Text (ข้อความ)</option>
+            <option value="integer">Integer / Long (จำนวนเต็ม)</option>
+            <option value="float">Float / Double (ทศนิยม)</option>
+            <option value="date">Date (วันที่ YYYY-MM-DD)</option>
+            <option value="dropdown">Dropdown List (ตัวเลือก)</option>
+          </select>
+          <input id="attr-new-col-default" type="text" placeholder="Default value (optional)" style="flex:1;min-width:140px;background:var(--bg-panel);">
+          <button id="btn-attr-confirm-col" type="button" class="touch-btn active sm">Add Column</button>
+        </div>
+        <div id="attr-new-col-opts-row" class="hidden" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+          <span class="field-label" style="margin:0;">Dropdown Options:</span>
+          <input id="attr-new-col-options" type="text" placeholder="คั่นด้วยลูกน้ำ เช่น รอดำเนินการ, กำลังบิน, บินเสร็จแล้ว, ส่งงานแล้ว" style="flex:1;min-width:240px;background:var(--bg-panel);">
+        </div>
       </div>
 
       <!-- Collapsible: Delete Column Bar -->
@@ -2201,6 +2296,7 @@
           name: name || 'New Layer',
           visible: true,
           features: Array.isArray(features) ? features : [],
+          fieldSchema: o.fieldSchema && typeof o.fieldSchema === 'object' ? JSON.parse(JSON.stringify(o.fieldSchema)) : {},
           symbology: {
             mode: o.mode || 'single', // 'single' | 'categorized'
             single: {
@@ -2935,8 +3031,21 @@
       // =====================================================================
       // LAYER SCHEMA & SYMBOLOGY HELPERS
       // =====================================================================
+      const FIELD_TYPE_META = {
+        text:     { label: 'Text',           short: 'Aa',   gpkg: 'TEXT' },
+        integer:  { label: 'Integer (Long)', short: '123',  gpkg: 'INTEGER' },
+        float:    { label: 'Float (Double)', short: '1.2',  gpkg: 'REAL' },
+        date:     { label: 'Date',           short: 'Date', gpkg: 'DATE' },
+        dropdown: { label: 'Dropdown List',  short: 'List', gpkg: 'TEXT' }
+      };
+
       function getLayerPropertyKeys(layer) {
         const keys = new Set();
+        if (layer && layer.fieldSchema && typeof layer.fieldSchema === 'object') {
+          Object.keys(layer.fieldSchema).forEach((k) => {
+            if (k !== 'uid' && k !== 'deleted' && k !== 'updated') keys.add(k);
+          });
+        }
         liveFeatures(layer).forEach((f) => {
           const p = (f && f.properties) || {};
           Object.keys(p).forEach((k) => {
@@ -2946,6 +3055,134 @@
           });
         });
         return Array.from(keys);
+      }
+
+      function parseDropdownOptionsInput(rawStr) {
+        const parts = String(rawStr || '').split(/[,;\r\n]+/);
+        const seen = new Set();
+        const out = [];
+        parts.forEach((p) => {
+          const s = p.trim();
+          if (s && !seen.has(s)) {
+            seen.add(s);
+            out.push(s);
+          }
+        });
+        return out;
+      }
+
+      function getFieldSchema(layer, colName) {
+        const raw = layer && layer.fieldSchema && layer.fieldSchema[colName];
+        if (!raw || typeof raw !== 'object') {
+          return { type: 'text', options: [] };
+        }
+        const type = FIELD_TYPE_META[raw.type] ? raw.type : 'text';
+        const options = Array.isArray(raw.options)
+          ? raw.options.map((v) => String(v).trim()).filter(Boolean)
+          : [];
+        return { type, options };
+      }
+
+      function setFieldSchema(layer, colName, type, options) {
+        if (!layer || !colName) return;
+        if (!layer.fieldSchema || typeof layer.fieldSchema !== 'object') {
+          layer.fieldSchema = {};
+        }
+        const safeType = FIELD_TYPE_META[type] ? type : 'text';
+        const entry = { type: safeType };
+        if (safeType === 'dropdown') {
+          entry.options = Array.isArray(options)
+            ? options.map((v) => String(v).trim()).filter(Boolean)
+            : parseDropdownOptionsInput(options);
+        }
+        layer.fieldSchema[colName] = entry;
+      }
+
+      function coerceFieldValue(rawVal, schema) {
+        if (rawVal === undefined || rawVal === null) return '';
+        const s = String(rawVal).trim();
+        if (s === '') return '';
+        const type = (schema && schema.type) || 'text';
+        if (type === 'integer') {
+          const n = Number(s.replace(/,/g, ''));
+          return isFinite(n) ? Math.round(n) : '';
+        }
+        if (type === 'float') {
+          const n = Number(s.replace(/,/g, ''));
+          return isFinite(n) ? n : '';
+        }
+        if (type === 'date') {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+          const d = new Date(s);
+          if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+          return s;
+        }
+        return String(rawVal);
+      }
+
+      function inferFieldTypeFromFeatures(feats, colName) {
+        let hasVal = false;
+        let allInt = true;
+        let allNum = true;
+        let allDate = true;
+        for (let i = 0; i < feats.length; i++) {
+          const v = feats[i].properties ? feats[i].properties[colName] : undefined;
+          if (v === undefined || v === null || v === '') continue;
+          hasVal = true;
+          const s = String(v).trim();
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) allDate = false;
+          // Preserve leading-zero codes like "04844" as text
+          const hasLeadingZeroCode = typeof v === 'string' && /^0\d+$/.test(s);
+          const n = Number(s);
+          if (hasLeadingZeroCode || typeof v === 'boolean' || !isFinite(n)) {
+            allNum = false;
+            allInt = false;
+          } else if (!Number.isInteger(n) || s.includes('.')) {
+            allInt = false;
+          }
+        }
+        if (!hasVal) return 'text';
+        if (allDate) return 'date';
+        if (allInt) return 'integer';
+        if (allNum) return 'float';
+        return 'text';
+      }
+
+      function renderTypedFieldControlHtml(attrName, attrExtra, colName, val, schema, catField, catOptions) {
+        const s = schema || { type: 'text', options: [] };
+        const strVal = val === undefined || val === null ? '' : String(val);
+
+        if (s.type === 'dropdown') {
+          const opts = s.options || [];
+          const hasCur = strVal !== '' && opts.some((o) => String(o) === strVal);
+          return `<select ${attrName}="${escapeXml(colName)}" ${attrExtra}>
+            <option value="" ${strVal === '' ? 'selected' : ''}>— เลือก —</option>
+            ${opts.map((o) => `<option value="${escapeXml(o)}" ${strVal === String(o) ? 'selected' : ''}>${escapeXml(o)}</option>`).join('')}
+            ${strVal !== '' && !hasCur ? `<option value="${escapeXml(strVal)}" selected>${escapeXml(strVal)}</option>` : ''}
+          </select>`;
+        }
+
+        if (catField && colName === catField && catOptions && catOptions.length) {
+          return `<select ${attrName}="${escapeXml(colName)}" ${attrExtra}>
+            ${catOptions.map((c) => `<option value="${escapeXml(c.value)}" ${strVal === String(c.value) ? 'selected' : ''}>${escapeXml(c.label || c.value)} (${escapeXml(c.value)})</option>`).join('')}
+            ${!catOptions.some((c) => String(c.value) === strVal) ? `<option value="${escapeXml(strVal)}" selected>${escapeXml(strVal)}</option>` : ''}
+          </select>`;
+        }
+
+        if (s.type === 'date') {
+          const dateVal = /^\d{4}-\d{2}-\d{2}$/.test(strVal) ? strVal : '';
+          return `<input type="date" ${attrName}="${escapeXml(colName)}" ${attrExtra} value="${escapeXml(dateVal)}">`;
+        }
+
+        if (s.type === 'integer') {
+          return `<input type="number" step="1" inputmode="numeric" ${attrName}="${escapeXml(colName)}" ${attrExtra} value="${escapeXml(strVal)}">`;
+        }
+
+        if (s.type === 'float') {
+          return `<input type="number" step="any" inputmode="decimal" ${attrName}="${escapeXml(colName)}" ${attrExtra} value="${escapeXml(strVal)}">`;
+        }
+
+        return `<input type="text" ${attrName}="${escapeXml(colName)}" ${attrExtra} value="${escapeXml(strVal)}">`;
       }
 
       function classifyLayerValues(layer, fieldKey, replaceExisting) {
@@ -4862,16 +5099,24 @@
                 <thead>
                   <tr style="border-bottom:1px solid var(--bd-hairline);text-align:left;color:var(--fg-muted);">
                     <th style="padding:4px;">Field</th>
-                    <th style="padding:4px;">Sample (Row 1)</th>
+                    <th style="padding:4px;">Type</th>
+                    <th style="padding:4px;">Sample</th>
                   </tr>
                 </thead>
                 <tbody>
-                  ${keys.map((k) => `
+                  ${keys.map((k) => {
+                    const sch = (actLyr.fieldSchema && actLyr.fieldSchema[k])
+                      ? getFieldSchema(actLyr, k)
+                      : { type: inferFieldTypeFromFeatures(feats, k), options: [] };
+                    const meta = FIELD_TYPE_META[sch.type] || FIELD_TYPE_META.text;
+                    const pillCls = sch.type === 'dropdown' ? 'is-dropdown' : (sch.type === 'date' ? 'is-date' : ((sch.type === 'integer' || sch.type === 'float') ? 'is-num' : ''));
+                    return `
                     <tr style="border-bottom:1px solid var(--bd-hairline);">
                       <td style="padding:4px;font-weight:700;color:var(--accent);">${escapeXml(k)}</td>
+                      <td style="padding:4px;white-space:nowrap;"><span class="field-type-pill ${pillCls}" style="margin:0;">${escapeXml(meta.short)}</span></td>
                       <td style="padding:4px;word-break:break-word;">${escapeXml(String(sample[k] ?? ''))}</td>
-                    </tr>
-                  `).join('')}
+                    </tr>`;
+                  }).join('')}
                 </tbody>
               </table>
             `;
@@ -4896,7 +5141,9 @@
           document.getElementById('sel-feat-layer-info').textContent = `Layer: ${selLyr.name}`;
 
           const props = selFeat.properties || {};
-          const editableKeys = Object.keys(props).filter((k) => k !== 'uid' && k !== 'deleted' && k !== 'updated');
+          const schemaKeys = getLayerPropertyKeys(selLyr);
+          const ownKeys = Object.keys(props).filter((k) => k !== 'uid' && k !== 'deleted' && k !== 'updated' && !k.startsWith('_lbl_'));
+          const editableKeys = Array.from(new Set([...schemaKeys.filter((k) => !k.startsWith('_lbl_')), ...ownKeys]));
           const catField = selLyr.symbology.mode === 'categorized' ? selLyr.symbology.categorized.field : '';
           const catOptions = selLyr.symbology.mode === 'categorized' ? (selLyr.symbology.categorized.categories || []) : [];
 
@@ -4906,39 +5153,43 @@
           } else {
             propsListEl.innerHTML = editableKeys.map((k) => {
               const val = props[k] ?? '';
-              if (catField && k === catField && catOptions.length) {
-                return `
-                  <div>
-                    <label class="field-label">${escapeXml(k)} (Category)</label>
-                    <select data-edit-prop="${escapeXml(k)}">
-                      ${catOptions.map((c) => `<option value="${escapeXml(c.value)}" ${String(val) === String(c.value) ? 'selected' : ''}>${escapeXml(c.label || c.value)} (${escapeXml(c.value)})</option>`).join('')}
-                      ${!catOptions.some((c) => String(c.value) === String(val)) ? `<option value="${escapeXml(val)}" selected>${escapeXml(val)}</option>` : ''}
-                    </select>
-                  </div>
-                `;
-              }
+              const sch = getFieldSchema(selLyr, k);
+              const hasExplicit = !!(selLyr.fieldSchema && selLyr.fieldSchema[k]);
+              const meta = FIELD_TYPE_META[sch.type] || FIELD_TYPE_META.text;
+              const pillCls = sch.type === 'dropdown' ? 'is-dropdown' : (sch.type === 'date' ? 'is-date' : ((sch.type === 'integer' || sch.type === 'float') ? 'is-num' : ''));
+              const badgeHtml = hasExplicit
+                ? `<span class="field-type-pill ${pillCls}">${escapeXml(meta.short)}</span>`
+                : ((catField && k === catField && catOptions.length) ? `<span class="field-type-pill is-dropdown">Category</span>` : '');
               return `
                 <div>
-                  <label class="field-label">${escapeXml(k)}</label>
-                  <input type="text" data-edit-prop="${escapeXml(k)}" value="${escapeXml(String(val))}">
+                  <label class="field-label">${escapeXml(k)}${badgeHtml}</label>
+                  ${renderTypedFieldControlHtml('data-edit-prop', '', k, val, sch, catField, catOptions)}
                 </div>
               `;
             }).join('');
 
             propsListEl.querySelectorAll('[data-edit-prop]').forEach((inp) => {
-              const evName = inp.tagName === 'SELECT' ? 'change' : 'input';
-              inp.addEventListener(evName, (e) => {
+              const isDiscrete = inp.tagName === 'SELECT' || inp.type === 'date';
+              const applyPropEdit = (e, shouldCoerce) => {
                 const k = e.target.getAttribute('data-edit-prop');
-                selFeat.properties[k] = e.target.value;
+                const sch = getFieldSchema(selLyr, k);
+                selFeat.properties[k] = shouldCoerce ? coerceFieldValue(e.target.value, sch) : e.target.value;
                 selFeat.properties.updated = new Date().toISOString();
                 saveStore();
-                if (evName === 'input') {
-                  renderMapVisualsOnly();
+                if (isDiscrete || shouldCoerce) {
+                  if (isDiscrete) renderMapPage();
+                  else renderMapVisualsOnly();
                 } else {
-                  renderMapPage();
+                  renderMapVisualsOnly();
                 }
                 markLayoutDirty();
-              });
+              };
+              if (isDiscrete) {
+                inp.addEventListener('change', (e) => applyPropEdit(e, true));
+              } else {
+                inp.addEventListener('input', (e) => applyPropEdit(e, false));
+                inp.addEventListener('change', (e) => applyPropEdit(e, true));
+              }
             });
           }
         }
@@ -6881,19 +7132,12 @@
             const usedCols = new Set(['fid', 'geom']);
             const colDefs = rawKeys.map((k) => {
               const sqlCol = sanitizeGpkgIdent(k, usedCols, 'col');
-              // Infer REAL vs TEXT cleanly
-              let hasVal = false;
-              let allNum = true;
-              for (let fi = 0; fi < feats.length; fi++) {
-                const v = feats[fi].properties ? feats[fi].properties[k] : undefined;
-                if (v === undefined || v === null || v === '') continue;
-                hasVal = true;
-                if (typeof v !== 'number' && (typeof v === 'boolean' || Number.isNaN(Number(v)))) {
-                  allNum = false;
-                  break;
-                }
-              }
-              return { rawKey: k, sqlCol, sqlType: (hasVal && allNum) ? 'REAL' : 'TEXT' };
+              const hasExplicit = !!(lyr.fieldSchema && lyr.fieldSchema[k]);
+              const fieldType = hasExplicit
+                ? getFieldSchema(lyr, k).type
+                : inferFieldTypeFromFeatures(feats, k);
+              const sqlType = (FIELD_TYPE_META[fieldType] && FIELD_TYPE_META[fieldType].gpkg) || 'TEXT';
+              return { rawKey: k, sqlCol, sqlType };
             });
 
             const colsSql = colDefs.map((c) => `, ${quoteSqlIdent(c.sqlCol)} ${c.sqlType}`).join('');
@@ -6922,8 +7166,12 @@
                 const rawV = props[cd.rawKey];
                 if (rawV === undefined || rawV === null || rawV === '') {
                   vals.push(null);
+                } else if (cd.sqlType === 'INTEGER') {
+                  const n = Number(String(rawV).replace(/,/g, ''));
+                  vals.push(isFinite(n) ? Math.round(n) : null);
                 } else if (cd.sqlType === 'REAL') {
-                  vals.push(Number(rawV));
+                  const n = Number(String(rawV).replace(/,/g, ''));
+                  vals.push(isFinite(n) ? n : null);
                 } else {
                   vals.push(String(rawV));
                 }
@@ -6960,6 +7208,7 @@
               visible: lyr.visible !== false,
               symbology: lyr.symbology,
               labels: lyr.labels,
+              fieldSchema: lyr.fieldSchema && typeof lyr.fieldSchema === 'object' ? lyr.fieldSchema : {},
               colKeyMap: Object.fromEntries(colDefs.map((c) => [c.sqlCol, c.rawKey])),
               labelPositions
             };
@@ -7111,6 +7360,22 @@
             const lyrMeta = (tgisMeta && tgisMeta.layers && tgisMeta.layers[tableName]) || null;
             const colKeyMap = (lyrMeta && lyrMeta.colKeyMap) || {};
 
+            const inferredFieldSchema = {};
+            try {
+              const infoRes = db.exec(`PRAGMA table_info(${quoteSqlIdent(tableName)});`);
+              if (infoRes.length && infoRes[0].values) {
+                infoRes[0].values.forEach((infoRow) => {
+                  const sqlColName = String(infoRow[1] || '');
+                  const sqlColType = String(infoRow[2] || '').toUpperCase();
+                  if (!sqlColName || sqlColName.toLowerCase() === 'fid' || sqlColName.toLowerCase() === 'ogc_fid' || sqlColName.toLowerCase() === String(geomCol).toLowerCase()) return;
+                  const targetKey = colKeyMap[sqlColName] || sqlColName;
+                  if (sqlColType.includes('DATE')) inferredFieldSchema[targetKey] = { type: 'date' };
+                  else if (sqlColType.includes('INT')) inferredFieldSchema[targetKey] = { type: 'integer' };
+                  else if (sqlColType.includes('REAL') || sqlColType.includes('DOUBLE') || sqlColType.includes('FLOAT') || sqlColType.includes('NUM')) inferredFieldSchema[targetKey] = { type: 'float' };
+                });
+              }
+            } catch (_) {}
+
             const qRes = db.exec(`SELECT * FROM ${quoteSqlIdent(tableName)};`);
             if (!qRes.length) continue;
             const cols = qRes[0].columns;
@@ -7161,7 +7426,9 @@
               lyr.visible = lyrMeta.visible !== false;
               if (lyrMeta.symbology) lyr.symbology = lyrMeta.symbology;
               if (lyrMeta.labels) lyr.labels = lyrMeta.labels;
+              lyr.fieldSchema = { ...inferredFieldSchema, ...(lyrMeta.fieldSchema || {}) };
             } else {
+              lyr.fieldSchema = inferredFieldSchema;
               const keys = getLayerPropertyKeys(lyr);
               if (keys.length) lyr.labels.field = keys[0];
             }
@@ -7685,20 +7952,20 @@
       // ATTRIBUTE TABLE PRO (FIELD CALCULATOR, SORT, SELECT, EXPORT CSV)
       // =====================================================================
       const FIELD_CALC_PRESETS = {
-        area_km2:     { name: 'Area_SqKm',    expr: 'round($area_km2, 4)' },
-        area_rai:     { name: 'Area_Rai',     expr: 'round($area_rai, 2)' },
-        area_m2:      { name: 'Area_SqM',     expr: 'round($area_m2, 2)' },
-        perimeter_km: { name: 'Perimeter_km', expr: 'round($perimeter_km, 4)' },
-        lat:          { name: 'Centroid_Lat', expr: 'round($lat, 6)' },
-        lon:          { name: 'Centroid_Lon', expr: 'round($lon, 6)' },
-        utm_e:        { name: 'UTM_E',        expr: 'round($utm_e, 2)' },
-        utm_n:        { name: 'UTM_N',        expr: 'round($utm_n, 2)' },
-        row_no:       { name: 'Row_No',       expr: '$row' },
-        today:        { name: 'Calc_Date',    expr: '$today' },
-        date_th:      { name: 'Date_TH',      expr: '$date_th' }
+        area_km2:     { name: 'Area_SqKm',    expr: 'round($area_km2, 4)',    type: 'float' },
+        area_rai:     { name: 'Area_Rai',     expr: 'round($area_rai, 2)',    type: 'float' },
+        area_m2:      { name: 'Area_SqM',     expr: 'round($area_m2, 2)',     type: 'float' },
+        perimeter_km: { name: 'Perimeter_km', expr: 'round($perimeter_km, 4)', type: 'float' },
+        lat:          { name: 'Centroid_Lat', expr: 'round($lat, 6)',         type: 'float' },
+        lon:          { name: 'Centroid_Lon', expr: 'round($lon, 6)',         type: 'float' },
+        utm_e:        { name: 'UTM_E',        expr: 'round($utm_e, 2)',       type: 'float' },
+        utm_n:        { name: 'UTM_N',        expr: 'round($utm_n, 2)',       type: 'float' },
+        row_no:       { name: 'Row_No',       expr: '$row',                   type: 'integer' },
+        today:        { name: 'Calc_Date',    expr: '$today',                 type: 'date' },
+        date_th:      { name: 'Date_TH',      expr: '$date_th',               type: 'text' }
       };
 
-      const ATTR_SUBPANEL_IDS = ['attr-calc-panel', 'attr-csv-bar', 'attr-add-col-bar', 'attr-del-col-bar'];
+      const ATTR_SUBPANEL_IDS = ['attr-calc-panel', 'attr-edit-col-bar', 'attr-csv-bar', 'attr-add-col-bar', 'attr-del-col-bar'];
 
       function closeAllAttrSubpanels(exceptId) {
         ATTR_SUBPANEL_IDS.forEach((id) => {
@@ -7968,15 +8235,16 @@
         // Sync Field Calculator field selectors
         const targetSel = document.getElementById('attr-calc-target-select');
         const newNameInp = document.getElementById('attr-calc-new-name');
+        const newTypeSel = document.getElementById('attr-calc-new-type');
         const insertSel = document.getElementById('attr-calc-insert-field');
         if (targetSel) {
           const prevTarget = targetSel.value || '__new__';
           targetSel.innerHTML = `<option value="__new__">+ New Field...</option>` +
             keys.map((k) => `<option value="${escapeXml(k)}">Update: ${escapeXml(k)}</option>`).join('');
           targetSel.value = (prevTarget === '__new__' || keys.includes(prevTarget)) ? prevTarget : '__new__';
-          if (newNameInp) {
-            newNameInp.classList.toggle('hidden', targetSel.value !== '__new__');
-          }
+          const isNew = targetSel.value === '__new__';
+          if (newNameInp) newNameInp.classList.toggle('hidden', !isNew);
+          if (newTypeSel) newTypeSel.classList.toggle('hidden', !isNew);
         }
         if (insertSel) {
           insertSel.innerHTML = `<option value="">+ Insert Field</option>` +
@@ -8043,14 +8311,29 @@
         try {
           compiledFn = compileFieldExpression(expr);
           // Dry-run validate all rows before mutating
-          const results = targetFeats.map((f, idx) => evaluateFieldExpression(compiledFn, f, idx, targetFeats.length, lyr));
+          const rawResults = targetFeats.map((f, idx) => evaluateFieldExpression(compiledFn, f, idx, targetFeats.length, lyr));
           pushUndo({ kind: 'layer-edit', layer: lyr });
           const nowIso = new Date().toISOString();
+
+          let activeSchema = getFieldSchema(lyr, colName);
+          if (targetMode === '__new__') {
+            const pickedType = (document.getElementById('attr-calc-new-type') && document.getElementById('attr-calc-new-type').value) || 'auto';
+            if (pickedType !== 'auto' && FIELD_TYPE_META[pickedType]) {
+              setFieldSchema(lyr, colName, pickedType);
+              activeSchema = getFieldSchema(lyr, colName);
+            }
+          }
+
           targetFeats.forEach((f, idx) => {
             if (!f.properties) f.properties = {};
-            f.properties[colName] = results[idx];
+            const shouldCoerce = targetMode !== '__new__' || (lyr.fieldSchema && lyr.fieldSchema[colName]);
+            f.properties[colName] = shouldCoerce ? coerceFieldValue(rawResults[idx], activeSchema) : rawResults[idx];
             f.properties.updated = nowIso;
           });
+
+          if (targetMode === '__new__' && !(lyr.fieldSchema && lyr.fieldSchema[colName])) {
+            setFieldSchema(lyr, colName, inferFieldTypeFromFeatures(targetFeats, colName));
+          }
           saveStore();
           // Switch target dropdown to the updated/created column cleanly
           renderAttrModalTable();
@@ -8058,6 +8341,8 @@
           if (targetSel && Array.from(targetSel.options).some((o) => o.value === colName)) {
             targetSel.value = colName;
             document.getElementById('attr-calc-new-name').classList.add('hidden');
+            const newTypeEl = document.getElementById('attr-calc-new-type');
+            if (newTypeEl) newTypeEl.classList.add('hidden');
           }
           updateAttrCalcPreview();
           renderMapPage();
@@ -8202,7 +8487,17 @@
         let html = `<table class="attr-grid"><thead><tr>
           <th style="width:36px;text-align:center;"><input id="attr-chk-all" type="checkbox" ${allVisChecked ? 'checked' : ''} aria-label="Select all visible rows" style="width:15px;height:15px;accent-color:var(--accent);cursor:pointer;"></th>
           <th style="width:44px;text-align:center;">#</th>
-          ${keys.map((k) => `<th class="sortable" data-tbl-sort="${escapeXml(k)}" title="Click to sort by ${escapeXml(k)}">${escapeXml(k)}${sortIcon(k)}</th>`).join('')}
+          ${keys.map((k) => {
+            const hasExplicit = !!(lyr.fieldSchema && lyr.fieldSchema[k]);
+            const sch = hasExplicit ? getFieldSchema(lyr, k) : null;
+            let pillHtml = '';
+            if (sch) {
+              const meta = FIELD_TYPE_META[sch.type] || FIELD_TYPE_META.text;
+              const pillCls = sch.type === 'dropdown' ? 'is-dropdown' : (sch.type === 'date' ? 'is-date' : ((sch.type === 'integer' || sch.type === 'float') ? 'is-num' : ''));
+              pillHtml = `<span class="field-type-pill ${pillCls}" title="${escapeXml(meta.label)}">${escapeXml(meta.short)}</span>`;
+            }
+            return `<th class="sortable" data-tbl-sort="${escapeXml(k)}" title="Click to sort by ${escapeXml(k)}">${escapeXml(k)}${pillHtml}${sortIcon(k)}</th>`;
+          }).join('')}
           <th class="sortable" data-tbl-sort="__area__" style="width:112px;text-align:right;" title="Click to sort by Area">Area (km²)${sortIcon('__area__')}</th>
           <th style="width:124px;text-align:center;">Actions</th>
         </tr></thead><tbody>`;
@@ -8220,18 +8515,8 @@
 
           keys.forEach((k) => {
             const val = props[k] ?? '';
-            if (catField && k === catField && catOptions.length) {
-              html += `<td>
-                <select data-tbl-uid="${escapeXml(uid)}" data-tbl-key="${escapeXml(k)}">
-                  ${catOptions.map((c) => `<option value="${escapeXml(c.value)}" ${String(val) === String(c.value) ? 'selected' : ''}>${escapeXml(c.label || c.value)} (${escapeXml(c.value)})</option>`).join('')}
-                  ${!catOptions.some((c) => String(c.value) === String(val)) ? `<option value="${escapeXml(val)}" selected>${escapeXml(val)}</option>` : ''}
-                </select>
-              </td>`;
-            } else {
-              html += `<td>
-                <input type="text" data-tbl-uid="${escapeXml(uid)}" data-tbl-key="${escapeXml(k)}" value="${escapeXml(String(val))}">
-              </td>`;
-            }
+            const sch = getFieldSchema(lyr, k);
+            html += `<td>${renderTypedFieldControlHtml('data-tbl-key', `data-tbl-uid="${escapeXml(uid)}"`, k, val, sch, catField, catOptions)}</td>`;
           });
 
           html += `<td style="text-align:right;font-weight:600;padding-right:10px;" class="tabular-stat">${formatNum(liveSqkm)}</td>
@@ -8301,15 +8586,16 @@
           });
         });
 
-        // Inline cell editing
+        // Inline cell editing (type-aware coercion)
         bodyEl.querySelectorAll('[data-tbl-uid]').forEach((inp) => {
-          const evName = inp.tagName === 'SELECT' ? 'change' : 'input';
-          inp.addEventListener(evName, (e) => {
+          const isDiscrete = inp.tagName === 'SELECT' || inp.type === 'date';
+          const handleCellEdit = (e, shouldCoerce) => {
             const uid = e.target.getAttribute('data-tbl-uid');
             const key = e.target.getAttribute('data-tbl-key');
             const feat = liveFeatures(lyr).find((item) => item.properties && item.properties.uid === uid);
             if (feat) {
-              feat.properties[key] = e.target.value;
+              const sch = getFieldSchema(lyr, key);
+              feat.properties[key] = shouldCoerce ? coerceFieldValue(e.target.value, sch) : e.target.value;
               feat.properties.updated = new Date().toISOString();
               saveStore();
               renderMapVisualsOnly();
@@ -8318,7 +8604,13 @@
                 updateAttrCalcPreview();
               }
             }
-          });
+          };
+          if (isDiscrete) {
+            inp.addEventListener('change', (e) => handleCellEdit(e, true));
+          } else {
+            inp.addEventListener('input', (e) => handleCellEdit(e, false));
+            inp.addEventListener('change', (e) => handleCellEdit(e, true));
+          }
         });
 
         bodyEl.querySelectorAll('[data-tbl-focus]').forEach((btn) => {
@@ -8368,6 +8660,8 @@
           return 0;
         }
         pushUndo({ kind: 'layer-edit', layer });
+        setFieldSchema(layer, 'Area_SqKm', 'float');
+        setFieldSchema(layer, 'Area_Rai', 'float');
         let count = 0;
         feats.forEach((f) => {
           const sqkm = featureAreaSqKm(f);
@@ -8833,9 +9127,12 @@
           document.getElementById('attr-calc-panel').classList.add('hidden');
         });
         document.getElementById('attr-calc-target-select').addEventListener('change', (e) => {
+          const isNew = e.target.value === '__new__';
           const newInp = document.getElementById('attr-calc-new-name');
-          newInp.classList.toggle('hidden', e.target.value !== '__new__');
-          if (e.target.value === '__new__') newInp.focus();
+          const newTypeSel = document.getElementById('attr-calc-new-type');
+          newInp.classList.toggle('hidden', !isNew);
+          if (newTypeSel) newTypeSel.classList.toggle('hidden', !isNew);
+          if (isNew) newInp.focus();
         });
         document.getElementById('attr-calc-scope').addEventListener('change', updateAttrCalcPreview);
         document.getElementById('attr-calc-expr').addEventListener('input', updateAttrCalcPreview);
@@ -8872,8 +9169,10 @@
             document.getElementById('attr-calc-expr').value = preset.expr;
             const targetSel = document.getElementById('attr-calc-target-select');
             const newNameInp = document.getElementById('attr-calc-new-name');
-            if (targetSel && targetSel.value === '__new__' && newNameInp) {
-              newNameInp.value = preset.name;
+            const newTypeSel = document.getElementById('attr-calc-new-type');
+            if (targetSel && targetSel.value === '__new__') {
+              if (newNameInp) newNameInp.value = preset.name;
+              if (newTypeSel && preset.type) newTypeSel.value = preset.type;
             }
             updateAttrCalcPreview();
           });
@@ -8920,10 +9219,134 @@
           showStatus(`Calculated geodetic area for ${count} features (Area_SqKm & Area_Rai)`, false);
         });
 
+        // Field Type & Dropdown Settings Panel
+        function syncEditColTypePanel(lyr, colName) {
+          if (!lyr || !colName) return;
+          const hasExplicit = !!(lyr.fieldSchema && lyr.fieldSchema[colName]);
+          const sch = hasExplicit
+            ? getFieldSchema(lyr, colName)
+            : { type: inferFieldTypeFromFeatures(liveFeatures(lyr), colName), options: [] };
+          const typeSel = document.getElementById('attr-edit-col-type');
+          const optsRow = document.getElementById('attr-edit-col-opts-row');
+          const optsInp = document.getElementById('attr-edit-col-options');
+          typeSel.value = sch.type;
+          optsRow.classList.toggle('hidden', sch.type !== 'dropdown');
+          optsInp.value = (sch.options || []).join(', ');
+        }
+
+        document.getElementById('btn-attr-edit-col').addEventListener('click', () => {
+          const lyr = getAttrLayer();
+          if (!lyr) return;
+          const keys = getLayerPropertyKeys(lyr);
+          if (!keys.length) {
+            showStatus('No columns available yet — click "+ Col" to create one first.', true);
+            return;
+          }
+          const bar = document.getElementById('attr-edit-col-bar');
+          const willOpen = bar.classList.contains('hidden');
+          closeAllAttrSubpanels('attr-edit-col-bar');
+          bar.classList.toggle('hidden');
+          if (willOpen) {
+            const sel = document.getElementById('attr-edit-col-select');
+            sel.innerHTML = keys.map((k) => `<option value="${escapeXml(k)}">${escapeXml(k)}</option>`).join('');
+            syncEditColTypePanel(lyr, sel.value);
+          }
+        });
+        document.getElementById('btn-attr-cancel-edit-col').addEventListener('click', () => {
+          document.getElementById('attr-edit-col-bar').classList.add('hidden');
+        });
+        document.getElementById('attr-edit-col-select').addEventListener('change', (e) => {
+          const lyr = getAttrLayer();
+          if (lyr) syncEditColTypePanel(lyr, e.target.value);
+        });
+        document.getElementById('attr-edit-col-type').addEventListener('change', (e) => {
+          document.getElementById('attr-edit-col-opts-row').classList.toggle('hidden', e.target.value !== 'dropdown');
+        });
+        document.getElementById('btn-attr-autofill-opts').addEventListener('click', () => {
+          const lyr = getAttrLayer();
+          if (!lyr) return;
+          const col = document.getElementById('attr-edit-col-select').value;
+          if (!col) return;
+          const uniq = [];
+          const seen = new Set();
+          liveFeatures(lyr).forEach((f) => {
+            const v = f.properties ? String(f.properties[col] ?? '').trim() : '';
+            if (v && !seen.has(v)) {
+              seen.add(v);
+              uniq.push(v);
+            }
+          });
+          if (!uniq.length) {
+            showStatus(`No existing values found in "${col}"`, true);
+            return;
+          }
+          document.getElementById('attr-edit-col-options').value = uniq.join(', ');
+          showStatus(`Extracted ${uniq.length} unique options from "${col}"`, false);
+        });
+        document.getElementById('btn-attr-confirm-edit-col').addEventListener('click', () => {
+          const lyr = getAttrLayer();
+          if (!lyr) return;
+          const col = document.getElementById('attr-edit-col-select').value;
+          const nextType = document.getElementById('attr-edit-col-type').value || 'text';
+          const rawOpts = document.getElementById('attr-edit-col-options').value || '';
+          const shouldConvert = document.getElementById('attr-edit-col-convert').checked;
+          if (!col) return;
+          const parsedOpts = nextType === 'dropdown' ? parseDropdownOptionsInput(rawOpts) : [];
+          if (nextType === 'dropdown' && !parsedOpts.length) {
+            showStatus('Enter at least one dropdown option (comma-separated) or click "Auto-fill from rows".', true);
+            document.getElementById('attr-edit-col-options').focus();
+            return;
+          }
+          pushUndo({ kind: 'layer-edit', layer: lyr });
+          setFieldSchema(lyr, col, nextType, parsedOpts);
+          if (shouldConvert) {
+            const sch = getFieldSchema(lyr, col);
+            const nowIso = new Date().toISOString();
+            liveFeatures(lyr).forEach((f) => {
+              if (f.properties && col in f.properties) {
+                f.properties[col] = coerceFieldValue(f.properties[col], sch);
+                f.properties.updated = nowIso;
+              }
+            });
+          }
+          document.getElementById('attr-edit-col-bar').classList.add('hidden');
+          saveStore();
+          renderAttrModalTable();
+          renderMapPage();
+          markLayoutDirty();
+          const typeLbl = (FIELD_TYPE_META[nextType] && FIELD_TYPE_META[nextType].label) || nextType;
+          showStatus(`Updated "${col}" type to ${typeLbl}${nextType === 'dropdown' ? ` (${parsedOpts.length} options)` : ''}`, false);
+        });
+
+        // Add Column with Field Type & Dropdown Options
+        const syncAddColTypeInputs = () => {
+          const t = document.getElementById('attr-new-col-type').value || 'text';
+          const optsRow = document.getElementById('attr-new-col-opts-row');
+          const defInp = document.getElementById('attr-new-col-default');
+          optsRow.classList.toggle('hidden', t !== 'dropdown');
+          if (t === 'date') {
+            defInp.type = 'date';
+            defInp.placeholder = 'Default date';
+          } else if (t === 'integer' || t === 'float') {
+            defInp.type = 'number';
+            defInp.step = t === 'integer' ? '1' : 'any';
+            defInp.placeholder = t === 'integer' ? 'Default integer (optional)' : 'Default decimal (optional)';
+          } else {
+            defInp.type = 'text';
+            defInp.removeAttribute('step');
+            defInp.placeholder = t === 'dropdown' ? 'Default option (optional)' : 'Default value (optional)';
+          }
+        };
+        document.getElementById('attr-new-col-type').addEventListener('change', syncAddColTypeInputs);
+
         document.getElementById('btn-attr-add-col').addEventListener('click', () => {
           closeAllAttrSubpanels('attr-add-col-bar');
-          document.getElementById('attr-add-col-bar').classList.toggle('hidden');
-          document.getElementById('attr-new-col-name').focus();
+          const bar = document.getElementById('attr-add-col-bar');
+          bar.classList.toggle('hidden');
+          if (!bar.classList.contains('hidden')) {
+            syncAddColTypeInputs();
+            document.getElementById('attr-new-col-name').focus();
+          }
         });
         document.getElementById('btn-attr-cancel-col').addEventListener('click', () => {
           document.getElementById('attr-add-col-bar').classList.add('hidden');
@@ -8933,7 +9356,9 @@
           const lyr = proj.layers.find((l) => l.id === attrModalLayerId);
           if (!lyr) return;
           const colName = document.getElementById('attr-new-col-name').value.trim();
-          const defVal = document.getElementById('attr-new-col-default').value;
+          const colType = document.getElementById('attr-new-col-type').value || 'text';
+          const rawOpts = document.getElementById('attr-new-col-options').value || '';
+          const rawDefVal = document.getElementById('attr-new-col-default').value;
           if (!colName) {
             showStatus('Enter a new column name first.', true);
             return;
@@ -8942,22 +9367,36 @@
             showStatus('This column name is reserved.', true);
             return;
           }
+          const parsedOpts = colType === 'dropdown' ? parseDropdownOptionsInput(rawOpts) : [];
+          if (colType === 'dropdown' && !parsedOpts.length) {
+            showStatus('Enter at least one dropdown option (comma-separated).', true);
+            document.getElementById('attr-new-col-options').focus();
+            return;
+          }
           pushUndo({ kind: 'layer-edit', layer: lyr });
+          setFieldSchema(lyr, colName, colType, parsedOpts);
+          const sch = getFieldSchema(lyr, colName);
+          const coercedDef = coerceFieldValue(rawDefVal, sch);
+          const nowIso = new Date().toISOString();
           liveFeatures(lyr).forEach((f) => {
             if (!f.properties) f.properties = {};
             if (!(colName in f.properties)) {
-              f.properties[colName] = defVal;
+              f.properties[colName] = coercedDef;
             }
-            f.properties.updated = new Date().toISOString();
+            f.properties.updated = nowIso;
           });
           document.getElementById('attr-new-col-name').value = '';
           document.getElementById('attr-new-col-default').value = '';
+          document.getElementById('attr-new-col-options').value = '';
+          document.getElementById('attr-new-col-type').value = 'text';
+          syncAddColTypeInputs();
           document.getElementById('attr-add-col-bar').classList.add('hidden');
           saveStore();
           renderAttrModalTable();
           renderMapPage();
           markLayoutDirty();
-          showStatus(`Added column "${colName}"`, false);
+          const typeLbl = (FIELD_TYPE_META[colType] && FIELD_TYPE_META[colType].label) || colType;
+          showStatus(`Added "${colName}" (${typeLbl})`, false);
         });
 
         document.getElementById('btn-attr-del-col').addEventListener('click', () => {
@@ -8984,6 +9423,9 @@
           const targetCol = document.getElementById('attr-del-col-select').value;
           if (!targetCol) return;
           pushUndo({ kind: 'layer-edit', layer: lyr });
+          if (lyr.fieldSchema && targetCol in lyr.fieldSchema) {
+            delete lyr.fieldSchema[targetCol];
+          }
           liveFeatures(lyr).forEach((f) => {
             if (f.properties && targetCol in f.properties) {
               delete f.properties[targetCol];

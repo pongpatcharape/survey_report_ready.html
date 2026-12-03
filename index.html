@@ -1566,7 +1566,8 @@
         <span class="ms-icon" style="font-size:15px;">image</span>
         <span class="lbl-long">Export JPG</span><span class="lbl-short">JPG</span>
       </button>
-      <input id="file-json-input" type="file" multiple accept=".json,.geojson,.gpkg,.kml,.kmz,.zip,.shp,.dbf,.prj,.cpg,.csv,.gpx,application/json,application/geo+json,application/geopackage+sqlite3,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/zip,text/csv,application/gpx+xml" class="hidden">
+      <!-- Omit accept filter so iPadOS Safari never grays out .gpkg, .geojson, .kml, .kmz, .shp, .gpx in Files -->
+      <input id="file-json-input" type="file" multiple class="hidden">
     </div>
   </header>
 
@@ -10741,9 +10742,19 @@
                 const text = window.TGISIO.decodeSmartText(buf);
                 const parsedCsv = window.TGISIO.parseCsvText(text);
                 openCsvImportModal(parsedCsv, file.name);
-              } else {
+              } else if (lower.endsWith('.json') || lower.endsWith('.geojson')) {
                 const text = await file.text();
                 importJsonFileObject(JSON.parse(text), file.name);
+              } else {
+                // Fallback: sniff SQLite/GeoPackage magic header in case iPad stripped extension
+                const headBuf = await file.slice(0, 16).arrayBuffer();
+                const headStr = String.fromCharCode(...new Uint8Array(headBuf));
+                if (headStr.startsWith('SQLite format 3')) {
+                  const buf = await file.arrayBuffer();
+                  await importGpkgArrayBuffer(buf, file.name);
+                } else {
+                  showStatus(`Unsupported file "${file.name}" — supported: .gpkg, .json, .geojson, .kml, .kmz, .zip/.shp, .csv, .gpx`, true);
+                }
               }
             } catch (err) {
               showStatus(`Failed to read "${file.name}": ${err.message}`, true);

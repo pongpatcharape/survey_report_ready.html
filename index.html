@@ -219,6 +219,91 @@
       display: none !important;
     }
 
+    /* Landscape / Desktop Collapsible Sidebar Edge Handles */
+    .dock-toggle-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 22;
+      width: 22px;
+      height: 54px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid var(--bd-hairline);
+      color: var(--fg-secondary);
+      cursor: pointer;
+      box-shadow: 0 2px 10px rgba(24, 37, 54, 0.12);
+      transition: background 0.15s ease, color 0.15s ease, width 0.15s ease;
+    }
+    .dock-toggle-btn:hover,
+    .dock-toggle-btn:active {
+      background: var(--bg-panel);
+      color: var(--accent);
+      width: 26px;
+    }
+    .dock-toggle-btn.left-edge {
+      left: 0;
+      border-left: 0;
+      border-radius: 0 10px 10px 0;
+    }
+    .dock-toggle-btn.right-edge {
+      right: 0;
+      border-right: 0;
+      border-radius: 10px 0 0 10px;
+    }
+    .dock-toggle-btn svg {
+      width: 14px;
+      height: 14px;
+      transition: transform 0.18s ease;
+    }
+    .dock-toggle-btn.is-collapsed svg {
+      transform: rotate(180deg);
+    }
+
+    @media (min-width: 981px) {
+      #page-map.split-dock-layout.hide-left {
+        grid-template-columns: minmax(0, 1fr) 316px;
+      }
+      #page-map.split-dock-layout.hide-right {
+        grid-template-columns: 268px minmax(0, 1fr);
+      }
+      #page-map.split-dock-layout.hide-left.hide-right {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      #page-map.split-dock-layout.hide-left > aside.left-dock,
+      #page-map.split-dock-layout.hide-right > aside.sidebar {
+        display: none;
+      }
+      #page-layout.app.hide-right {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+      }
+      #page-layout.app.hide-right > aside.sidebar {
+        display: none;
+      }
+    }
+    @media (min-width: 981px) and (max-width: 1220px) {
+      #page-map.split-dock-layout.hide-left {
+        grid-template-columns: minmax(0, 1fr) 284px;
+      }
+      #page-map.split-dock-layout.hide-right {
+        grid-template-columns: 238px minmax(0, 1fr);
+      }
+      #page-map.split-dock-layout.hide-left.hide-right {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    @media (max-width: 980px) {
+      .dock-toggle-btn {
+        display: none !important;
+      }
+    }
+
     /* Left Dock — Layers & Basemap */
     aside.left-dock {
       min-width: 0;
@@ -267,7 +352,7 @@
     }
 
     .canvas-stage.has-basemap {
-      background-color: #0b1120;
+      background-color: #ffffff;
     }
 
     #page-layout .canvas-stage {
@@ -1412,6 +1497,14 @@
         <span>Scale</span>
       </div>
 
+      <!-- Landscape Collapsible Sidebar Handles -->
+      <button id="btn-toggle-left-dock" type="button" class="dock-toggle-btn left-edge" title="Hide Layers Sidebar" aria-label="Toggle Layers Sidebar" aria-expanded="true">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg>
+      </button>
+      <button id="btn-toggle-right-dock" type="button" class="dock-toggle-btn right-edge" title="Hide Inspector Sidebar" aria-label="Toggle Inspector Sidebar" aria-expanded="true">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>
+      </button>
+
       <!-- Locked Full-Bleed Map Stage -->
       <div id="mapStage" class="canvas-stage">
         <canvas id="map-canvas" style="position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;"></canvas>
@@ -1675,6 +1768,10 @@
           <button id="btn-add-legend-box" type="button" class="touch-btn sm" title="Add Legend Box">+ Legend</button>
         </div>
       </div>
+
+      <button id="btn-toggle-layout-dock" type="button" class="dock-toggle-btn right-edge" title="Hide Layout Sidebar" aria-label="Toggle Layout Sidebar" aria-expanded="true">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>
+      </button>
 
       <div id="repStage" class="canvas-stage">
         <div id="report-paper-wrap" style="position:relative;width:100%;height:100%;">
@@ -2566,6 +2663,7 @@
 
       const STORAGE_KEY = 'freeform_gis_report_studio_v1';
       const DEG2RAD = Math.PI / 180;
+      const EARTH_R = 6378137;
       const SVG_NS = 'http://www.w3.org/2000/svg';
       const MONTHS_TH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
@@ -3929,26 +4027,40 @@
         const p0x = vt.tx + vt.k * proj.px(100);
         const p1x = vt.tx + vt.k * proj.px(m1x);
         const pxPerMeter = Math.max(1e-6, Math.abs(p1x - p0x) / sampleMeters);
-        const worldCircumferenceM = 2 * Math.PI * 6378137;
+        const worldCircumferenceM = 2 * Math.PI * EARTH_R;
         const idealRes = worldCircumferenceM / (256 * Math.pow(2, 12));
         let z = Math.round(12 + Math.log2(pxPerMeter * idealRes));
         z = Math.max(2, Math.min(18, z));
 
-        const nTiles = Math.pow(2, z);
-        const origin = -20037508.342789244;
-        const tileSpanM = (2 * 20037508.342789244) / nTiles;
+        const rawVb = viewportBounds || { minLon: 97, minLat: 5, maxLon: 106, maxLat: 21 };
+        const vb = {
+          minLon: Math.max(-179.99, Math.min(179.99, Number(rawVb.minLon) || 97)),
+          maxLon: Math.max(-179.99, Math.min(179.99, Number(rawVb.maxLon) || 106)),
+          minLat: Math.max(-85.05, Math.min(85.05, Number(rawVb.minLat) || 5)),
+          maxLat: Math.max(-85.05, Math.min(85.05, Number(rawVb.maxLat) || 21))
+        };
+        if (vb.minLon > vb.maxLon) { const t = vb.minLon; vb.minLon = vb.maxLon; vb.maxLon = t; }
+        if (vb.minLat > vb.maxLat) { const t = vb.minLat; vb.minLat = vb.maxLat; vb.maxLat = t; }
 
-        const vb = viewportBounds || { minLon: 97, minLat: 5, maxLon: 106, maxLat: 21 };
         const [nwMx, nwMy] = lonLatToWebMercator(vb.minLon, vb.maxLat);
         const [seMx, seMy] = lonLatToWebMercator(vb.maxLon, vb.minLat);
+        const origin = -20037508.342789244;
+        const maxTiles = (opts && opts.maxTiles) || 180;
 
-        const minTx = Math.max(0, Math.floor((nwMx - origin) / tileSpanM) - 1);
-        const maxTx = Math.min(nTiles - 1, Math.floor((seMx - origin) / tileSpanM) + 1);
-        const minTy = Math.max(0, Math.floor((20037508.342789244 - nwMy) / tileSpanM) - 1);
-        const maxTy = Math.min(nTiles - 1, Math.floor((20037508.342789244 - seMy) / tileSpanM) + 1);
-
-        const totalTiles = (maxTx - minTx + 1) * (maxTy - minTy + 1);
-        if (totalTiles <= 0 || totalTiles > ((opts && opts.maxTiles) || 180)) {
+        let nTiles = 1, tileSpanM = 1, minTx = 0, maxTx = 0, minTy = 0, maxTy = 0, totalTiles = 0;
+        while (z >= 2) {
+          nTiles = Math.pow(2, z);
+          tileSpanM = (2 * 20037508.342789244) / nTiles;
+          minTx = Math.max(0, Math.floor((nwMx - origin) / tileSpanM) - 1);
+          maxTx = Math.min(nTiles - 1, Math.floor((seMx - origin) / tileSpanM) + 1);
+          minTy = Math.max(0, Math.floor((20037508.342789244 - nwMy) / tileSpanM) - 1);
+          maxTy = Math.min(nTiles - 1, Math.floor((20037508.342789244 - seMy) / tileSpanM) + 1);
+          totalTiles = (maxTx - minTx + 1) * (maxTy - minTy + 1);
+          if (totalTiles > 0 && totalTiles <= maxTiles) break;
+          if (z === 2) break;
+          z--;
+        }
+        if (totalTiles <= 0 || totalTiles > maxTiles) {
           return [];
         }
 
@@ -3984,10 +4096,14 @@
       function requestBasemapTile(url, onLoadCallback) {
         let entry = basemapTileCache.get(url);
         if (entry) {
-          if (entry.status === 'loading' && onLoadCallback) {
-            entry.callbacks.add(onLoadCallback);
+          if (entry.status === 'error' && Date.now() - (entry.failedAt || 0) > 10000) {
+            basemapTileCache.delete(url);
+          } else {
+            if (entry.status === 'loading' && onLoadCallback) {
+              entry.callbacks.add(onLoadCallback);
+            }
+            return entry;
           }
-          return entry;
         }
         if (basemapTileCache.size > 400) {
           const oldestKey = basemapTileCache.keys().next().value;
@@ -3995,7 +4111,7 @@
         }
         const img = new Image();
         img.crossOrigin = 'anonymous';
-        entry = { img, status: 'loading', callbacks: new Set(onLoadCallback ? [onLoadCallback] : []) };
+        entry = { img, status: 'loading', failedAt: 0, callbacks: new Set(onLoadCallback ? [onLoadCallback] : []) };
         basemapTileCache.set(url, entry);
         img.onload = () => {
           entry.status = 'loaded';
@@ -4004,6 +4120,7 @@
         };
         img.onerror = () => {
           entry.status = 'error';
+          entry.failedAt = Date.now();
           entry.callbacks.clear();
         };
         img.src = url;
@@ -4020,19 +4137,32 @@
         if (!tiles.length) return;
 
         ctx.save();
-        ctx.globalAlpha = opacity;
+        ctx.globalAlpha = 1;
         const customMap = opts && opts.tileMap;
+        let minTileX = Infinity, minTileY = Infinity, maxTileX = -Infinity, maxTileY = -Infinity;
+        let drewAny = false;
         for (let i = 0; i < tiles.length; i++) {
           const t = tiles[i];
+          let img = null;
           if (customMap) {
-            const img = customMap.get(t.url);
-            if (img) ctx.drawImage(img, t.x, t.y, t.w, t.h);
+            img = customMap.get(t.url) || null;
           } else {
             const entry = requestBasemapTile(t.url, onTileLoaded);
-            if (entry.status === 'loaded' && entry.img.naturalWidth > 0) {
-              ctx.drawImage(entry.img, t.x, t.y, t.w, t.h);
-            }
+            if (entry.status === 'loaded' && entry.img.naturalWidth > 0) img = entry.img;
           }
+          if (img) {
+            ctx.drawImage(img, t.x, t.y, t.w, t.h);
+            drewAny = true;
+            if (t.x < minTileX) minTileX = t.x;
+            if (t.y < minTileY) minTileY = t.y;
+            if (t.x + t.w > maxTileX) maxTileX = t.x + t.w;
+            if (t.y + t.h > maxTileY) maxTileY = t.y + t.h;
+          }
+        }
+        // Single uniform white wash over drawn tiles = mathematically identical to compositing on #fff with ZERO tile-overlap seam lines
+        if (drewAny && opacity < 1) {
+          ctx.fillStyle = `rgba(255, 255, 255, ${(1 - opacity).toFixed(4)})`;
+          ctx.fillRect(minTileX - 1, minTileY - 1, (maxTileX - minTileX) + 2, (maxTileY - minTileY) + 2);
         }
         ctx.restore();
       }
@@ -4308,7 +4438,8 @@
         ctx.clearRect(0, 0, targetW, targetH);
 
         const bmOn = Boolean(projData.basemap && projData.basemap.enabled);
-        ctx.fillStyle = bmOn ? '#0b1120' : '#ffffff';
+        // Always fill crisp white so lowering Basemap Opacity smoothly fades imagery to white (not black)
+        ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, targetW, targetH);
 
         // Match SVG viewBox="0 0 900 720" preserveAspectRatio="xMidYMid meet"
@@ -4331,15 +4462,20 @@
         const visMinY = (-offY) / worldScale - mapView.ty * invK - 20 * invK;
         const visMaxY = (cssH - offY) / worldScale - mapView.ty * invK + 20 * invK;
 
-        // Draw Esri Satellite Basemap BEHIND vector polygons (fixes z-order bug)
+        // Draw Esri Satellite Basemap BEHIND vector polygons (isolated try/catch so vectors always draw)
         if (bmOn) {
-          const vpBounds = {
-            minLon: Math.min(proj.toLon(visMinX), proj.toLon(visMaxX)),
-            maxLon: Math.max(proj.toLon(visMinX), proj.toLon(visMaxX)),
-            minLat: Math.min(proj.toLat(visMaxY), proj.toLat(visMinY)),
-            maxLat: Math.max(proj.toLat(visMaxY), proj.toLat(visMinY))
-          };
-          drawEsriBasemapToCanvas(ctx, projData, proj, mapView, vpBounds, scheduleMapTileRedraw, { pad: 0.6 * invK });
+          try {
+            const vpBounds = {
+              minLon: Math.min(proj.toLon(visMinX), proj.toLon(visMaxX)),
+              maxLon: Math.max(proj.toLon(visMinX), proj.toLon(visMaxX)),
+              minLat: Math.min(proj.toLat(visMaxY), proj.toLat(visMinY)),
+              maxLat: Math.max(proj.toLat(visMaxY), proj.toLat(visMinY))
+            };
+            const bmVt = { tx: offX + mapView.tx * fitScale, ty: offY + mapView.ty * fitScale, k: worldScale };
+            drawEsriBasemapToCanvas(ctx, projData, proj, bmVt, vpBounds, scheduleMapTileRedraw, { pad: 0.6 * invK });
+          } catch (bmErr) {
+            console.warn('Basemap render skipped:', bmErr);
+          }
         }
 
         const ordered = [...projData.layers].reverse();
@@ -4481,19 +4617,23 @@
 
         const bmOn = Boolean(projData.basemap && projData.basemap.enabled);
         if (bmOn) {
-          const repProj = getReportProjection(projData);
-          const repBounds = {
-            minLon: Math.min(repProj.toLon(fr.fX), repProj.toLon(fr.fX + fr.frameW)),
-            maxLon: Math.max(repProj.toLon(fr.fX), repProj.toLon(fr.fX + fr.frameW)),
-            minLat: Math.min(repProj.toLat(fr.fY + fr.frameH), repProj.toLat(fr.fY)),
-            maxLat: Math.max(repProj.toLat(fr.fY + fr.frameH), repProj.toLat(fr.fY))
-          };
-          const vt = (opts && opts.basemapViewTransform) || { tx: 0, ty: 0, k: 1 };
-          drawEsriBasemapToCanvas(ctx, projData, repProj, vt, repBounds, opts && opts.onTileLoaded, {
-            maxTiles: (opts && opts.maxTiles) || 180,
-            tileMap: opts && opts.tileMap,
-            pad: 0.6
-          });
+          try {
+            const repProj = getReportProjection(projData);
+            const repBounds = {
+              minLon: Math.min(repProj.toLon(fr.fX), repProj.toLon(fr.fX + fr.frameW)),
+              maxLon: Math.max(repProj.toLon(fr.fX), repProj.toLon(fr.fX + fr.frameW)),
+              minLat: Math.min(repProj.toLat(fr.fY + fr.frameH), repProj.toLat(fr.fY)),
+              maxLat: Math.max(repProj.toLat(fr.fY + fr.frameH), repProj.toLat(fr.fY))
+            };
+            const vt = (opts && opts.basemapViewTransform) || { tx: 0, ty: 0, k: 1 };
+            drawEsriBasemapToCanvas(ctx, projData, repProj, vt, repBounds, opts && opts.onTileLoaded, {
+              maxTiles: (opts && opts.maxTiles) || 180,
+              tileMap: opts && opts.tileMap,
+              pad: 0.6
+            });
+          } catch (bmErr) {
+            console.warn('Layout basemap render skipped:', bmErr);
+          }
         }
 
         const baseProj = getReportBaseProjection(projData);
@@ -9689,6 +9829,7 @@
             renderMapVisualsOnly();
             layoutDirty = true;
           } else {
+            updateReportAttribution(p);
             scheduleLayoutMapAndGridRender();
           }
         };
@@ -11607,6 +11748,92 @@
         }
         // Clean up any stale oversized localStorage backup once IndexedDB is active
         try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+      })();
+
+      // Landscape / Desktop Collapsible Sidebar Handles
+      (function initLandscapeDockToggles() {
+        const DOCK_KEY = 'tgis_dock_layout_v1';
+        const pageMap = document.getElementById('page-map');
+        const pageLayout = document.getElementById('page-layout');
+        const btnLeft = document.getElementById('btn-toggle-left-dock');
+        const btnRight = document.getElementById('btn-toggle-right-dock');
+        const btnLayoutRight = document.getElementById('btn-toggle-layout-dock');
+
+        let dockState = { mapLeft: false, mapRight: false, layoutRight: false };
+        try {
+          const saved = JSON.parse(localStorage.getItem(DOCK_KEY) || 'null');
+          if (saved && typeof saved === 'object') {
+            dockState = {
+              mapLeft: Boolean(saved.mapLeft),
+              mapRight: Boolean(saved.mapRight),
+              layoutRight: Boolean(saved.layoutRight)
+            };
+          }
+        } catch (_) {}
+
+        function applyDockState(redraw) {
+          if (pageMap) {
+            pageMap.classList.toggle('hide-left', dockState.mapLeft);
+            pageMap.classList.toggle('hide-right', dockState.mapRight);
+          }
+          if (pageLayout) {
+            pageLayout.classList.toggle('hide-right', dockState.layoutRight);
+          }
+          if (btnLeft) {
+            btnLeft.classList.toggle('is-collapsed', dockState.mapLeft);
+            btnLeft.setAttribute('aria-expanded', String(!dockState.mapLeft));
+            btnLeft.title = dockState.mapLeft ? 'Show Layers Sidebar' : 'Hide Layers Sidebar';
+          }
+          if (btnRight) {
+            btnRight.classList.toggle('is-collapsed', dockState.mapRight);
+            btnRight.setAttribute('aria-expanded', String(!dockState.mapRight));
+            btnRight.title = dockState.mapRight ? 'Show Inspector Sidebar' : 'Hide Inspector Sidebar';
+          }
+          if (btnLayoutRight) {
+            btnLayoutRight.classList.toggle('is-collapsed', dockState.layoutRight);
+            btnLayoutRight.setAttribute('aria-expanded', String(!dockState.layoutRight));
+            btnLayoutRight.title = dockState.layoutRight ? 'Show Layout Sidebar' : 'Hide Layout Sidebar';
+          }
+          if (redraw) {
+            requestAnimationFrame(() => {
+              const p = currentProject();
+              if (!p) return;
+              if (store.activePage === 'map') {
+                renderMapCanvas(p, getEditorProjection(p));
+              } else {
+                renderLayoutMapCanvas(p);
+              }
+            });
+          }
+        }
+
+        function saveDockState() {
+          try { localStorage.setItem(DOCK_KEY, JSON.stringify(dockState)); } catch (_) {}
+        }
+
+        if (btnLeft) {
+          btnLeft.addEventListener('click', () => {
+            dockState.mapLeft = !dockState.mapLeft;
+            saveDockState();
+            applyDockState(true);
+          });
+        }
+        if (btnRight) {
+          btnRight.addEventListener('click', () => {
+            dockState.mapRight = !dockState.mapRight;
+            saveDockState();
+            applyDockState(true);
+          });
+        }
+        if (btnLayoutRight) {
+          btnLayoutRight.addEventListener('click', () => {
+            dockState.layoutRight = !dockState.layoutRight;
+            saveDockState();
+            applyDockState(true);
+          });
+        }
+
+        applyDockState(false);
       })();
 
       if ('serviceWorker' in navigator) {

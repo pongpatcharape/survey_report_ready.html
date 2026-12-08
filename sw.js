@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tgis-geostudio-pwa-v13';
+const CACHE_NAME = 'tgis-geostudio-pwa-v14';
 const APP_SHELL = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const APP_SHELL = [
   './js/notam.js',
   './js/io-formats.js',
   './js/cloud-hub.js',
+  './js/field-tools.js',
   './cloud/TGIS_Drive_Bridge.gs',
   './manifest.json',
   './logo.png',

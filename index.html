@@ -485,6 +485,112 @@
       pointer-events: none;
     }
 
+    /* Floating Field Tools (Search & Measure under North Arrow) */
+    .hud-field-tools {
+      position: absolute;
+      top: 72px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .hud-tool-btn {
+      width: 38px;
+      height: 38px;
+      padding: 0;
+      border-radius: 10px;
+      border: 1px solid var(--bd-hairline);
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: var(--fg-main);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 2px 10px rgba(24, 37, 54, 0.1);
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .hud-tool-btn:hover {
+      background: var(--bg-panel);
+      color: var(--accent);
+      border-color: rgba(36, 87, 167, 0.35);
+    }
+    .hud-tool-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .map-search-panel {
+      position: absolute;
+      top: 72px;
+      right: 58px;
+      z-index: 24;
+      width: min(328px, calc(100% - 76px));
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--bd-hairline);
+      border-radius: 12px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .map-search-panel.hidden {
+      display: none !important;
+    }
+    .search-hit-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      padding: 7px 8px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      text-align: left;
+      font: inherit;
+      cursor: pointer;
+    }
+    .search-hit-item:hover,
+    .search-hit-item:active {
+      background: var(--bg-subtle);
+      border-color: var(--bd-hairline);
+    }
+    .search-hit-item.coord-hit {
+      background: var(--accent-soft);
+      border-color: rgba(36, 87, 167, 0.25);
+    }
+
+    .map-measure-bar {
+      position: absolute;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 23;
+      max-width: calc(100% - 24px);
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(234, 88, 12, 0.35);
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px 8px;
+      flex-wrap: wrap;
+    }
+    .map-measure-bar.hidden {
+      display: none !important;
+    }
+
     .hud-scale-bar {
       position: absolute;
       bottom: 44px;
@@ -1675,9 +1781,15 @@
             <span>Enable</span>
           </label>
         </div>
-        <div id="map-basemap-controls" style="display:flex;flex-direction:column;gap:4px;">
+        <div id="map-basemap-controls" style="display:flex;flex-direction:column;gap:6px;">
+          <select id="map-basemap-style" aria-label="Basemap Style" style="font-size:12.5px;padding:5px 7px;">
+            <option value="esri_sat">Esri Satellite (ดาวเทียม)</option>
+            <option value="esri_hybrid">Satellite + Labels (ดาวเทียม+ชื่อ)</option>
+            <option value="osm_street">OpenStreetMap (แผนที่ถนน)</option>
+            <option value="esri_topo">Esri Topo (ภูมิประเทศ)</option>
+          </select>
           <div style="display:flex;align-items:center;justify-content:space-between;">
-            <span class="field-label" style="margin:0;">Esri World Imagery Opacity</span>
+            <span class="field-label" style="margin:0;">Basemap Opacity</span>
             <span id="map-basemap-opacity-val" class="badge tabular-stat">65%</span>
           </div>
           <input id="map-basemap-opacity" type="range" min="0" max="1" step="0.05" value="0.65">
@@ -1781,6 +1893,45 @@
           <polygon fill="#8290a0" points="16,35 24,22 16,25"/>
         </svg>
         <span style="font-size:10px;font-weight:700;letter-spacing:0.08em;">N</span>
+      </div>
+
+      <!-- Floating Field Tools: Quick Search & Measure -->
+      <div class="hud-field-tools">
+        <button id="btn-toggle-search" type="button" class="hud-tool-btn" title="Quick Search & Go-To (Sheet / Attribute / Coords)" aria-label="Search Map">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </button>
+        <button id="btn-toggle-measure" type="button" class="hud-tool-btn" title="Measure Distance, Azimuth & Area" aria-label="Measure Tool">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg>
+        </button>
+      </div>
+
+      <!-- Floating Quick Search & Coordinate Go-To Panel -->
+      <div id="map-search-panel" class="map-search-panel hidden" role="dialog" aria-label="Quick Search & Go-To">
+        <div style="display:flex;align-items:center;gap:5px;">
+          <input id="map-search-input" type="text" placeholder="ระวาง (52441), ชื่อ, หรือพิกัด (DD/DMS/UTM)..." style="flex:1;padding:6px 9px;font-size:13px;">
+          <button id="btn-map-search-clear" type="button" class="touch-btn sm" style="min-height:30px;padding:2px 8px;" title="Clear">Clear</button>
+        </div>
+        <div id="map-search-results" style="max-height:230px;overflow-y:auto;display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--fg-muted);">
+          พิมพ์เลขระวาง (เช่น 52441, 5244 I), ชื่อจังหวัด หรือวางพิกัด DD / DMS / UTM
+        </div>
+        <div id="map-search-pin-row" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:6px;border-top:1px solid var(--bd-hairline);">
+          <span id="map-search-pin-lbl" style="font-size:11.5px;font-weight:600;color:#dc2626;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+          <button id="btn-clear-search-pin" type="button" class="touch-btn danger sm" style="min-height:24px;padding:2px 7px;font-size:11px;">Clear Pin</button>
+        </div>
+      </div>
+
+      <!-- Floating Interactive Measure Bar -->
+      <div id="map-measure-bar" class="map-measure-bar hidden" role="region" aria-label="Measure Tool">
+        <div class="toolbar-seg">
+          <button id="btn-measure-dist" type="button" class="touch-btn sm active" data-measure-mode="distance">Distance</button>
+          <button id="btn-measure-area" type="button" class="touch-btn sm" data-measure-mode="area">Area</button>
+        </div>
+        <span id="measure-readout" class="tabular-stat" style="font-size:12px;font-weight:700;color:#9a3412;line-height:1.3;text-align:center;">Tap map to start measuring</span>
+        <div style="display:flex;gap:4px;">
+          <button id="btn-measure-undo" type="button" class="touch-btn sm" style="min-height:26px;padding:2px 7px;font-size:11.5px;">Undo</button>
+          <button id="btn-measure-clear" type="button" class="touch-btn sm" style="min-height:26px;padding:2px 7px;font-size:11.5px;">Clear</button>
+          <button id="btn-measure-close" type="button" class="touch-btn danger sm" style="min-height:26px;padding:2px 7px;font-size:11.5px;">Done</button>
+        </div>
       </div>
 
       <!-- Scale Bar HUD -->
@@ -2104,6 +2255,12 @@
             <span>Enable</span>
           </label>
         </div>
+        <select id="rep-basemap-style" aria-label="Layout Basemap Style" style="font-size:12.5px;padding:5px 7px;margin-bottom:6px;">
+          <option value="esri_sat">Esri Satellite (ดาวเทียม)</option>
+          <option value="esri_hybrid">Satellite + Labels (ดาวเทียม+ชื่อ)</option>
+          <option value="osm_street">OpenStreetMap (แผนที่ถนน)</option>
+          <option value="esri_topo">Esri Topo (ภูมิประเทศ)</option>
+        </select>
         <div style="display:flex;align-items:center;justify-content:space-between;">
           <span class="field-label" style="margin:0;">Basemap Opacity</span>
           <span id="rep-basemap-opacity-val" class="badge tabular-stat">65%</span>
@@ -2861,6 +3018,21 @@
           </button>
         </div>
 
+        <!-- Storage Health Meter (iPad IndexedDB & Workspace Usage) -->
+        <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:6px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span class="field-label" style="margin:0;display:inline-flex;align-items:center;gap:4px;">
+              <span class="ms-icon" style="font-size:15px;color:var(--accent);">storage</span>
+              <span>App Storage Health</span>
+            </span>
+            <span id="proj-storage-badge" class="badge tabular-stat">Calculating…</span>
+          </div>
+          <div style="height:6px;border-radius:999px;background:var(--bg-low);overflow:hidden;">
+            <div id="proj-storage-bar-fill" style="height:100%;width:4%;background:var(--accent);border-radius:999px;transition:width 0.25s ease;"></div>
+          </div>
+          <div id="proj-storage-detail" style="font-size:11.5px;color:var(--fg-muted);"></div>
+        </div>
+
         <!-- Danger Zone (Double-Check Delete) -->
         <div style="padding:12px;border-radius:10px;border:1px solid rgba(194,65,75,0.28);background:#fff5f5;display:flex;flex-direction:column;gap:8px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
@@ -3221,6 +3393,7 @@
   <script src="./js/notam.js"></script>
   <script src="./js/io-formats.js"></script>
   <script src="./js/cloud-hub.js"></script>
+  <script src="./js/field-tools.js"></script>
   <script>
     (function () {
       'use strict';
@@ -3497,6 +3670,11 @@
       let hoverPoint = null;
       let snapEnabled = true;
       let mapView = { tx: 60, ty: 50, k: 1 };
+      let measureActive = false;
+      let measureMode = 'distance'; // 'distance' | 'area'
+      let measurePoints = [];
+      let searchTargetPin = null; // { lon, lat, label }
+      let updateMeasureBarUI = () => {};
 
       function isFeatureSelected(layerId, uid) {
         if (selectedFeatureRef && selectedFeatureRef.layerId === layerId && selectedFeatureRef.uid === uid) return true;
@@ -4576,6 +4754,14 @@
         return [lon, lat];
       }
 
+      function getActiveBasemapStyleDef(projData) {
+        const sid = (projData && projData.basemap && projData.basemap.style) || 'esri_sat';
+        if (window.TGISField && typeof window.TGISField.getBasemapStyle === 'function') {
+          return window.TGISField.getBasemapStyle(sid);
+        }
+        return { id: 'esri_sat', urls: [ESRI_TILE_URL], attribution: 'Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community' };
+      }
+
       function updateReportAttribution(projData) {
         const t = document.getElementById('report-attrib');
         const fr = document.getElementById('report-frame-rect');
@@ -4583,6 +4769,7 @@
         const on = Boolean(projData.basemap && projData.basemap.enabled);
         t.style.display = on ? '' : 'none';
         if (on) {
+          t.textContent = getActiveBasemapStyleDef(projData).attribution;
           t.setAttribute('x', String(Number(fr.getAttribute('x')) + Number(fr.getAttribute('width')) - 6));
           t.setAttribute('y', String(Number(fr.getAttribute('y')) + Number(fr.getAttribute('height')) - 6));
         }
@@ -4633,30 +4820,37 @@
           return [];
         }
 
+        const styleDef = (window.TGISField && opts && opts.styleId)
+          ? window.TGISField.getBasemapStyle(opts.styleId)
+          : { urls: [ESRI_TILE_URL] };
+        const urlTemplates = Array.isArray(styleDef.urls) && styleDef.urls.length ? styleDef.urls : [ESRI_TILE_URL];
         const tiles = [];
         const pad = (opts && opts.pad !== undefined) ? opts.pad : 0.6;
-        for (let ty = minTy; ty <= maxTy; ty++) {
-          for (let tx = minTx; tx <= maxTx; tx++) {
-            const tMx1 = origin + tx * tileSpanM;
-            const tMx2 = tMx1 + tileSpanM;
-            const tMy1 = 20037508.342789244 - ty * tileSpanM;
-            const tMy2 = tMy1 - tileSpanM;
+        for (let ui = 0; ui < urlTemplates.length; ui++) {
+          const tpl = urlTemplates[ui];
+          for (let ty = minTy; ty <= maxTy; ty++) {
+            for (let tx = minTx; tx <= maxTx; tx++) {
+              const tMx1 = origin + tx * tileSpanM;
+              const tMx2 = tMx1 + tileSpanM;
+              const tMy1 = 20037508.342789244 - ty * tileSpanM;
+              const tMy2 = tMy1 - tileSpanM;
 
-            const [lo1, la1] = webMercatorToLonLat(tMx1, tMy1);
-            const [lo2, la2] = webMercatorToLonLat(tMx2, tMy2);
+              const [lo1, la1] = webMercatorToLonLat(tMx1, tMy1);
+              const [lo2, la2] = webMercatorToLonLat(tMx2, tMy2);
 
-            const x1 = proj.px(lo1);
-            const y1 = proj.py(la1);
-            const x2 = proj.px(lo2);
-            const y2 = proj.py(la2);
+              const x1 = proj.px(lo1);
+              const y1 = proj.py(la1);
+              const x2 = proj.px(lo2);
+              const y2 = proj.py(la2);
 
-            tiles.push({
-              url: ESRI_TILE_URL.replace('{z}', String(z)).replace('{y}', String(ty)).replace('{x}', String(tx)),
-              x: Math.min(x1, x2),
-              y: Math.min(y1, y2),
-              w: Math.abs(x2 - x1) + pad,
-              h: Math.abs(y2 - y1) + pad
-            });
+              tiles.push({
+                url: tpl.replace('{z}', String(z)).replace('{y}', String(ty)).replace('{x}', String(tx)),
+                x: Math.min(x1, x2),
+                y: Math.min(y1, y2),
+                w: Math.abs(x2 - x1) + pad,
+                h: Math.abs(y2 - y1) + pad
+              });
+            }
           }
         }
         return tiles;
@@ -4697,12 +4891,12 @@
       }
 
       function drawEsriBasemapToCanvas(ctx, projData, proj, viewTransform, viewportBounds, onTileLoaded, opts) {
-        const bm = projData.basemap || { enabled: false, opacity: 0.65 };
+        const bm = projData.basemap || { enabled: false, opacity: 0.65, style: 'esri_sat' };
         if (!bm.enabled) return;
         const opacity = Math.max(0, Math.min(1, Number(bm.opacity ?? 0.65)));
         if (opacity <= 0) return;
 
-        const tiles = computeBasemapTileSpecs(proj, viewTransform, viewportBounds, opts);
+        const tiles = computeBasemapTileSpecs(proj, viewTransform, viewportBounds, { ...(opts || {}), styleId: bm.style || 'esri_sat' });
         if (!tiles.length) return;
 
         ctx.save();
@@ -4737,22 +4931,27 @@
       }
 
       function syncBasemapControlsUI(projData) {
-        const bm = projData.basemap || { enabled: false, opacity: 0.65 };
+        const bm = projData.basemap || { enabled: false, opacity: 0.65, style: 'esri_sat' };
         const enabled = Boolean(bm.enabled);
         const opVal = Math.max(0, Math.min(1, Number(bm.opacity ?? 0.65)));
+        const styleId = bm.style || 'esri_sat';
         const pctText = `${Math.round(opVal * 100)}%`;
 
         const mChk = document.getElementById('map-basemap-enabled');
+        const mStyle = document.getElementById('map-basemap-style');
         const mRange = document.getElementById('map-basemap-opacity');
         const mVal = document.getElementById('map-basemap-opacity-val');
         if (mChk) mChk.checked = enabled;
+        if (mStyle) mStyle.value = styleId;
         if (mRange && document.activeElement !== mRange) mRange.value = String(opVal);
         if (mVal) mVal.textContent = pctText;
 
         const rChk = document.getElementById('rep-basemap-enabled');
+        const rStyle = document.getElementById('rep-basemap-style');
         const rRange = document.getElementById('rep-basemap-opacity');
         const rVal = document.getElementById('rep-basemap-opacity-val');
         if (rChk) rChk.checked = enabled;
+        if (rStyle) rStyle.value = styleId;
         if (rRange && document.activeElement !== rRange) rRange.value = String(opVal);
         if (rVal) rVal.textContent = pctText;
       }
@@ -5784,6 +5983,45 @@
           draftPoints.forEach(([lo, la], idx) => {
             handlesHtml += `<circle cx="${proj.px(lo).toFixed(1)}" cy="${proj.py(la).toFixed(1)}" r="${7.5 * invK}" fill="#ea580c" stroke="#ffffff" stroke-width="${2 * invK}"/>`;
           });
+        }
+
+        // Interactive Measure Overlay (Distance / Azimuth / Area)
+        if (measureActive && measurePoints.length && window.TGISField) {
+          const pts = measurePoints;
+          const m = window.TGISField.computeMeasureMetrics(pts, measureMode);
+          const polyCoords = pts.map(([lo, la]) => `${proj.px(lo).toFixed(1)},${proj.py(la).toFixed(1)}`).join(' ');
+          if (measureMode === 'area' && pts.length >= 3) {
+            handlesHtml += `<polygon points="${polyCoords}" fill="#f97316" fill-opacity="0.22" stroke="#ea580c" stroke-width="${2.4 * invK}" stroke-dasharray="${7 * invK} ${4 * invK}" pointer-events="none"/>`;
+          } else if (pts.length >= 2) {
+            handlesHtml += `<polyline points="${polyCoords}" fill="none" stroke="#ea580c" stroke-width="${2.6 * invK}" stroke-dasharray="${7 * invK} ${4 * invK}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
+          }
+          // Segment midpoint distance + azimuth pills
+          m.segments.forEach((seg) => {
+            const mx = proj.px(seg.mid[0]);
+            const my = proj.py(seg.mid[1]);
+            const fs = 10.5 * invK;
+            const bw = (seg.label.length * 6.2 + 12) * invK;
+            const bh = 17 * invK;
+            handlesHtml += `<rect x="${(mx - bw / 2).toFixed(1)}" y="${(my - bh / 2).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="${4 * invK}" fill="#182536" fill-opacity="0.88" pointer-events="none"/>`;
+            handlesHtml += `<text x="${mx.toFixed(1)}" y="${(my + fs * 0.35).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="${fs.toFixed(1)}" font-weight="700" font-family="Inter, sans-serif" pointer-events="none">${escapeXml(seg.label)}</text>`;
+          });
+          pts.forEach(([lo, la], idx) => {
+            handlesHtml += `<circle cx="${proj.px(lo).toFixed(1)}" cy="${proj.py(la).toFixed(1)}" r="${5.5 * invK}" fill="${idx === 0 ? '#ea580c' : '#ffffff'}" stroke="#ea580c" stroke-width="${2 * invK}" pointer-events="none"/>`;
+          });
+        }
+
+        // Quick Search Coordinate Target Pin Overlay
+        if (searchTargetPin && isFinite(searchTargetPin.lon) && isFinite(searchTargetPin.lat)) {
+          const px = proj.px(searchTargetPin.lon);
+          const py = proj.py(searchTargetPin.lat);
+          handlesHtml += `
+            <g pointer-events="none">
+              <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${14 * invK}" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-width="${1.6 * invK}"/>
+              <line x1="${(px - 10 * invK).toFixed(1)}" y1="${py.toFixed(1)}" x2="${(px + 10 * invK).toFixed(1)}" y2="${py.toFixed(1)}" stroke="#dc2626" stroke-width="${1.6 * invK}"/>
+              <line x1="${px.toFixed(1)}" y1="${(py - 10 * invK).toFixed(1)}" x2="${px.toFixed(1)}" y2="${(py + 10 * invK).toFixed(1)}" stroke="#dc2626" stroke-width="${1.6 * invK}"/>
+              <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${4 * invK}" fill="#dc2626" stroke="#ffffff" stroke-width="${1.5 * invK}"/>
+            </g>
+          `;
         }
 
         document.getElementById('map-handles').innerHTML = handlesHtml;
@@ -8152,6 +8390,15 @@
         const proj = getEditorProjection(projData);
         const ll = mapScreenToLonLat(projData, sx, sy);
 
+        // Measure Mode tap: add snapped measurement vertex without selecting/editing layers
+        if (measureActive) {
+          const snapped = snapCoordinate(proj, ll, null);
+          measurePoints.push(snapped.coord);
+          if (typeof updateMeasureBarUI === 'function') updateMeasureBarUI();
+          renderMapHandlesOnly(projData, actLyr, proj);
+          return;
+        }
+
         // Insert midpoint vertex (Edit -> Vertex only)
         const midAttr = target && target.getAttribute && target.getAttribute('data-mid');
         if (midAttr && mapMode === 'edit' && editTool === 'vertex' && selectedFeatureRef) {
@@ -9512,7 +9759,11 @@
           minLat: Math.min(repProj.toLat(fr.fY + fr.frameH), repProj.toLat(fr.fY)),
           maxLat: Math.max(repProj.toLat(fr.fY + fr.frameH), repProj.toLat(fr.fY))
         };
-        const specs = computeBasemapTileSpecs(repProj, { tx: 0, ty: 0, k: scaleMul }, repBounds, { maxTiles: 450, pad: 0.6 });
+        const specs = computeBasemapTileSpecs(repProj, { tx: 0, ty: 0, k: scaleMul }, repBounds, {
+          maxTiles: 450,
+          pad: 0.6,
+          styleId: (projData.basemap && projData.basemap.style) || 'esri_sat'
+        });
         if (!specs.length) return { tileMap: new Map(), total: 0, failed: 0 };
 
         const tileMap = new Map();
@@ -9738,7 +9989,7 @@
           ctx.font = `400 8.5px ${fontFamily}`;
           ctx.textBaseline = 'alphabetic';
           ctx.lineJoin = 'round';
-          const attrText = 'Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community';
+          const attrText = getActiveBasemapStyleDef(projData).attribution;
           const ax = fr.fX + fr.frameW - 6;
           const ay = fr.fY + fr.frameH - 6;
           ctx.fillStyle = '#182536';
@@ -10843,6 +11094,96 @@
       }
 
 
+      const REPO_PRESET_MAP = {
+        province: { path: './province.json', count: 77 },
+        index_l7018: { path: './index_l7018.json', count: 830 }
+      };
+
+      function detectUnmodifiedPresetPath(lyr) {
+        if (!lyr) return '';
+        const live = liveFeatures(lyr);
+        if (lyr._repoPreset && lyr._repoPreset.path) {
+          if (live.length !== lyr._repoPreset.count) return '';
+          const loadedMs = Number(lyr._repoPreset.loadedAt) || 0;
+          const edited = live.some((f) => {
+            const u = f.properties && f.properties.updated ? Date.parse(f.properties.updated) : 0;
+            return isFinite(u) && loadedMs > 0 && u > loadedMs + 2500;
+          });
+          return edited ? '' : lyr._repoPreset.path;
+        }
+        const key = String(lyr.name || '').trim().toLowerCase();
+        const preset = REPO_PRESET_MAP[key];
+        if (preset && live.length === preset.count && !lyr.cloud) {
+          return preset.path;
+        }
+        return '';
+      }
+
+      function buildSmartCloudProjectJson(projData) {
+        let strippedRefs = 0;
+        const lightLayers = (projData.layers || []).map((lyr) => {
+          const refPath = detectUnmodifiedPresetPath(lyr);
+          if (refPath) {
+            strippedRefs++;
+            return {
+              ...lyr,
+              features: [],
+              _repoPresetRef: refPath
+            };
+          }
+          return lyr;
+        });
+        const payload = {
+          type: 'GISReportStudioProject',
+          version: 1,
+          smartRef: strippedRefs > 0,
+          exportedAt: new Date().toISOString(),
+          project: {
+            ...projData,
+            layers: lightLayers
+          }
+        };
+        return { json: JSON.stringify(payload), strippedRefs };
+      }
+
+      async function rehydrateSmartProjectPayload(parsed) {
+        if (!parsed || parsed.type !== 'GISReportStudioProject' || !parsed.project || !Array.isArray(parsed.project.layers)) {
+          return parsed;
+        }
+        for (const lyr of parsed.project.layers) {
+          if (lyr && lyr._repoPresetRef && (!Array.isArray(lyr.features) || !lyr.features.length)) {
+            try {
+              const resp = await fetch(lyr._repoPresetRef, { cache: 'force-cache' });
+              if (resp.ok) {
+                const rawJson = await resp.json();
+                const rawFeats = Array.isArray(rawJson.features) ? rawJson.features : [];
+                const nowIso = new Date().toISOString();
+                const restored = [];
+                rawFeats.forEach((f, idx) => {
+                  if (!f || !f.geometry) return;
+                  const norm = normalizeGeometry(f.geometry, store.utmZone);
+                  if (!norm) return;
+                  restored.push({
+                    type: 'Feature',
+                    properties: {
+                      uid: (f.properties && f.properties.uid) || `pre_${Date.now().toString(36)}_${idx}`,
+                      deleted: false,
+                      updated: nowIso,
+                      ...(f.properties || {})
+                    },
+                    geometry: norm
+                  });
+                });
+                lyr.features = restored;
+                lyr._repoPreset = { path: lyr._repoPresetRef, count: restored.length, loadedAt: Date.now() };
+                delete lyr._repoPresetRef;
+              }
+            } catch (_) {}
+          }
+        }
+        return parsed;
+      }
+
       async function fetchRepoPresetLayer(relPath, fallbackName, silentIfMissing) {
         try {
           if (!silentIfMissing) showStatus(`Loading ${fallbackName} from repository...`, false);
@@ -10852,6 +11193,12 @@
           }
           const json = await resp.json();
           importJsonFileObject(json, fallbackName);
+          const proj = currentProject();
+          const newest = proj && proj.layers && proj.layers[0];
+          if (newest) {
+            newest._repoPreset = { path: relPath, count: liveFeatures(newest).length, loadedAt: Date.now() };
+            saveStore();
+          }
           return true;
         } catch (err) {
           if (!silentIfMissing) {
@@ -10943,6 +11290,33 @@
           onlyOneHint.classList.toggle('hidden', canDelete);
           document.getElementById('proj-del-warning-text').innerHTML =
             `กำลังจะลบโปรเจกต์ <b>"${escapeXml(proj.name || 'Untitled')}"</b> (${(proj.layers || []).length} เลเยอร์, ${featTotal} ฟีเจอร์) ออกจากเครื่องอย่างถาวร แนะนำให้กด <b>Backup (.gpkg)</b> เก็บไว้ก่อนหากยังต้องใช้งานต่อ`;
+
+          // Update Storage Health Meter
+          const badgeEl = document.getElementById('proj-storage-badge');
+          const detailEl = document.getElementById('proj-storage-detail');
+          const barEl = document.getElementById('proj-storage-bar-fill');
+          if (badgeEl && detailEl && barEl) {
+            try {
+              const projBytes = new Blob([JSON.stringify(proj)]).size;
+              const allBytes = new Blob([JSON.stringify(store)]).size;
+              const fmtMb = (b) => b < 1024 * 1024 ? `${(b / 1024).toFixed(0)} KB` : `${(b / (1024 * 1024)).toFixed(2)} MB`;
+              badgeEl.textContent = `This project: ${fmtMb(projBytes)}`;
+              detailEl.textContent = `Workspace total (${store.projects.length} project${store.projects.length > 1 ? 's' : ''}): ${fmtMb(allBytes)}`;
+              const softLimit = 100 * 1024 * 1024; // 100 MB comfort bar
+              const pct = Math.max(3, Math.min(100, Math.round((allBytes / softLimit) * 100)));
+              barEl.style.width = `${pct}%`;
+              barEl.style.background = pct > 75 ? 'var(--danger)' : (pct > 45 ? '#d97706' : 'var(--accent)');
+              if (navigator.storage && typeof navigator.storage.estimate === 'function') {
+                navigator.storage.estimate().then((est) => {
+                  if (est && est.quota) {
+                    const usedMb = ((est.usage || allBytes) / (1024 * 1024)).toFixed(1);
+                    const quotaMb = (est.quota / (1024 * 1024)).toFixed(0);
+                    detailEl.textContent = `Workspace (${store.projects.length} proj): ${fmtMb(allBytes)} · Browser cache: ${usedMb} / ${quotaMb} MB`;
+                  }
+                }).catch(() => {});
+              }
+            } catch (_) {}
+          }
           document.getElementById('project-manage-modal').classList.remove('hidden');
         }
 
@@ -11125,6 +11499,7 @@
             } else {
               const parsed = JSON.parse(f.content);
               if (parsed && parsed.type === 'GISReportStudioProject') {
+                await rehydrateSmartProjectPayload(parsed);
                 importJsonFileObject(parsed, f.name);
               } else {
                 const proj = currentProject();
@@ -11339,14 +11714,10 @@
           const projData = currentProject();
           const statusEl = document.getElementById('cloud-browser-status');
           const safeName = `${window.TGISIO.sanitizeFilename(projData.name, 'TGIS_Project')}.json`;
-          const payload = JSON.stringify({
-            type: 'GISReportStudioProject',
-            version: 1,
-            exportedAt: new Date().toISOString(),
-            project: projData
-          }, null, 2);
+          const smart = buildSmartCloudProjectJson(projData);
+          const kbSize = (new Blob([smart.json]).size / 1024).toFixed(0);
           statusEl.style.color = 'var(--accent)';
-          statusEl.textContent = `Saving project "${safeName}" to Google Drive…`;
+          statusEl.textContent = `Saving "${safeName}" (${kbSize} KB${smart.strippedRefs ? ', Smart Lite' : ''}) to Google Drive…`;
           try {
             const folderId = cloudCurrentFolderId || profile.projectsFolderId || profile.rootFolderId || '';
             const res = await window.TGISCloud.saveTextFile(profile, {
@@ -11354,13 +11725,13 @@
               folderId,
               fileName: safeName,
               mimeType: 'application/json',
-              content: payload,
+              content: smart.json,
               force: true
             });
             projData.cloud = { profileId: profile.id, fileId: res.file.id, folderId, fileName: res.file.name, updatedAt: res.file.updatedAt };
             saveStore();
             await refreshCloudHubBrowser(cloudCurrentFolderId);
-            showStatus(`Saved full project "${res.file.name}" to ${profile.name}`, false);
+            showStatus(`Saved "${res.file.name}" (${kbSize} KB) to ${profile.name}`, false);
           } catch (err) {
             statusEl.style.color = 'var(--danger)';
             statusEl.textContent = 'Project save failed: ' + err.message;
@@ -11699,7 +12070,11 @@
                 openCsvImportModal(parsedCsv, file.name);
               } else if (lower.endsWith('.json') || lower.endsWith('.geojson')) {
                 const text = await file.text();
-                importJsonFileObject(JSON.parse(text), file.name);
+                const parsedJson = JSON.parse(text);
+                if (parsedJson && parsedJson.type === 'GISReportStudioProject') {
+                  await rehydrateSmartProjectPayload(parsedJson);
+                }
+                importJsonFileObject(parsedJson, file.name);
               } else {
                 // Fallback: sniff SQLite/GeoPackage magic header in case iPad stripped extension
                 const headBuf = await file.slice(0, 16).arrayBuffer();
@@ -11780,8 +12155,25 @@
             }
           }
         };
+        const handleBasemapStyle = (val) => {
+          const p = currentProject();
+          p.basemap = p.basemap || { enabled: false, opacity: 0.65, style: 'esri_sat' };
+          p.basemap.style = val || 'esri_sat';
+          p.basemap.enabled = true;
+          syncBasemapControlsUI(p);
+          saveStore();
+          if (store.activePage === 'map') {
+            renderMapVisualsOnly();
+            layoutDirty = true;
+          } else {
+            updateReportAttribution(p);
+            scheduleLayoutMapAndGridRender();
+          }
+        };
         document.getElementById('map-basemap-enabled').addEventListener('change', (e) => handleBasemapToggle(e.target.checked));
         document.getElementById('rep-basemap-enabled').addEventListener('change', (e) => handleBasemapToggle(e.target.checked));
+        document.getElementById('map-basemap-style').addEventListener('change', (e) => handleBasemapStyle(e.target.value));
+        document.getElementById('rep-basemap-style').addEventListener('change', (e) => handleBasemapStyle(e.target.value));
         document.getElementById('map-basemap-opacity').addEventListener('input', (e) => handleBasemapOpacity(e.target.value));
         document.getElementById('rep-basemap-opacity').addEventListener('input', (e) => handleBasemapOpacity(e.target.value));
 
@@ -12932,6 +13324,202 @@
           snapEnabled = !snapEnabled;
           document.getElementById('btn-snap').classList.toggle('active', snapEnabled);
           renderMapPage();
+        });
+
+        // Quick Search & Coordinate Go-To
+        function zoomMapToBounds(projData, bounds) {
+          if (!bounds || !isFinite(bounds.minLon) || !isFinite(bounds.maxLon)) return;
+          const proj = getEditorProjection(projData);
+          const x1 = proj.px(bounds.minLon);
+          const x2 = proj.px(bounds.maxLon);
+          const y1 = proj.py(bounds.maxLat);
+          const y2 = proj.py(bounds.minLat);
+          const bw = Math.max(8, Math.abs(x2 - x1));
+          const bh = Math.max(8, Math.abs(y2 - y1));
+          const k = Math.max(0.5, Math.min(45, Math.min(680 / bw, 520 / bh)));
+          const cx = (x1 + x2) / 2;
+          const cy = (y1 + y2) / 2;
+          mapView = { tx: 450 - cx * k, ty: 360 - cy * k, k };
+          renderMapPage();
+        }
+
+        function updateSearchPinFooter() {
+          const row = document.getElementById('map-search-pin-row');
+          const lbl = document.getElementById('map-search-pin-lbl');
+          if (!row || !lbl) return;
+          if (searchTargetPin) {
+            row.classList.remove('hidden');
+            lbl.textContent = `Pin: ${searchTargetPin.label}`;
+          } else {
+            row.classList.add('hidden');
+          }
+        }
+
+        function renderSearchResults() {
+          const q = (document.getElementById('map-search-input').value || '').trim();
+          const box = document.getElementById('map-search-results');
+          if (!q) {
+            box.innerHTML = 'พิมพ์เลขระวาง (เช่น 52441, 5244 I), ชื่อจังหวัด หรือวางพิกัด DD / DMS / UTM';
+            return;
+          }
+          const projData = currentProject();
+          const coordHit = window.TGISField.parseCoordinateQuery(q, store.utmZone);
+          const featHits = window.TGISField.searchProjectFeatures(projData, q, 25);
+
+          let html = '';
+          if (coordHit) {
+            html += `
+              <button type="button" class="search-hit-item coord-hit" data-goto-coord="1">
+                <div style="min-width:0;">
+                  <div style="font-weight:700;color:var(--accent);font-size:12.5px;">Go to ${escapeXml(coordHit.format)}</div>
+                  <div class="tabular-stat" style="font-size:11.5px;color:var(--fg-secondary);">${coordHit.lat.toFixed(6)}, ${coordHit.lon.toFixed(6)}</div>
+                </div>
+                <span class="badge" style="background:var(--accent);color:#fff;">Pin</span>
+              </button>
+            `;
+          }
+          if (featHits.length) {
+            html += featHits.map((h, idx) => `
+              <button type="button" class="search-hit-item" data-search-hit="${idx}">
+                <div style="min-width:0;flex:1;">
+                  <div style="font-weight:650;color:var(--fg-main);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeXml(h.label)}</div>
+                  <div style="font-size:11px;color:var(--fg-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeXml(h.matchedField)}: ${escapeXml(h.matchedValue)}</div>
+                </div>
+                <span class="badge" style="flex-shrink:0;max-width:96px;overflow:hidden;text-overflow:ellipsis;">${escapeXml(h.layerName)}</span>
+              </button>
+            `).join('');
+          }
+          if (!html) {
+            html = `<div style="padding:8px;text-align:center;color:var(--fg-muted);">ไม่พบข้อมูล "${escapeXml(q)}"</div>`;
+          }
+          box.innerHTML = html;
+
+          const coordBtn = box.querySelector('[data-goto-coord]');
+          if (coordBtn && coordHit) {
+            coordBtn.addEventListener('click', () => {
+              searchTargetPin = { lon: coordHit.lon, lat: coordHit.lat, label: coordHit.label };
+              updateSearchPinFooter();
+              zoomMapToBounds(projData, {
+                minLon: coordHit.lon - 0.04,
+                maxLon: coordHit.lon + 0.04,
+                minLat: coordHit.lat - 0.04,
+                maxLat: coordHit.lat + 0.04
+              });
+              showStatus(`Pinned ${coordHit.label}`, false);
+            });
+          }
+
+          box.querySelectorAll('[data-search-hit]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const hit = featHits[Number(btn.getAttribute('data-search-hit'))];
+              if (!hit) return;
+              const lyr = projData.layers.find((l) => l.id === hit.layerId);
+              if (lyr && lyr.visible === false) lyr.visible = true;
+              projData.activeLayerId = hit.layerId;
+              setSingleSelection(hit.layerId, hit.uid);
+              searchTargetPin = { lon: hit.centroid[0], lat: hit.centroid[1], label: `${hit.label} (${hit.layerName})` };
+              updateSearchPinFooter();
+              const pad = Math.max(0.02, (hit.bounds.maxLon - hit.bounds.minLon) * 0.25);
+              zoomMapToBounds(projData, {
+                minLon: hit.bounds.minLon - pad,
+                maxLon: hit.bounds.maxLon + pad,
+                minLat: hit.bounds.minLat - pad,
+                maxLat: hit.bounds.maxLat + pad
+              });
+              saveStore();
+              syncMapToolbarUI();
+              showStatus(`Found "${hit.label}" in ${hit.layerName}`, false);
+            });
+          });
+        }
+
+        document.getElementById('btn-toggle-search').addEventListener('click', () => {
+          const panel = document.getElementById('map-search-panel');
+          const open = panel.classList.toggle('hidden') === false;
+          document.getElementById('btn-toggle-search').classList.toggle('active', open);
+          if (open) {
+            updateSearchPinFooter();
+            document.getElementById('map-search-input').focus();
+          }
+        });
+        document.getElementById('map-search-input').addEventListener('input', renderSearchResults);
+        document.getElementById('map-search-input').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            const firstBtn = document.querySelector('#map-search-results button');
+            if (firstBtn) firstBtn.click();
+          } else if (e.key === 'Escape') {
+            document.getElementById('map-search-panel').classList.add('hidden');
+            document.getElementById('btn-toggle-search').classList.remove('active');
+          }
+        });
+        document.getElementById('btn-map-search-clear').addEventListener('click', () => {
+          document.getElementById('map-search-input').value = '';
+          renderSearchResults();
+          document.getElementById('map-search-input').focus();
+        });
+        document.getElementById('btn-clear-search-pin').addEventListener('click', () => {
+          searchTargetPin = null;
+          updateSearchPinFooter();
+          renderMapHandlesOnly(currentProject(), activeLayer(currentProject()), getEditorProjection(currentProject()));
+        });
+
+        // Interactive Measure Tool (Distance / Azimuth / Area)
+        updateMeasureBarUI = function () {
+          document.getElementById('btn-toggle-measure').classList.toggle('active', measureActive);
+          document.getElementById('map-measure-bar').classList.toggle('hidden', !measureActive);
+          document.querySelectorAll('[data-measure-mode]').forEach((b) => {
+            b.classList.toggle('active', b.getAttribute('data-measure-mode') === measureMode);
+          });
+          const out = document.getElementById('measure-readout');
+          if (!measurePoints.length) {
+            out.textContent = measureMode === 'area' ? 'Tap 3+ points on map to measure area' : 'Tap 2+ points on map to measure distance';
+            return;
+          }
+          const m = window.TGISField.computeMeasureMetrics(measurePoints, measureMode);
+          if (measureMode === 'area') {
+            if (measurePoints.length < 3) {
+              out.textContent = `${measurePoints.length} pt(s) — tap ${3 - measurePoints.length} more for area`;
+            } else {
+              out.textContent = `${m.areaSqKm.toFixed(3)} km² · ${m.thaiAreaText} (รอบรูป ${m.perimeterKm.toFixed(2)} km)`;
+            }
+          } else {
+            if (measurePoints.length < 2) {
+              out.textContent = '1 pt — tap next point';
+            } else {
+              const distStr = m.totalMeters < 1000 ? `${Math.round(m.totalMeters)} m` : `${m.totalKm.toFixed(2)} km`;
+              out.textContent = `${distStr} · ${m.totalNm.toFixed(2)} NM · Az ${m.lastAzimuthDeg.toFixed(1)}° ${m.lastCompass}`;
+            }
+          }
+        };
+
+        document.getElementById('btn-toggle-measure').addEventListener('click', () => {
+          measureActive = !measureActive;
+          if (!measureActive) measurePoints = [];
+          updateMeasureBarUI();
+          renderMapHandlesOnly(currentProject(), activeLayer(currentProject()), getEditorProjection(currentProject()));
+        });
+        document.querySelectorAll('[data-measure-mode]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            measureMode = btn.getAttribute('data-measure-mode') || 'distance';
+            updateMeasureBarUI();
+            renderMapHandlesOnly(currentProject(), activeLayer(currentProject()), getEditorProjection(currentProject()));
+          });
+        });
+        document.getElementById('btn-measure-undo').addEventListener('click', () => {
+          if (measurePoints.length) measurePoints.pop();
+          updateMeasureBarUI();
+          renderMapHandlesOnly(currentProject(), activeLayer(currentProject()), getEditorProjection(currentProject()));
+        });
+        document.getElementById('btn-measure-clear').addEventListener('click', () => {
+          measurePoints = [];
+          updateMeasureBarUI();
+          renderMapHandlesOnly(currentProject(), activeLayer(currentProject()), getEditorProjection(currentProject()));
+        });
+        document.getElementById('btn-measure-close').addEventListener('click', () => {
+          measureActive = false;
+          measurePoints = [];
+          updateMeasureBarUI();
+          renderMapHandlesOnly(currentProject(), activeLayer(currentProject()), getEditorProjection(currentProject()));
         });
 
         document.getElementById('btn-undo').addEventListener('click', () => {

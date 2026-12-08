@@ -271,7 +271,7 @@
         };
       })
     };
-    return JSON.stringify(fc, null, 2);
+    return JSON.stringify(fc);
   }
 
   function decodeBase64ToUint8Array(b64) {

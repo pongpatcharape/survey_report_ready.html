@@ -701,23 +701,51 @@
 
       let rawSegments = [];
 
-      if (ov && Array.isArray(ov.manualSegments) && ov.manualSegments.length > 0) {
-        // Use user's manual segments directly (preserving every nudge/split/delete!)
+      if (ov && Array.isArray(ov.manualSegments)) {
+        // Use user's manual segments directly (preserving every nudge/split/delete/manual-draw!)
         for (const ms of ov.manualSegments) {
+          if (ms.isManual) {
+            if (!ms.startCoord || !ms.endCoord) continue;
+            // Normalize ordering along primary axis
+            const aPt = { lon: Number(ms.startCoord[0]), lat: Number(ms.startCoord[1]), name: String(ms.startName || '').trim() };
+            const bPt = { lon: Number(ms.endCoord[0]), lat: Number(ms.endCoord[1]), name: String(ms.endName || '').trim() };
+            const swap = getAxisVal(aPt) > getAxisVal(bPt);
+            const sPt = swap ? bPt : aPt;
+            const ePt = swap ? aPt : bPt;
+            rawSegments.push({
+              segKey: ms.segKey || makeId('mseg'),
+              isManual: true,
+              candId: 'manual',
+              flightId: ms.flightId,
+              ptsOrdered: [sPt, ePt],
+              startIdx: 0,
+              endIdx: 1,
+              startPt: sPt,
+              endPt: ePt,
+              startT: getAxisVal(sPt),
+              endT: getAxisVal(ePt)
+            });
+            continue;
+          }
           const cand = candById.get(ms.candId) || c.candidates.find((cd) => cd.flightId === ms.flightId);
           if (!cand || !flightMap.has(ms.flightId)) continue;
           const pts = cand.ptsOrdered;
           const sIdx = Math.max(0, Math.min(pts.length - 1, Number(ms.startIdx) || 0));
           const eIdx = Math.max(sIdx, Math.min(pts.length - 1, Number(ms.endIdx) ?? (pts.length - 1)));
+          const sPt = ms.customStartName !== undefined ? { ...pts[sIdx], name: ms.customStartName } : pts[sIdx];
+          const ePt = ms.customEndName !== undefined ? { ...pts[eIdx], name: ms.customEndName } : pts[eIdx];
           rawSegments.push({
             segKey: ms.segKey || `${c.key}_${cand.candId}_${sIdx}_${eIdx}`,
+            isManual: false,
             candId: cand.candId,
             flightId: ms.flightId,
             ptsOrdered: pts,
             startIdx: sIdx,
             endIdx: eIdx,
-            startPt: pts[sIdx],
-            endPt: pts[eIdx],
+            startPt: sPt,
+            endPt: ePt,
+            customStartName: ms.customStartName,
+            customEndName: ms.customEndName,
             startT: getAxisVal(pts[sIdx]),
             endT: getAxisVal(pts[eIdx])
           });
@@ -810,7 +838,11 @@
       c.segments = rawSegments.map((seg, sIdx) => {
         const fl = flightMap.get(seg.flightId);
         let coords;
-        if (snapToPlanned && c.p0 && c.p1) {
+        if (seg.isManual) {
+          coords = (snapToPlanned && c.p0 && c.p1)
+            ? [resolvePtCoord(seg.startPt), resolvePtCoord(seg.endPt)]
+            : [[seg.startPt.lon, seg.startPt.lat], [seg.endPt.lon, seg.endPt.lat]];
+        } else if (snapToPlanned && c.p0 && c.p1) {
           coords = [resolvePtCoord(seg.startPt), resolvePtCoord(seg.endPt)];
         } else {
           coords = [];
@@ -826,14 +858,14 @@
           coords,
           startCoord: coords[0],
           endCoord: coords[coords.length - 1],
-          photoCount: seg.endIdx - seg.startIdx + 1,
-          startLabelKey: `${c.key}::${seg.candId}::start::${sIdx}`,
-          endLabelKey: `${c.key}::${seg.candId}::end::${sIdx}`
+          photoCount: seg.isManual ? 2 : (seg.endIdx - seg.startIdx + 1),
+          startLabelKey: `${c.key}::${seg.segKey || seg.candId}::start::${sIdx}`,
+          endLabelKey: `${c.key}::${seg.segKey || seg.candId}::end::${sIdx}`
         };
       });
 
       c.hasManualOverride = !!(ov && (
-        (ov.manualSegments && ov.manualSegments.length > 0) ||
+        Array.isArray(ov.manualSegments) ||
         (ov.disabledFlights && ov.disabledFlights.length > 0) ||
         (ov.flightPriority && ov.flightPriority.length > 0)
       ));
@@ -865,27 +897,28 @@
         const isOuterStart = (i === 0);
         const isOuterEnd = (i === segs.length - 1);
 
-        // Start endpoint of segment i
-        lineLabels.push({
-          key: seg.startLabelKey,
-          corridorKey: c.key,
-          segIndex: i,
-          side: 'start',
-          text: seg.startPt.name,
-          lon: seg.startCoord[0],
-          lat: seg.startCoord[1],
-          px: pStart[0],
-          py: pStart[1],
-          color: seg.color,
-          isOuterStart,
-          isOuterEnd: false,
-          // Default placement: outer start = above; inner reflight start = below (alternates with prev end!)
-          defaultDir: isOuterStart ? 'up' : 'down',
-          defaultAlign: isOuterStart ? 'start' : 'start'
-        });
+        // Start endpoint of segment i (skip if manual name intentionally empty)
+        if (seg.startPt.name) {
+          lineLabels.push({
+            key: seg.startLabelKey,
+            corridorKey: c.key,
+            segIndex: i,
+            side: 'start',
+            text: seg.startPt.name,
+            lon: seg.startCoord[0],
+            lat: seg.startCoord[1],
+            px: pStart[0],
+            py: pStart[1],
+            color: seg.color,
+            isOuterStart,
+            isOuterEnd: false,
+            defaultDir: isOuterStart ? 'up' : 'down',
+            defaultAlign: 'start'
+          });
+        }
 
         // End endpoint of segment i (avoid duplicate if 1-point segment)
-        if (seg.endPt.name !== seg.startPt.name || seg.photoCount > 1) {
+        if (seg.endPt.name && (seg.endPt.name !== seg.startPt.name || seg.photoCount > 1)) {
           lineLabels.push({
             key: seg.endLabelKey,
             corridorKey: c.key,
@@ -899,9 +932,8 @@
             color: seg.color,
             isOuterStart: false,
             isOuterEnd,
-            // Default placement: outer end = above right-aligned; inner seam end = above right-aligned!
             defaultDir: 'up',
-            defaultAlign: isOuterEnd ? 'end' : 'end'
+            defaultAlign: 'end'
           });
         }
       }
@@ -996,6 +1028,22 @@
     return [minX - padX, minY - padY, maxX + padX, maxY + padY];
   }
 
+  // --------------------------------------------------------------------------
+  // 7. Helper: Insert / Replace / Remove _fixXX tag cleanly in Legend Name
+  // --------------------------------------------------------------------------
+  function applyFixTagToLegendName(legendName, fixTag) {
+    const cleanFix = String(fixTag || '').trim().replace(/^_+|_+$/g, '');
+    let base = String(legendName || '').trim();
+    if (!base) return cleanFix;
+    // Strip any existing _fix or _fix01 segment
+    base = base.replace(/_fix[0-9a-zA-Z]*/gi, '').replace(/__+/g, '_');
+    if (!cleanFix) return base;
+    // Insert right before trailing sequence number _1 / _2 if present
+    const seqMatch = base.match(/^(.*?)(_\d{1,2})$/);
+    if (seqMatch) return `${seqMatch[1]}_${cleanFix}${seqMatch[2]}`;
+    return `${base}_${cleanFix}`;
+  }
+
   global.TGISFlightIndex = {
     FLIGHT_COLORS,
     makeId,
@@ -1007,6 +1055,7 @@
     detectMainSheetsFromPoints,
     buildProjectAreaFromSheets,
     extractFlightMeta,
+    applyFixTagToLegendName,
     parseEoText,
     segmentEoPoints,
     extractPlannedLinesFromFeatures,

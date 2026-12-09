@@ -1029,7 +1029,120 @@
   }
 
   // --------------------------------------------------------------------------
-  // 7. Helper: Insert / Replace / Remove _fixXX tag cleanly in Legend Name
+  // 7. Auto Gap Detector (Empty Line, Interior Gap, Short Start/End vs ProjectArea)
+  // --------------------------------------------------------------------------
+  function detectCorridorGaps(corridors, projectArea, axis, opts) {
+    const interiorThresholdM = (opts && opts.interiorThresholdM) || 1400;
+    const borderMarginDeg = (opts && opts.borderMarginDeg) || 0.008; // ~850m inside ProjectArea border
+    const bbox = (projectArea && projectArea.bbox) ? projectArea.bbox : null;
+    const isEW = axis !== 'NS';
+
+    const interpolateOnCorridor = (c, targetAxisVal) => {
+      if (c.p0 && c.p1) {
+        const a0 = isEW ? c.p0[0] : c.p0[1];
+        const a1 = isEW ? c.p1[0] : c.p1[1];
+        const span = (a1 - a0) || 1e-9;
+        const u = (targetAxisVal - a0) / span;
+        return [
+          c.p0[0] + u * (c.p1[0] - c.p0[0]),
+          c.p0[1] + u * (c.p1[1] - c.p0[1])
+        ];
+      }
+      return isEW ? [targetAxisVal, c.crossVal] : [c.crossVal, targetAxisVal];
+    };
+
+    let totalGaps = 0;
+
+    for (const c of (corridors || [])) {
+      const gaps = [];
+      const segs = c.segments || [];
+
+      if (!segs.length) {
+        if (c.p0 && c.p1) {
+          const distKm = haversineMeters(c.p0[0], c.p0[1], c.p1[0], c.p1[1]) / 1000;
+          gaps.push({
+            id: `${c.key}_gap_empty`,
+            type: 'empty',
+            label: 'ว่างทั้งเส้น',
+            startCoord: [...c.p0],
+            endCoord: [...c.p1],
+            distKm: +distKm.toFixed(2)
+          });
+        }
+      } else {
+        // 1) Short start vs ProjectArea border
+        if (bbox) {
+          const bMinCross = isEW ? bbox[1] : bbox[0];
+          const bMaxCross = isEW ? bbox[3] : bbox[2];
+          const bMinAxis = isEW ? bbox[0] : bbox[1];
+          const bMaxAxis = isEW ? bbox[2] : bbox[3];
+          const inCross = (c.crossVal >= bMinCross - 0.003 && c.crossVal <= bMaxCross + 0.003);
+
+          if (inCross) {
+            const firstStart = segs[0].startCoord;
+            const firstAxis = isEW ? firstStart[0] : firstStart[1];
+            if (firstAxis > bMinAxis + borderMarginDeg) {
+              const borderPt = interpolateOnCorridor(c, bMinAxis);
+              const distKm = haversineMeters(borderPt[0], borderPt[1], firstStart[0], firstStart[1]) / 1000;
+              gaps.push({
+                id: `${c.key}_gap_start`,
+                type: 'short_start',
+                label: `หัวแหว่ง ${distKm.toFixed(1)} กม.`,
+                startCoord: borderPt,
+                endCoord: [...firstStart],
+                distKm: +distKm.toFixed(2)
+              });
+            }
+
+            const lastEnd = segs[segs.length - 1].endCoord;
+            const lastAxis = isEW ? lastEnd[0] : lastEnd[1];
+            if (lastAxis < bMaxAxis - borderMarginDeg) {
+              const borderPt = interpolateOnCorridor(c, bMaxAxis);
+              const distKm = haversineMeters(lastEnd[0], lastEnd[1], borderPt[0], borderPt[1]) / 1000;
+              gaps.push({
+                id: `${c.key}_gap_end`,
+                type: 'short_end',
+                label: `ท้ายแหว่ง ${distKm.toFixed(1)} กม.`,
+                startCoord: [...lastEnd],
+                endCoord: borderPt,
+                distKm: +distKm.toFixed(2)
+              });
+            }
+          }
+        }
+
+        // 2) Interior gaps between consecutive segments
+        for (let i = 0; i < segs.length - 1; i++) {
+          const a = segs[i].endCoord;
+          const b = segs[i + 1].startCoord;
+          const distM = haversineMeters(a[0], a[1], b[0], b[1]);
+          if (distM > interiorThresholdM) {
+            const distKm = distM / 1000;
+            gaps.push({
+              id: `${c.key}_gap_mid_${i}`,
+              type: 'interior',
+              label: `ขาดกลาง ${distKm.toFixed(1)} กม.`,
+              startCoord: [...a],
+              endCoord: [...b],
+              distKm: +distKm.toFixed(2)
+            });
+          }
+        }
+      }
+
+      c.gaps = gaps;
+      totalGaps += gaps.length;
+      if (!segs.length) c.status = 'empty';
+      else if (gaps.length > 0) c.status = 'gap';
+      else if (segs.length > 1) c.status = 'multi';
+      else c.status = 'ok';
+    }
+
+    return { totalGaps };
+  }
+
+  // --------------------------------------------------------------------------
+  // 8. Helper: Insert / Replace / Remove _fixXX tag cleanly in Legend Name
   // --------------------------------------------------------------------------
   function applyFixTagToLegendName(legendName, fixTag) {
     const cleanFix = String(fixTag || '').trim().replace(/^_+|_+$/g, '');
@@ -1061,6 +1174,7 @@
     extractPlannedLinesFromFeatures,
     pointToLineProjection,
     buildCorridorsAndStitch,
+    detectCorridorGaps,
     computeEndpointLabels,
     computeFullExtent
   };

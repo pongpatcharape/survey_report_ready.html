@@ -1,0 +1,3164 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1e4fa3">
+  <title>TGIS Flight Index Studio</title>
+  <link rel="icon" type="image/png" href="./logo.png">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20,500,0,0&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-app: #eef2f6;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f5f7fa;
+      --fg-main: #182536;
+      --fg-muted: #5a6b80;
+      --bd-hairline: #d6dfe9;
+      --bd-strong: #b4c2d4;
+      --accent: #1e4fa3;
+      --accent-soft: #e8f0fc;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --ok: #15803d;
+      --ok-soft: #ecfdf5;
+      --topbar-h: 52px;
+      --radius-md: 10px;
+      --radius-sm: 7px;
+      --shadow-card: 0 2px 10px rgba(24, 37, 54, 0.06);
+      --font-sans: 'Inter', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      color: var(--fg-main);
+      background: var(--bg-app);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .ms-icon {
+      font-family: 'Material Symbols Outlined';
+      font-weight: normal;
+      font-style: normal;
+      font-size: 18px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      vertical-align: middle;
+      user-select: none;
+    }
+
+    /* Topbar */
+    .topbar {
+      height: var(--topbar-h);
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--bd-hairline);
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      position: relative;
+      z-index: 40;
+    }
+    .topbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: var(--fg-main);
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: -0.02em;
+      padding: 4px 6px;
+      border-radius: 8px;
+    }
+    .brand-link img { width: 26px; height: 26px; border-radius: 6px; }
+    .mode-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px;
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--bd-hairline);
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--bd-hairline);
+      background: var(--bg-surface);
+      color: var(--fg-main);
+      border-radius: 8px;
+      padding: 6px 10px;
+      min-height: 32px;
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      text-decoration: none;
+      transition: background 0.14s, border-color 0.14s, color 0.14s;
+    }
+    .btn:hover { background: var(--bg-subtle); border-color: var(--bd-strong); }
+    .btn:active { transform: translateY(0.5px); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.primary:hover { background: #19428c; }
+    .btn.soft { background: var(--accent-soft); border-color: rgba(30, 79, 163, 0.28); color: var(--accent); }
+    .btn.danger { background: var(--danger-soft); border-color: #fecaca; color: var(--danger); }
+    .btn.sm { min-height: 27px; padding: 3px 8px; font-size: 11.5px; border-radius: 6px; }
+    .btn.xs { min-height: 24px; padding: 2px 6px; font-size: 11px; border-radius: 6px; }
+    .btn.icon-only { min-width: 28px; padding: 3px; }
+    .btn:disabled { opacity: 0.45; pointer-events: none; }
+
+    /* Status toast */
+    .toast-bar {
+      position: fixed;
+      top: calc(var(--topbar-h) + 10px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 90;
+      background: #0f172a;
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.25);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      max-width: min(92vw, 600px);
+    }
+    .toast-bar.hidden { display: none !important; }
+
+    /* 3-Column Studio Shell */
+    .studio-shell {
+      height: calc(100vh - var(--topbar-h));
+      display: grid;
+      grid-template-columns: 310px 1fr 315px;
+      gap: 0;
+      position: relative;
+      overflow: hidden;
+    }
+    .studio-shell.left-collapsed { grid-template-columns: 0px 1fr 315px; }
+    .studio-shell.right-collapsed { grid-template-columns: 310px 1fr 0px; }
+    .studio-shell.left-collapsed.right-collapsed { grid-template-columns: 0px 1fr 0px; }
+
+    .dock {
+      height: 100%;
+      overflow-y: auto;
+      overflow-x: hidden;
+      background: var(--bg-subtle);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border-right: 1px solid var(--bd-hairline);
+    }
+    .dock.right { border-right: none; border-left: 1px solid var(--bd-hairline); }
+    .studio-shell.left-collapsed .dock.left,
+    .studio-shell.right-collapsed .dock.right { padding: 0; border: none; overflow: hidden; }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--bd-hairline);
+      border-radius: var(--radius-md);
+      padding: 10px 11px;
+      box-shadow: var(--shadow-card);
+    }
+    .card-hd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .card-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--fg-main);
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .muted { color: var(--fg-muted); font-size: 11.5px; line-height: 1.4; }
+
+    /* Dropzone */
+    .dropzone {
+      border: 1.5px dashed var(--bd-strong);
+      border-radius: 9px;
+      padding: 10px 8px;
+      text-align: center;
+      background: #f8fafd;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .drop-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .dropzone .btn {
+      white-space: normal;
+      line-height: 1.25;
+      text-align: center;
+    }
+
+    /* Form Controls */
+    .field-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      margin-bottom: 7px;
+    }
+    .field-row:last-child { margin-bottom: 0; }
+    .field-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--fg-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      padding: 5px 8px;
+      min-height: 30px;
+      border: 1px solid var(--bd-hairline);
+      border-radius: 7px;
+      font: inherit;
+      font-size: 12px;
+      color: var(--fg-main);
+      background: #fff;
+    }
+    input[type="text"]:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(30, 79, 163, 0.14);
+    }
+    input[type="color"] {
+      width: 24px;
+      height: 24px;
+      padding: 1px;
+      border: 1px solid var(--bd-hairline);
+      border-radius: 5px;
+      background: #fff;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .inline-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .inline-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; }
+
+    /* Flight Row List */
+    .flight-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+    .flight-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 6px;
+      border: 1px solid var(--bd-hairline);
+      border-radius: 8px;
+      background: #fcfdff;
+    }
+    .flight-row.disabled { opacity: 0.5; }
+    .flight-name-in {
+      flex: 1;
+      min-width: 0;
+      border: 1px solid transparent !important;
+      background: transparent !important;
+      padding: 2px 4px !important;
+      min-height: 24px !important;
+      font-size: 11.5px !important;
+      font-weight: 600;
+    }
+    .flight-name-in:focus {
+      border-color: var(--accent) !important;
+      background: #fff !important;
+    }
+    .flight-meta-pill {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--fg-muted);
+      background: var(--bg-subtle);
+      padding: 1px 5px;
+      border-radius: 99px;
+      flex-shrink: 0;
+    }
+
+    /* Sheet Pills */
+    .sheet-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 5px;
+    }
+    .sheet-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: #fef2f2;
+      border: 1px solid #fca5a5;
+      color: #991b1b;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .sheet-pill button {
+      border: none;
+      background: none;
+      color: #991b1b;
+      cursor: pointer;
+      padding: 0;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    /* Center Canvas Stage */
+    .stage-wrap {
+      position: relative;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: #dce3ec;
+      overflow: hidden;
+    }
+    .stage-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 12px;
+      background: rgba(255, 255, 255, 0.9);
+      border-bottom: 1px solid var(--bd-hairline);
+      flex-wrap: wrap;
+    }
+    .stage-scroll {
+      flex: 1;
+      overflow: auto;
+      padding: 16px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+    }
+
+    /* Collapse Handles */
+    .dock-toggle-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 25;
+      width: 20px;
+      height: 48px;
+      border: 1px solid var(--bd-hairline);
+      background: rgba(255, 255, 255, 0.94);
+      color: var(--fg-muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+    .dock-toggle-btn.left { left: 0; border-left: none; border-radius: 0 8px 8px 0; }
+    .dock-toggle-btn.right { right: 0; border-right: none; border-radius: 8px 0 0 8px; }
+
+    /* Report Paper Sheet (ISO Landscape 1600 x 1131 aspect) */
+    .report-sheet {
+      width: 1120px;
+      height: 792px;
+      background: #ffffff;
+      box-shadow: 0 14px 40px rgba(15, 23, 42, 0.22);
+      border: 1px solid #cbd5e1;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      padding: 18px 24px 16px 24px;
+      flex-shrink: 0;
+      transform-origin: top center;
+      user-select: none;
+    }
+    .report-title-bar {
+      text-align: center;
+      font-size: 28px;
+      font-weight: 700;
+      color: #0f172a;
+      letter-spacing: 0.01em;
+      line-height: 1.25;
+      margin-bottom: 10px;
+      min-height: 36px;
+      font-family: 'Noto Sans Thai', 'Inter', sans-serif;
+    }
+    .report-map-frame {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      border: 1.5px solid #1e293b;
+      background: #ffffff;
+      overflow: hidden;
+    }
+    #basemap-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      pointer-events: none;
+    }
+    #report-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+    .report-footer {
+      height: 122px;
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 14px;
+    }
+
+    /* Adjoining Sheet Grid (สารบัญระวางติดต่อ) */
+    .sheet-grid-box {
+      justify-self: center;
+      border: 1.4px solid #1e293b;
+      background: #fff;
+      display: grid;
+      position: relative;
+    }
+    .sheet-grid-cell {
+      width: 40px;
+      height: 34px;
+      border: 0.6px solid #475569;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 8.5px;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+      position: relative;
+      text-align: center;
+      line-height: 1.1;
+      padding: 1px;
+    }
+    .sheet-grid-cell:hover { background: #eff6ff; }
+    .sheet-grid-cell.is-main {
+      color: #0f172a;
+      font-weight: 800;
+      background: rgba(254, 226, 226, 0.22);
+    }
+
+    /* Legend Box (คำอธิบายสัญลักษณ์) */
+    .legend-box {
+      justify-self: end;
+      border: 1.4px solid #1e293b;
+      background: #fff;
+      padding: 6px 10px;
+      min-width: 320px;
+      max-width: 440px;
+      height: 106px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .legend-hd {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 5px;
+    }
+    .legend-title { font-size: 11px; font-weight: 700; color: #0f172a; }
+    .legend-note { font-size: 11px; font-weight: 700; color: #0f172a; }
+    .legend-items {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 3px 12px;
+      align-content: start;
+      overflow: hidden;
+    }
+    .legend-items.single-col { grid-template-columns: 1fr; }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 9.2px;
+      font-weight: 600;
+      color: #1e293b;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .legend-swatch {
+      width: 22px;
+      height: 3.2px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    /* Interactive SVG styles */
+    .seg-hit { cursor: pointer; stroke: transparent; stroke-width: 14; fill: none; }
+    .seg-hit:hover { stroke: rgba(30, 79, 163, 0.14); }
+    .lbl-group { cursor: grab; }
+    .lbl-group:active { cursor: grabbing; }
+    .lbl-group.selected text { fill: #1d4ed8 !important; }
+    .eo-pick-dot { cursor: pointer; }
+    .eo-pick-dot:hover { r: 5.5; }
+
+    /* Segment editor cards in Right Dock */
+    .seg-card {
+      border: 1px solid var(--bd-hairline);
+      border-radius: 8px;
+      padding: 7px 8px;
+      background: #fafcff;
+      margin-bottom: 7px;
+    }
+    .seg-card-hd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .nudge-row {
+      display: grid;
+      grid-template-columns: 32px minmax(0, 1fr) auto auto auto;
+      align-items: center;
+      gap: 3px;
+      margin-top: 4px;
+    }
+    .photo-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      background: #fff;
+      border: 1px solid var(--bd-hairline);
+      border-radius: 5px;
+      padding: 2px 4px;
+      text-align: center;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Pick mode banner */
+    .pick-banner {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      background: #1e4fa3;
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 6px 18px rgba(30, 79, 163, 0.35);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pick-banner.hidden { display: none !important; }
+
+    /* Modal Backdrop (Cloud Hub) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.hidden { display: none !important; }
+    .modal-box {
+      width: min(560px, 96vw);
+      max-height: 86vh;
+      overflow-y: auto;
+      background: #fff;
+      border-radius: 14px;
+      border: 1px solid var(--bd-hairline);
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+      padding: 16px;
+    }
+    .cloud-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border: 1px solid var(--bd-hairline);
+      border-radius: 8px;
+      margin-bottom: 5px;
+      background: #fcfdff;
+    }
+    .hidden { display: none !important; }
+
+    /* Print / PDF Styling */
+    #print-sheet-container { display: none; }
+    @media print {
+      @page { size: A4 landscape; margin: 0; }
+      body > *:not(#print-sheet-container) { display: none !important; }
+      #print-sheet-container {
+        display: flex !important;
+        width: 100vw;
+        height: 100vh;
+        align-items: center;
+        justify-content: center;
+        background: #fff;
+        margin: 0;
+        padding: 0;
+      }
+      #print-sheet-container img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+    }
+
+    @media (max-width: 1024px) {
+      .studio-shell { grid-template-columns: 270px 1fr 275px; }
+      .studio-shell.left-collapsed { grid-template-columns: 0px 1fr 275px; }
+      .studio-shell.right-collapsed { grid-template-columns: 270px 1fr 0px; }
+      .lbl-hide-sm { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="topbar-group">
+      <a href="./index.html" class="brand-link" title="Back to TGIS Map Studio">
+        <img src="./logo.png" alt="TGIS">
+        <span>TGIS</span>
+      </a>
+      <div class="mode-pill">
+        <a href="./index.html" class="btn sm" style="border:none;background:transparent;">
+          <span class="ms-icon" style="font-size:15px;">map</span>
+          <span class="lbl-hide-sm">Map View</span>
+        </a>
+        <span class="btn sm primary" style="pointer-events:none;">
+          <span class="ms-icon" style="font-size:15px;">flight</span>
+          <span>Flight Index</span>
+        </span>
+      </div>
+      <span id="cloud-status-pill" class="flight-meta-pill hidden" style="background:var(--ok-soft);color:var(--ok);font-size:11px;padding:3px 8px;">☁️ Synced</span>
+    </div>
+
+    <div class="topbar-group">
+      <button id="btn-cloud-hub" type="button" class="btn sm" title="Save / Load Flight Index on Google Drive (TGIS Cloud Hub)">
+        <span class="ms-icon" style="font-size:16px;">cloud_sync</span>
+        <span class="lbl-hide-sm">Cloud Hub</span>
+      </button>
+      <button id="btn-open-json" type="button" class="btn sm" title="Open Saved Flight Index (.json)">
+        <span class="ms-icon" style="font-size:16px;">folder_open</span>
+        <span class="lbl-hide-sm">Open</span>
+      </button>
+      <button id="btn-save-json" type="button" class="btn sm" title="Save Flight Index Project (.json)">
+        <span class="ms-icon" style="font-size:16px;">save</span>
+        <span class="lbl-hide-sm">Save</span>
+      </button>
+      <button id="btn-export-pdf" type="button" class="btn sm soft" title="Print / Save Landscape PDF">
+        <span class="ms-icon" style="font-size:16px;">picture_as_pdf</span>
+        <span>PDF</span>
+      </button>
+      <button id="btn-export-jpg" type="button" class="btn sm primary" title="Export High-Res Report JPG (3200x2262)">
+        <span class="ms-icon" style="font-size:16px;">image</span>
+        <span>Export JPG</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toast-bar" class="toast-bar hidden">
+    <span id="toast-msg"></span>
+    <button id="toast-close" type="button" class="btn xs" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.25);">OK</button>
+  </div>
+
+  <!-- Hidden file inputs (no restrictive accept on iPadOS Safari) -->
+  <input id="input-eo-files" type="file" multiple class="hidden">
+  <input id="input-eo-folder" type="file" webkitdirectory multiple class="hidden">
+  <input id="input-shp-files" type="file" multiple class="hidden">
+  <input id="input-proj-json" type="file" class="hidden">
+
+  <!-- 3-Column Studio Shell -->
+  <div id="studio-shell" class="studio-shell">
+    <!-- LEFT DOCK: Import, Sheets/ProjectArea, Flights -->
+    <aside class="dock left">
+      <!-- 1. Import Card -->
+      <div class="card">
+        <div class="card-hd">
+          <h2 class="card-title"><span class="ms-icon" style="font-size:16px;color:var(--accent);">upload_file</span> นำเข้าข้อมูลงานบิน</h2>
+          <button id="btn-clear-all" type="button" class="btn xs danger" title="ล้างข้อมูลเริ่มบล็อคใหม่">ล้างทั้งหมด</button>
+        </div>
+        <div id="dropzone" class="dropzone">
+          <div style="font-weight:700;font-size:12px;color:var(--fg-main);">ลากไฟล์ EO (.txt), โฟลเดอร์บิน หรือ FlightLines (.shp/.zip) มาวางที่นี่</div>
+          <div class="muted" style="font-size:11px;margin-top:2px;">อ่าน 8 คอลัมน์ WGS84 อัตโนมัติ ไม่ต้องแปลง XY</div>
+          <div class="drop-actions">
+            <button id="btn-add-eo" type="button" class="btn sm soft"><span class="ms-icon" style="font-size:15px;">description</span> + EO (.txt)</button>
+            <button id="btn-add-folder" type="button" class="btn sm"><span class="ms-icon" style="font-size:15px;">folder</span> + โฟลเดอร์</button>
+          </div>
+          <div style="margin-top:6px;">
+            <button id="btn-add-shp" type="button" class="btn sm" style="width:100%;"><span class="ms-icon" style="font-size:15px;">polyline</span> + FlightLines.shp / .zip (แนวตรงอ้างอิง)</button>
+          </div>
+        </div>
+        <div id="shp-status-row" class="muted" style="margin-top:7px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <span id="shp-status-text">FlightLines: ยังไม่นำเข้า (ใช้แนวจาก EO)</span>
+          <button id="btn-clear-shp" type="button" class="btn xs danger hidden">ลบ SHP</button>
+        </div>
+        <div style="margin-top:6px;display:flex;flex-direction:column;gap:4px;">
+          <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;cursor:pointer;">
+            <input id="chk-snap-shp" type="checkbox" checked>
+            <span>ยึดแนวเส้นตรงตาม FlightLines.shp</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;cursor:pointer;">
+            <input id="chk-show-unflown" type="checkbox">
+            <span>แสดงแนวแผนที่ยังไม่ได้บิน (เส้นประเทา)</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 2. L7018 ProjectArea & Title Card -->
+      <div class="card">
+        <div class="card-hd">
+          <h2 class="card-title"><span class="ms-icon" style="font-size:16px;color:var(--accent);">grid_on</span> ระวาง &amp; ProjectArea</h2>
+          <button id="btn-auto-sheets" type="button" class="btn xs soft" title="คำนวณระวางหลักอัตโนมัติจากจุด EO">Auto ระวาง</button>
+        </div>
+        <div class="field-row">
+          <label class="field-label" for="inp-sheet-codes">
+            <span>เลขระวางหลัก (สร้างกรอบดำ + สารบัญติดต่อ)</span>
+          </label>
+          <div style="display:flex;gap:4px;">
+            <input id="inp-sheet-codes" type="text" placeholder="เช่น 49442_50443 หรือ 4944 II, 5044 III">
+            <button id="btn-apply-sheets" type="button" class="btn sm primary">ใช้</button>
+          </div>
+          <div id="sheet-pills" class="sheet-pills"></div>
+        </div>
+        <div class="field-row">
+          <label class="field-label" for="inp-block-subtitle"><span>ชื่อบล็อคต่อท้ายหัวข้อ</span></label>
+          <input id="inp-block-subtitle" type="text" placeholder="เช่น Sukhothai 2 บน">
+        </div>
+        <div class="field-row">
+          <label class="field-label" for="inp-full-title">
+            <span>หัวข้อเต็มบน Report (แก้ได้อิสระ)</span>
+            <button id="btn-sync-title" type="button" class="btn xs" style="min-height:20px;padding:0 5px;font-size:10px;">ดึงจากระวาง</button>
+          </label>
+          <input id="inp-full-title" type="text" placeholder="49442_50443  Sukhothai 2 บน">
+        </div>
+      </div>
+
+      <!-- 3. Flights & Priority Order Card -->
+      <div class="card" style="flex:1;min-height:190px;display:flex;flex-direction:column;">
+        <div class="card-hd">
+          <h2 class="card-title"><span class="ms-icon" style="font-size:16px;color:var(--accent);">layers</span> ไฟล์ทบิน (<span id="flight-count">0</span>)</h2>
+          <button id="btn-sort-flights" type="button" class="btn xs" title="เรียงตามวันที่ (เก่า → ล่าสุด)">เรียงตามวัน</button>
+        </div>
+        <div class="muted" style="font-size:11px;margin-bottom:6px;">
+          ลำดับ <b>ล่างสุด = บินซ่อมทับไฟล์ทด้านบน</b> · กด ▲▼ สลับลำดับทับซ้อนได้
+        </div>
+        <!-- Quick Prefix Naming Helper -->
+        <details style="margin-bottom:7px;border:1px solid var(--bd-hairline);border-radius:7px;padding:5px 7px;background:#fafcff;">
+          <summary style="cursor:pointer;font-size:11.5px;font-weight:700;color:var(--accent);">ตั้งชื่อ Legend อัตโนมัติ (กรณีส่งมาแค่ sbet)</summary>
+          <div class="inline-2" style="margin-top:6px;">
+            <div class="field-row">
+              <label class="field-label" for="inp-aircraft">รหัสเครื่องบิน</label>
+              <input id="inp-aircraft" type="text" value="BC305" placeholder="BC305">
+            </div>
+            <div class="field-row">
+              <label class="field-label" for="inp-sensor">รหัสเซนเซอร์</label>
+              <input id="inp-sensor" type="text" value="L52" placeholder="L52">
+            </div>
+          </div>
+          <button id="btn-apply-prefix" type="button" class="btn xs soft" style="width:100%;margin-top:4px;">ประกอบชื่อ (วันที่)_(เครื่อง)_(เซนเซอร์)_(ระวาง) ให้ทุกไฟล์</button>
+        </details>
+
+        <div id="flight-list" class="flight-list" style="flex:1;">
+          <div class="muted" style="text-align:center;padding:18px 8px;">ยังไม่มีไฟล์ EO<br>กด <b>+ EO (.txt)</b> หรือ <b>+ โฟลเดอร์</b> ด้านบน</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER STAGE: Live Report Sheet -->
+    <main class="stage-wrap">
+      <button id="btn-toggle-left" type="button" class="dock-toggle-btn left" title="ย่อ/ขยายแผงซ้าย" style="font-size:15px;font-weight:800;">‹</button>
+      <button id="btn-toggle-right" type="button" class="dock-toggle-btn right" title="ย่อ/ขยายแผงขวา" style="font-size:15px;font-weight:800;">›</button>
+
+      <div class="stage-toolbar">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span style="font-weight:700;font-size:12px;">มุมมองกระดาษ:</span>
+          <button id="btn-zoom-fit" type="button" class="btn xs soft">Fit</button>
+          <button id="btn-zoom-out" type="button" class="btn xs icon-only">−</button>
+          <span id="zoom-pct-label" style="font-size:11.5px;font-weight:700;min-width:38px;text-align:center;">100%</span>
+          <button id="btn-zoom-in" type="button" class="btn xs icon-only">+</button>
+          <span id="summary-stats" class="muted" style="margin-left:6px;">0 เส้น · 0 ท่อนสี · 0 ป้าย</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <button id="btn-reset-all-labels" type="button" class="btn xs" title="รีเซ็ตตำแหน่งป้ายที่ลากทั้งหมด">Reset ป้าย</button>
+          <button id="btn-reauto-all" type="button" class="btn xs soft" title="คำนวณ Auto-Stitch ใหม่ทุกเส้น (ล้างการแก้รายเส้น)">Re-Auto ทุกเส้น</button>
+        </div>
+      </div>
+
+      <div id="pick-banner" class="pick-banner hidden">
+        <span id="pick-banner-text">คลิก/จิ้มที่จุด EO บนแผนที่เพื่อเลือกจุดภาพ</span>
+        <button id="btn-cancel-pick" type="button" class="btn xs" style="background:#fff;color:#1e4fa3;border:none;">ยกเลิก</button>
+      </div>
+
+      <div id="stage-scroll" class="stage-scroll">
+        <div id="report-sheet" class="report-sheet">
+          <div id="report-title-display" class="report-title-bar">Flight Index Report</div>
+
+          <div id="report-map-frame" class="report-map-frame">
+            <canvas id="basemap-canvas"></canvas>
+            <svg id="report-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+
+          <div class="report-footer">
+            <div style="font-size:10px;color:#64748b;align-self:end;" id="footer-hint-left"></div>
+            <div id="sheet-grid-box" class="sheet-grid-box" title="คลิกช่องระวางเพื่อเพิ่ม/ลดระวางหลัก"></div>
+            <div id="legend-box" class="legend-box">
+              <div class="legend-hd">
+                <span class="legend-title">คำอธิบายสัญลักษณ์</span>
+                <span id="legend-note-display" class="legend-note">ทั้งหมดใช้ BS01</span>
+              </div>
+              <div id="legend-items" class="legend-items"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT DOCK: Line & Seam Editor + Report Style Settings -->
+    <aside class="dock right">
+      <!-- 1. Line & Seam Inspector -->
+      <div class="card">
+        <div class="card-hd">
+          <h2 class="card-title"><span class="ms-icon" style="font-size:16px;color:var(--accent);">tune</span> ปรับแก้รายเส้น (Line Inspector)</h2>
+          <select id="sel-corridor" style="width:auto;min-width:96px;min-height:26px;padding:2px 6px;font-size:11.5px;font-weight:700;">
+            <option value="">เลือกเส้น...</option>
+          </select>
+        </div>
+
+        <div id="line-inspector-empty" class="muted" style="padding:10px 4px;text-align:center;">
+          คลิกที่ <b>เส้นแนวบิน</b> บนแผ่น Report เพื่อปรับไฟล์ท, ขยับภาพหัว–ท้ายทีละ 1 ภาพ หรือเพิ่ม/ลบท่อนบินซ่อม
+        </div>
+
+        <div id="line-inspector-body" class="hidden">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px;">
+            <span id="insp-line-badge" style="font-weight:700;font-size:12px;color:var(--accent);"></span>
+            <div style="display:flex;gap:4px;">
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;cursor:pointer;">
+                <input id="chk-show-eo-dots" type="checkbox" checked>
+                <span>โชว์จุด EO เส้นนี้</span>
+              </label>
+              <button id="btn-reset-line" type="button" class="btn xs" title="คืนค่า Auto เฉพาะเส้นนี้">↺ Auto</button>
+            </div>
+          </div>
+
+          <!-- Per-line flight toggle -->
+          <div style="margin-bottom:8px;">
+            <div class="field-label" style="margin-bottom:4px;"><span>ไฟล์ทที่บินผ่านเส้นนี้ (ติ๊กเปิด/ปิดเฉพาะเส้นนี้)</span></div>
+            <div id="insp-line-flights" style="display:flex;flex-direction:column;gap:4px;"></div>
+          </div>
+
+          <!-- Segments list -->
+          <div class="field-label" style="margin-bottom:4px;">
+            <span>ท่อนสี &amp; จุดภาพหัว–ท้าย (ซ้าย → ขวา)</span>
+            <button id="btn-add-manual-seg" type="button" class="btn xs soft">+ เพิ่มท่อน</button>
+          </div>
+          <div id="insp-segments-list" style="max-height:290px;overflow-y:auto;"></div>
+        </div>
+      </div>
+
+      <!-- 2. Selected Label Quick Control -->
+      <div id="label-inspector-card" class="card hidden">
+        <div class="card-hd">
+          <h2 class="card-title"><span class="ms-icon" style="font-size:16px;color:var(--accent);">label</span> ปรับป้ายชื่อภาพที่เลือก</h2>
+          <button id="btn-close-lbl-insp" type="button" class="btn xs">ปิด</button>
+        </div>
+        <div id="lbl-insp-name" class="photo-code" style="margin-bottom:7px;font-size:12px;"></div>
+        <div class="inline-3">
+          <button id="btn-lbl-flip" type="button" class="btn sm soft">↕ บน/ล่าง</button>
+          <button id="btn-lbl-hide" type="button" class="btn sm">ซ่อน/แสดง</button>
+          <button id="btn-lbl-reset" type="button" class="btn sm">↺ รีเซ็ต</button>
+        </div>
+        <div class="muted" style="margin-top:5px;font-size:11px;">ลากป้ายบนแผ่น Report ด้วยเมาส์หรือนิ้วเพื่อขยับอิสระได้ทันที</div>
+      </div>
+
+      <!-- 3. Report Styling & Basemap Settings -->
+      <div class="card">
+        <div class="card-hd">
+          <h2 class="card-title"><span class="ms-icon" style="font-size:16px;color:var(--accent);">palette</span> ตั้งค่าหน้า Report &amp; Basemap</h2>
+        </div>
+        <div class="field-row">
+          <label class="field-label" for="sel-basemap"><span>แผนที่พื้นหลัง (Basemap)</span></label>
+          <select id="sel-basemap">
+            <option value="esri_topo">Esri Topo (ภูมิประเทศ — แนะนำ)</option>
+            <option value="osm_street">OpenStreetMap (ถนน)</option>
+            <option value="esri_sat">Esri Satellite (ดาวเทียม)</option>
+            <option value="none">ขาวล้วน (ไม่แสดงแผนที่พื้นหลัง)</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <label class="field-label" for="rng-basemap-opacity"><span>ความชัดพื้นหลัง</span><span id="val-basemap-opacity">35%</span></label>
+          <input id="rng-basemap-opacity" type="range" min="0" max="100" step="5" value="35">
+        </div>
+        <div class="field-row">
+          <label class="field-label" for="inp-legend-note"><span>หมายเหตุมุมขวา Legend</span></label>
+          <input id="inp-legend-note" type="text" value="ทั้งหมดใช้ BS01" placeholder="เช่น ทั้งหมดใช้ BS01">
+        </div>
+        <div class="inline-2">
+          <div class="field-row">
+            <label class="field-label" for="rng-line-width"><span>ความหนาเส้น</span><span id="val-line-width">2.4</span></label>
+            <input id="rng-line-width" type="range" min="1.2" max="5" step="0.2" value="2.4">
+          </div>
+          <div class="field-row">
+            <label class="field-label" for="rng-label-size"><span>ขนาดป้าย</span><span id="val-label-size">9.5</span></label>
+            <input id="rng-label-size" type="range" min="7" max="14" step="0.5" value="9.5">
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px 12px;margin-top:6px;">
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;cursor:pointer;">
+            <input id="chk-show-area" type="checkbox" checked><span>กรอบ ProjectArea</span>
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;cursor:pointer;">
+            <input id="chk-show-dots" type="checkbox" checked><span>จุดหัว–ท้าย ◎</span>
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;cursor:pointer;">
+            <input id="chk-show-labels" type="checkbox" checked><span>ป้ายชื่อภาพ</span>
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;cursor:pointer;">
+            <input id="chk-show-grid" type="checkbox" checked><span>สารบัญระวางติดต่อ</span>
+          </label>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Cloud Hub Modal (Reuses TGISCloud profiles!) -->
+  <div id="cloud-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="card-hd" style="margin-bottom:10px;">
+        <h2 class="card-title" style="font-size:15px;"><span class="ms-icon" style="color:var(--accent);">cloud_sync</span> TGIS Cloud Hub (Google Drive)</h2>
+        <button id="btn-close-cloud" type="button" class="btn sm">ปิด</button>
+      </div>
+
+      <div id="cloud-no-profile" class="hidden" style="padding:14px;background:var(--bg-subtle);border-radius:10px;text-align:center;">
+        <div style="font-weight:700;margin-bottom:6px;">ยังไม่ได้เชื่อมต่อ Google Drive Profile</div>
+        <div class="muted" style="margin-bottom:10px;">ตั้งค่าการเชื่อมต่อ Cloud Hub ได้ที่หน้าหลัก TGIS (ปุ่ม Cloud Hub) แล้วกลับมาใช้โปรไฟล์เดียวกันที่นี่ได้ทันที</div>
+        <a href="./index.html" class="btn sm primary">ไปหน้าหลัก TGIS เพื่อตั้งค่า Cloud Hub</a>
+      </div>
+
+      <div id="cloud-connected-body" class="hidden">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
+          <select id="cloud-profile-select" style="flex:1;min-width:160px;"></select>
+          <button id="btn-cloud-refresh" type="button" class="btn sm">รีเฟรช</button>
+          <button id="btn-cloud-new-folder" type="button" class="btn sm">+ โฟลเดอร์</button>
+        </div>
+
+        <div id="cloud-breadcrumbs" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:8px;font-size:11.5px;"></div>
+
+        <div style="display:flex;gap:6px;margin-bottom:10px;padding:8px;background:var(--accent-soft);border-radius:9px;align-items:center;">
+          <input id="cloud-save-name" type="text" placeholder="ชื่อไฟล์โปรเจกต์ เช่น 49442_50443_FlightIndex.json" style="flex:1;">
+          <button id="btn-cloud-save-here" type="button" class="btn sm primary">Save Project Here</button>
+        </div>
+
+        <div id="cloud-file-list" style="max-height:280px;overflow-y:auto;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Print Container for Crisp Landscape PDF -->
+  <div id="print-sheet-container">
+    <img id="print-sheet-img" alt="Flight Index Report">
+  </div>
+
+  <!-- Shared TGIS Modules -->
+  <script src="./js/geometry-core.js"></script>
+  <script src="./js/io-formats.js"></script>
+  <script src="./js/field-tools.js"></script>
+  <script src="./js/cloud-hub.js"></script>
+  <script src="./js/flight-index.js"></script>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const FI = window.TGISFlightIndex;
+    const BASE_SHEET_W = 1120;
+    const BASE_SHEET_H = 792;
+
+    // ------------------------------------------------------------------------
+    // Application State
+    // ------------------------------------------------------------------------
+    const state = {
+      l7018Idx: null,
+      flights: [],           // { id, fileName, relativePath, dateStr, fixTag, seq, legendName, color, enabled, points, strips, sortKey }
+      plannedLines: [],      // from FlightLines.shp
+      plannedSourceName: '',
+      selectedSheets: [],    // e.g. ['4944 II', '5044 III']
+      sheetsManuallyEdited: false,
+      projectArea: null,     // output of buildProjectAreaFromSheets
+      blockSubtitle: '',     // e.g. 'Sukhothai 2 บน'
+      fullTitle: '',         // custom or auto title
+      titleManuallyEdited: false,
+      legendNote: 'ทั้งหมดใช้ BS01',
+      basemapStyle: 'esri_topo',
+      basemapOpacity: 0.35,
+      lineWidth: 2.4,
+      labelSize: 9.5,
+      snapToPlanned: true,
+      showUnflown: false,
+      showProjectArea: true,
+      showDots: true,
+      showLabels: true,
+      showSheetGrid: true,
+      showEoDotsOnSelected: true,
+      lineOverrides: {},     // corridorKey -> { disabledFlights, flightPriority, manualSegments }
+      labelOverrides: {},    // labelKey -> { dir, dx, dy, hidden }
+      // Computed runtime
+      axis: 'EW',
+      corridors: [],
+      labels: [],
+      extent: [99.5, 17.3, 100.5, 17.9],
+      mapRect: { w: 1068, h: 590 },
+      selectedCorridorKey: '',
+      selectedLabelKey: '',
+      pickMode: null,        // { corridorKey, segIndex, end: 'start'|'end', candId }
+      paperZoom: 1,
+      // Cloud sync tracking
+      cloudFileId: '',
+      cloudFolderId: '',
+      cloudFileName: '',
+      cloudProfileId: '',
+      cloudBreadcrumb: []
+    };
+
+    // Basemap tile cache
+    const tileCache = new Map();
+    let toastTimer = null;
+
+    function showToast(msg, ms = 3200) {
+      const bar = document.getElementById('toast-bar');
+      document.getElementById('toast-msg').textContent = msg;
+      bar.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      if (ms > 0) toastTimer = setTimeout(() => bar.classList.add('hidden'), ms);
+    }
+
+    // ------------------------------------------------------------------------
+    // Web Mercator Projection Helpers (Exact match with Basemap Tiles)
+    // ------------------------------------------------------------------------
+    function lonToMercX(lon) { return ((lon + 180) / 360); }
+    function latToMercY(lat) {
+      const clamped = Math.max(-85.051128, Math.min(85.051128, lat));
+      const rad = clamped * Math.PI / 180;
+      return (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2;
+    }
+
+    function createMapTransform(extent, w, h) {
+      const [minLon, minLat, maxLon, maxLat] = extent;
+      const mx0 = lonToMercX(minLon), mx1 = lonToMercX(maxLon);
+      const my0 = latToMercY(maxLat), my1 = latToMercY(minLat); // top -> bottom
+      const spanX = Math.max(1e-7, mx1 - mx0);
+      const spanY = Math.max(1e-7, my1 - my0);
+      const scale = Math.min(w / spanX, h / spanY);
+      const cx = (mx0 + mx1) / 2;
+      const cy = (my0 + my1) / 2;
+      return {
+        w, h, scale, cx, cy,
+        project(lon, lat) {
+          return [
+            w / 2 + (lonToMercX(lon) - cx) * scale,
+            h / 2 + (latToMercY(lat) - cy) * scale
+          ];
+        },
+        unproject(px, py) {
+          const mx = cx + (px - w / 2) / scale;
+          const my = cy + (py - h / 2) / scale;
+          const lon = mx * 360 - 180;
+          const n = Math.PI - 2 * Math.PI * my;
+          const lat = (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+          return [lon, lat];
+        }
+      };
+    }
+
+    // ------------------------------------------------------------------------
+    // Load L7018 Index on Startup
+    // ------------------------------------------------------------------------
+    async function loadL7018() {
+      try {
+        const resp = await fetch('./index_l7018.json');
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const gj = await resp.json();
+        state.l7018Idx = FI.prepareL7018Index(gj);
+      } catch (err) {
+        console.warn('index_l7018 load failed:', err);
+        showToast('ไม่สามารถโหลด index_l7018.json ได้ (ตรวจสอบการเชื่อมต่อ/แคช)');
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // Core Recompute & Render Pipeline
+    // ------------------------------------------------------------------------
+    function syncAutoTitle() {
+      const code = state.projectArea ? state.projectArea.codeStr : '';
+      const sub = state.blockSubtitle.trim();
+      const autoTitle = [code, sub].filter(Boolean).join('   ') || 'Flight Index Report';
+      if (!state.titleManuallyEdited) {
+        state.fullTitle = autoTitle;
+        document.getElementById('inp-full-title').value = autoTitle;
+      }
+    }
+
+    function updateSheetsFromList(romanList, autoSyncTitle) {
+      state.selectedSheets = romanList;
+      state.projectArea = FI.buildProjectAreaFromSheets(romanList, state.l7018Idx);
+      document.getElementById('inp-sheet-codes').value = state.projectArea ? state.projectArea.codeStr : '';
+      if (autoSyncTitle !== false) syncAutoTitle();
+      renderSheetPills();
+    }
+
+    function autoDetectSheets() {
+      if (!state.l7018Idx) return;
+      const allPts = [];
+      for (const fl of state.flights) {
+        if (fl.enabled === false) continue;
+        for (const pt of fl.points) allPts.push(pt);
+      }
+      if (!allPts.length && state.plannedLines.length) {
+        for (const pl of state.plannedLines) {
+          // Sample 20 evenly-spaced interior points so overshoot tips don't skew sheet detection
+          for (let k = 1; k <= 20; k++) {
+            const u = k / 21;
+            allPts.push({
+              lon: pl.p0[0] + (pl.p1[0] - pl.p0[0]) * u,
+              lat: pl.p0[1] + (pl.p1[1] - pl.p0[1]) * u
+            });
+          }
+        }
+      }
+      const detected = FI.detectMainSheetsFromPoints(allPts, state.l7018Idx);
+      if (detected.length) {
+        updateSheetsFromList(detected, true);
+      }
+    }
+
+    function recomputeAndRender() {
+      const res = FI.buildCorridorsAndStitch({
+        flights: state.flights,
+        plannedLines: state.plannedLines,
+        lineOverrides: state.lineOverrides,
+        snapToPlanned: state.snapToPlanned,
+        minStripPts: 2
+      });
+      state.axis = res.axis;
+      state.corridors = res.corridors;
+      state.extent = FI.computeFullExtent(state.corridors, state.projectArea, state.showUnflown ? state.plannedLines : []);
+
+      // Keep selected corridor valid
+      if (state.selectedCorridorKey && !state.corridors.some((c) => c.key === state.selectedCorridorKey)) {
+        state.selectedCorridorKey = '';
+      }
+
+      renderFlightList();
+      renderCorridorDropdown();
+      renderLineInspector();
+      renderReportCanvas();
+      renderSheetGrid();
+      renderLegend();
+      updateSummaryStats();
+    }
+
+    function updateSummaryStats() {
+      let segCnt = 0;
+      for (const c of state.corridors) segCnt += (c.segments || []).length;
+      const visLbls = state.labels.filter((l) => !l.hidden).length;
+      document.getElementById('summary-stats').textContent = `${state.corridors.length} เส้น · ${segCnt} ท่อนสี · ${visLbls} ป้าย`;
+      document.getElementById('flight-count').textContent = String(state.flights.length);
+      document.getElementById('report-title-display').textContent = state.fullTitle || 'Flight Index Report';
+      document.getElementById('legend-note-display').textContent = state.legendNote || '';
+    }
+
+    // ------------------------------------------------------------------------
+    // Basemap Tile Loader & Drawer
+    // ------------------------------------------------------------------------
+    function getTileImage(url) {
+      if (tileCache.has(url)) return tileCache.get(url);
+      const entry = { img: new Image(), loaded: false, failed: false, promise: null };
+      entry.img.crossOrigin = 'anonymous';
+      entry.promise = new Promise((resolve) => {
+        entry.img.onload = () => { entry.loaded = true; resolve(entry); };
+        entry.img.onerror = () => { entry.failed = true; resolve(entry); };
+      });
+      entry.img.src = url;
+      tileCache.set(url, entry);
+      return entry;
+    }
+
+    function computeBasemapTiles(tf, styleId) {
+      if (!styleId || styleId === 'none' || !window.TGISField) return [];
+      const style = window.TGISField.getBasemapStyle(styleId);
+      if (!style || !style.urls || !style.urls.length) return [];
+      // Choose zoom so 1 tile ~ 256px
+      let z = Math.round(Math.log2(tf.scale / 256));
+      z = Math.max(5, Math.min(style.maxZoom || 16, z));
+      const n = Math.pow(2, z);
+
+      const mxMin = tf.cx - (tf.w / 2) / tf.scale;
+      const mxMax = tf.cx + (tf.w / 2) / tf.scale;
+      const myMin = tf.cy - (tf.h / 2) / tf.scale;
+      const myMax = tf.cy + (tf.h / 2) / tf.scale;
+
+      let x0 = Math.floor(mxMin * n);
+      let x1 = Math.floor(mxMax * n);
+      let y0 = Math.max(0, Math.floor(myMin * n));
+      let y1 = Math.min(n - 1, Math.floor(myMax * n));
+
+      // Guard tile explosion
+      while ((x1 - x0 + 1) * (y1 - y0 + 1) > 72 && z > 5) {
+        z--;
+        const nn = Math.pow(2, z);
+        x0 = Math.floor(mxMin * nn); x1 = Math.floor(mxMax * nn);
+        y0 = Math.max(0, Math.floor(myMin * nn)); y1 = Math.min(nn - 1, Math.floor(myMax * nn));
+      }
+
+      const nn = Math.pow(2, z);
+      const specs = [];
+      for (const tpl of style.urls) {
+        for (let ty = y0; ty <= y1; ty++) {
+          for (let tx = x0; tx <= x1; tx++) {
+            const wx = ((tx % nn) + nn) % nn;
+            const url = tpl.replace('{z}', z).replace('{x}', wx).replace('{y}', ty);
+            const px = tf.w / 2 + (tx / nn - tf.cx) * tf.scale;
+            const py = tf.h / 2 + (ty / nn - tf.cy) * tf.scale;
+            const size = tf.scale / nn;
+            specs.push({ url, px, py, size });
+          }
+        }
+      }
+      return specs;
+    }
+
+    function drawBasemapToCanvas(ctx, tf, styleId, opacity, onTileReady) {
+      ctx.save();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, tf.w, tf.h);
+      if (!styleId || styleId === 'none' || opacity <= 0.01) {
+        ctx.restore();
+        return [];
+      }
+      const specs = computeBasemapTiles(tf, styleId);
+      const pending = [];
+      ctx.globalAlpha = Math.max(0, Math.min(1, opacity));
+      for (const sp of specs) {
+        const entry = getTileImage(sp.url);
+        if (entry.loaded) {
+          ctx.drawImage(entry.img, sp.px, sp.py, sp.size + 0.6, sp.size + 0.6);
+        } else if (!entry.failed) {
+          pending.push(entry.promise);
+          if (onTileReady) entry.promise.then(onTileReady);
+        }
+      }
+      ctx.restore();
+      return pending;
+    }
+
+    // ------------------------------------------------------------------------
+    // Interactive Report Map & SVG Renderer
+    // ------------------------------------------------------------------------
+    let basemapRedrawScheduled = false;
+    function scheduleBasemapRedraw() {
+      if (basemapRedrawScheduled) return;
+      basemapRedrawScheduled = true;
+      requestAnimationFrame(() => {
+        basemapRedrawScheduled = false;
+        const canvas = document.getElementById('basemap-canvas');
+        const frame = document.getElementById('report-map-frame');
+        const w = frame.clientWidth || 1068;
+        const h = frame.clientHeight || 590;
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const tf = createMapTransform(state.extent, w, h);
+        drawBasemapToCanvas(ctx, tf, state.basemapStyle, state.basemapOpacity, null);
+      });
+    }
+
+    function svgEl(tag, attrs) {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, String(v));
+      return el;
+    }
+
+    function renderReportCanvas() {
+      const frame = document.getElementById('report-map-frame');
+      const w = frame.clientWidth || 1068;
+      const h = frame.clientHeight || 590;
+      state.mapRect = { w, h };
+
+      const tf = createMapTransform(state.extent, w, h);
+
+      // 1) Draw Basemap Canvas
+      const canvas = document.getElementById('basemap-canvas');
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawBasemapToCanvas(ctx, tf, state.basemapStyle, state.basemapOpacity, scheduleBasemapRedraw);
+
+      // 2) Build Interactive SVG
+      const svg = document.getElementById('report-svg');
+      svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      svg.innerHTML = '';
+
+      // Layer A: Unflown planned FlightLines (optional faint dashed)
+      if (state.showUnflown && state.plannedLines.length) {
+        const gPlan = svgEl('g', { id: 'layer-unflown' });
+        for (const pl of state.plannedLines) {
+          const a = tf.project(pl.p0[0], pl.p0[1]);
+          const b = tf.project(pl.p1[0], pl.p1[1]);
+          gPlan.appendChild(svgEl('line', {
+            x1: a[0].toFixed(1), y1: a[1].toFixed(1),
+            x2: b[0].toFixed(1), y2: b[1].toFixed(1),
+            stroke: '#94a3b8', 'stroke-width': 1.2, 'stroke-dasharray': '5 4', opacity: 0.75
+          }));
+        }
+        svg.appendChild(gPlan);
+      }
+
+      // Layer B: ProjectArea Black Boundary (from L7018 sheets)
+      if (state.showProjectArea && state.projectArea && state.projectArea.outerEdges.length) {
+        const gArea = svgEl('g', { id: 'layer-project-area' });
+        for (const edge of state.projectArea.outerEdges) {
+          const a = tf.project(edge[0][0], edge[0][1]);
+          const b = tf.project(edge[1][0], edge[1][1]);
+          gArea.appendChild(svgEl('line', {
+            x1: a[0].toFixed(1), y1: a[1].toFixed(1),
+            x2: b[0].toFixed(1), y2: b[1].toFixed(1),
+            stroke: '#0f172a', 'stroke-width': 1.8, 'stroke-linecap': 'square'
+          }));
+        }
+        svg.appendChild(gArea);
+      }
+
+      // Layer C: Colored Flight Segments
+      const gLines = svgEl('g', { id: 'layer-flight-lines' });
+      for (const c of state.corridors) {
+        const isSel = (c.key === state.selectedCorridorKey);
+        for (const seg of (c.segments || [])) {
+          if (!seg.coords || seg.coords.length < 2) continue;
+          const ptsStr = seg.coords.map((pt) => {
+            const p = tf.project(pt[0], pt[1]);
+            return `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+          }).join(' ');
+
+          if (isSel) {
+            gLines.appendChild(svgEl('polyline', {
+              points: ptsStr, fill: 'none',
+              stroke: 'rgba(30, 79, 163, 0.25)',
+              'stroke-width': (state.lineWidth + 7).toFixed(1),
+              'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+            }));
+          }
+
+          gLines.appendChild(svgEl('polyline', {
+            points: ptsStr, fill: 'none',
+            stroke: seg.color,
+            'stroke-width': state.lineWidth.toFixed(1),
+            'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+          }));
+
+          // Wide transparent hit area for easy click/tap
+          const hit = svgEl('polyline', {
+            points: ptsStr, class: 'seg-hit',
+            'data-corridor-key': c.key
+          });
+          hit.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            if (state.pickMode) return;
+            selectCorridor(c.key);
+          });
+          gLines.appendChild(hit);
+        }
+      }
+      svg.appendChild(gLines);
+
+      // Layer D: Raw EO dots for selected corridor (or active pickMode)
+      if (state.selectedCorridorKey && (state.showEoDotsOnSelected || state.pickMode)) {
+        const selCor = state.corridors.find((c) => c.key === state.selectedCorridorKey);
+        if (selCor) {
+          const gEo = svgEl('g', { id: 'layer-eo-dots' });
+          const targetCandId = state.pickMode ? state.pickMode.candId : null;
+          const flMap = new Map(state.flights.map((f) => [f.id, f]));
+          for (const cand of selCor.candidates) {
+            if (targetCandId && cand.candId !== targetCandId) continue;
+            const fl = flMap.get(cand.flightId);
+            const col = fl ? fl.color : '#2563eb';
+            for (let idx = 0; idx < cand.ptsOrdered.length; idx++) {
+              const pt = cand.ptsOrdered[idx];
+              let xy;
+              if (state.snapToPlanned && selCor.p0 && selCor.p1) {
+                const pr = FI.pointToLineProjection(pt.lon, pt.lat, selCor.p0, selCor.p1);
+                xy = tf.project(pr.lon, pr.lat);
+              } else {
+                xy = tf.project(pt.lon, pt.lat);
+              }
+              const dot = svgEl('circle', {
+                cx: xy[0].toFixed(1), cy: xy[1].toFixed(1),
+                r: state.pickMode ? 4.2 : 2.6,
+                fill: state.pickMode ? '#ffffff' : col,
+                stroke: state.pickMode ? col : '#ffffff',
+                'stroke-width': state.pickMode ? 1.8 : 0.8,
+                opacity: state.pickMode ? 1 : 0.72,
+                class: state.pickMode ? 'eo-pick-dot' : ''
+              });
+              const titleEl = svgEl('title');
+              titleEl.textContent = `${pt.name} (${fl ? fl.legendName : cand.flightId})`;
+              dot.appendChild(titleEl);
+              if (state.pickMode) {
+                dot.addEventListener('click', (ev) => {
+                  ev.stopPropagation();
+                  applyPickedEoPoint(idx);
+                });
+              }
+              gEo.appendChild(dot);
+            }
+          }
+          svg.appendChild(gEo);
+        }
+      }
+
+      // Layer E: Endpoint Double-Ring Dots ◎
+      if (state.showDots) {
+        const gDots = svgEl('g', { id: 'layer-endpoint-dots' });
+        for (const c of state.corridors) {
+          for (const seg of (c.segments || [])) {
+            const ends = [seg.startCoord];
+            if (seg.photoCount > 1 || seg.endPt.name !== seg.startPt.name) ends.push(seg.endCoord);
+            for (const coord of ends) {
+              const p = tf.project(coord[0], coord[1]);
+              gDots.appendChild(svgEl('circle', {
+                cx: p[0].toFixed(1), cy: p[1].toFixed(1), r: 3.8,
+                fill: '#ffffff', stroke: '#0f172a', 'stroke-width': 1.1
+              }));
+              gDots.appendChild(svgEl('circle', {
+                cx: p[0].toFixed(1), cy: p[1].toFixed(1), r: 1.15,
+                fill: '#0f172a'
+              }));
+            }
+          }
+        }
+        svg.appendChild(gDots);
+      }
+
+      // Layer F: Endpoint Photo Labels (Auto Anti-Collision + Draggable!)
+      state.labels = FI.computeEndpointLabels(
+        state.corridors,
+        (lon, lat) => tf.project(lon, lat),
+        state.labelOverrides,
+        { fontSize: state.labelSize }
+      );
+
+      if (state.showLabels) {
+        const gLabels = svgEl('g', { id: 'layer-labels' });
+        for (const lbl of state.labels) {
+          if (lbl.hidden) continue;
+          const lx = lbl.px + lbl.dx;
+          const ly = lbl.py + lbl.dy;
+          const anchor = lbl.align === 'start' ? 'start' : (lbl.align === 'end' ? 'end' : 'middle');
+          const grp = svgEl('g', {
+            class: 'lbl-group' + (lbl.key === state.selectedLabelKey ? ' selected' : ''),
+            'data-label-key': lbl.key
+          });
+
+          // Subtle leader line if user dragged far away (>18px)
+          const dragDist = Math.hypot(lbl.customDx || 0, lbl.customDy || 0);
+          if (dragDist > 18) {
+            grp.appendChild(svgEl('line', {
+              x1: lbl.px.toFixed(1), y1: lbl.py.toFixed(1),
+              x2: lx.toFixed(1), y2: (ly - 3).toFixed(1),
+              stroke: '#475569', 'stroke-width': 0.7, 'stroke-dasharray': '2 2'
+            }));
+          }
+
+          // White halo text + crisp dark foreground
+          const halo = svgEl('text', {
+            x: lx.toFixed(1), y: ly.toFixed(1),
+            'text-anchor': anchor,
+            'font-size': state.labelSize,
+            'font-weight': '600',
+            'font-family': 'Inter, "Noto Sans Thai", sans-serif',
+            stroke: '#ffffff',
+            'stroke-width': 3.2,
+            'stroke-linejoin': 'round',
+            fill: '#ffffff'
+          });
+          halo.textContent = lbl.text;
+          const fg = svgEl('text', {
+            x: lx.toFixed(1), y: ly.toFixed(1),
+            'text-anchor': anchor,
+            'font-size': state.labelSize,
+            'font-weight': '600',
+            'font-family': 'Inter, "Noto Sans Thai", sans-serif',
+            fill: '#0f172a'
+          });
+          fg.textContent = lbl.text;
+          grp.appendChild(halo);
+          grp.appendChild(fg);
+
+          attachLabelDragHandlers(grp, lbl);
+          gLabels.appendChild(grp);
+        }
+        svg.appendChild(gLabels);
+      }
+
+      // Click empty SVG deselects label/line
+      svg.onclick = () => {
+        if (state.pickMode) return;
+        state.selectedLabelKey = '';
+        renderLabelInspector();
+        renderReportCanvas();
+      };
+    }
+
+    function attachLabelDragHandlers(grp, lbl) {
+      grp.addEventListener('pointerdown', (ev) => {
+        if (state.pickMode) return;
+        ev.stopPropagation();
+        grp.setPointerCapture(ev.pointerId);
+        const startX = ev.clientX;
+        const startY = ev.clientY;
+        const initDx = lbl.customDx || 0;
+        const initDy = lbl.customDy || 0;
+        let moved = false;
+
+        const onMove = (mev) => {
+          const dx = (mev.clientX - startX) / state.paperZoom;
+          const dy = (mev.clientY - startY) / state.paperZoom;
+          if (Math.hypot(dx, dy) > 2.5) moved = true;
+          if (!moved) return;
+          const ov = state.labelOverrides[lbl.key] || {};
+          state.labelOverrides[lbl.key] = { ...ov, dx: initDx + dx, dy: initDy + dy };
+          renderReportCanvas();
+        };
+
+        const onUp = (uev) => {
+          grp.releasePointerCapture(uev.pointerId);
+          grp.removeEventListener('pointermove', onMove);
+          grp.removeEventListener('pointerup', onUp);
+          state.selectedLabelKey = lbl.key;
+          if (lbl.corridorKey && state.selectedCorridorKey !== lbl.corridorKey) {
+            state.selectedCorridorKey = lbl.corridorKey;
+            renderCorridorDropdown();
+            renderLineInspector();
+          }
+          renderLabelInspector();
+          renderReportCanvas();
+        };
+
+        grp.addEventListener('pointermove', onMove);
+        grp.addEventListener('pointerup', onUp);
+      });
+    }
+
+    // ------------------------------------------------------------------------
+    // Render Adjoining Sheet Grid (สารบัญระวางติดต่อ) & Legend Box
+    // ------------------------------------------------------------------------
+    function renderSheetGrid() {
+      const box = document.getElementById('sheet-grid-box');
+      if (!state.showSheetGrid || !state.projectArea || !state.projectArea.gridRows.length) {
+        box.style.display = 'none';
+        return;
+      }
+      box.style.display = 'grid';
+      const pa = state.projectArea;
+      box.style.gridTemplateColumns = `repeat(${pa.gridCols}, 40px)`;
+      box.innerHTML = '';
+
+      // Compute exact red border sides around main cells
+      const isMainAt = (gx, gy) => pa.cellSet.has(`${gx},${gy}`);
+
+      for (const row of pa.gridRows) {
+        for (const cell of row) {
+          const div = document.createElement('div');
+          div.className = 'sheet-grid-cell' + (cell.isMain ? ' is-main' : '');
+          div.textContent = cell.roman || '';
+          div.title = cell.roman ? `${cell.roman} (${cell.name || cell.arabic}) — คลิกเพื่อเพิ่ม/ลดระวางหลัก` : '';
+          if (cell.isMain) {
+            const red = '2.4px solid #dc2626';
+            if (!isMainAt(cell.gx, cell.gy + 1)) div.style.borderTop = red;
+            if (!isMainAt(cell.gx, cell.gy - 1)) div.style.borderBottom = red;
+            if (!isMainAt(cell.gx - 1, cell.gy)) div.style.borderLeft = red;
+            if (!isMainAt(cell.gx + 1, cell.gy)) div.style.borderRight = red;
+          }
+          if (cell.roman) {
+            div.addEventListener('click', () => {
+              const cur = new Set(state.selectedSheets);
+              if (cur.has(cell.roman)) {
+                if (cur.size > 1) cur.delete(cell.roman);
+              } else {
+                cur.add(cell.roman);
+              }
+              updateSheetsFromList([...cur], true);
+              recomputeAndRender();
+            });
+          }
+          box.appendChild(div);
+        }
+      }
+    }
+
+    function renderLegend() {
+      const wrap = document.getElementById('legend-items');
+      const activeFlights = state.flights.filter((f) => f.enabled !== false);
+      wrap.className = 'legend-items' + (activeFlights.length <= 4 ? ' single-col' : '');
+      wrap.innerHTML = '';
+      if (!activeFlights.length) {
+        wrap.innerHTML = '<div style="font-size:10px;color:#94a3b8;">นำเข้าไฟล์ EO เพื่อแสดงคำอธิบายสัญลักษณ์</div>';
+        return;
+      }
+      for (const fl of activeFlights) {
+        const item = document.createElement('div');
+        item.className = 'legend-item';
+        const sw = document.createElement('span');
+        sw.className = 'legend-swatch';
+        sw.style.background = fl.color;
+        const txt = document.createElement('span');
+        txt.textContent = fl.legendName;
+        txt.title = fl.legendName;
+        item.appendChild(sw);
+        item.appendChild(txt);
+        wrap.appendChild(item);
+      }
+    }
+
+    function renderSheetPills() {
+      const wrap = document.getElementById('sheet-pills');
+      wrap.innerHTML = '';
+      for (const roman of state.selectedSheets) {
+        const pill = document.createElement('span');
+        pill.className = 'sheet-pill';
+        const arabic = FI.romanSheetToArabic(roman);
+        pill.innerHTML = `<span>${roman} (${arabic})</span>`;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = '×';
+        btn.title = 'ลบระวางนี้';
+        btn.addEventListener('click', () => {
+          const next = state.selectedSheets.filter((r) => r !== roman);
+          updateSheetsFromList(next, true);
+          recomputeAndRender();
+        });
+        pill.appendChild(btn);
+        wrap.appendChild(pill);
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // Left Dock: Flight List Renderer
+    // ------------------------------------------------------------------------
+    function renderFlightList() {
+      const list = document.getElementById('flight-list');
+      if (!state.flights.length) {
+        list.innerHTML = '<div class="muted" style="text-align:center;padding:18px 8px;">ยังไม่มีไฟล์ EO<br>กด <b>+ EO (.txt)</b> หรือ <b>+ โฟลเดอร์</b> ด้านบน</div>';
+        return;
+      }
+      list.innerHTML = '';
+      state.flights.forEach((fl, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flight-row' + (fl.enabled === false ? ' disabled' : '');
+
+        const chk = document.createElement('input');
+        chk.type = 'checkbox';
+        chk.checked = fl.enabled !== false;
+        chk.title = 'เปิด/ปิดไฟล์ทนี้ทั้งบล็อค';
+        chk.addEventListener('change', () => {
+          fl.enabled = chk.checked;
+          recomputeAndRender();
+        });
+
+        const col = document.createElement('input');
+        col.type = 'color';
+        col.value = fl.color;
+        col.title = 'เปลี่ยนสีเส้นของไฟล์ทนี้';
+        col.addEventListener('input', () => {
+          fl.color = col.value;
+          recomputeAndRender();
+        });
+
+        const nameIn = document.createElement('input');
+        nameIn.type = 'text';
+        nameIn.className = 'flight-name-in';
+        nameIn.value = fl.legendName;
+        nameIn.title = `ต้นฉบับ: ${fl.relativePath || fl.fileName}`;
+        nameIn.addEventListener('change', () => {
+          fl.legendName = nameIn.value.trim() || fl.fileName;
+          renderLegend();
+          renderLineInspector();
+        });
+
+        const pill = document.createElement('span');
+        pill.className = 'flight-meta-pill';
+        pill.textContent = `${fl.points.length}`;
+        pill.title = `${fl.points.length} จุด / ${fl.strips.length} แนว`;
+
+        const btnUp = document.createElement('button');
+        btnUp.type = 'button';
+        btnUp.className = 'btn xs icon-only';
+        btnUp.textContent = '▲';
+        btnUp.title = 'เลื่อนขึ้น (ลำดับเก่ากว่า)';
+        btnUp.disabled = idx === 0;
+        btnUp.addEventListener('click', () => {
+          [state.flights[idx - 1], state.flights[idx]] = [state.flights[idx], state.flights[idx - 1]];
+          recomputeAndRender();
+        });
+
+        const btnDn = document.createElement('button');
+        btnDn.type = 'button';
+        btnDn.className = 'btn xs icon-only';
+        btnDn.textContent = '▼';
+        btnDn.title = 'เลื่อนลง (ทับไฟล์ทด้านบน)';
+        btnDn.disabled = idx === state.flights.length - 1;
+        btnDn.addEventListener('click', () => {
+          [state.flights[idx + 1], state.flights[idx]] = [state.flights[idx], state.flights[idx + 1]];
+          recomputeAndRender();
+        });
+
+        const btnDel = document.createElement('button');
+        btnDel.type = 'button';
+        btnDel.className = 'btn xs icon-only danger';
+        btnDel.textContent = '×';
+        btnDel.title = 'ลบไฟล์ทนี้';
+        btnDel.addEventListener('click', () => {
+          state.flights.splice(idx, 1);
+          recomputeAndRender();
+        });
+
+        row.append(chk, col, nameIn, pill, btnUp, btnDn, btnDel);
+        list.appendChild(row);
+      });
+    }
+
+    // ------------------------------------------------------------------------
+    // Right Dock: Line & Seam Inspector + Manual Segment Overrides
+    // ------------------------------------------------------------------------
+    function selectCorridor(corridorKey) {
+      state.selectedCorridorKey = corridorKey || '';
+      cancelPickMode(false);
+      renderCorridorDropdown();
+      renderLineInspector();
+      renderReportCanvas();
+    }
+
+    function renderCorridorDropdown() {
+      const sel = document.getElementById('sel-corridor');
+      sel.innerHTML = '<option value="">เลือกเส้น...</option>';
+      for (const c of state.corridors) {
+        const opt = document.createElement('option');
+        opt.value = c.key;
+        const mark = c.hasManualOverride ? ' ✎' : '';
+        opt.textContent = `เส้น ${c.index} (${c.segments.length} ท่อน)${mark}`;
+        if (c.key === state.selectedCorridorKey) opt.selected = true;
+        sel.appendChild(opt);
+      }
+    }
+
+    function ensureManualSegmentsForCorridor(c) {
+      if (!state.lineOverrides[c.key]) state.lineOverrides[c.key] = {};
+      const ov = state.lineOverrides[c.key];
+      if (!Array.isArray(ov.manualSegments) || !ov.manualSegments.length) {
+        ov.manualSegments = (c.segments || []).map((s) => ({
+          segKey: s.segKey,
+          candId: s.candId,
+          flightId: s.flightId,
+          startIdx: s.startIdx,
+          endIdx: s.endIdx
+        }));
+      }
+      return ov.manualSegments;
+    }
+
+    function renderLineInspector() {
+      const empty = document.getElementById('line-inspector-empty');
+      const body = document.getElementById('line-inspector-body');
+      const c = state.corridors.find((x) => x.key === state.selectedCorridorKey);
+      if (!c) {
+        empty.classList.remove('hidden');
+        body.classList.add('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      body.classList.remove('hidden');
+
+      document.getElementById('insp-line-badge').textContent = `เส้นที่ ${c.index} (${c.lineId}) · ${c.segments.length} ท่อน` + (c.hasManualOverride ? ' · แก้ไขแล้ว' : '');
+
+      // 1) Per-line flight enable/disable
+      const flBox = document.getElementById('insp-line-flights');
+      flBox.innerHTML = '';
+      const ov = state.lineOverrides[c.key] || {};
+      const disabledSet = new Set(ov.disabledFlights || []);
+      const flMap = new Map(state.flights.map((f) => [f.id, f]));
+      const uniqueFlightIds = [...new Set(c.candidates.map((cd) => cd.flightId))];
+
+      for (const fid of uniqueFlightIds) {
+        const fl = flMap.get(fid);
+        if (!fl) continue;
+        const row = document.createElement('label');
+        row.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:11.5px;padding:4px 6px;border:1px solid var(--bd-hairline);border-radius:6px;background:#fff;cursor:pointer;';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = !disabledSet.has(fid);
+        cb.addEventListener('change', () => {
+          const curOv = state.lineOverrides[c.key] || {};
+          const nextDis = new Set(curOv.disabledFlights || []);
+          if (cb.checked) nextDis.delete(fid);
+          else nextDis.add(fid);
+          // Clear manualSegments so auto-stitch recalculates with updated flight toggle
+          state.lineOverrides[c.key] = { ...curOv, disabledFlights: [...nextDis], manualSegments: null };
+          recomputeAndRender();
+        });
+        const sw = document.createElement('span');
+        sw.style.cssText = `width:14px;height:4px;border-radius:2px;background:${fl.color};flex-shrink:0;`;
+        const lbl = document.createElement('span');
+        lbl.style.cssText = 'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;';
+        lbl.textContent = fl.legendName;
+        row.append(cb, sw, lbl);
+        flBox.appendChild(row);
+      }
+
+      // 2) Segments list with ±1 Nudge, Map EO Picker, Flight Switch, Delete
+      const segWrap = document.getElementById('insp-segments-list');
+      segWrap.innerHTML = '';
+
+      c.segments.forEach((seg, sIdx) => {
+        const card = document.createElement('div');
+        card.className = 'seg-card';
+
+        const hd = document.createElement('div');
+        hd.className = 'seg-card-hd';
+
+        const sw = document.createElement('span');
+        sw.style.cssText = `width:14px;height:14px;border-radius:4px;background:${seg.color};flex-shrink:0;`;
+
+        const flSel = document.createElement('select');
+        flSel.style.cssText = 'flex:1;min-height:24px;padding:2px 5px;font-size:11px;font-weight:700;';
+        for (const cand of c.candidates) {
+          const fl = flMap.get(cand.flightId);
+          if (!fl) continue;
+          const opt = document.createElement('option');
+          opt.value = cand.candId;
+          opt.textContent = `${fl.legendName} (${cand.ptsOrdered.length})`;
+          if (cand.candId === seg.candId) opt.selected = true;
+          flSel.appendChild(opt);
+        }
+        flSel.addEventListener('change', () => {
+          const ms = ensureManualSegmentsForCorridor(c);
+          const targetCand = c.candidates.find((cd) => cd.candId === flSel.value);
+          if (!targetCand) return;
+          ms[sIdx].candId = targetCand.candId;
+          ms[sIdx].flightId = targetCand.flightId;
+          ms[sIdx].startIdx = 0;
+          ms[sIdx].endIdx = targetCand.ptsOrdered.length - 1;
+          recomputeAndRender();
+        });
+
+        const btnDelSeg = document.createElement('button');
+        btnDelSeg.type = 'button';
+        btnDelSeg.className = 'btn xs danger icon-only';
+        btnDelSeg.textContent = '×';
+        btnDelSeg.title = 'ลบท่อนนี้';
+        btnDelSeg.addEventListener('click', () => {
+          const ms = ensureManualSegmentsForCorridor(c);
+          ms.splice(sIdx, 1);
+          recomputeAndRender();
+        });
+
+        hd.append(sw, flSel, btnDelSeg);
+        card.appendChild(hd);
+
+        // Helper for Start / End nudge row
+        const makeEndRow = (labelTxt, endKey, ptObj, idxVal, maxIdx, lblKey) => {
+          const r = document.createElement('div');
+          r.className = 'nudge-row';
+          const tag = document.createElement('span');
+          tag.style.cssText = 'font-size:10.5px;font-weight:700;color:var(--fg-muted);';
+          tag.textContent = labelTxt;
+
+          const code = document.createElement('span');
+          code.className = 'photo-code';
+          code.textContent = ptObj.name;
+          code.title = `${ptObj.name} (#${idxVal + 1}/${maxIdx + 1})`;
+
+          const btnPrev = document.createElement('button');
+          btnPrev.type = 'button';
+          btnPrev.className = 'btn xs icon-only';
+          btnPrev.textContent = '◀';
+          btnPrev.title = 'ขยับไปทางซ้าย 1 ภาพ';
+          btnPrev.disabled = (endKey === 'start' ? idxVal <= 0 : idxVal <= seg.startIdx);
+          btnPrev.addEventListener('click', () => {
+            const ms = ensureManualSegmentsForCorridor(c);
+            if (endKey === 'start') ms[sIdx].startIdx = Math.max(0, ms[sIdx].startIdx - 1);
+            else ms[sIdx].endIdx = Math.max(ms[sIdx].startIdx, ms[sIdx].endIdx - 1);
+            recomputeAndRender();
+          });
+
+          const btnNext = document.createElement('button');
+          btnNext.type = 'button';
+          btnNext.className = 'btn xs icon-only';
+          btnNext.textContent = '▶';
+          btnNext.title = 'ขยับไปทางขวา 1 ภาพ';
+          btnNext.disabled = (endKey === 'start' ? idxVal >= seg.endIdx : idxVal >= maxIdx);
+          btnNext.addEventListener('click', () => {
+            const ms = ensureManualSegmentsForCorridor(c);
+            if (endKey === 'start') ms[sIdx].startIdx = Math.min(ms[sIdx].endIdx, ms[sIdx].startIdx + 1);
+            else ms[sIdx].endIdx = Math.min(maxIdx, ms[sIdx].endIdx + 1);
+            recomputeAndRender();
+          });
+
+          const btnPick = document.createElement('button');
+          btnPick.type = 'button';
+          btnPick.className = 'btn xs soft icon-only';
+          btnPick.textContent = '◎';
+          btnPick.title = 'จิ้มเลือกจุด EO บนแผนที่';
+          btnPick.addEventListener('click', () => {
+            startPickMode(c.key, sIdx, endKey, seg.candId);
+          });
+
+          r.append(tag, code, btnPrev, btnNext, btnPick);
+          return r;
+        };
+
+        const maxIdx = seg.ptsOrdered.length - 1;
+        card.appendChild(makeEndRow('เริ่ม:', 'start', seg.startPt, seg.startIdx, maxIdx, seg.startLabelKey));
+        card.appendChild(makeEndRow('สิ้นสุด:', 'end', seg.endPt, seg.endIdx, maxIdx, seg.endLabelKey));
+
+        // Quick label flip/hide bar for this segment
+        const lblBar = document.createElement('div');
+        lblBar.style.cssText = 'display:flex;gap:4px;margin-top:6px;justify-content:flex-end;';
+        const mkLblBtn = (txt, lKey) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn xs';
+          b.textContent = txt;
+          b.addEventListener('click', () => {
+            state.selectedLabelKey = lKey;
+            renderLabelInspector();
+            renderReportCanvas();
+          });
+          return b;
+        };
+        lblBar.append(
+          mkLblBtn('ป้ายเริ่ม', seg.startLabelKey),
+          mkLblBtn('ป้ายจบ', seg.endLabelKey)
+        );
+        card.appendChild(lblBar);
+
+        segWrap.appendChild(card);
+      });
+    }
+
+    function startPickMode(corridorKey, segIndex, end, candId) {
+      state.pickMode = { corridorKey, segIndex, end, candId };
+      document.getElementById('pick-banner-text').textContent =
+        `คลิก/จิ้มที่จุด EO บนเส้นเพื่อกำหนดจุด${end === 'start' ? 'เริ่มต้น' : 'สิ้นสุด'}ของท่อน #${segIndex + 1}`;
+      document.getElementById('pick-banner').classList.remove('hidden');
+      renderReportCanvas();
+    }
+
+    function cancelPickMode(redraw = true) {
+      state.pickMode = null;
+      document.getElementById('pick-banner').classList.add('hidden');
+      if (redraw) renderReportCanvas();
+    }
+
+    function applyPickedEoPoint(ptIdx) {
+      if (!state.pickMode) return;
+      const { corridorKey, segIndex, end } = state.pickMode;
+      const c = state.corridors.find((x) => x.key === corridorKey);
+      if (!c) { cancelPickMode(); return; }
+      const ms = ensureManualSegmentsForCorridor(c);
+      const seg = ms[segIndex];
+      if (!seg) { cancelPickMode(); return; }
+      if (end === 'start') {
+        seg.startIdx = ptIdx;
+        if (seg.endIdx < seg.startIdx) seg.endIdx = seg.startIdx;
+      } else {
+        seg.endIdx = ptIdx;
+        if (seg.startIdx > seg.endIdx) seg.startIdx = seg.endIdx;
+      }
+      cancelPickMode(false);
+      recomputeAndRender();
+      showToast('อัปเดตจุดภาพหัว–ท้ายเรียบร้อยแล้ว');
+    }
+
+    function renderLabelInspector() {
+      const card = document.getElementById('label-inspector-card');
+      const lbl = state.labels.find((l) => l.key === state.selectedLabelKey);
+      if (!lbl) {
+        card.classList.add('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+      document.getElementById('lbl-insp-name').textContent = `${lbl.text} (${lbl.dir === 'up' ? 'ด้านบน' : 'ด้านล่าง'}${lbl.hidden ? ' · ซ่อนอยู่' : ''})`;
+      document.getElementById('btn-lbl-hide').textContent = lbl.hidden ? 'แสดงป้าย' : 'ซ่อนป้าย';
+    }
+
+    // ------------------------------------------------------------------------
+    // File Import Engine (EO .txt, Folders, FlightLines .shp/.zip, Project .json)
+    // ------------------------------------------------------------------------
+    async function handleImportedFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+
+      const txtFiles = [];
+      const zipFiles = [];
+      const looseShpGroup = { shp: [], dbf: [], prj: [], cpg: [] };
+      const jsonFiles = [];
+
+      for (const f of files) {
+        const lower = f.name.toLowerCase();
+        if (lower.endsWith('.json') || lower.endsWith('.geojson')) jsonFiles.push(f);
+        else if (lower.endsWith('.zip')) zipFiles.push(f);
+        else if (lower.endsWith('.shp')) looseShpGroup.shp.push(f);
+        else if (lower.endsWith('.dbf')) looseShpGroup.dbf.push(f);
+        else if (lower.endsWith('.prj')) looseShpGroup.prj.push(f);
+        else if (lower.endsWith('.cpg')) looseShpGroup.cpg.push(f);
+        else if (lower.endsWith('.txt') || lower.endsWith('.csv') || lower.endsWith('.eo')) txtFiles.push(f);
+      }
+
+      // 1) Check if user dropped a saved Flight Index Project .json
+      for (const jf of jsonFiles) {
+        try {
+          const parsed = JSON.parse(await jf.text());
+          if (parsed && parsed.type === 'tgis-flight-index-v1') {
+            loadProjectPayload(parsed);
+            showToast(`เปิดโปรเจกต์ ${jf.name} สำเร็จ`);
+            return;
+          }
+        } catch (_) {}
+      }
+
+      // 2) Import FlightLines from .zip or loose .shp/.dbf/.prj
+      let addedShpLines = 0;
+      for (const zf of zipFiles) {
+        try {
+          const buf = await zf.arrayBuffer();
+          const layers = await window.TGISIO.parseShapefileZip(buf, zf.name, 47);
+          for (const lyr of layers) {
+            if (lyr.geometryType === 'line') {
+              const extracted = FI.extractPlannedLinesFromFeatures(lyr.features);
+              state.plannedLines.push(...extracted);
+              addedShpLines += extracted.length;
+              state.plannedSourceName = zf.name;
+            }
+          }
+        } catch (err) {
+          console.error(err);
+          showToast(`อ่านไฟล์ ZIP ไม่สำเร็จ: ${err.message}`);
+        }
+      }
+
+      if (looseShpGroup.shp.length) {
+        for (const sf of looseShpGroup.shp) {
+          try {
+            const stem = sf.name.replace(/\.shp$/i, '').toLowerCase();
+            const findMate = (arr, ext) => arr.find((x) => x.name.replace(new RegExp(`\\.${ext}$`, 'i'), '').toLowerCase() === stem);
+            const dbfF = findMate(looseShpGroup.dbf, 'dbf');
+            const prjF = findMate(looseShpGroup.prj, 'prj');
+            const cpgF = findMate(looseShpGroup.cpg, 'cpg');
+            const parsed = window.TGISIO.parseSingleShapefile(
+              new Uint8Array(await sf.arrayBuffer()),
+              dbfF ? new Uint8Array(await dbfF.arrayBuffer()) : null,
+              prjF ? await prjF.text() : '',
+              cpgF ? await cpgF.text() : '',
+              sf.name.replace(/\.shp$/i, ''),
+              47
+            );
+            if (parsed && parsed.geometryType === 'line') {
+              const extracted = FI.extractPlannedLinesFromFeatures(parsed.features);
+              state.plannedLines.push(...extracted);
+              addedShpLines += extracted.length;
+              state.plannedSourceName = sf.name;
+            }
+          } catch (err) {
+            console.error(err);
+            showToast(`อ่านไฟล์ ${sf.name} ไม่สำเร็จ: ${err.message}`);
+          }
+        }
+      }
+
+      if (addedShpLines > 0) updateShpStatusUI();
+
+      // 3) Import EO .txt files
+      let addedFlights = 0;
+      let totalPts = 0;
+      const prefixCfg = {
+        aircraft: document.getElementById('inp-aircraft').value.trim(),
+        sensor: document.getElementById('inp-sensor').value.trim(),
+        sheets: state.projectArea ? state.projectArea.codeStr : ''
+      };
+
+      for (const tf of txtFiles) {
+        try {
+          const text = await tf.text();
+          const pts = FI.parseEoText(text, 47);
+          if (!pts.length) continue;
+          const strips = FI.segmentEoPoints(pts);
+          const relPath = tf.webkitRelativePath || tf.name;
+          const meta = FI.extractFlightMeta(tf.name, relPath, prefixCfg);
+          const colorIdx = state.flights.length % FI.FLIGHT_COLORS.length;
+          state.flights.push({
+            id: FI.makeId('fl'),
+            fileName: meta.fileName,
+            relativePath: meta.relativePath,
+            fromFolder: meta.fromFolder,
+            dateStr: meta.dateStr,
+            fixTag: meta.fixTag,
+            seq: meta.seq,
+            legendName: meta.legendName,
+            sortKey: meta.sortKey,
+            color: FI.FLIGHT_COLORS[colorIdx],
+            enabled: true,
+            points: pts,
+            strips
+          });
+          addedFlights++;
+          totalPts += pts.length;
+        } catch (err) {
+          console.error(err);
+        }
+      }
+
+      if (addedFlights > 0) {
+        // Chronological sort & assign clean palette
+        state.flights.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+        state.flights.forEach((f, i) => {
+          f.color = FI.FLIGHT_COLORS[i % FI.FLIGHT_COLORS.length];
+        });
+      }
+
+      // Auto-detect L7018 sheets if user hasn't manually locked sheets
+      if (!state.sheetsManuallyEdited && (addedFlights > 0 || addedShpLines > 0)) {
+        autoDetectSheets();
+        // Refresh bare sbet legend names with detected sheet code!
+        if (state.projectArea && state.projectArea.codeStr) {
+          applyPrefixToBareFlights(false);
+        }
+      }
+
+      recomputeAndRender();
+      if (addedFlights > 0 || addedShpLines > 0) {
+        const msgs = [];
+        if (addedFlights) msgs.push(`นำเข้า EO ${addedFlights} ไฟล์ท (${totalPts.toLocaleString()} จุด)`);
+        if (addedShpLines) msgs.push(`FlightLines ${addedShpLines} แนว`);
+        showToast(msgs.join(' + ') + ' สำเร็จ!');
+      } else {
+        showToast('ไม่พบจุด EO หรือแนว FlightLines ในไฟล์ที่เลือก');
+      }
+    }
+
+    function applyPrefixToBareFlights(forceAll = false) {
+      const aircraft = document.getElementById('inp-aircraft').value.trim();
+      const sensor = document.getElementById('inp-sensor').value.trim();
+      const sheets = state.projectArea ? state.projectArea.codeStr : document.getElementById('inp-sheet-codes').value.trim();
+      const mid = [aircraft, sensor, sheets].filter(Boolean);
+      for (const fl of state.flights) {
+        if (!forceAll && fl.fromFolder) continue;
+        if (fl.dateStr && mid.length) {
+          fl.legendName = [fl.dateStr, ...mid, fl.fixTag || null, fl.seq || '1'].filter(Boolean).join('_');
+        }
+      }
+      renderFlightList();
+      renderLegend();
+    }
+
+    function updateShpStatusUI() {
+      const txt = document.getElementById('shp-status-text');
+      const btn = document.getElementById('btn-clear-shp');
+      if (state.plannedLines.length) {
+        txt.textContent = `FlightLines: ${state.plannedLines.length} เส้น (${state.plannedSourceName || 'SHP'})`;
+        btn.classList.remove('hidden');
+      } else {
+        txt.textContent = 'FlightLines: ยังไม่นำเข้า (ใช้แนวจาก EO)';
+        btn.classList.add('hidden');
+      }
+    }
+
+    // Support recursive folder drop via DataTransferItem.webkitGetAsEntry
+    async function collectDroppedFiles(dataTransfer) {
+      const items = dataTransfer.items;
+      if (!items || !items.length || !items[0].webkitGetAsEntry) {
+        return Array.from(dataTransfer.files || []);
+      }
+      const out = [];
+      async function walkEntry(entry, prefix) {
+        if (entry.isFile) {
+          await new Promise((resolve) => {
+            entry.file((file) => {
+              const rel = prefix ? `${prefix}/${file.name}` : file.name;
+              try {
+                Object.defineProperty(file, 'webkitRelativePath', { value: rel });
+              } catch (_) {}
+              out.push(file);
+              resolve();
+            }, () => resolve());
+          });
+        } else if (entry.isDirectory) {
+          const reader = entry.createReader();
+          const entries = await new Promise((resolve) => {
+            const all = [];
+            function readBatch() {
+              reader.readEntries((batch) => {
+                if (!batch.length) resolve(all);
+                else { all.push(...batch); readBatch(); }
+              }, () => resolve(all));
+            }
+            readBatch();
+          });
+          for (const child of entries) {
+            await walkEntry(child, prefix ? `${prefix}/${entry.name}` : entry.name);
+          }
+        }
+      }
+      for (let i = 0; i < items.length; i++) {
+        const entry = items[i].webkitGetAsEntry();
+        if (entry) await walkEntry(entry, '');
+      }
+      return out;
+    }
+
+    // ------------------------------------------------------------------------
+    // High-Res Offscreen Report Renderer (JPG 3200x2262 & Print PDF!)
+    // ------------------------------------------------------------------------
+    async function renderHighResReportCanvas(targetW = 3200, targetH = 2262) {
+      const sc = targetW / BASE_SHEET_W;
+      const canvas = document.createElement('canvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+
+      // White paper background
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, targetW, targetH);
+
+      const padX = 24 * sc;
+      const padTop = 18 * sc;
+      const padBot = 16 * sc;
+      const titleH = 44 * sc;
+      const footerH = 122 * sc;
+      const footerGap = 10 * sc;
+
+      // 1) Top Title
+      ctx.fillStyle = '#0f172a';
+      ctx.font = `700 ${Math.round(28 * sc)}px "Noto Sans Thai", "Inter", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(state.fullTitle || 'Flight Index Report', targetW / 2, padTop + titleH * 0.45);
+
+      // 2) Map Frame Geometry
+      const mapX = padX;
+      const mapY = padTop + titleH;
+      const mapW = targetW - padX * 2;
+      const mapH = targetH - mapY - footerGap - footerH - padBot;
+
+      const tf = createMapTransform(state.extent, mapW, mapH);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(mapX, mapY, mapW, mapH);
+      ctx.clip();
+      ctx.translate(mapX, mapY);
+
+      // 2a) Basemap tiles (await all pending tiles with timeout)
+      const pending = drawBasemapToCanvas(ctx, tf, state.basemapStyle, state.basemapOpacity, null);
+      if (pending.length) {
+        await Promise.race([
+          Promise.allSettled(pending),
+          new Promise((r) => setTimeout(r, 4500))
+        ]);
+        drawBasemapToCanvas(ctx, tf, state.basemapStyle, state.basemapOpacity, null);
+      }
+
+      // 2b) Unflown planned lines
+      if (state.showUnflown && state.plannedLines.length) {
+        ctx.save();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.2 * sc;
+        ctx.setLineDash([5 * sc, 4 * sc]);
+        ctx.globalAlpha = 0.75;
+        for (const pl of state.plannedLines) {
+          const a = tf.project(pl.p0[0], pl.p0[1]);
+          const b = tf.project(pl.p1[0], pl.p1[1]);
+          ctx.beginPath();
+          ctx.moveTo(a[0], a[1]);
+          ctx.lineTo(b[0], b[1]);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 2c) ProjectArea Black Boundary
+      if (state.showProjectArea && state.projectArea && state.projectArea.outerEdges.length) {
+        ctx.save();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.8 * sc;
+        ctx.lineCap = 'square';
+        for (const edge of state.projectArea.outerEdges) {
+          const a = tf.project(edge[0][0], edge[0][1]);
+          const b = tf.project(edge[1][0], edge[1][1]);
+          ctx.beginPath();
+          ctx.moveTo(a[0], a[1]);
+          ctx.lineTo(b[0], b[1]);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 2d) Colored Flight Segments
+      ctx.save();
+      ctx.lineWidth = state.lineWidth * sc;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const c of state.corridors) {
+        for (const seg of (c.segments || [])) {
+          if (!seg.coords || seg.coords.length < 2) continue;
+          ctx.strokeStyle = seg.color;
+          ctx.beginPath();
+          seg.coords.forEach((pt, idx) => {
+            const p = tf.project(pt[0], pt[1]);
+            if (idx === 0) ctx.moveTo(p[0], p[1]);
+            else ctx.lineTo(p[0], p[1]);
+          });
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      // 2e) Endpoint Markers ◎
+      if (state.showDots) {
+        for (const c of state.corridors) {
+          for (const seg of (c.segments || [])) {
+            const ends = [seg.startCoord];
+            if (seg.photoCount > 1 || seg.endPt.name !== seg.startPt.name) ends.push(seg.endCoord);
+            for (const coord of ends) {
+              const p = tf.project(coord[0], coord[1]);
+              ctx.beginPath();
+              ctx.arc(p[0], p[1], 3.8 * sc, 0, Math.PI * 2);
+              ctx.fillStyle = '#ffffff';
+              ctx.fill();
+              ctx.lineWidth = 1.1 * sc;
+              ctx.strokeStyle = '#0f172a';
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(p[0], p[1], 1.15 * sc, 0, Math.PI * 2);
+              ctx.fillStyle = '#0f172a';
+              ctx.fill();
+            }
+          }
+        }
+      }
+
+      // 2f) Endpoint Photo Labels (scale preview offsets cleanly by sc)
+      if (state.showLabels) {
+        const previewScale = mapW / (state.mapRect.w || 1068);
+        const fontPx = state.labelSize * previewScale;
+        ctx.font = `600 ${fontPx.toFixed(1)}px "Inter", "Noto Sans Thai", sans-serif`;
+        ctx.textBaseline = 'alphabetic';
+        for (const lbl of state.labels) {
+          if (lbl.hidden) continue;
+          const p = tf.project(lbl.lon, lbl.lat);
+          const lx = p[0] + lbl.dx * previewScale;
+          const ly = p[1] + lbl.dy * previewScale;
+          ctx.textAlign = lbl.align === 'start' ? 'left' : (lbl.align === 'end' ? 'right' : 'center');
+
+          const dragDist = Math.hypot(lbl.customDx || 0, lbl.customDy || 0);
+          if (dragDist > 18) {
+            ctx.save();
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 0.7 * previewScale;
+            ctx.setLineDash([2 * previewScale, 2 * previewScale]);
+            ctx.beginPath();
+            ctx.moveTo(p[0], p[1]);
+            ctx.lineTo(lx, ly - 3 * previewScale);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = 3.2 * previewScale;
+          ctx.strokeStyle = '#ffffff';
+          ctx.strokeText(lbl.text, lx, ly);
+          ctx.fillStyle = '#0f172a';
+          ctx.fillText(lbl.text, lx, ly);
+        }
+      }
+      ctx.restore();
+
+      // Crisp Map Frame Border
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.6 * sc;
+      ctx.strokeRect(mapX, mapY, mapW, mapH);
+
+      // 3) Footer: Adjoining Sheet Grid (Bottom Center)
+      const footY = mapY + mapH + footerGap;
+      if (state.showSheetGrid && state.projectArea && state.projectArea.gridRows.length) {
+        const pa = state.projectArea;
+        const cellW = 40 * sc;
+        const cellH = 34 * sc;
+        const gridW = pa.gridCols * cellW;
+        const gridH = pa.gridRowCount * cellH;
+        const gx0 = targetW / 2 - gridW / 2;
+        const gy0 = footY + (footerH - gridH) / 2;
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(gx0, gy0, gridW, gridH);
+
+        const isMainAt = (gx, gy) => pa.cellSet.has(`${gx},${gy}`);
+        for (let r = 0; r < pa.gridRows.length; r++) {
+          for (let colIdx = 0; colIdx < pa.gridRows[r].length; colIdx++) {
+            const cell = pa.gridRows[r][colIdx];
+            const cx = gx0 + colIdx * cellW;
+            const cy = gy0 + r * cellH;
+            if (cell.isMain) {
+              ctx.fillStyle = 'rgba(254, 226, 226, 0.22)';
+              ctx.fillRect(cx, cy, cellW, cellH);
+            }
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 0.7 * sc;
+            ctx.strokeRect(cx, cy, cellW, cellH);
+
+            if (cell.roman) {
+              ctx.fillStyle = cell.isMain ? '#0f172a' : '#334155';
+              ctx.font = `${cell.isMain ? 700 : 600} ${Math.round(8.5 * sc)}px "Inter", sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(cell.roman, cx + cellW / 2, cy + cellH / 2);
+            }
+          }
+        }
+        // Outer black grid box
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.4 * sc;
+        ctx.strokeRect(gx0, gy0, gridW, gridH);
+
+        // Thick red outer border around main sheets
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 2.6 * sc;
+        ctx.lineCap = 'square';
+        for (let r = 0; r < pa.gridRows.length; r++) {
+          for (let colIdx = 0; colIdx < pa.gridRows[r].length; colIdx++) {
+            const cell = pa.gridRows[r][colIdx];
+            if (!cell.isMain) continue;
+            const cx = gx0 + colIdx * cellW;
+            const cy = gy0 + r * cellH;
+            if (!isMainAt(cell.gx, cell.gy + 1)) { ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + cellW, cy); ctx.stroke(); }
+            if (!isMainAt(cell.gx, cell.gy - 1)) { ctx.beginPath(); ctx.moveTo(cx, cy + cellH); ctx.lineTo(cx + cellW, cy + cellH); ctx.stroke(); }
+            if (!isMainAt(cell.gx - 1, cell.gy)) { ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy + cellH); ctx.stroke(); }
+            if (!isMainAt(cell.gx + 1, cell.gy)) { ctx.beginPath(); ctx.moveTo(cx + cellW, cy); ctx.lineTo(cx + cellW, cy + cellH); ctx.stroke(); }
+          }
+        }
+      }
+
+      // 4) Footer: Legend Box (Bottom Right)
+      const activeFlights = state.flights.filter((f) => f.enabled !== false);
+      const legW = Math.min(430 * sc, mapW * 0.41);
+      const legH = 108 * sc;
+      const legX = mapX + mapW - legW;
+      const legY = footY + (footerH - legH) / 2;
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(legX, legY, legW, legH);
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.4 * sc;
+      ctx.strokeRect(legX, legY, legW, legH);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = `700 ${Math.round(11 * sc)}px "Noto Sans Thai", "Inter", sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('คำอธิบายสัญลักษณ์', legX + 10 * sc, legY + 7 * sc);
+
+      if (state.legendNote) {
+        ctx.textAlign = 'right';
+        ctx.fillText(state.legendNote, legX + legW - 10 * sc, legY + 7 * sc);
+      }
+
+      const cols = activeFlights.length <= 4 ? 1 : 2;
+      const colW = (legW - 20 * sc) / cols;
+      const rowH = 18.5 * sc;
+      const startY = legY + 28 * sc;
+      ctx.font = `600 ${Math.round(9.2 * sc)}px "Inter", "Noto Sans Thai", sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+
+      activeFlights.slice(0, 10).forEach((fl, i) => {
+        const cIdx = cols === 1 ? 0 : Math.floor(i / 4);
+        const rIdx = cols === 1 ? i : (i % 4);
+        if (cIdx >= cols) return;
+        const ix = legX + 10 * sc + cIdx * colW;
+        const iy = startY + rIdx * rowH;
+
+        ctx.strokeStyle = fl.color;
+        ctx.lineWidth = 3.2 * sc;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(ix, iy);
+        ctx.lineTo(ix + 22 * sc, iy);
+        ctx.stroke();
+
+        ctx.fillStyle = '#1e293b';
+        ctx.fillText(fl.legendName, ix + 28 * sc, iy + 0.5 * sc, colW - 34 * sc);
+      });
+
+      return canvas;
+    }
+
+    async function exportReportJpg() {
+      showToast('กำลังสร้างไฟล์ Report JPG ความละเอียดสูง...', 0);
+      try {
+        const canvas = await renderHighResReportCanvas(3200, 2262);
+        const safeName = (state.fullTitle || 'Flight_Index_Report').replace(/[\s/\\:*?"<>|]+/g, '_');
+        const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.94));
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${safeName}.jpg`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        showToast(`ส่งออก ${safeName}.jpg สำเร็จ!`);
+      } catch (err) {
+        console.error(err);
+        showToast('ส่งออก JPG ไม่สำเร็จ: ' + err.message);
+      }
+    }
+
+    async function exportReportPdf() {
+      showToast('กำลังเตรียมหน้ากระดาษแนวนอนสำหรับพิมพ์ / Save PDF...', 0);
+      try {
+        const canvas = await renderHighResReportCanvas(2800, 1980);
+        const img = document.getElementById('print-sheet-img');
+        img.src = canvas.toDataURL('image/png');
+        await new Promise((r) => { img.onload = r; setTimeout(r, 400); });
+        document.getElementById('toast-bar').classList.add('hidden');
+        window.print();
+      } catch (err) {
+        showToast('เตรียม PDF ไม่สำเร็จ: ' + err.message);
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // Save / Load Project Payload (.json & TGIS Cloud Hub!)
+    // ------------------------------------------------------------------------
+    function buildProjectPayload() {
+      return {
+        type: 'tgis-flight-index-v1',
+        savedAt: new Date().toISOString(),
+        fullTitle: state.fullTitle,
+        titleManuallyEdited: state.titleManuallyEdited,
+        blockSubtitle: state.blockSubtitle,
+        selectedSheets: state.selectedSheets,
+        legendNote: state.legendNote,
+        basemapStyle: state.basemapStyle,
+        basemapOpacity: state.basemapOpacity,
+        lineWidth: state.lineWidth,
+        labelSize: state.labelSize,
+        snapToPlanned: state.snapToPlanned,
+        showUnflown: state.showUnflown,
+        showProjectArea: state.showProjectArea,
+        showDots: state.showDots,
+        showLabels: state.showLabels,
+        showSheetGrid: state.showSheetGrid,
+        plannedSourceName: state.plannedSourceName,
+        plannedLines: state.plannedLines,
+        flights: state.flights.map((f) => ({
+          id: f.id,
+          fileName: f.fileName,
+          relativePath: f.relativePath,
+          fromFolder: f.fromFolder,
+          dateStr: f.dateStr,
+          fixTag: f.fixTag,
+          seq: f.seq,
+          legendName: f.legendName,
+          sortKey: f.sortKey,
+          color: f.color,
+          enabled: f.enabled,
+          points: f.points
+        })),
+        lineOverrides: state.lineOverrides,
+        labelOverrides: state.labelOverrides
+      };
+    }
+
+    function loadProjectPayload(p) {
+      if (!p || p.type !== 'tgis-flight-index-v1') throw new Error('ไม่ใช่ไฟล์โปรเจกต์ Flight Index');
+      state.fullTitle = p.fullTitle || '';
+      state.titleManuallyEdited = !!p.titleManuallyEdited;
+      state.blockSubtitle = p.blockSubtitle || '';
+      state.legendNote = p.legendNote ?? 'ทั้งหมดใช้ BS01';
+      state.basemapStyle = p.basemapStyle || 'esri_topo';
+      state.basemapOpacity = isFinite(p.basemapOpacity) ? p.basemapOpacity : 0.35;
+      state.lineWidth = isFinite(p.lineWidth) ? p.lineWidth : 2.4;
+      state.labelSize = isFinite(p.labelSize) ? p.labelSize : 9.5;
+      state.snapToPlanned = p.snapToPlanned !== false;
+      state.showUnflown = !!p.showUnflown;
+      state.showProjectArea = p.showProjectArea !== false;
+      state.showDots = p.showDots !== false;
+      state.showLabels = p.showLabels !== false;
+      state.showSheetGrid = p.showSheetGrid !== false;
+      state.plannedSourceName = p.plannedSourceName || '';
+      state.plannedLines = Array.isArray(p.plannedLines) ? p.plannedLines : [];
+      state.flights = (p.flights || []).map((f) => ({
+        ...f,
+        strips: FI.segmentEoPoints(f.points || [])
+      }));
+      state.lineOverrides = p.lineOverrides || {};
+      state.labelOverrides = p.labelOverrides || {};
+      state.selectedCorridorKey = '';
+      state.selectedLabelKey = '';
+
+      // Sync UI inputs
+      document.getElementById('inp-block-subtitle').value = state.blockSubtitle;
+      document.getElementById('inp-full-title').value = state.fullTitle;
+      document.getElementById('inp-legend-note').value = state.legendNote;
+      document.getElementById('sel-basemap').value = state.basemapStyle;
+      document.getElementById('rng-basemap-opacity').value = Math.round(state.basemapOpacity * 100);
+      document.getElementById('val-basemap-opacity').textContent = Math.round(state.basemapOpacity * 100) + '%';
+      document.getElementById('rng-line-width').value = state.lineWidth;
+      document.getElementById('val-line-width').textContent = state.lineWidth;
+      document.getElementById('rng-label-size').value = state.labelSize;
+      document.getElementById('val-label-size').textContent = state.labelSize;
+      document.getElementById('chk-snap-shp').checked = state.snapToPlanned;
+      document.getElementById('chk-show-unflown').checked = state.showUnflown;
+      document.getElementById('chk-show-area').checked = state.showProjectArea;
+      document.getElementById('chk-show-dots').checked = state.showDots;
+      document.getElementById('chk-show-labels').checked = state.showLabels;
+      document.getElementById('chk-show-grid').checked = state.showSheetGrid;
+
+      updateShpStatusUI();
+      updateSheetsFromList(Array.isArray(p.selectedSheets) ? p.selectedSheets : [], false);
+      recomputeAndRender();
+    }
+
+    // ------------------------------------------------------------------------
+    // TGIS Cloud Hub Integration (Shares Profiles with Main TGIS!)
+    // ------------------------------------------------------------------------
+    async function openCloudModal() {
+      const modal = document.getElementById('cloud-modal');
+      modal.classList.remove('hidden');
+      const profiles = window.TGISCloud ? window.TGISCloud.getProfiles() : [];
+      const noProf = document.getElementById('cloud-no-profile');
+      const body = document.getElementById('cloud-connected-body');
+      if (!profiles.length) {
+        noProf.classList.remove('hidden');
+        body.classList.add('hidden');
+        return;
+      }
+      noProf.classList.add('hidden');
+      body.classList.remove('hidden');
+
+      const sel = document.getElementById('cloud-profile-select');
+      const active = window.TGISCloud.getActiveProfile();
+      sel.innerHTML = '';
+      for (const p of profiles) {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.name;
+        if (active && p.id === active.id) opt.selected = true;
+        sel.appendChild(opt);
+      }
+      const defName = (state.cloudFileName || ((state.fullTitle || 'FlightIndex').replace(/[\s/\\:*?"<>|]+/g, '_') + '_FlightIndex.json'));
+      document.getElementById('cloud-save-name').value = defName;
+
+      state.cloudBreadcrumb = [];
+      await browseCloudFolder('');
+    }
+
+    async function browseCloudFolder(folderId, pushName) {
+      const selId = document.getElementById('cloud-profile-select').value;
+      const prof = window.TGISCloud.getProfileById(selId);
+      if (!prof) return;
+      const listEl = document.getElementById('cloud-file-list');
+      listEl.innerHTML = '<div class="muted" style="padding:14px;text-align:center;">กำลังโหลดรายการจาก Google Drive...</div>';
+      try {
+        const res = await window.TGISCloud.listFolder(prof, folderId || '');
+        state.cloudFolderId = res.folderId || folderId || '';
+        state.cloudProfileId = prof.id;
+        if (!folderId) {
+          state.cloudBreadcrumb = [{ id: state.cloudFolderId, name: res.folderName || prof.rootFolderName || 'Root' }];
+        } else if (pushName) {
+          state.cloudBreadcrumb.push({ id: state.cloudFolderId, name: pushName });
+        }
+        renderCloudBreadcrumbs();
+        listEl.innerHTML = '';
+
+        for (const f of (res.folders || [])) {
+          const row = document.createElement('div');
+          row.className = 'cloud-item';
+          row.innerHTML = `<span style="font-weight:700;cursor:pointer;">📁 ${f.name}</span>`;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn xs';
+          btn.textContent = 'เปิด';
+          btn.addEventListener('click', () => browseCloudFolder(f.id, f.name));
+          row.appendChild(btn);
+          listEl.appendChild(row);
+        }
+
+        const files = (res.files || []).filter((x) => /\.json$/i.test(x.name));
+        for (const f of files) {
+          const row = document.createElement('div');
+          row.className = 'cloud-item';
+          const info = document.createElement('div');
+          info.innerHTML = `<div style="font-weight:600;">📄 ${f.name}</div><div class="muted" style="font-size:10.5px;">${window.TGISCloud.formatFileSize(f.size)} · ${window.TGISCloud.formatCloudTime(f.updatedAt)}</div>`;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn xs soft';
+          btn.textContent = 'เปิดโปรเจกต์';
+          btn.addEventListener('click', async () => {
+            showToast(`กำลังเปิด ${f.name} จาก Drive...`, 0);
+            try {
+              const dl = await window.TGISCloud.readFile(prof, f.id);
+              const parsed = JSON.parse(dl.content);
+              loadProjectPayload(parsed);
+              state.cloudFileId = f.id;
+              state.cloudFileName = f.name;
+              const pill = document.getElementById('cloud-status-pill');
+              pill.textContent = `☁️ ${f.name}`;
+              pill.classList.remove('hidden');
+              document.getElementById('cloud-modal').classList.add('hidden');
+              showToast(`เปิด ${f.name} สำเร็จ!`);
+            } catch (err) {
+              showToast('เปิดไฟล์ไม่สำเร็จ: ' + err.message);
+            }
+          });
+          row.append(info, btn);
+          listEl.appendChild(row);
+        }
+
+        if (!(res.folders || []).length && !files.length) {
+          listEl.innerHTML = '<div class="muted" style="padding:14px;text-align:center;">โฟลเดอร์นี้ยังไม่มีไฟล์โปรเจกต์ .json</div>';
+        }
+      } catch (err) {
+        listEl.innerHTML = `<div class="muted" style="color:var(--danger);padding:12px;">เชื่อมต่อ Drive ไม่สำเร็จ: ${err.message}</div>`;
+      }
+    }
+
+    function renderCloudBreadcrumbs() {
+      const bc = document.getElementById('cloud-breadcrumbs');
+      bc.innerHTML = '';
+      state.cloudBreadcrumb.forEach((item, idx) => {
+        if (idx > 0) {
+          const sep = document.createElement('span');
+          sep.textContent = ' / ';
+          bc.appendChild(sep);
+        }
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn xs';
+        b.textContent = item.name;
+        b.addEventListener('click', () => {
+          state.cloudBreadcrumb = state.cloudBreadcrumb.slice(0, idx + 1);
+          browseCloudFolder(item.id);
+        });
+        bc.appendChild(b);
+      });
+    }
+
+    // ------------------------------------------------------------------------
+    // Paper Zoom Fit & Resize
+    // ------------------------------------------------------------------------
+    function applyPaperZoom(z) {
+      state.paperZoom = Math.max(0.45, Math.min(2.2, z));
+      const sheet = document.getElementById('report-sheet');
+      sheet.style.transform = `scale(${state.paperZoom})`;
+      sheet.style.marginBottom = `${Math.round((state.paperZoom - 1) * BASE_SHEET_H)}px`;
+      document.getElementById('zoom-pct-label').textContent = Math.round(state.paperZoom * 100) + '%';
+    }
+
+    function fitPaperToStage() {
+      const scroller = document.getElementById('stage-scroll');
+      const availW = Math.max(320, scroller.clientWidth - 36);
+      const availH = Math.max(240, scroller.clientHeight - 36);
+      const z = Math.min(availW / BASE_SHEET_W, availH / BASE_SHEET_H, 1.15);
+      applyPaperZoom(z);
+    }
+
+    // ------------------------------------------------------------------------
+    // Wire Event Listeners
+    // ------------------------------------------------------------------------
+    function initListeners() {
+      document.getElementById('toast-close').addEventListener('click', () => {
+        document.getElementById('toast-bar').classList.add('hidden');
+      });
+
+      // Collapsible Docks
+      const shell = document.getElementById('studio-shell');
+      document.getElementById('btn-toggle-left').addEventListener('click', () => {
+        shell.classList.toggle('left-collapsed');
+        document.getElementById('btn-toggle-left').textContent = shell.classList.contains('left-collapsed') ? '›' : '‹';
+        setTimeout(fitPaperToStage, 40);
+      });
+      document.getElementById('btn-toggle-right').addEventListener('click', () => {
+        shell.classList.toggle('right-collapsed');
+        document.getElementById('btn-toggle-right').textContent = shell.classList.contains('right-collapsed') ? '‹' : '›';
+        setTimeout(fitPaperToStage, 40);
+      });
+
+      // File Inputs
+      const inEo = document.getElementById('input-eo-files');
+      const inDir = document.getElementById('input-eo-folder');
+      const inShp = document.getElementById('input-shp-files');
+      const inProj = document.getElementById('input-proj-json');
+
+      document.getElementById('btn-add-eo').addEventListener('click', () => { inEo.value = ''; inEo.click(); });
+      document.getElementById('btn-add-folder').addEventListener('click', () => { inDir.value = ''; inDir.click(); });
+      document.getElementById('btn-add-shp').addEventListener('click', () => { inShp.value = ''; inShp.click(); });
+      document.getElementById('btn-open-json').addEventListener('click', () => { inProj.value = ''; inProj.click(); });
+
+      inEo.addEventListener('change', () => handleImportedFiles(inEo.files));
+      inDir.addEventListener('change', () => handleImportedFiles(inDir.files));
+      inShp.addEventListener('change', () => handleImportedFiles(inShp.files));
+      inProj.addEventListener('change', () => handleImportedFiles(inProj.files));
+
+      // Drag & Drop Zone
+      const dz = document.getElementById('dropzone');
+      ['dragenter', 'dragover'].forEach((evName) => {
+        dz.addEventListener(evName, (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+      });
+      ['dragleave', 'drop'].forEach((evName) => {
+        dz.addEventListener(evName, (e) => { e.preventDefault(); dz.classList.remove('dragover'); });
+      });
+      dz.addEventListener('drop', async (e) => {
+        const files = await collectDroppedFiles(e.dataTransfer);
+        handleImportedFiles(files);
+      });
+
+      document.getElementById('btn-clear-shp').addEventListener('click', () => {
+        state.plannedLines = [];
+        state.plannedSourceName = '';
+        updateShpStatusUI();
+        recomputeAndRender();
+      });
+
+      document.getElementById('btn-clear-all').addEventListener('click', () => {
+        if (!state.flights.length && !state.plannedLines.length) return;
+        state.flights = [];
+        state.plannedLines = [];
+        state.plannedSourceName = '';
+        state.selectedSheets = [];
+        state.sheetsManuallyEdited = false;
+        state.projectArea = null;
+        state.lineOverrides = {};
+        state.labelOverrides = {};
+        state.selectedCorridorKey = '';
+        state.selectedLabelKey = '';
+        state.titleManuallyEdited = false;
+        state.fullTitle = 'Flight Index Report';
+        document.getElementById('inp-sheet-codes').value = '';
+        document.getElementById('inp-full-title').value = '';
+        updateShpStatusUI();
+        renderSheetPills();
+        recomputeAndRender();
+        showToast('ล้างข้อมูลทั้งหมดแล้ว');
+      });
+
+      // Sheets & Title Controls
+      document.getElementById('btn-auto-sheets').addEventListener('click', () => {
+        state.sheetsManuallyEdited = false;
+        autoDetectSheets();
+        recomputeAndRender();
+        showToast(state.selectedSheets.length ? `ตรวจพบระวางหลัก: ${state.selectedSheets.join(', ')}` : 'ยังไม่พบระวางจากข้อมูลปัจจุบัน');
+      });
+
+      const applySheetInput = () => {
+        const parsed = FI.parseSheetInputList(document.getElementById('inp-sheet-codes').value);
+        if (!parsed.length) {
+          showToast('กรุณากรอกเลขระวาง เช่น 49442_50443 หรือ 4944 II, 5044 III');
+          return;
+        }
+        state.sheetsManuallyEdited = true;
+        updateSheetsFromList(parsed, true);
+        recomputeAndRender();
+      };
+      document.getElementById('btn-apply-sheets').addEventListener('click', applySheetInput);
+      document.getElementById('inp-sheet-codes').addEventListener('keydown', (e) => { if (e.key === 'Enter') applySheetInput(); });
+
+      document.getElementById('inp-block-subtitle').addEventListener('input', (e) => {
+        state.blockSubtitle = e.target.value;
+        syncAutoTitle();
+        updateSummaryStats();
+      });
+
+      document.getElementById('inp-full-title').addEventListener('input', (e) => {
+        state.fullTitle = e.target.value;
+        state.titleManuallyEdited = true;
+        updateSummaryStats();
+      });
+
+      document.getElementById('btn-sync-title').addEventListener('click', () => {
+        state.titleManuallyEdited = false;
+        syncAutoTitle();
+        updateSummaryStats();
+      });
+
+      // Flight sorting & Prefix builder
+      document.getElementById('btn-sort-flights').addEventListener('click', () => {
+        state.flights.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+        recomputeAndRender();
+        showToast('เรียงลำดับไฟล์ทตามวันที่เรียบร้อย');
+      });
+      document.getElementById('btn-apply-prefix').addEventListener('click', () => {
+        applyPrefixToBareFlights(true);
+        showToast('อัปเดตชื่อ Legend ให้ครบทุกไฟล์แล้ว');
+      });
+
+      // Line Inspector Controls
+      document.getElementById('sel-corridor').addEventListener('change', (e) => selectCorridor(e.target.value));
+      document.getElementById('chk-show-eo-dots').addEventListener('change', (e) => {
+        state.showEoDotsOnSelected = e.target.checked;
+        renderReportCanvas();
+      });
+      document.getElementById('btn-reset-line').addEventListener('click', () => {
+        if (!state.selectedCorridorKey) return;
+        delete state.lineOverrides[state.selectedCorridorKey];
+        recomputeAndRender();
+        showToast('คืนค่า Auto-Stitch ให้เส้นนี้แล้ว');
+      });
+      document.getElementById('btn-add-manual-seg').addEventListener('click', () => {
+        const c = state.corridors.find((x) => x.key === state.selectedCorridorKey);
+        if (!c || !c.candidates.length) return;
+        const ms = ensureManualSegmentsForCorridor(c);
+        const lastCand = c.candidates[c.candidates.length - 1];
+        const mid = Math.floor(lastCand.ptsOrdered.length / 2);
+        ms.push({
+          segKey: FI.makeId('mseg'),
+          candId: lastCand.candId,
+          flightId: lastCand.flightId,
+          startIdx: Math.max(0, mid - 3),
+          endIdx: Math.min(lastCand.ptsOrdered.length - 1, mid + 3)
+        });
+        recomputeAndRender();
+        showToast('เพิ่มท่อนใหม่แล้ว — เปลี่ยนไฟล์ทและขยับจุดเริ่ม/จบได้เลย');
+      });
+      document.getElementById('btn-cancel-pick').addEventListener('click', () => cancelPickMode(true));
+
+      // Label Inspector Controls
+      document.getElementById('btn-close-lbl-insp').addEventListener('click', () => {
+        state.selectedLabelKey = '';
+        renderLabelInspector();
+        renderReportCanvas();
+      });
+      document.getElementById('btn-lbl-flip').addEventListener('click', () => {
+        const lbl = state.labels.find((l) => l.key === state.selectedLabelKey);
+        if (!lbl) return;
+        const ov = state.labelOverrides[lbl.key] || {};
+        state.labelOverrides[lbl.key] = { ...ov, dir: lbl.dir === 'up' ? 'down' : 'up', dy: 0 };
+        renderReportCanvas();
+        renderLabelInspector();
+      });
+      document.getElementById('btn-lbl-hide').addEventListener('click', () => {
+        const lbl = state.labels.find((l) => l.key === state.selectedLabelKey);
+        if (!lbl) return;
+        const ov = state.labelOverrides[lbl.key] || {};
+        state.labelOverrides[lbl.key] = { ...ov, hidden: !lbl.hidden };
+        renderReportCanvas();
+        renderLabelInspector();
+      });
+      document.getElementById('btn-lbl-reset').addEventListener('click', () => {
+        if (!state.selectedLabelKey) return;
+        delete state.labelOverrides[state.selectedLabelKey];
+        renderReportCanvas();
+        renderLabelInspector();
+      });
+
+      // Stage Toolbar
+      document.getElementById('btn-zoom-fit').addEventListener('click', fitPaperToStage);
+      document.getElementById('btn-zoom-in').addEventListener('click', () => applyPaperZoom(state.paperZoom + 0.15));
+      document.getElementById('btn-zoom-out').addEventListener('click', () => applyPaperZoom(state.paperZoom - 0.15));
+      document.getElementById('btn-reset-all-labels').addEventListener('click', () => {
+        state.labelOverrides = {};
+        renderReportCanvas();
+        renderLabelInspector();
+        showToast('รีเซ็ตตำแหน่งป้ายชื่อภาพทั้งหมดแล้ว');
+      });
+      document.getElementById('btn-reauto-all').addEventListener('click', () => {
+        state.lineOverrides = {};
+        recomputeAndRender();
+        showToast('คำนวณ Auto-Stitch ใหม่ทุกเส้นเรียบร้อย');
+      });
+
+      // Styling & Map Options
+      document.getElementById('chk-snap-shp').addEventListener('change', (e) => { state.snapToPlanned = e.target.checked; recomputeAndRender(); });
+      document.getElementById('chk-show-unflown').addEventListener('change', (e) => { state.showUnflown = e.target.checked; recomputeAndRender(); });
+      document.getElementById('chk-show-area').addEventListener('change', (e) => { state.showProjectArea = e.target.checked; renderReportCanvas(); });
+      document.getElementById('chk-show-dots').addEventListener('change', (e) => { state.showDots = e.target.checked; renderReportCanvas(); });
+      document.getElementById('chk-show-labels').addEventListener('change', (e) => { state.showLabels = e.target.checked; renderReportCanvas(); });
+      document.getElementById('chk-show-grid').addEventListener('change', (e) => { state.showSheetGrid = e.target.checked; renderSheetGrid(); });
+
+      document.getElementById('sel-basemap').addEventListener('change', (e) => { state.basemapStyle = e.target.value; renderReportCanvas(); });
+      document.getElementById('rng-basemap-opacity').addEventListener('input', (e) => {
+        state.basemapOpacity = Number(e.target.value) / 100;
+        document.getElementById('val-basemap-opacity').textContent = e.target.value + '%';
+        renderReportCanvas();
+      });
+      document.getElementById('inp-legend-note').addEventListener('input', (e) => {
+        state.legendNote = e.target.value;
+        document.getElementById('legend-note-display').textContent = state.legendNote;
+      });
+      document.getElementById('rng-line-width').addEventListener('input', (e) => {
+        state.lineWidth = parseFloat(e.target.value);
+        document.getElementById('val-line-width').textContent = e.target.value;
+        renderReportCanvas();
+      });
+      document.getElementById('rng-label-size').addEventListener('input', (e) => {
+        state.labelSize = parseFloat(e.target.value);
+        document.getElementById('val-label-size').textContent = e.target.value;
+        renderReportCanvas();
+      });
+
+      // Export & Save Local JSON
+      document.getElementById('btn-export-jpg').addEventListener('click', exportReportJpg);
+      document.getElementById('btn-export-pdf').addEventListener('click', exportReportPdf);
+      document.getElementById('btn-save-json').addEventListener('click', () => {
+        const jsonStr = JSON.stringify(buildProjectPayload());
+        const safeName = (state.fullTitle || 'FlightIndex').replace(/[\s/\\:*?"<>|]+/g, '_') + '_FlightIndex.json';
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = safeName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        showToast(`บันทึก ${safeName} ลงเครื่องแล้ว`);
+      });
+
+      // Cloud Hub Modal
+      document.getElementById('btn-cloud-hub').addEventListener('click', openCloudModal);
+      document.getElementById('btn-close-cloud').addEventListener('click', () => document.getElementById('cloud-modal').classList.add('hidden'));
+      document.getElementById('cloud-profile-select').addEventListener('change', () => {
+        state.cloudBreadcrumb = [];
+        browseCloudFolder('');
+      });
+      document.getElementById('btn-cloud-refresh').addEventListener('click', () => browseCloudFolder(state.cloudFolderId));
+      document.getElementById('btn-cloud-new-folder').addEventListener('click', async () => {
+        const name = prompt('ตั้งชื่อโฟลเดอร์ใหม่ใน Google Drive:');
+        if (!name || !name.trim()) return;
+        const prof = window.TGISCloud.getProfileById(document.getElementById('cloud-profile-select').value);
+        if (!prof) return;
+        try {
+          await window.TGISCloud.createFolder(prof, state.cloudFolderId, name.trim());
+          await browseCloudFolder(state.cloudFolderId);
+          showToast(`สร้างโฟลเดอร์ "${name.trim()}" สำเร็จ`);
+        } catch (err) {
+          showToast('สร้างโฟลเดอร์ไม่สำเร็จ: ' + err.message);
+        }
+      });
+      document.getElementById('btn-cloud-save-here').addEventListener('click', async () => {
+        const prof = window.TGISCloud.getProfileById(document.getElementById('cloud-profile-select').value);
+        if (!prof) return;
+        let fileName = document.getElementById('cloud-save-name').value.trim();
+        if (!fileName) fileName = 'FlightIndex.json';
+        if (!/\.json$/i.test(fileName)) fileName += '.json';
+        showToast(`กำลังบันทึก ${fileName} ขึ้น Google Drive...`, 0);
+        try {
+          const content = JSON.stringify(buildProjectPayload());
+          const sameFile = (state.cloudFileId && state.cloudFileName === fileName && state.cloudProfileId === prof.id);
+          const res = await window.TGISCloud.saveTextFile(prof, {
+            fileId: sameFile ? state.cloudFileId : '',
+            folderId: state.cloudFolderId,
+            fileName,
+            content,
+            mimeType: 'application/json'
+          });
+          state.cloudFileId = res.id || state.cloudFileId;
+          state.cloudFileName = res.name || fileName;
+          const pill = document.getElementById('cloud-status-pill');
+          pill.textContent = `☁️ ${state.cloudFileName}`;
+          pill.classList.remove('hidden');
+          await browseCloudFolder(state.cloudFolderId);
+          showToast(`บันทึก ${state.cloudFileName} ขึ้น Drive สำเร็จ!`);
+        } catch (err) {
+          showToast('บันทึกขึ้น Drive ไม่สำเร็จ: ' + err.message);
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        fitPaperToStage();
+        renderReportCanvas();
+      });
+    }
+
+    // Expose safe debug/test hook
+    window.__TGIS_FLIGHT_STATE__ = state;
+    window.__TGIS_FLIGHT_API__ = {
+      handleImportedFiles,
+      recomputeAndRender,
+      renderHighResReportCanvas,
+      buildProjectPayload,
+      loadProjectPayload,
+      selectCorridor
+    };
+
+    // Bootstrap
+    (async () => {
+      initListeners();
+      await loadL7018();
+      fitPaperToStage();
+      renderReportCanvas();
+      renderSheetGrid();
+      renderLegend();
+    })();
+  })();
+  </script>
+</body>
+</html>

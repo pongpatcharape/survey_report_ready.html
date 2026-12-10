@@ -906,7 +906,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 5. Smart Anti-Collision Label Placement (Alternating Up/Down at Seams)
+  // 5. Smart Anti-Collision Label Placement (Horizontal & Vertical Screen-Space!)
   // --------------------------------------------------------------------------
   function computeEndpointLabels(corridors, projectFn, labelOverrides, opts) {
     const overrides = labelOverrides || {};
@@ -918,109 +918,126 @@
       const segs = c.segments || [];
       if (!segs.length) continue;
 
-      // Build ordered list of endpoints along this corridor
-      const lineLabels = [];
-      for (let i = 0; i < segs.length; i++) {
-        const seg = segs[i];
-        const pStart = projectFn(seg.startCoord[0], seg.startCoord[1]);
-        const pEnd = projectFn(seg.endCoord[0], seg.endCoord[1]);
+      const pFirst = projectFn(segs[0].startCoord[0], segs[0].startCoord[1]);
+      const pLast = projectFn(segs[segs.length - 1].endCoord[0], segs[segs.length - 1].endCoord[1]);
+      const isScreenHorizontal = Math.abs(pLast[0] - pFirst[0]) >= Math.abs(pLast[1] - pFirst[1]);
 
-        const isOuterStart = (i === 0);
-        const isOuterEnd = (i === segs.length - 1);
+      if (isScreenHorizontal) {
+        const leftToRight = pLast[0] >= pFirst[0];
+        const lineLabels = [];
+        for (let i = 0; i < segs.length; i++) {
+          const seg = segs[i];
+          const pStart = projectFn(seg.startCoord[0], seg.startCoord[1]);
+          const pEnd = projectFn(seg.endCoord[0], seg.endCoord[1]);
+          const isOuterStart = (i === 0);
+          const isOuterEnd = (i === segs.length - 1);
 
-        // Start endpoint of segment i (skip if manual name intentionally empty)
-        if (seg.startPt.name) {
-          lineLabels.push({
-            key: seg.startLabelKey,
-            corridorKey: c.key,
-            segIndex: i,
-            side: 'start',
-            text: seg.startPt.name,
-            lon: seg.startCoord[0],
-            lat: seg.startCoord[1],
-            px: pStart[0],
-            py: pStart[1],
-            color: seg.color,
-            isOuterStart,
-            isOuterEnd: false,
-            defaultDir: isOuterStart ? 'up' : 'down',
-            defaultAlign: 'start'
-          });
-        }
-
-        // End endpoint of segment i (avoid duplicate if 1-point segment)
-        if (seg.endPt.name && (seg.endPt.name !== seg.startPt.name || seg.photoCount > 1)) {
-          lineLabels.push({
-            key: seg.endLabelKey,
-            corridorKey: c.key,
-            segIndex: i,
-            side: 'end',
-            text: seg.endPt.name,
-            lon: seg.endCoord[0],
-            lat: seg.endCoord[1],
-            px: pEnd[0],
-            py: pEnd[1],
-            color: seg.color,
-            isOuterStart: false,
-            isOuterEnd,
-            defaultDir: 'up',
-            defaultAlign: 'end'
-          });
-        }
-      }
-
-      // Collision check along the corridor (flip up<->down if same-side horizontal bounding boxes collide)
-      const placedUp = [];
-      const placedDown = [];
-
-      const getBox = (lbl, dir, align) => {
-        const w = Math.max(40, lbl.text.length * estCharW + 6);
-        let x0, x1;
-        if (align === 'start') { x0 = lbl.px - 4; x1 = x0 + w; }
-        else if (align === 'end') { x1 = lbl.px + 4; x0 = x1 - w; }
-        else { x0 = lbl.px - w / 2; x1 = lbl.px + w / 2; }
-        return { x0, x1, w };
-      };
-
-      const collides = (box, arr) => arr.some((b) => !(box.x1 < b.x0 - 2 || box.x0 > b.x1 + 2));
-
-      for (let i = 0; i < lineLabels.length; i++) {
-        const lbl = lineLabels[i];
-        const ov = overrides[lbl.key] || null;
-
-        let dir = (ov && ov.dir) ? ov.dir : lbl.defaultDir;
-        const align = (ov && ov.align) ? ov.align : lbl.defaultAlign;
-        const hidden = !!(ov && ov.hidden);
-
-        if (!ov || !ov.dir) {
-          const bPref = getBox(lbl, dir, align);
-          const listPref = dir === 'up' ? placedUp : placedDown;
-          const listAlt = dir === 'up' ? placedDown : placedUp;
-          if (collides(bPref, listPref) && !collides(bPref, listAlt)) {
-            dir = dir === 'up' ? 'down' : 'up';
+          if (seg.startPt.name) {
+            lineLabels.push({
+              key: seg.startLabelKey, corridorKey: c.key, segIndex: i, side: 'start',
+              text: seg.startPt.name, lon: seg.startCoord[0], lat: seg.startCoord[1],
+              px: pStart[0], py: pStart[1], color: seg.color, isVertical: false,
+              defaultDir: isOuterStart ? 'up' : 'down',
+              defaultAlign: leftToRight ? 'start' : 'end'
+            });
+          }
+          if (seg.endPt.name && (seg.endPt.name !== seg.startPt.name || seg.photoCount > 1)) {
+            lineLabels.push({
+              key: seg.endLabelKey, corridorKey: c.key, segIndex: i, side: 'end',
+              text: seg.endPt.name, lon: seg.endCoord[0], lat: seg.endCoord[1],
+              px: pEnd[0], py: pEnd[1], color: seg.color, isVertical: false,
+              defaultDir: 'up',
+              defaultAlign: leftToRight ? 'end' : 'start'
+            });
           }
         }
 
-        const finalBox = getBox(lbl, dir, align);
-        if (!hidden) {
-          if (dir === 'up') placedUp.push(finalBox);
-          else placedDown.push(finalBox);
+        // Order left-to-right for collision pass
+        lineLabels.sort((a, b) => a.px - b.px);
+        const placedUp = [], placedDown = [];
+        const getBox = (lbl, align) => {
+          const w = Math.max(40, lbl.text.length * estCharW + 6);
+          const x0 = align === 'start' ? (lbl.px - 4) : (align === 'end' ? (lbl.px + 4 - w) : (lbl.px - w / 2));
+          return { x0, x1: x0 + w };
+        };
+        const collides = (box, arr) => arr.some((b) => !(box.x1 < b.x0 - 2 || box.x0 > b.x1 + 2));
+
+        for (const lbl of lineLabels) {
+          const ov = overrides[lbl.key] || null;
+          let dir = (ov && ov.dir) ? ov.dir : lbl.defaultDir;
+          const align = (ov && ov.align) ? ov.align : lbl.defaultAlign;
+          const hidden = !!(ov && ov.hidden);
+          if (!ov || !ov.dir) {
+            const bPref = getBox(lbl, align);
+            const listPref = dir === 'up' ? placedUp : placedDown;
+            const listAlt = dir === 'up' ? placedDown : placedUp;
+            if (collides(bPref, listPref) && !collides(bPref, listAlt)) dir = (dir === 'up' ? 'down' : 'up');
+          }
+          const finalBox = getBox(lbl, align);
+          if (!hidden) { if (dir === 'up') placedUp.push(finalBox); else placedDown.push(finalBox); }
+          const baseDy = dir === 'up' ? -7 : (fontSize + 5);
+          const baseDx = align === 'start' ? 2 : (align === 'end' ? -2 : 0);
+          labels.push({
+            ...lbl, dir, align, hidden,
+            dx: baseDx + (ov && isFinite(ov.dx) ? ov.dx : 0),
+            dy: baseDy + (ov && isFinite(ov.dy) ? ov.dy : 0),
+            customDx: (ov && isFinite(ov.dx)) ? ov.dx : 0,
+            customDy: (ov && isFinite(ov.dy)) ? ov.dy : 0
+          });
+        }
+      } else {
+        // Visually Vertical corridor (North-South lines on Portrait 0°):
+        // Outer top -> above; Outer bottom -> below; Inner seams -> alternate Left / Right!
+        const lineLabels = [];
+        for (let i = 0; i < segs.length; i++) {
+          const seg = segs[i];
+          const pStart = projectFn(seg.startCoord[0], seg.startCoord[1]);
+          const pEnd = projectFn(seg.endCoord[0], seg.endCoord[1]);
+          const isOuterStart = (i === 0);
+          const isOuterEnd = (i === segs.length - 1);
+
+          if (seg.startPt.name) {
+            const isTop = isOuterStart && pStart[1] <= pLast[1];
+            const isBot = isOuterStart && pStart[1] > pLast[1];
+            lineLabels.push({
+              key: seg.startLabelKey, corridorKey: c.key, segIndex: i, side: 'start',
+              text: seg.startPt.name, lon: seg.startCoord[0], lat: seg.startCoord[1],
+              px: pStart[0], py: pStart[1], color: seg.color, isVertical: true,
+              defaultDir: isTop ? 'up' : (isBot ? 'down' : 'right'),
+              defaultAlign: (isTop || isBot) ? 'middle' : 'start'
+            });
+          }
+          if (seg.endPt.name && (seg.endPt.name !== seg.startPt.name || seg.photoCount > 1)) {
+            const isTop = isOuterEnd && pEnd[1] < pFirst[1];
+            const isBot = isOuterEnd && pEnd[1] >= pFirst[1];
+            lineLabels.push({
+              key: seg.endLabelKey, corridorKey: c.key, segIndex: i, side: 'end',
+              text: seg.endPt.name, lon: seg.endCoord[0], lat: seg.endCoord[1],
+              px: pEnd[0], py: pEnd[1], color: seg.color, isVertical: true,
+              defaultDir: isTop ? 'up' : (isBot ? 'down' : 'left'),
+              defaultAlign: (isTop || isBot) ? 'middle' : 'end'
+            });
+          }
         }
 
-        // Offset relative to endpoint dot (in SVG viewport pixels)
-        const baseDy = dir === 'up' ? -7 : (fontSize + 5);
-        const baseDx = align === 'start' ? 2 : (align === 'end' ? -2 : 0);
-
-        labels.push({
-          ...lbl,
-          dir,
-          align,
-          hidden,
-          dx: baseDx + (ov && isFinite(ov.dx) ? ov.dx : 0),
-          dy: baseDy + (ov && isFinite(ov.dy) ? ov.dy : 0),
-          customDx: (ov && isFinite(ov.dx)) ? ov.dx : 0,
-          customDy: (ov && isFinite(ov.dy)) ? ov.dy : 0
-        });
+        for (const lbl of lineLabels) {
+          const ov = overrides[lbl.key] || null;
+          const dir = (ov && ov.dir) ? ov.dir : lbl.defaultDir;
+          const align = dir === 'left' ? 'end' : (dir === 'right' ? 'start' : ((ov && ov.align) ? ov.align : lbl.defaultAlign));
+          const hidden = !!(ov && ov.hidden);
+          let baseDx = 0, baseDy = 0;
+          if (dir === 'up') baseDy = -8;
+          else if (dir === 'down') baseDy = fontSize + 6;
+          else if (dir === 'left') { baseDx = -7; baseDy = Math.round(fontSize * 0.35); }
+          else if (dir === 'right') { baseDx = 7; baseDy = Math.round(fontSize * 0.35); }
+          labels.push({
+            ...lbl, dir, align, hidden,
+            dx: baseDx + (ov && isFinite(ov.dx) ? ov.dx : 0),
+            dy: baseDy + (ov && isFinite(ov.dy) ? ov.dy : 0),
+            customDx: (ov && isFinite(ov.dx)) ? ov.dx : 0,
+            customDy: (ov && isFinite(ov.dy)) ? ov.dy : 0
+          });
+        }
       }
     }
 
@@ -1030,7 +1047,7 @@
   // --------------------------------------------------------------------------
   // 6. Bounding Box Utility for Full Report Map Framing
   // --------------------------------------------------------------------------
-  function computeFullExtent(corridors, projectArea, plannedLines) {
+  function computeFullExtent(corridors, projectArea, plannedLines, padRatio) {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     const expand = (lon, lat) => {
       if (!isFinite(lon) || !isFinite(lat)) return;
@@ -1054,8 +1071,9 @@
       expand(pl.p1[0], pl.p1[1]);
     }
     if (!isFinite(minX)) return [99.5, 17.3, 100.5, 17.9];
-    const padX = Math.max(0.015, (maxX - minX) * 0.055);
-    const padY = Math.max(0.015, (maxY - minY) * 0.09);
+    const r = isFinite(Number(padRatio)) ? Math.max(0.01, Math.min(0.25, Number(padRatio))) : 0.06;
+    const padX = Math.max(0.01, (maxX - minX) * r);
+    const padY = Math.max(0.01, (maxY - minY) * Math.max(r * 1.4, 0.04));
     return [minX - padX, minY - padY, maxX + padX, maxY + padY];
   }
 

@@ -439,6 +439,33 @@
     .legend-swatch { width: 22px; height: 3.2px; border-radius: 2px; flex-shrink: 0; }
     .legend-bs-tag { color: #0f172a; font-weight: 700; margin-left: 2px; }
 
+    /* Draggable & Resizable Minimalist North Arrow */
+    .north-box {
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(255, 255, 255, 0.88); border-radius: 6px;
+      z-index: 15;
+    }
+    .north-box svg { width: 100%; height: 100%; display: block; }
+
+    /* Center & Smart Snap Guides (Preview only — NEVER exported!) */
+    .paper-guides-static {
+      position: absolute; inset: 0; pointer-events: none; z-index: 25;
+    }
+    .paper-guides-static.hidden { display: none !important; }
+    .paper-guides-static::before {
+      content: ''; position: absolute; top: 0; bottom: 0; left: 50%;
+      border-left: 1px dashed rgba(2, 132, 199, 0.42);
+    }
+    .paper-guides-static::after {
+      content: ''; position: absolute; left: 0; right: 0; top: 50%;
+      border-top: 1px dashed rgba(2, 132, 199, 0.42);
+    }
+    .snap-guide-v, .snap-guide-h {
+      position: absolute; pointer-events: none; z-index: 28; display: none;
+    }
+    .snap-guide-v { top: 0; bottom: 0; width: 1px; background: #0284c7; }
+    .snap-guide-h { left: 0; right: 0; height: 1px; background: #0284c7; }
+
     /* SVG Hits */
     .seg-hit { cursor: pointer; stroke: transparent; stroke-width: 14; fill: none; }
     .seg-hit:hover { stroke: rgba(29, 78, 216, 0.14); }
@@ -525,6 +552,11 @@
     </div>
 
     <div class="topbar-group">
+      <button id="btn-undo" type="button" class="btn sm" disabled title="Undo (Ctrl+Z)">
+        <svg class="ico" viewBox="0 0 24 24"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+        <span class="hide-sm">Undo</span>
+      </button>
+      <span class="v-sep hide-sm"></span>
       <button id="btn-cloud-hub" type="button" class="btn sm" title="Google Drive Cloud Hub">
         <svg class="ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
         <span class="hide-sm">Cloud</span>
@@ -585,20 +617,10 @@
             <span id="shp-status-text" class="muted">FlightLines: None</span>
             <button id="btn-clear-shp" type="button" class="btn xs danger hidden">Remove</button>
           </div>
-          <div style="margin-top:6px;display:flex;gap:12px;">
+          <div style="margin-top:6px;display:flex;gap:10px;flex-wrap:wrap;">
             <label class="check-row"><input id="chk-snap-shp" type="checkbox" checked><span>Snap SHP</span></label>
             <label class="check-row"><input id="chk-show-unflown" type="checkbox" checked><span>Show Empty</span></label>
-          </div>
-          <div class="field" style="margin-top:8px;">
-            <label class="field-lbl" for="sel-line-order">Line Sort Order</label>
-            <select id="sel-line-order">
-              <option value="auto">Auto (N→S or W→E)</option>
-              <option value="ns">North → South</option>
-              <option value="sn">South → North</option>
-              <option value="we">West → East</option>
-              <option value="ew">East → West</option>
-              <option value="lineid">By SHP LINEID</option>
-            </select>
+            <label class="check-row"><input id="chk-show-line-num" type="checkbox" checked><span>Line #</span></label>
           </div>
         </div>
 
@@ -633,11 +655,21 @@
       <div id="mpane-inspector" class="sidebar-pane hidden">
         <div class="panel">
           <div class="panel-hd">
-            <h2 class="panel-title">Selected Line</h2>
+            <h2 class="panel-title">Line Order &amp; Selection</h2>
             <div style="display:flex;gap:4px;">
               <button id="btn-deselect-line" type="button" class="btn xs hidden">Deselect</button>
               <button id="btn-reauto-all" type="button" class="btn xs">Reset All</button>
             </div>
+          </div>
+          <div class="field" style="margin-bottom:6px;">
+            <select id="sel-line-order" aria-label="Line Sort Order">
+              <option value="auto">Order: Auto (N→S / W→E)</option>
+              <option value="ns">Order: North → South</option>
+              <option value="sn">Order: South → North</option>
+              <option value="we">Order: West → East</option>
+              <option value="ew">Order: East → West</option>
+              <option value="lineid">Order: By SHP LINEID</option>
+            </select>
           </div>
           <div style="display:flex;gap:5px;">
             <select id="sel-corridor" style="flex:1;font-weight:600;">
@@ -752,6 +784,38 @@
   <div id="workspace-layout" class="workspace hidden">
     <aside class="sidebar">
       <div class="sidebar-pane">
+        <!-- Page Setup, Rotation & Alignment Guides -->
+        <div class="panel">
+          <div class="panel-hd">
+            <h2 class="panel-title">Page &amp; Rotation</h2>
+            <div style="display:flex;gap:4px;">
+              <button id="btn-center-box-h" type="button" class="btn xs" title="Center Selected Box Horizontally">Center H</button>
+              <button id="btn-reset-layout" type="button" class="btn xs">Reset</button>
+            </div>
+          </div>
+          <div class="seg-control" style="width:100%;margin-bottom:8px;">
+            <button id="btn-orient-land" type="button" class="seg-btn active" style="flex:1;justify-content:center;">Landscape</button>
+            <button id="btn-orient-port" type="button" class="seg-btn" style="flex:1;justify-content:center;">Portrait</button>
+          </div>
+          <div class="field">
+            <label class="field-lbl" for="sel-map-rotation">Map Rotation (Sheet Grid stays North-up)</label>
+            <select id="sel-map-rotation">
+              <option value="0">0° (North Up)</option>
+              <option value="90">+90° CW (North → Right)</option>
+              <option value="-90">-90° CCW (North → Left)</option>
+              <option value="180">180° (North Down)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-lbl" for="rng-frame-margin"><span>Frame Margin</span><span id="val-frame-margin">6%</span></label>
+            <input id="rng-frame-margin" type="range" min="2" max="18" step="1" value="6">
+          </div>
+          <div style="display:flex;gap:12px;margin-top:4px;">
+            <label class="check-row"><input id="chk-center-guides" type="checkbox"><span>Center Guides</span></label>
+            <label class="check-row"><input id="chk-show-north" type="checkbox" checked><span>North Arrow</span></label>
+          </div>
+        </div>
+
         <!-- Sheets & Title -->
         <div class="panel">
           <div class="panel-hd">
@@ -815,7 +879,6 @@
         <div class="panel">
           <div class="panel-hd">
             <h2 class="panel-title">Map &amp; Symbology</h2>
-            <button id="btn-reset-layout" type="button" class="btn xs">Reset Boxes</button>
           </div>
           <div class="field">
             <label class="field-lbl" for="sel-basemap">Basemap</label>
@@ -903,6 +966,23 @@
               <div id="legend-items" class="legend-items"></div>
               <div class="box-resize-handle" data-resize="legend"></div>
             </div>
+
+            <!-- 5. Draggable & Resizable North Arrow (Auto-Rotates with Map Rotation!) -->
+            <div id="box-north" class="layout-box draggable north-box" data-box="north" title="North Arrow (Drag or Resize)">
+              <svg id="north-arrow-svg" viewBox="0 0 64 76" xmlns="http://www.w3.org/2000/svg">
+                <g id="north-arrow-rot" transform="rotate(0 32 38)">
+                  <text id="north-arrow-n" x="32" y="10.5" text-anchor="middle" dominant-baseline="central" font-family="Inter, sans-serif" font-size="14" font-weight="800" fill="#0f172a" transform="rotate(0 32 10.5)">N</text>
+                  <polygon points="32,20 42,60 32,50" fill="#0f172a" stroke="#0f172a" stroke-width="1.2" stroke-linejoin="round"/>
+                  <polygon points="32,20 22,60 32,50" fill="#ffffff" stroke="#0f172a" stroke-width="1.2" stroke-linejoin="round"/>
+                </g>
+              </svg>
+              <div class="box-resize-handle" data-resize="north"></div>
+            </div>
+
+            <!-- Preview-Only Center & Smart Snap Guides -->
+            <div id="paper-guides-static" class="paper-guides-static hidden"></div>
+            <div id="snap-guide-v" class="snap-guide-v"></div>
+            <div id="snap-guide-h" class="snap-guide-h"></div>
           </div>
         </div>
 
@@ -1014,17 +1094,31 @@
     'use strict';
 
     const FI = window.TGISFlightIndex;
-    const BASE_SHEET_W = 1120;
-    const BASE_SHEET_H = 792;
     const REPORT_FONT = '"TH Sarabun New", "THSarabunNew", "Sarabun", sans-serif';
     const IDB_NAME = 'tgis_flight_index_db_v1';
     const IDB_STORE = 'projects';
     const META_KEY = 'tgis_fi_meta_v1';
+    const MAX_UNDO = 40;
 
-    function defaultLayoutBoxes() {
+    function getSheetDims(orient) {
+      const o = orient || (typeof state !== 'undefined' && state.pageOrientation) || 'landscape';
+      return o === 'portrait' ? { w: 792, h: 1120 } : { w: 1120, h: 792 };
+    }
+
+    function defaultLayoutBoxes(orient) {
+      if (orient === 'portrait') {
+        return {
+          title:  { x: 24,  y: 16,  w: 744, h: 46 },
+          map:    { x: 24,  y: 68,  w: 744, h: 874 },
+          north:  { x: 28,  y: 966, w: 64,  h: 78 },
+          grid:   { x: 108, y: 954, w: 176, h: 142 },
+          legend: { x: 300, y: 954, w: 468, h: 142 }
+        };
+      }
       return {
         title:  { x: 24,  y: 12,  w: 1072, h: 46 },
         map:    { x: 24,  y: 62,  w: 1072, h: 590 },
+        north:  { x: 44,  y: 668, w: 68,   h: 82 },
         grid:   { x: 472, y: 662, w: 176,  h: 112 },
         legend: { x: 696, y: 662, w: 400,  h: 114 }
       };
@@ -1049,6 +1143,13 @@
       blockSubtitle: '',
       fullTitle: '',
       titleManuallyEdited: false,
+      // Page & Rotation (v2.1)
+      pageOrientation: 'landscape', // 'landscape' | 'portrait'
+      mapRotation: 0,               // 0 | 90 | -90 | 180
+      frameMargin: 0.06,            // 0.02..0.18
+      showNorthArrow: true,
+      showCenterGuides: false,
+      showLineNumbers: true,
       // Legend & Styling
       legendTitle: 'คำอธิบายสัญลักษณ์',
       legendNote: 'ทั้งหมดใช้ BS01',
@@ -1073,7 +1174,7 @@
       checkedCorridors: {},
       timelineOpen: false,
       // Layout Boxes
-      layoutBoxes: defaultLayoutBoxes(),
+      layoutBoxes: defaultLayoutBoxes('landscape'),
       selectedBox: '',
       // Overrides
       lineOverrides: {},
@@ -1107,6 +1208,117 @@
     let idbHandle = null;
     let saveTimer = null;
     let isBooting = true;
+    const undoStack = [];
+
+    function updateUndoBtn() {
+      const btn = document.getElementById('btn-undo');
+      if (btn) btn.disabled = undoStack.length === 0;
+    }
+
+    function captureUndoSnapshot() {
+      return JSON.stringify({
+        lineOrder: state.lineOrder,
+        pageOrientation: state.pageOrientation,
+        mapRotation: state.mapRotation,
+        frameMargin: state.frameMargin,
+        showNorthArrow: state.showNorthArrow,
+        selectedSheets: state.selectedSheets,
+        sheetsManuallyEdited: state.sheetsManuallyEdited,
+        fullTitle: state.fullTitle,
+        titleManuallyEdited: state.titleManuallyEdited,
+        blockSubtitle: state.blockSubtitle,
+        legendTitle: state.legendTitle,
+        legendNote: state.legendNote,
+        layoutBoxes: state.layoutBoxes,
+        checkedCorridors: state.checkedCorridors,
+        lineOverrides: state.lineOverrides,
+        labelOverrides: state.labelOverrides,
+        plannedLines: state.plannedLines,
+        plannedSourceName: state.plannedSourceName,
+        flightsMeta: state.flights.map((f) => ({
+          id: f.id, fileName: f.fileName, relativePath: f.relativePath, fromFolder: f.fromFolder,
+          isManualFlight: !!f.isManualFlight, dateStr: f.dateStr, fixTag: f.fixTag, seq: f.seq,
+          legendName: f.legendName, bsNote: f.bsNote || '', showInLegend: f.showInLegend !== false,
+          sortKey: f.sortKey, color: f.color, enabled: f.enabled
+        }))
+      });
+    }
+
+    function pushUndoSnapshot() {
+      if (isBooting) return;
+      const snap = captureUndoSnapshot();
+      if (undoStack.length && undoStack[undoStack.length - 1].snap === snap) return;
+      const ptsById = new Map(state.flights.map((f) => [f.id, f.points]));
+      undoStack.push({ snap, ptsById });
+      if (undoStack.length > MAX_UNDO) undoStack.shift();
+      updateUndoBtn();
+    }
+
+    function performUndo() {
+      if (!undoStack.length) return;
+      const entry = undoStack.pop();
+      updateUndoBtn();
+      try {
+        const d = JSON.parse(entry.snap);
+        const curPts = new Map(state.flights.map((f) => [f.id, f.points]));
+        state.lineOrder = d.lineOrder || 'auto';
+        state.pageOrientation = d.pageOrientation === 'portrait' ? 'portrait' : 'landscape';
+        state.mapRotation = Number(d.mapRotation) || 0;
+        state.frameMargin = isFinite(d.frameMargin) ? d.frameMargin : 0.06;
+        state.showNorthArrow = d.showNorthArrow !== false;
+        state.sheetsManuallyEdited = !!d.sheetsManuallyEdited;
+        state.fullTitle = d.fullTitle || '';
+        state.titleManuallyEdited = !!d.titleManuallyEdited;
+        state.blockSubtitle = d.blockSubtitle || '';
+        state.legendTitle = d.legendTitle || 'คำอธิบายสัญลักษณ์';
+        state.legendNote = d.legendNote ?? 'ทั้งหมดใช้ BS01';
+        state.layoutBoxes = { ...defaultLayoutBoxes(state.pageOrientation), ...(d.layoutBoxes || {}) };
+        state.checkedCorridors = d.checkedCorridors || {};
+        state.lineOverrides = d.lineOverrides || {};
+        state.labelOverrides = d.labelOverrides || {};
+        state.plannedLines = Array.isArray(d.plannedLines) ? d.plannedLines : [];
+        state.plannedSourceName = d.plannedSourceName || '';
+        state.flights = (d.flightsMeta || []).map((fm) => {
+          const pts = curPts.get(fm.id) || entry.ptsById.get(fm.id) || [];
+          return { ...fm, points: pts, strips: FI.segmentEoPoints(pts) };
+        });
+        syncAllInputsFromState();
+        updateSheetsFromList(Array.isArray(d.selectedSheets) ? d.selectedSheets : [], false);
+        updateDynamicPrintStyle();
+        recomputeAndRender();
+        if (state.mode === 'layout') fitLayoutPaper();
+        showToast('Undone');
+      } catch (err) {
+        showToast('Undo failed: ' + err.message);
+      }
+    }
+
+    function updateDynamicPrintStyle() {
+      let el = document.getElementById('dynamic-print-style');
+      if (!el) {
+        el = document.createElement('style');
+        el.id = 'dynamic-print-style';
+        document.head.appendChild(el);
+      }
+      el.textContent = `@media print { @page { size: A4 ${state.pageOrientation}; margin: 0; } }`;
+    }
+
+    function setPageOrientation(orient, resetBoxes = true) {
+      const next = orient === 'portrait' ? 'portrait' : 'landscape';
+      if (state.pageOrientation === next && !resetBoxes) return;
+      pushUndoSnapshot();
+      state.pageOrientation = next;
+      if (resetBoxes) state.layoutBoxes = defaultLayoutBoxes(next);
+      state.selectedBox = '';
+      updateDynamicPrintStyle();
+      applyLayoutBoxesToDom();
+      renderSheetGrid();
+      if (state.mode === 'layout') {
+        fitLayoutPaper();
+        renderLayoutCanvas();
+      }
+      scheduleAutoSave();
+    }
 
     function showToast(msg, ms = 2400) {
       const bar = document.getElementById('toast-bar');
@@ -1229,6 +1441,12 @@
       state.plannedLines = [];
       state.plannedSourceName = '';
       state.lineOrder = 'auto';
+      state.pageOrientation = 'landscape';
+      state.mapRotation = 0;
+      state.frameMargin = 0.06;
+      state.showNorthArrow = true;
+      state.showCenterGuides = false;
+      state.showLineNumbers = true;
       state.selectedSheets = [];
       state.sheetsManuallyEdited = false;
       state.projectArea = null;
@@ -1251,7 +1469,7 @@
       state.showDots = true;
       state.showLabels = true;
       state.showSheetGrid = true;
-      state.layoutBoxes = defaultLayoutBoxes();
+      state.layoutBoxes = defaultLayoutBoxes('landscape');
       state.checkedCorridors = {};
       state.lineOverrides = {};
       state.labelOverrides = {};
@@ -1260,6 +1478,9 @@
       state.soloFlightId = '';
       state.timelineOpen = false;
       state.mapCam = { zoom: 1, panX: 0, panY: 0 };
+      undoStack.length = 0;
+      updateUndoBtn();
+      updateDynamicPrintStyle();
       syncAllInputsFromState();
     }
 
@@ -1335,10 +1556,13 @@
       renderMapCanvas();
     }
 
-    function selectCorridor(corridorKey, openTimeline = true) {
+    function selectCorridor(corridorKey, openTimeline = true, openInspector = false) {
       state.selectedCorridorKey = corridorKey || '';
       cancelInteractiveModes(false);
       state.timelineOpen = !!(openTimeline && corridorKey);
+      if (openInspector && corridorKey && state.mode === 'map') {
+        setMapSidebarTab('inspector');
+      }
       renderCorridorDropdown();
       renderLineInspector();
       renderTimelineDrawer();
@@ -1347,7 +1571,7 @@
     }
 
     // ------------------------------------------------------------------------
-    // Projection & Camera Math
+    // Projection & Camera Math (with Layout Map Rotation support)
     // ------------------------------------------------------------------------
     function lonToMercX(lon) { return (lon + 180) / 360; }
     function latToMercY(lat) {
@@ -1356,11 +1580,18 @@
       return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2;
     }
 
-    function createMapTransform(extent, w, h, cam) {
+    function createMapTransform(extent, w, h, cam, rotationDeg = 0) {
       const [minLon, minLat, maxLon, maxLat] = extent;
       const mx0 = lonToMercX(minLon), mx1 = lonToMercX(maxLon);
       const my0 = latToMercY(maxLat), my1 = latToMercY(minLat);
-      const baseScale = Math.min(w / Math.max(1e-7, mx1 - mx0), h / Math.max(1e-7, my1 - my0));
+      const spanX = Math.max(1e-7, mx1 - mx0);
+      const spanY = Math.max(1e-7, my1 - my0);
+      const rad = (Number(rotationDeg) || 0) * Math.PI / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      const rotSpanX = spanX * Math.abs(cos) + spanY * Math.abs(sin);
+      const rotSpanY = spanX * Math.abs(sin) + spanY * Math.abs(cos);
+      const baseScale = Math.min(w / Math.max(1e-7, rotSpanX), h / Math.max(1e-7, rotSpanY));
       const cx = (mx0 + mx1) / 2, cy = (my0 + my1) / 2;
       const zoom = cam ? cam.zoom : 1;
       const panX = cam ? cam.panX : 0;
@@ -1369,11 +1600,21 @@
       const ox = w / 2 + panX;
       const oy = h / 2 + panY;
       return {
-        w, h, scale, cx: cx - panX / scale, cy: cy - panY / scale,
-        project(lon, lat) { return [ox + (lonToMercX(lon) - cx) * scale, oy + (latToMercY(lat) - cy) * scale]; },
+        w, h, scale, rotationDeg: Number(rotationDeg) || 0, rad, cos, sin,
+        cx: cx - (panX * cos + panY * sin) / scale,
+        cy: cy - (-panX * sin + panY * cos) / scale,
+        project(lon, lat) {
+          const dx = lonToMercX(lon) - cx;
+          const dy = latToMercY(lat) - cy;
+          const rx = dx * cos - dy * sin;
+          const ry = dx * sin + dy * cos;
+          return [ox + rx * scale, oy + ry * scale];
+        },
         unproject(px, py) {
-          const mx = cx + (px - ox) / scale;
-          const my = cy + (py - oy) / scale;
+          const rx = (px - ox) / scale;
+          const ry = (py - oy) / scale;
+          const mx = cx + rx * cos + ry * sin;
+          const my = cy - rx * sin + ry * cos;
           const n = Math.PI - 2 * Math.PI * my;
           return [mx * 360 - 180, (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)))];
         }
@@ -1435,9 +1676,10 @@
     function fitLayoutPaper() {
       const vp = document.getElementById('layout-viewport');
       const vw = Math.max(300, vp.clientWidth), vh = Math.max(200, vp.clientHeight);
+      const { w: sw, h: sh } = getSheetDims();
       const pad = 28;
-      const z = Math.max(0.32, Math.min((vw - pad * 2) / BASE_SHEET_W, (vh - pad * 2) / BASE_SHEET_H, 1.2));
-      state.layCam = { zoom: z, panX: (vw - BASE_SHEET_W * z) / 2, panY: (vh - BASE_SHEET_H * z) / 2 };
+      const z = Math.max(0.28, Math.min((vw - pad * 2) / sw, (vh - pad * 2) / sh, 1.2));
+      state.layCam = { zoom: z, panX: (vw - sw * z) / 2, panY: (vh - sh * z) / 2 };
       applyLayoutPaperTransform();
     }
 
@@ -1477,8 +1719,11 @@
       const style = window.TGISField.getBasemapStyle(styleId);
       if (!style || !style.urls || !style.urls.length) { ctx.restore(); return []; }
       let z = Math.max(5, Math.min(style.maxZoom || 16, Math.round(Math.log2(tf.scale / 256))));
-      const mxMin = tf.cx - (tf.w / 2) / tf.scale, mxMax = tf.cx + (tf.w / 2) / tf.scale;
-      const myMin = tf.cy - (tf.h / 2) / tf.scale, myMax = tf.cy + (tf.h / 2) / tf.scale;
+      const absC = Math.abs(tf.cos ?? 1), absS = Math.abs(tf.sin ?? 0);
+      const halfW = (tf.w * absC + tf.h * absS) / 2;
+      const halfH = (tf.w * absS + tf.h * absC) / 2;
+      const mxMin = tf.cx - halfW / tf.scale, mxMax = tf.cx + halfW / tf.scale;
+      const myMin = tf.cy - halfH / tf.scale, myMax = tf.cy + halfH / tf.scale;
       let n = Math.pow(2, z);
       let x0 = Math.floor(mxMin * n), x1 = Math.floor(mxMax * n);
       let y0 = Math.max(0, Math.floor(myMin * n)), y1 = Math.min(n - 1, Math.floor(myMax * n));
@@ -1486,6 +1731,11 @@
         z--; n = Math.pow(2, z);
         x0 = Math.floor(mxMin * n); x1 = Math.floor(mxMax * n);
         y0 = Math.max(0, Math.floor(myMin * n)); y1 = Math.min(n - 1, Math.floor(myMax * n));
+      }
+      if (tf.rad) {
+        ctx.translate(tf.w / 2, tf.h / 2);
+        ctx.rotate(tf.rad);
+        ctx.translate(-tf.w / 2, -tf.h / 2);
       }
       const pending = [];
       ctx.globalAlpha = Math.max(0, Math.min(1, opacity));
@@ -1572,7 +1822,7 @@
       state.axis = res.axis;
       state.corridors = res.corridors;
       state.totalGaps = FI.detectCorridorGaps(state.corridors, state.projectArea, state.axis).totalGaps;
-      state.extent = FI.computeFullExtent(state.corridors, state.projectArea, state.plannedLines);
+      state.extent = FI.computeFullExtent(state.corridors, state.projectArea, state.plannedLines, state.frameMargin);
 
       if (state.selectedCorridorKey && !state.corridors.some((c) => c.key === state.selectedCorridorKey)) {
         state.selectedCorridorKey = '';
@@ -1659,7 +1909,7 @@
           }
           g.appendChild(svgEl('line', { x1: a[0].toFixed(1), y1: a[1].toFixed(1), x2: b[0].toFixed(1), y2: b[1].toFixed(1), stroke: '#cbd5e1', 'stroke-width': 1.1, 'stroke-dasharray': '5 4', opacity: c.segments.length ? 0.4 : 0.85 }));
           const hit = svgEl('line', { x1: a[0].toFixed(1), y1: a[1].toFixed(1), x2: b[0].toFixed(1), y2: b[1].toFixed(1), class: 'seg-hit' });
-          hit.addEventListener('click', (ev) => { if (state.drawMode || state.pickMode) return; ev.stopPropagation(); selectCorridor(c.key, true); });
+          hit.addEventListener('click', (ev) => { if (state.drawMode || state.pickMode) return; ev.stopPropagation(); selectCorridor(c.key, true, true); });
           g.appendChild(hit);
         }
         svg.appendChild(g);
@@ -1688,7 +1938,7 @@
           }
           gLines.appendChild(svgEl('polyline', { points: ptsStr, fill: 'none', stroke: seg.color, 'stroke-width': (dimmed ? state.lineWidth * 0.75 : state.lineWidth).toFixed(1), 'stroke-linecap': 'round', opacity: dimmed ? 0.14 : 1 }));
           const hit = svgEl('polyline', { points: ptsStr, class: 'seg-hit' });
-          hit.addEventListener('click', (ev) => { if (state.drawMode || state.pickMode) return; ev.stopPropagation(); selectCorridor(c.key, true); });
+          hit.addEventListener('click', (ev) => { if (state.drawMode || state.pickMode) return; ev.stopPropagation(); selectCorridor(c.key, true, true); });
           gLines.appendChild(hit);
         }
       }
@@ -1704,7 +1954,7 @@
             gGaps.appendChild(svgEl('line', { x1: a[0].toFixed(1), y1: a[1].toFixed(1), x2: b[0].toFixed(1), y2: b[1].toFixed(1), stroke: '#dc2626', 'stroke-width': 2.8, 'stroke-dasharray': '7 5', opacity: 0.76 }));
             const hit = svgEl('line', { x1: a[0].toFixed(1), y1: a[1].toFixed(1), x2: b[0].toFixed(1), y2: b[1].toFixed(1), class: 'gap-hit' });
             const t = svgEl('title'); t.textContent = g.label; hit.appendChild(t);
-            hit.addEventListener('click', (ev) => { if (state.drawMode || state.pickMode) return; ev.stopPropagation(); selectCorridor(c.key, true); });
+            hit.addEventListener('click', (ev) => { if (state.drawMode || state.pickMode) return; ev.stopPropagation(); selectCorridor(c.key, true, true); });
             gGaps.appendChild(hit);
           }
         }
@@ -1790,6 +2040,46 @@
         }
         svg.appendChild(gL);
       }
+
+      // 9) Preview-Only Line # Badges (Map Mode only — reflects Line Sort Order live!)
+      if (state.showLineNumbers && state.corridors.length) {
+        const gNum = svgEl('g', { class: 'line-num-layer' });
+        for (const c of state.corridors) {
+          const cStart = (c.segments && c.segments.length) ? c.segments[0].startCoord : c.p0;
+          const cEnd = (c.segments && c.segments.length) ? c.segments[c.segments.length - 1].endCoord : c.p1;
+          if (!cStart || !cEnd) continue;
+          const p0 = tf.project(cStart[0], cStart[1]);
+          const p1 = tf.project(cEnd[0], cEnd[1]);
+          const dx = p1[0] - p0[0], dy = p1[1] - p0[1];
+          const len = Math.hypot(dx, dy) || 1;
+          const bx = p0[0] - (dx / len) * 18;
+          const by = p0[1] - (dy / len) * 18;
+          const txtStr = String(c.index);
+          const pillW = Math.max(17, txtStr.length * 6.5 + 8);
+          const pillH = 15;
+          const isSel = c.key === state.selectedCorridorKey;
+          const grp = svgEl('g', { style: 'cursor:pointer;', 'data-line-num': txtStr });
+          grp.appendChild(svgEl('rect', {
+            x: (bx - pillW / 2).toFixed(1), y: (by - pillH / 2).toFixed(1),
+            width: pillW.toFixed(1), height: pillH, rx: 4,
+            fill: isSel ? '#1d4ed8' : '#0f172a', opacity: isSel ? 1 : 0.84
+          }));
+          const t = svgEl('text', {
+            x: bx.toFixed(1), y: (by + 3.4).toFixed(1),
+            'text-anchor': 'middle', 'font-size': 9.5, 'font-weight': '700',
+            'font-family': 'Inter, sans-serif', fill: '#ffffff'
+          });
+          t.textContent = txtStr;
+          grp.appendChild(t);
+          grp.addEventListener('click', (ev) => {
+            if (state.drawMode || state.pickMode) return;
+            ev.stopPropagation();
+            selectCorridor(c.key, true, true);
+          });
+          gNum.appendChild(grp);
+        }
+        svg.appendChild(gNum);
+      }
     }
 
     // ------------------------------------------------------------------------
@@ -1803,7 +2093,12 @@
     }
 
     function applyLayoutBoxesToDom() {
-      for (const key of ['title', 'map', 'grid', 'legend']) {
+      const { w: sw, h: sh } = getSheetDims();
+      const sheet = document.getElementById('report-sheet');
+      sheet.style.width = sw + 'px';
+      sheet.style.height = sh + 'px';
+
+      for (const key of ['title', 'map', 'grid', 'legend', 'north']) {
         const el = document.getElementById('box-' + key);
         const b = state.layoutBoxes[key];
         if (!el || !b) continue;
@@ -1813,6 +2108,24 @@
         el.style.height = Math.round(b.h) + 'px';
         el.classList.toggle('box-selected', state.selectedBox === key);
       }
+      const northEl = document.getElementById('box-north');
+      if (northEl) northEl.style.display = state.showNorthArrow ? 'flex' : 'none';
+      const northDeg = Number(state.mapRotation) || 0;
+      const northRot = document.getElementById('north-arrow-rot');
+      if (northRot) northRot.setAttribute('transform', `rotate(${northDeg} 32 38)`);
+      const northN = document.getElementById('north-arrow-n');
+      if (northN) northN.setAttribute('transform', `rotate(${-northDeg} 32 10.5)`);
+
+      const staticGuides = document.getElementById('paper-guides-static');
+      if (staticGuides) staticGuides.classList.toggle('hidden', !state.showCenterGuides);
+
+      const bLand = document.getElementById('btn-orient-land');
+      const bPort = document.getElementById('btn-orient-port');
+      if (bLand && bPort) {
+        bLand.classList.toggle('active', state.pageOrientation !== 'portrait');
+        bPort.classList.toggle('active', state.pageOrientation === 'portrait');
+      }
+
       const tb = state.layoutBoxes.title;
       document.getElementById('box-title').style.fontSize = Math.max(16, Math.min(64, Math.round(tb.h * 0.78))) + 'px';
       const mb = state.layoutBoxes.map;
@@ -1821,7 +2134,7 @@
 
     function renderLayoutCanvas() {
       const { w, h } = state.layoutMapRect;
-      const tf = createMapTransform(state.extent, w, h, null);
+      const tf = createMapTransform(state.extent, w, h, null, state.mapRotation);
 
       const canvas = document.getElementById('layout-basemap-canvas');
       const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -1939,6 +2252,7 @@
           grp.removeEventListener('pointermove', onMove);
           grp.removeEventListener('pointerup', onUp);
           if (moved) {
+            pushUndoSnapshot();
             state.labelOverrides[lbl.key] = { ...(state.labelOverrides[lbl.key] || {}), dx: curDx, dy: curDy };
             scheduleAutoSave();
           }
@@ -2146,6 +2460,7 @@
         const lbl = document.createElement('div'); lbl.className = 'tl-row-lbl';
         const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !isOff;
         cb.addEventListener('change', () => {
+          pushUndoSnapshot();
           const curOv = state.lineOverrides[c.key] || {};
           const nextDis = new Set(curOv.disabledFlights || []);
           if (cb.checked) nextDis.delete(fid); else nextDis.add(fid);
@@ -2171,8 +2486,9 @@
     }
 
     function fillGapSegment(c, gap) {
+      pushUndoSnapshot();
       let flId = document.getElementById('sel-draw-flight').value;
-      if (!flId) flId = addManualFlight().id;
+      if (!flId) flId = addManualFlight(true).id;
       const ms = ensureManualSegmentsForCorridor(c);
       ms.push({ segKey: FI.makeId('mseg'), isManual: true, flightId: flId, startCoord: [...gap.startCoord], endCoord: [...gap.endCoord], startName: 'LS_START', endName: 'LS_END' });
       setMapSidebarTab('inspector');
@@ -2183,7 +2499,8 @@
     // ------------------------------------------------------------------------
     // Flights List & Inspector
     // ------------------------------------------------------------------------
-    function addManualFlight() {
+    function addManualFlight(skipUndo = false) {
+      if (!skipUndo) pushUndoSnapshot();
       const code = state.projectArea ? state.projectArea.codeStr : '';
       const aircraft = document.getElementById('inp-aircraft').value.trim() || 'BC305';
       const sensor = document.getElementById('inp-sensor').value.trim() || 'L52';
@@ -2261,11 +2578,11 @@
 
         const sp = document.createElement('span'); sp.style.flex = '1';
         const bU = document.createElement('button'); bU.type = 'button'; bU.className = 'btn xs icon-only'; bU.textContent = '↑'; bU.disabled = idx === 0;
-        bU.addEventListener('click', () => { [state.flights[idx - 1], state.flights[idx]] = [state.flights[idx], state.flights[idx - 1]]; recomputeAndRender(); });
+        bU.addEventListener('click', () => { pushUndoSnapshot(); [state.flights[idx - 1], state.flights[idx]] = [state.flights[idx], state.flights[idx - 1]]; recomputeAndRender(); });
         const bD = document.createElement('button'); bD.type = 'button'; bD.className = 'btn xs icon-only'; bD.textContent = '↓'; bD.disabled = idx === state.flights.length - 1;
-        bD.addEventListener('click', () => { [state.flights[idx + 1], state.flights[idx]] = [state.flights[idx], state.flights[idx + 1]]; recomputeAndRender(); });
+        bD.addEventListener('click', () => { pushUndoSnapshot(); [state.flights[idx + 1], state.flights[idx]] = [state.flights[idx], state.flights[idx + 1]]; recomputeAndRender(); });
         const bX = document.createElement('button'); bX.type = 'button'; bX.className = 'btn xs icon-only danger'; bX.textContent = '×';
-        bX.addEventListener('click', () => { state.flights.splice(idx, 1); recomputeAndRender(); });
+        bX.addEventListener('click', () => { pushUndoSnapshot(); state.flights.splice(idx, 1); recomputeAndRender(); });
 
         ctrls.append(btnSolo, fixSel, bsIn, sp, bU, bD, bX);
         card.append(top, ctrls);
@@ -2279,7 +2596,8 @@
       for (const c of state.corridors) {
         const o = document.createElement('option'); o.value = c.key;
         const tag = state.checkedCorridors[c.key] ? '[DONE]' : (c.status === 'empty' ? '[EMPTY]' : (c.status === 'gap' ? '[GAP]' : (c.status === 'multi' ? `[${c.segments.length} SEGS]` : '[OK]')));
-        o.textContent = `Line ${c.index} (${c.lineId}) ${tag}`;
+        const firstPhoto = (c.segments && c.segments.length && c.segments[0].startPt && c.segments[0].startPt.name) ? ` · ${c.segments[0].startPt.name}` : '';
+        o.textContent = `Line ${c.index} (${c.lineId}${firstPhoto}) ${tag}`;
         if (c.key === state.selectedCorridorKey) o.selected = true;
         sel.appendChild(o);
       }
@@ -2325,6 +2643,7 @@
         row.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:11px;padding:3px 6px;border:1px solid var(--bd-hairline);border-radius:5px;background:#fff;cursor:pointer;';
         const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !disabledSet.has(fid);
         cb.addEventListener('change', () => {
+          pushUndoSnapshot();
           const curOv = state.lineOverrides[c.key] || {};
           const nextDis = new Set(curOv.disabledFlights || []);
           if (cb.checked) nextDis.delete(fid); else nextDis.add(fid);
@@ -2354,7 +2673,7 @@
             const o = document.createElement('option'); o.value = fl.id; o.textContent = `[Manual] ${fl.legendName}`;
             if (fl.id === seg.flightId) o.selected = true; flSel.appendChild(o);
           }
-          flSel.addEventListener('change', () => { ensureManualSegmentsForCorridor(c)[sIdx].flightId = flSel.value; recomputeAndRender(); });
+          flSel.addEventListener('change', () => { pushUndoSnapshot(); ensureManualSegmentsForCorridor(c)[sIdx].flightId = flSel.value; recomputeAndRender(); });
         } else {
           for (const cand of c.candidates) {
             const fl = flMap.get(cand.flightId); if (!fl) continue;
@@ -2362,6 +2681,7 @@
             if (cand.candId === seg.candId) o.selected = true; flSel.appendChild(o);
           }
           flSel.addEventListener('change', () => {
+            pushUndoSnapshot();
             const ms = ensureManualSegmentsForCorridor(c);
             const tc = c.candidates.find((cd) => cd.candId === flSel.value); if (!tc) return;
             ms[sIdx].candId = tc.candId; ms[sIdx].flightId = tc.flightId;
@@ -2371,7 +2691,7 @@
           });
         }
         const bDel = document.createElement('button'); bDel.type = 'button'; bDel.className = 'btn xs danger icon-only'; bDel.textContent = '×';
-        bDel.addEventListener('click', () => { ensureManualSegmentsForCorridor(c).splice(sIdx, 1); recomputeAndRender(); });
+        bDel.addEventListener('click', () => { pushUndoSnapshot(); ensureManualSegmentsForCorridor(c).splice(sIdx, 1); recomputeAndRender(); });
         hd.append(sw, flSel, bDel); card.appendChild(hd);
 
         const makeEndRow = (tagTxt, endKey, ptObj, idxVal, maxIdx) => {
@@ -2379,6 +2699,7 @@
           const tag = document.createElement('span'); tag.style.cssText = 'font-size:10.5px;font-weight:600;color:var(--fg-muted);'; tag.textContent = tagTxt;
           const nIn = document.createElement('input'); nIn.type = 'text'; nIn.className = 'end-name-in'; nIn.value = ptObj.name;
           nIn.addEventListener('change', () => {
+            pushUndoSnapshot();
             const ms = ensureManualSegmentsForCorridor(c);
             if (ms[sIdx].isManual) { if (endKey === 'start') ms[sIdx].startName = nIn.value.trim(); else ms[sIdx].endName = nIn.value.trim(); }
             else { if (endKey === 'start') ms[sIdx].customStartName = nIn.value.trim(); else ms[sIdx].customEndName = nIn.value.trim(); }
@@ -2398,6 +2719,7 @@
             const bP = document.createElement('button'); bP.type = 'button'; bP.className = 'btn xs icon-only'; bP.textContent = '‹';
             bP.disabled = (endKey === 'start' ? idxVal <= 0 : idxVal <= seg.startIdx);
             bP.addEventListener('click', () => {
+              pushUndoSnapshot();
               const ms = ensureManualSegmentsForCorridor(c);
               if (endKey === 'start') { ms[sIdx].startIdx = Math.max(0, ms[sIdx].startIdx - 1); delete ms[sIdx].customStartName; }
               else { ms[sIdx].endIdx = Math.max(ms[sIdx].startIdx, ms[sIdx].endIdx - 1); delete ms[sIdx].customEndName; }
@@ -2406,6 +2728,7 @@
             const bN = document.createElement('button'); bN.type = 'button'; bN.className = 'btn xs icon-only'; bN.textContent = '›';
             bN.disabled = (endKey === 'start' ? idxVal >= seg.endIdx : idxVal >= maxIdx);
             bN.addEventListener('click', () => {
+              pushUndoSnapshot();
               const ms = ensureManualSegmentsForCorridor(c);
               if (endKey === 'start') { ms[sIdx].startIdx = Math.min(ms[sIdx].endIdx, ms[sIdx].startIdx + 1); delete ms[sIdx].customStartName; }
               else { ms[sIdx].endIdx = Math.min(maxIdx, ms[sIdx].endIdx + 1); delete ms[sIdx].customEndName; }
@@ -2476,6 +2799,7 @@
         return;
       }
       const startCoord = dm.startCoord, endCoord = snapped, flId = dm.flightId;
+      pushUndoSnapshot();
       if (!targetCor) {
         const meanLat = (startCoord[1] + endCoord[1]) / 2, meanLon = (startCoord[0] + endCoord[0]) / 2;
         const axis = Math.abs(endCoord[0] - startCoord[0]) * Math.cos(meanLat * Math.PI / 180) >= Math.abs(endCoord[1] - startCoord[1]) ? 'EW' : 'NS';
@@ -2504,6 +2828,7 @@
       const ll = clientToMainMapCoord(ev.clientX, ev.clientY);
       let snapped = [ll[0], ll[1]];
       if (state.snapToPlanned && c.p0 && c.p1) { const pr = FI.pointToLineProjection(ll[0], ll[1], c.p0, c.p1); snapped = [pr.lon, pr.lat]; }
+      pushUndoSnapshot();
       const ms = ensureManualSegmentsForCorridor(c);
       if (ms[pm.segIndex] && ms[pm.segIndex].isManual) { if (pm.end === 'start') ms[pm.segIndex].startCoord = snapped; else ms[pm.segIndex].endCoord = snapped; }
       cancelInteractiveModes(false);
@@ -2514,6 +2839,7 @@
       const pm = state.pickMode;
       const c = state.corridors.find((x) => x.key === pm.corridorKey);
       if (!c) return cancelInteractiveModes();
+      pushUndoSnapshot();
       const ms = ensureManualSegmentsForCorridor(c);
       const seg = ms[pm.segIndex];
       if (seg) {
@@ -2534,8 +2860,9 @@
     function fillSelectedPlannedLine() {
       const c = state.corridors.find((x) => x.key === state.selectedCorridorKey);
       if (!c || !c.p0 || !c.p1) return showToast('Select a flight line first');
+      pushUndoSnapshot();
       let flId = document.getElementById('sel-draw-flight').value;
-      if (!flId) flId = addManualFlight().id;
+      if (!flId) flId = addManualFlight(true).id;
       ensureManualSegmentsForCorridor(c).push({ segKey: FI.makeId('mseg'), isManual: true, flightId: flId, startCoord: [...c.p0], endCoord: [...c.p1], startName: 'LS_START', endName: 'LS_END' });
       recomputeAndRender();
       showToast('Line filled');
@@ -2547,51 +2874,131 @@
       if (!pool.length) return showToast('No gaps detected');
       const curIdx = pool.findIndex((c) => c.key === state.selectedCorridorKey);
       const next = pool[(curIdx + 1) % pool.length];
-      selectCorridor(next.key, true);
+      selectCorridor(next.key, true, true);
       zoomMapToCorridor(next.key);
     }
 
     // ------------------------------------------------------------------------
-    // Free Layout Box Drag & Resize (Layout Mode)
+    // Free Layout Box Drag & Resize + Smart Center & Edge Snap Guides
     // ------------------------------------------------------------------------
+    function hideSnapGuides() {
+      const gv = document.getElementById('snap-guide-v');
+      const gh = document.getElementById('snap-guide-h');
+      if (gv) gv.style.display = 'none';
+      if (gh) gh.style.display = 'none';
+    }
+
+    function applySmartSnap(box, key) {
+      const { w: sw, h: sh } = getSheetDims();
+      const mb = state.layoutBoxes.map;
+      const SNAP_T = 6;
+      const gv = document.getElementById('snap-guide-v');
+      const gh = document.getElementById('snap-guide-h');
+
+      // Vertical alignment targets (X coordinates)
+      const xTargets = [sw / 2];
+      if (key !== 'map' && mb) {
+        xTargets.push(mb.x, mb.x + mb.w, mb.x + mb.w / 2);
+      }
+      let bestVx = null, bestVd = SNAP_T + 1, snapX = box.x;
+      for (const tx of xTargets) {
+        const dCenter = Math.abs((box.x + box.w / 2) - tx);
+        if (dCenter < bestVd) { bestVd = dCenter; bestVx = tx; snapX = tx - box.w / 2; }
+        const dLeft = Math.abs(box.x - tx);
+        if (dLeft < bestVd) { bestVd = dLeft; bestVx = tx; snapX = tx; }
+        const dRight = Math.abs((box.x + box.w) - tx);
+        if (dRight < bestVd) { bestVd = dRight; bestVx = tx; snapX = tx - box.w; }
+      }
+      if (bestVx !== null) {
+        box.x = Math.max(0, Math.min(sw - box.w, snapX));
+        if (gv) { gv.style.left = Math.round(bestVx) + 'px'; gv.style.display = 'block'; }
+      } else if (gv) {
+        gv.style.display = 'none';
+      }
+
+      // Horizontal alignment targets (Y coordinates)
+      const yTargets = [sh / 2];
+      if (key !== 'map' && mb) {
+        yTargets.push(mb.y, mb.y + mb.h);
+      }
+      let bestHy = null, bestHd = SNAP_T + 1, snapY = box.y;
+      for (const ty of yTargets) {
+        const dCenter = Math.abs((box.y + box.h / 2) - ty);
+        if (dCenter < bestHd) { bestHd = dCenter; bestHy = ty; snapY = ty - box.h / 2; }
+        const dTop = Math.abs(box.y - ty);
+        if (dTop < bestHd) { bestHd = dTop; bestHy = ty; snapY = ty; }
+        const dBot = Math.abs((box.y + box.h) - ty);
+        if (dBot < bestHd) { bestHd = dBot; bestHy = ty; snapY = ty - box.h; }
+      }
+      if (bestHy !== null) {
+        box.y = Math.max(0, Math.min(sh - box.h, snapY));
+        if (gh) { gh.style.top = Math.round(bestHy) + 'px'; gh.style.display = 'block'; }
+      } else if (gh) {
+        gh.style.display = 'none';
+      }
+    }
+
     function initLayoutBoxDragResize() {
-      const minS = { title: { w: 180, h: 28 }, map: { w: 320, h: 200 }, grid: { w: 90, h: 70 }, legend: { w: 180, h: 64 } };
+      const minS = {
+        title: { w: 180, h: 28 },
+        map: { w: 320, h: 200 },
+        grid: { w: 90, h: 70 },
+        legend: { w: 180, h: 64 },
+        north: { w: 38, h: 46 }
+      };
       const startOp = (ev, key, mode) => {
         ev.stopPropagation(); ev.preventDefault();
         state.selectedBox = key; applyLayoutBoxesToDom();
         const b = state.layoutBoxes[key], init = { ...b, cx: ev.clientX, cy: ev.clientY };
+        let pushedUndo = false;
         const onMove = (mev) => {
+          const { w: sw, h: sh } = getSheetDims();
           const dx = (mev.clientX - init.cx) / state.layCam.zoom, dy = (mev.clientY - init.cy) / state.layCam.zoom;
-          if (mode === 'move') { b.x = Math.max(0, Math.min(BASE_SHEET_W - b.w, init.x + dx)); b.y = Math.max(0, Math.min(BASE_SHEET_H - b.h, init.y + dy)); }
-          else { b.w = Math.max(minS[key].w, Math.min(BASE_SHEET_W - b.x, init.w + dx)); b.h = Math.max(minS[key].h, Math.min(BASE_SHEET_H - b.y, init.h + dy)); }
+          if (!pushedUndo && Math.hypot(dx, dy) > 2) { pushUndoSnapshot(); pushedUndo = true; }
+          if (mode === 'move') {
+            b.x = Math.max(0, Math.min(sw - b.w, init.x + dx));
+            b.y = Math.max(0, Math.min(sh - b.h, init.y + dy));
+            applySmartSnap(b, key);
+          } else {
+            b.w = Math.max(minS[key].w, Math.min(sw - b.x, init.w + dx));
+            b.h = Math.max(minS[key].h, Math.min(sh - b.y, init.h + dy));
+          }
           applyLayoutBoxesToDom();
           if (key === 'grid') renderSheetGrid();
           if (key === 'map') renderLayoutCanvas();
         };
         const onUp = () => {
           window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp);
+          hideSnapGuides();
           if (key === 'map') renderLayoutCanvas();
-          scheduleAutoSave();
+          if (pushedUndo) scheduleAutoSave();
         };
         window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp);
       };
 
-      ['title', 'grid', 'legend'].forEach((key) => {
+      ['title', 'grid', 'legend', 'north'].forEach((key) => {
         const el = document.getElementById('box-' + key);
+        if (!el) return;
         el.addEventListener('pointerdown', (ev) => {
           if (ev.target.dataset.resize) return;
           if (key === 'grid' && ev.target.classList.contains('sheet-grid-cell')) {
             const sx = ev.clientX, sy = ev.clientY, b = state.layoutBoxes.grid, init = { x: b.x, y: b.y };
-            let dragged = false;
+            let dragged = false, pushedUndo = false;
+            state.selectedBox = 'grid'; applyLayoutBoxesToDom();
             const onMove = (mev) => {
+              const { w: sw, h: sh } = getSheetDims();
               const dx = (mev.clientX - sx) / state.layCam.zoom, dy = (mev.clientY - sy) / state.layCam.zoom;
               if (Math.hypot(dx, dy) > 4) dragged = true;
               if (!dragged) return;
-              b.x = Math.max(0, Math.min(BASE_SHEET_W - b.w, init.x + dx)); b.y = Math.max(0, Math.min(BASE_SHEET_H - b.h, init.y + dy));
+              if (!pushedUndo) { pushUndoSnapshot(); pushedUndo = true; }
+              b.x = Math.max(0, Math.min(sw - b.w, init.x + dx));
+              b.y = Math.max(0, Math.min(sh - b.h, init.y + dy));
+              applySmartSnap(b, 'grid');
               applyLayoutBoxesToDom();
             };
             const onUp = () => {
               window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp);
+              hideSnapGuides();
               if (dragged) { el.dataset.justDragged = '1'; setTimeout(() => { delete el.dataset.justDragged; }, 80); scheduleAutoSave(); }
             };
             ev.stopPropagation(); window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp);
@@ -2772,19 +3179,23 @@
     }
 
     // ------------------------------------------------------------------------
-    // High-Res WYSIWYG Report Export (Column-Major Legend + TH Sarabun)
+    // High-Res WYSIWYG Report Export (Portrait/Landscape + Rotation + North Arrow)
     // ------------------------------------------------------------------------
-    async function renderHighResReportCanvas(targetW = 3200, targetH = 2262) {
+    async function renderHighResReportCanvas(targetW, targetH) {
+      const dims = getSheetDims();
+      const isPort = state.pageOrientation === 'portrait';
+      const outW = targetW || (isPort ? 2262 : 3200);
+      const outH = targetH || (isPort ? 3200 : 2262);
       if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))]);
-      // Ensure layout labels are freshly computed for current layoutMapRect
-      const previewTf = createMapTransform(state.extent, state.layoutMapRect.w, state.layoutMapRect.h, null);
+      // Ensure layout labels are freshly computed for current layoutMapRect & mapRotation
+      const previewTf = createMapTransform(state.extent, state.layoutMapRect.w, state.layoutMapRect.h, null, state.mapRotation);
       const exportLabels = FI.computeEndpointLabels(state.corridors, (lon, lat) => previewTf.project(lon, lat), state.labelOverrides, { fontSize: state.labelSize * 0.84 });
 
-      const sc = targetW / BASE_SHEET_W;
+      const sc = outW / dims.w;
       const canvas = document.createElement('canvas');
-      canvas.width = targetW; canvas.height = targetH;
+      canvas.width = outW; canvas.height = outH;
       const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, targetW, targetH);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, outW, outH);
 
       // 1) Title
       const tb = state.layoutBoxes.title;
@@ -2793,10 +3204,10 @@
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(state.fullTitle || 'Flight Index Report', (tb.x + tb.w / 2) * sc, (tb.y + tb.h / 2) * sc);
 
-      // 2) Map Frame
+      // 2) Map Frame (with Map Rotation!)
       const mb = state.layoutBoxes.map;
       const mapX = mb.x * sc, mapY = mb.y * sc, mapW = mb.w * sc, mapH = mb.h * sc;
-      const tf = createMapTransform(state.extent, mapW, mapH, null);
+      const tf = createMapTransform(state.extent, mapW, mapH, null, state.mapRotation);
 
       ctx.save(); ctx.beginPath(); ctx.rect(mapX, mapY, mapW, mapH); ctx.clip(); ctx.translate(mapX, mapY);
       const pending = drawBasemapToCanvas(ctx, tf, state.basemapStyle, state.basemapOpacity, null);
@@ -2834,7 +3245,7 @@
       }
 
       if (state.showLabels) {
-        const ps = mapW / (state.layoutMapRect.w || 1072);
+        const ps = mapW / (state.layoutMapRect.w || dims.w);
         ctx.font = `700 ${(state.labelSize * ps).toFixed(1)}px ${REPORT_FONT}`;
         ctx.textBaseline = 'alphabetic';
         for (const lbl of exportLabels) {
@@ -2853,7 +3264,7 @@
       ctx.restore();
       ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.6 * sc; ctx.strokeRect(mapX, mapY, mapW, mapH);
 
-      // 3) Sheet Grid
+      // 3) Sheet Grid (Always North-Up!)
       if (state.showSheetGrid && state.projectArea && state.projectArea.gridRows.length) {
         const pa = state.projectArea, gb = state.layoutBoxes.grid;
         const gx0 = gb.x * sc, gy0 = gb.y * sc, gw = gb.w * sc, gh = gb.h * sc;
@@ -2917,26 +3328,63 @@
         ctx.fillStyle = '#1e293b'; ctx.fillText(formatFlightLegendText(fl), ix + 28 * sc, iy + 0.5 * sc, colW - 34 * sc);
       });
 
+      // 5) North Arrow (Auto-Rotates with Map Rotation!)
+      if (state.showNorthArrow && state.layoutBoxes.north) {
+        const nb = state.layoutBoxes.north;
+        const nx = nb.x * sc, ny = nb.y * sc, nw = nb.w * sc, nh = nb.h * sc;
+        const ns = Math.min(nw / 64, nh / 76);
+        const deg = Number(state.mapRotation) || 0;
+        ctx.save();
+        ctx.translate(nx + nw / 2, ny + nh / 2);
+        ctx.rotate(deg * Math.PI / 180);
+        ctx.scale(ns, ns);
+        ctx.translate(-32, -38);
+        // Upright 'N' counter-rotated around its center so it never looks like 'Z'
+        ctx.save();
+        ctx.translate(32, 10.5);
+        ctx.rotate(-deg * Math.PI / 180);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '800 14px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('N', 0, 0);
+        ctx.restore();
+        // Right half (solid dark)
+        ctx.beginPath();
+        ctx.moveTo(32, 20); ctx.lineTo(42, 60); ctx.lineTo(32, 50); ctx.closePath();
+        ctx.fillStyle = '#0f172a'; ctx.fill();
+        ctx.lineWidth = 1.2; ctx.strokeStyle = '#0f172a'; ctx.lineJoin = 'round'; ctx.stroke();
+        // Left half (white with dark border)
+        ctx.beginPath();
+        ctx.moveTo(32, 20); ctx.lineTo(22, 60); ctx.lineTo(32, 50); ctx.closePath();
+        ctx.fillStyle = '#ffffff'; ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
       return canvas;
     }
 
     async function exportReportJpg() {
       showToast('Rendering High-Res JPG...', 0);
       try {
-        const canvas = await renderHighResReportCanvas(3200, 2262);
+        const isPort = state.pageOrientation === 'portrait';
+        const canvas = await renderHighResReportCanvas(isPort ? 2262 : 3200, isPort ? 3200 : 2262);
         const safeName = (state.fullTitle || 'Flight_Index_Report').replace(/[\s/\\:*?"<>|]+/g, '_');
         const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.94));
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a'); a.href = url; a.download = `${safeName}.jpg`;
         document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
-        showToast(`Exported ${safeName}.jpg`);
+        showToast(`Exported ${safeName}.jpg (${canvas.width}x${canvas.height})`);
       } catch (err) { showToast('Export failed: ' + err.message); }
     }
 
     async function exportReportPdf() {
       showToast('Preparing PDF...', 0);
       try {
-        const canvas = await renderHighResReportCanvas(2800, 1980);
+        updateDynamicPrintStyle();
+        const isPort = state.pageOrientation === 'portrait';
+        const canvas = await renderHighResReportCanvas(isPort ? 1980 : 2800, isPort ? 2800 : 1980);
         const img = document.getElementById('print-sheet-img');
         img.src = canvas.toDataURL('image/png');
         await new Promise((r) => { img.onload = r; setTimeout(r, 400); });
@@ -2953,6 +3401,11 @@
         type: 'tgis-flight-index-v1',
         savedAt: new Date().toISOString(),
         lineOrder: state.lineOrder,
+        pageOrientation: state.pageOrientation,
+        mapRotation: state.mapRotation,
+        frameMargin: state.frameMargin,
+        showNorthArrow: state.showNorthArrow,
+        showLineNumbers: state.showLineNumbers,
         fullTitle: state.fullTitle, titleManuallyEdited: state.titleManuallyEdited,
         blockSubtitle: state.blockSubtitle, selectedSheets: state.selectedSheets,
         sheetsManuallyEdited: state.sheetsManuallyEdited,
@@ -2978,6 +3431,13 @@
 
     function syncAllInputsFromState() {
       document.getElementById('sel-line-order').value = state.lineOrder;
+      document.getElementById('chk-show-line-num').checked = state.showLineNumbers;
+      document.getElementById('sel-map-rotation').value = String(state.mapRotation || 0);
+      const fmPct = Math.round((state.frameMargin || 0.06) * 100);
+      document.getElementById('rng-frame-margin').value = fmPct;
+      document.getElementById('val-frame-margin').textContent = fmPct + '%';
+      document.getElementById('chk-center-guides').checked = !!state.showCenterGuides;
+      document.getElementById('chk-show-north').checked = state.showNorthArrow !== false;
       document.getElementById('inp-block-subtitle').value = state.blockSubtitle;
       document.getElementById('inp-full-title').value = state.fullTitle;
       document.getElementById('inp-legend-title').value = state.legendTitle;
@@ -3006,6 +3466,11 @@
     function loadProjectPayload(p, skipSave = false) {
       if (!p || p.type !== 'tgis-flight-index-v1') throw new Error('Invalid Flight Index project file');
       state.lineOrder = p.lineOrder || 'auto';
+      state.pageOrientation = p.pageOrientation === 'portrait' ? 'portrait' : 'landscape';
+      state.mapRotation = Number(p.mapRotation) || 0;
+      state.frameMargin = isFinite(p.frameMargin) ? p.frameMargin : 0.06;
+      state.showNorthArrow = p.showNorthArrow !== false;
+      state.showLineNumbers = p.showLineNumbers !== false;
       state.fullTitle = p.fullTitle || ''; state.titleManuallyEdited = !!p.titleManuallyEdited;
       state.blockSubtitle = p.blockSubtitle || ''; state.sheetsManuallyEdited = !!p.sheetsManuallyEdited;
       state.legendTitle = p.legendTitle || 'คำอธิบายสัญลักษณ์'; state.legendNote = p.legendNote ?? 'ทั้งหมดใช้ BS01';
@@ -3016,13 +3481,16 @@
       state.snapToPlanned = p.snapToPlanned !== false; state.showUnflown = p.showUnflown !== false;
       state.showProjectArea = p.showProjectArea !== false; state.showDots = p.showDots !== false;
       state.showLabels = p.showLabels !== false; state.showSheetGrid = p.showSheetGrid !== false;
-      state.layoutBoxes = p.layoutBoxes ? { ...defaultLayoutBoxes(), ...p.layoutBoxes } : defaultLayoutBoxes();
+      state.layoutBoxes = p.layoutBoxes ? { ...defaultLayoutBoxes(state.pageOrientation), ...p.layoutBoxes } : defaultLayoutBoxes(state.pageOrientation);
       state.checkedCorridors = p.checkedCorridors || {};
       state.plannedSourceName = p.plannedSourceName || ''; state.plannedLines = Array.isArray(p.plannedLines) ? p.plannedLines : [];
       state.flights = (p.flights || []).map((f) => ({ ...f, bsNote: f.bsNote || '', showInLegend: f.showInLegend !== false, strips: FI.segmentEoPoints(f.points || []) }));
       state.lineOverrides = p.lineOverrides || {}; state.labelOverrides = p.labelOverrides || {};
       state.selectedCorridorKey = ''; state.selectedLabelKey = ''; state.timelineOpen = false;
       state.mapCam = { zoom: 1, panX: 0, panY: 0 };
+      undoStack.length = 0;
+      updateUndoBtn();
+      updateDynamicPrintStyle();
 
       syncAllInputsFromState();
       updateSheetsFromList(Array.isArray(p.selectedSheets) ? p.selectedSheets : [], false);
@@ -3135,7 +3603,16 @@
       initLayoutBoxDragResize();
 
       document.getElementById('toast-close').addEventListener('click', () => document.getElementById('toast-bar').classList.add('hidden'));
+      document.getElementById('btn-undo').addEventListener('click', performUndo);
       document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+          const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+          if (tag !== 'input' && tag !== 'textarea' && !e.target.isContentEditable) {
+            e.preventDefault();
+            performUndo();
+            return;
+          }
+        }
         if (e.key === 'Escape') {
           if (state.drawMode || state.pickMode) cancelInteractiveModes(true);
           else if (state.mode === 'map' && state.selectedCorridorKey) deselectCorridor();
@@ -3259,11 +3736,20 @@
       ['dragleave', 'drop'].forEach((n) => dz.addEventListener(n, (e) => { e.preventDefault(); dz.classList.remove('dragover'); }));
       dz.addEventListener('drop', async (e) => handleImportedFiles(await collectDroppedFiles(e.dataTransfer)));
 
-      document.getElementById('sel-line-order').addEventListener('change', (e) => { state.lineOrder = e.target.value; recomputeAndRender(); });
-      document.getElementById('btn-clear-shp').addEventListener('click', () => { state.plannedLines = []; state.plannedSourceName = ''; updateShpStatusUI(); recomputeAndRender(); });
+      document.getElementById('sel-line-order').addEventListener('change', (e) => {
+        pushUndoSnapshot();
+        state.lineOrder = e.target.value;
+        recomputeAndRender();
+      });
+      document.getElementById('chk-show-line-num').addEventListener('change', (e) => {
+        state.showLineNumbers = e.target.checked;
+        if (state.mode === 'map') renderMapCanvas();
+        scheduleAutoSave();
+      });
+      document.getElementById('btn-clear-shp').addEventListener('click', () => { pushUndoSnapshot(); state.plannedLines = []; state.plannedSourceName = ''; updateShpStatusUI(); recomputeAndRender(); });
       document.getElementById('btn-clear-all').addEventListener('click', () => { resetStateForBlankProject(); recomputeAndRender(); showToast('Cleared workspace'); });
       document.getElementById('btn-add-manual-flight').addEventListener('click', () => { addManualFlight(); showToast('Manual flight added'); });
-      document.getElementById('btn-sort-flights').addEventListener('click', () => { state.flights.sort((a, b) => a.sortKey.localeCompare(b.sortKey)); recomputeAndRender(); });
+      document.getElementById('btn-sort-flights').addEventListener('click', () => { pushUndoSnapshot(); state.flights.sort((a, b) => a.sortKey.localeCompare(b.sortKey)); recomputeAndRender(); });
       document.getElementById('btn-apply-prefix').addEventListener('click', () => { applyPrefixToBareFlights(true); showToast('Prefix applied'); });
 
       // Line Inspector & Draw
@@ -3273,36 +3759,81 @@
       document.getElementById('btn-fill-planned-line').addEventListener('click', fillSelectedPlannedLine);
       document.getElementById('btn-cancel-mode').addEventListener('click', () => cancelInteractiveModes(true));
       document.getElementById('chk-show-eo-dots').addEventListener('change', (e) => { state.showEoDotsOnSelected = e.target.checked; renderMapCanvas(); });
-      document.getElementById('btn-reset-line').addEventListener('click', () => { if (!state.selectedCorridorKey) return; delete state.lineOverrides[state.selectedCorridorKey]; recomputeAndRender(); });
-      document.getElementById('btn-reauto-all').addEventListener('click', () => { state.lineOverrides = {}; recomputeAndRender(); showToast('Reset all lines to Auto'); });
+      document.getElementById('btn-reset-line').addEventListener('click', () => { if (!state.selectedCorridorKey) return; pushUndoSnapshot(); delete state.lineOverrides[state.selectedCorridorKey]; recomputeAndRender(); });
+      document.getElementById('btn-reauto-all').addEventListener('click', () => { pushUndoSnapshot(); state.lineOverrides = {}; recomputeAndRender(); showToast('Reset all lines to Auto'); });
       document.getElementById('btn-add-eo-seg').addEventListener('click', () => {
         const c = state.corridors.find((x) => x.key === state.selectedCorridorKey);
         if (!c || !c.candidates.length) return;
+        pushUndoSnapshot();
         const ms = ensureManualSegmentsForCorridor(c), lc = c.candidates[c.candidates.length - 1], mid = Math.floor(lc.ptsOrdered.length / 2);
         ms.push({ segKey: FI.makeId('eseg'), isManual: false, candId: lc.candId, flightId: lc.flightId, startIdx: Math.max(0, mid - 3), endIdx: Math.min(lc.ptsOrdered.length - 1, mid + 3) });
         recomputeAndRender();
       });
 
-      // Layout Labels & Controls
+      // Layout Labels & Page / Rotation Controls
+      document.getElementById('btn-orient-land').addEventListener('click', () => setPageOrientation('landscape', true));
+      document.getElementById('btn-orient-port').addEventListener('click', () => setPageOrientation('portrait', true));
+      document.getElementById('sel-map-rotation').addEventListener('change', (e) => {
+        pushUndoSnapshot();
+        state.mapRotation = Number(e.target.value) || 0;
+        applyLayoutBoxesToDom();
+        if (state.mode === 'layout') renderLayoutCanvas();
+        scheduleAutoSave();
+      });
+      document.getElementById('rng-frame-margin').addEventListener('input', (e) => {
+        const pct = Number(e.target.value) || 6;
+        state.frameMargin = Math.max(0.02, Math.min(0.18, pct / 100));
+        document.getElementById('val-frame-margin').textContent = pct + '%';
+        state.extent = FI.computeFullExtent(state.corridors, state.projectArea, state.plannedLines, state.frameMargin);
+        if (state.mode === 'layout') renderLayoutCanvas(); else renderMapCanvas();
+        scheduleAutoSave();
+      });
+      document.getElementById('chk-center-guides').addEventListener('change', (e) => {
+        state.showCenterGuides = e.target.checked;
+        applyLayoutBoxesToDom();
+      });
+      document.getElementById('chk-show-north').addEventListener('change', (e) => {
+        pushUndoSnapshot();
+        state.showNorthArrow = e.target.checked;
+        applyLayoutBoxesToDom();
+        scheduleAutoSave();
+      });
+      document.getElementById('btn-center-box-h').addEventListener('click', () => {
+        const targetKey = (state.selectedBox && state.layoutBoxes[state.selectedBox]) ? state.selectedBox : 'grid';
+        const box = state.layoutBoxes[targetKey];
+        if (!box) return;
+        pushUndoSnapshot();
+        const { w: sw } = getSheetDims();
+        box.x = Math.max(0, Math.min(sw - box.w, Math.round((sw - box.w) / 2)));
+        state.selectedBox = targetKey;
+        applyLayoutBoxesToDom();
+        if (targetKey === 'map') renderLayoutCanvas();
+        scheduleAutoSave();
+        showToast(`Centered ${targetKey} horizontally`);
+      });
+
       document.getElementById('btn-lbl-flip').addEventListener('click', () => {
         const lbl = state.labels.find((l) => l.key === state.selectedLabelKey); if (!lbl) return;
+        pushUndoSnapshot();
         state.labelOverrides[lbl.key] = { ...(state.labelOverrides[lbl.key] || {}), dir: lbl.dir === 'up' ? 'down' : 'up', dy: 0 };
         renderLayoutCanvas(); renderLabelFloatBar(); scheduleAutoSave();
       });
       document.getElementById('btn-lbl-hide').addEventListener('click', () => {
         const lbl = state.labels.find((l) => l.key === state.selectedLabelKey); if (!lbl) return;
+        pushUndoSnapshot();
         state.labelOverrides[lbl.key] = { ...(state.labelOverrides[lbl.key] || {}), hidden: !lbl.hidden };
         renderLayoutCanvas(); renderLabelFloatBar(); scheduleAutoSave();
       });
-      document.getElementById('btn-lbl-reset').addEventListener('click', () => { if (!state.selectedLabelKey) return; delete state.labelOverrides[state.selectedLabelKey]; renderLayoutCanvas(); renderLabelFloatBar(); scheduleAutoSave(); });
+      document.getElementById('btn-lbl-reset').addEventListener('click', () => { if (!state.selectedLabelKey) return; pushUndoSnapshot(); delete state.labelOverrides[state.selectedLabelKey]; renderLayoutCanvas(); renderLabelFloatBar(); scheduleAutoSave(); });
       document.getElementById('btn-lbl-close').addEventListener('click', () => { state.selectedLabelKey = ''; renderLabelFloatBar(); renderLayoutCanvas(); });
-      document.getElementById('btn-reset-all-labels').addEventListener('click', () => { state.labelOverrides = {}; renderLayoutCanvas(); renderLabelFloatBar(); scheduleAutoSave(); showToast('Labels reset'); });
+      document.getElementById('btn-reset-all-labels').addEventListener('click', () => { pushUndoSnapshot(); state.labelOverrides = {}; renderLayoutCanvas(); renderLabelFloatBar(); scheduleAutoSave(); showToast('Labels reset'); });
 
       // Sheets, Title, Legend, Basemap
       document.getElementById('btn-auto-sheets').addEventListener('click', () => { state.sheetsManuallyEdited = false; autoDetectSheets(); recomputeAndRender(); });
       const applySheetInput = () => {
         const parsed = FI.parseSheetInputList(document.getElementById('inp-sheet-codes').value);
         if (!parsed.length) return showToast('Enter sheet codes e.g. 49442_50443');
+        pushUndoSnapshot();
         state.sheetsManuallyEdited = true; updateSheetsFromList(parsed, true); recomputeAndRender();
       };
       document.getElementById('btn-apply-sheets').addEventListener('click', applySheetInput);
@@ -3310,7 +3841,12 @@
       document.getElementById('inp-block-subtitle').addEventListener('input', (e) => { state.blockSubtitle = e.target.value; syncAutoTitle(); updateQaBadges(); scheduleAutoSave(); });
       document.getElementById('inp-full-title').addEventListener('input', (e) => { state.fullTitle = e.target.value; state.titleManuallyEdited = true; updateQaBadges(); scheduleAutoSave(); });
       document.getElementById('btn-sync-title').addEventListener('click', () => { state.titleManuallyEdited = false; syncAutoTitle(); updateQaBadges(); scheduleAutoSave(); });
-      document.getElementById('btn-reset-layout').addEventListener('click', () => { state.layoutBoxes = defaultLayoutBoxes(); state.selectedBox = ''; applyLayoutBoxesToDom(); renderSheetGrid(); renderLayoutCanvas(); scheduleAutoSave(); showToast('Layout boxes reset'); });
+      document.getElementById('btn-reset-layout').addEventListener('click', () => {
+        pushUndoSnapshot();
+        state.layoutBoxes = defaultLayoutBoxes(state.pageOrientation);
+        state.selectedBox = '';
+        applyLayoutBoxesToDom(); renderSheetGrid(); renderLayoutCanvas(); scheduleAutoSave(); showToast('Layout boxes reset');
+      });
 
       document.getElementById('inp-legend-title').addEventListener('input', (e) => { state.legendTitle = e.target.value; updateQaBadges(); scheduleAutoSave(); });
       document.getElementById('inp-legend-note').addEventListener('input', (e) => { state.legendNote = e.target.value; updateQaBadges(); scheduleAutoSave(); });
@@ -3380,11 +3916,13 @@
       handleImportedFiles, recomputeAndRender, renderHighResReportCanvas,
       buildProjectPayload, loadProjectPayload, selectCorridor, deselectCorridor,
       setWorkspaceMode, setMapSidebarTab, addManualFlight, flushAutoSaveNow,
-      createNewProject, switchActiveProject, fitLayoutPaper, openLegendModal
+      createNewProject, switchActiveProject, fitLayoutPaper, openLegendModal,
+      performUndo, setPageOrientation, getSheetDims
     };
 
     (async () => {
       initListeners();
+      updateDynamicPrintStyle();
       applyLayoutBoxesToDom();
       await (async () => {
         try { const r = await fetch('./index_l7018.json'); if (r.ok) state.l7018Idx = FI.prepareL7018Index(await r.json()); } catch (_) {}

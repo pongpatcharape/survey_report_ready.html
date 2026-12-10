@@ -562,6 +562,7 @@
     const minStripPts = Math.max(1, Number(params.minStripPts) || 2);
     const snapToPlanned = params.snapToPlanned !== false;
     const matchToleranceM = Number(params.matchToleranceM) || 380;
+    const lineOrder = String(params.lineOrder || 'auto').toLowerCase();
 
     const axis = detectDominantAxis(plannedLines, flights);
     const getAxisVal = (pt) => (axis === 'EW' ? pt.lon : pt.lat);
@@ -670,10 +671,40 @@
       }
     }
 
-    // 3) Sort corridors cleanly: North -> South for EW, West -> East for NS
-    corridors.sort((a, b) => (axis === 'EW' ? (b.crossVal - a.crossVal) : (a.crossVal - b.crossVal)));
+    // 3) Sort corridors according to user-selected Line Order
+    const naturalCompare = (sa, sb) => {
+      const aParts = String(sa || '').split(/(\d+)/);
+      const bParts = String(sb || '').split(/(\d+)/);
+      const len = Math.max(aParts.length, bParts.length);
+      for (let i = 0; i < len; i++) {
+        const pa = aParts[i] || '', pb = bParts[i] || '';
+        const na = Number(pa), nb = Number(pb);
+        if (pa !== '' && pb !== '' && !isNaN(na) && !isNaN(nb)) {
+          if (na !== nb) return na - nb;
+        } else if (pa !== pb) {
+          return pa.localeCompare(pb);
+        }
+      }
+      return 0;
+    };
 
-    // Assign stable corridor keys (based on rounded crossVal so keys survive flight reordering!)
+    const getCenterLat = (c) => (c.p0 && c.p1 ? (c.p0[1] + c.p1[1]) / 2 : (axis === 'EW' ? c.crossVal : 0));
+    const getCenterLon = (c) => (c.p0 && c.p1 ? (c.p0[0] + c.p1[0]) / 2 : (axis === 'NS' ? c.crossVal : 0));
+
+    corridors.sort((a, b) => {
+      if (lineOrder === 'ns') return getCenterLat(b) - getCenterLat(a);
+      if (lineOrder === 'sn') return getCenterLat(a) - getCenterLat(b);
+      if (lineOrder === 'we') return getCenterLon(a) - getCenterLon(b);
+      if (lineOrder === 'ew') return getCenterLon(b) - getCenterLon(a);
+      if (lineOrder === 'lineid') {
+        const cmp = naturalCompare(a.lineId, b.lineId);
+        if (cmp !== 0) return cmp;
+      }
+      // Default 'auto': North -> South for EW, West -> East for NS
+      return axis === 'EW' ? (b.crossVal - a.crossVal) : (a.crossVal - b.crossVal);
+    });
+
+    // Assign stable corridor keys (based on rounded crossVal so keys survive sort & flight reordering!)
     corridors.forEach((c, idx) => {
       c.index = idx + 1;
       c.key = `L_${axis}_${Math.round(c.crossVal * 10000)}`;
@@ -1063,7 +1094,7 @@
           gaps.push({
             id: `${c.key}_gap_empty`,
             type: 'empty',
-            label: 'ว่างทั้งเส้น',
+            label: `Empty (${distKm.toFixed(1)} km)`,
             startCoord: [...c.p0],
             endCoord: [...c.p1],
             distKm: +distKm.toFixed(2)
@@ -1087,7 +1118,7 @@
               gaps.push({
                 id: `${c.key}_gap_start`,
                 type: 'short_start',
-                label: `หัวแหว่ง ${distKm.toFixed(1)} กม.`,
+                label: `Start gap ${distKm.toFixed(1)} km`,
                 startCoord: borderPt,
                 endCoord: [...firstStart],
                 distKm: +distKm.toFixed(2)
@@ -1102,7 +1133,7 @@
               gaps.push({
                 id: `${c.key}_gap_end`,
                 type: 'short_end',
-                label: `ท้ายแหว่ง ${distKm.toFixed(1)} กม.`,
+                label: `End gap ${distKm.toFixed(1)} km`,
                 startCoord: [...lastEnd],
                 endCoord: borderPt,
                 distKm: +distKm.toFixed(2)
@@ -1121,7 +1152,7 @@
             gaps.push({
               id: `${c.key}_gap_mid_${i}`,
               type: 'interior',
-              label: `ขาดกลาง ${distKm.toFixed(1)} กม.`,
+              label: `Gap ${distKm.toFixed(1)} km`,
               startCoord: [...a],
               endCoord: [...b],
               distKm: +distKm.toFixed(2)

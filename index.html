@@ -43,11 +43,28 @@
       padding: 0;
       background-color: var(--bg-app);
       color: var(--fg-main);
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-family: 'Inter', 'Sarabun', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       font-feature-settings: "tnum" 1;
+      text-rendering: optimizeLegibility;
       overflow: hidden;
       overscroll-behavior: none;
       -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Sleek thin scrollbars on Windows PC matching iPadOS feel */
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 163, 184, 0.55) transparent;
+    }
+    *::-webkit-scrollbar { width: 6px; height: 6px; }
+    *::-webkit-scrollbar-track { background: transparent; }
+    *::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.5); border-radius: 999px; }
+    *::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.75); }
+
+    #map-canvas, #report-canvas {
+      transform: translateZ(0);
+      will-change: contents;
     }
 
     body {
@@ -2102,7 +2119,7 @@
         </div>
 
         <details open style="border-top:1px solid var(--bd-hairline);padding-top:8px;margin-bottom:8px;">
-          <summary style="font-weight:700;font-size:13px;cursor:pointer;padding:2px 0;">Labels</summary>
+          <summary style="font-weight:700;font-size:13px;cursor:pointer;padding:2px 0;">Label Properties</summary>
           <div style="display:flex;flex-direction:column;gap:7px;padding-top:6px;">
             <label class="touch-btn sm" style="justify-content:flex-start;">
               <input id="lbl-enabled-chk" type="checkbox" style="width:16px;height:16px;accent-color:var(--accent);">
@@ -2114,14 +2131,36 @@
               <select id="lbl-field-select"></select>
             </div>
 
+            <div class="grid-2">
+              <div>
+                <label class="field-label" for="lbl-prefix-input">Prefix</label>
+                <input id="lbl-prefix-input" type="text" placeholder="e.g. จ.">
+              </div>
+              <div>
+                <label class="field-label" for="lbl-suffix-input">Suffix</label>
+                <input id="lbl-suffix-input" type="text" placeholder="e.g. km²">
+              </div>
+            </div>
+
+            <div>
+              <label class="field-label" for="lbl-font-select">Font Family</label>
+              <select id="lbl-font-select">
+                <option value="'Inter', 'Sarabun', sans-serif">Inter + Sarabun (Default)</option>
+                <option value="'Sarabun', sans-serif">Sarabun (สารบรรณ / ราชการ)</option>
+                <option value="'Inter', sans-serif">Inter (Modern Sans)</option>
+                <option value="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Sarabun', sans-serif">System UI</option>
+                <option value="ui-monospace, Consolas, 'Sarabun', monospace">Monospace (รหัสระวาง/พิกัด)</option>
+              </select>
+            </div>
+
             <div class="grid-3">
               <div>
-                <label class="field-label" for="lbl-size-input">Font Size</label>
-                <input id="lbl-size-input" type="number" min="8" max="36" value="13">
+                <label class="field-label" for="lbl-size-input">Size (px)</label>
+                <input id="lbl-size-input" type="number" min="6" max="48" value="13">
               </div>
               <div>
                 <label class="field-label" for="lbl-color-input">Text Color</label>
-                <input id="lbl-color-input" type="color" value="#182536">
+                <input id="lbl-color-input" type="color" value="#0f172a">
               </div>
               <div>
                 <label class="field-label" for="lbl-halo-color">Halo Color</label>
@@ -2132,24 +2171,113 @@
             <div class="grid-2">
               <div>
                 <label class="field-label" for="lbl-halo-width">Halo Width</label>
-                <input id="lbl-halo-width" type="number" step="0.5" min="0" max="8" value="2.5">
+                <input id="lbl-halo-width" type="number" step="0.5" min="0" max="10" value="2.5">
               </div>
-              <div style="display:flex;align-items:flex-end;">
-                <label class="touch-btn sm" style="width:100%;justify-content:flex-start;">
-                  <input id="lbl-bold-chk" type="checkbox" checked style="width:15px;height:15px;accent-color:var(--accent);">
-                  <span>Bold</span>
-                </label>
+              <div>
+                <label class="field-label" for="lbl-opacity-input">Opacity (<span id="lbl-opacity-val">100</span>%)</label>
+                <input id="lbl-opacity-input" type="range" min="10" max="100" step="5" value="100">
               </div>
             </div>
 
-            <label class="touch-btn sm" style="justify-content:flex-start;">
-              <input id="lbl-autohide-chk" type="checkbox" checked style="width:15px;height:15px;accent-color:var(--accent);">
-              <span>Auto-hide labels when zoomed out</span>
-            </label>
-            
-            <button id="btn-reset-label-pos" type="button" class="touch-btn sm" style="margin-top:4px;" title="Reset all moved labels to center">
-              <span class="ms-icon" style="font-size:15px;">restart_alt</span> Reset Label Positions
-            </button>
+            <div class="grid-3">
+              <label class="touch-btn sm" style="justify-content:flex-start;padding:4px 7px;">
+                <input id="lbl-bold-chk" type="checkbox" checked style="width:14px;height:14px;accent-color:var(--accent);">
+                <span>Bold</span>
+              </label>
+              <label class="touch-btn sm" style="justify-content:flex-start;padding:4px 7px;">
+                <input id="lbl-italic-chk" type="checkbox" style="width:14px;height:14px;accent-color:var(--accent);">
+                <span>Italic</span>
+              </label>
+              <label class="touch-btn sm" style="justify-content:flex-start;padding:4px 7px;">
+                <input id="lbl-upper-chk" type="checkbox" style="width:14px;height:14px;accent-color:var(--accent);">
+                <span>UPPER</span>
+              </label>
+            </div>
+
+            <details style="border:1px solid var(--bd-hairline);border-radius:8px;padding:6px 8px;background:var(--bg-subtle);">
+              <summary style="font-weight:600;font-size:12px;cursor:pointer;">Background Pill / Box</summary>
+              <div style="display:flex;flex-direction:column;gap:6px;padding-top:6px;">
+                <label class="touch-btn sm" style="justify-content:flex-start;">
+                  <input id="lbl-bg-enabled-chk" type="checkbox" style="width:15px;height:15px;accent-color:var(--accent);">
+                  <span>Show Background Box</span>
+                </label>
+                <div class="grid-3">
+                  <div>
+                    <label class="field-label" for="lbl-bg-color">Fill</label>
+                    <input id="lbl-bg-color" type="color" value="#ffffff">
+                  </div>
+                  <div>
+                    <label class="field-label" for="lbl-bg-border">Border</label>
+                    <input id="lbl-bg-border" type="color" value="#cbd5e1">
+                  </div>
+                  <div>
+                    <label class="field-label" for="lbl-bg-opacity">Opacity</label>
+                    <input id="lbl-bg-opacity" type="number" step="0.05" min="0.1" max="1" value="0.88">
+                  </div>
+                </div>
+                <div class="grid-2">
+                  <div>
+                    <label class="field-label" for="lbl-bg-padding">Padding (px)</label>
+                    <input id="lbl-bg-padding" type="number" step="1" min="0" max="16" value="4">
+                  </div>
+                  <div>
+                    <label class="field-label" for="lbl-bg-radius">Radius (px)</label>
+                    <input id="lbl-bg-radius" type="number" step="1" min="0" max="16" value="4">
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <details style="border:1px solid var(--bd-hairline);border-radius:8px;padding:6px 8px;background:var(--bg-subtle);">
+              <summary style="font-weight:600;font-size:12px;cursor:pointer;">Placement, Rotation &amp; Visibility</summary>
+              <div style="display:flex;flex-direction:column;gap:6px;padding-top:6px;">
+                <div class="grid-2">
+                  <div>
+                    <label class="field-label" for="lbl-offset-x">Offset X (px)</label>
+                    <input id="lbl-offset-x" type="number" step="1" min="-200" max="200" value="0">
+                  </div>
+                  <div>
+                    <label class="field-label" for="lbl-offset-y">Offset Y (px)</label>
+                    <input id="lbl-offset-y" type="number" step="1" min="-200" max="200" value="0">
+                  </div>
+                </div>
+                <div class="grid-3">
+                  <div>
+                    <label class="field-label" for="lbl-rotation">Angle (°)</label>
+                    <input id="lbl-rotation" type="number" step="5" min="-180" max="180" value="0">
+                  </div>
+                  <div>
+                    <label class="field-label" for="lbl-align-select">Align</label>
+                    <select id="lbl-align-select">
+                      <option value="center">Center</option>
+                      <option value="left">Left</option>
+                      <option value="right">Right</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="field-label" for="lbl-minzoom">Min Zoom</label>
+                    <input id="lbl-minzoom" type="number" step="0.5" min="0" max="30" value="0">
+                  </div>
+                </div>
+                <label class="touch-btn sm" style="justify-content:flex-start;">
+                  <input id="lbl-autohide-chk" type="checkbox" checked style="width:15px;height:15px;accent-color:var(--accent);">
+                  <span>Auto-hide when feature is too small</span>
+                </label>
+                <label class="touch-btn sm" style="justify-content:flex-start;">
+                  <input id="lbl-overlap-chk" type="checkbox" style="width:15px;height:15px;accent-color:var(--accent);">
+                  <span>Prevent overlapping labels</span>
+                </label>
+              </div>
+            </details>
+
+            <div class="grid-2" style="margin-top:2px;">
+              <button id="btn-reset-label-pos" type="button" class="touch-btn sm" title="Reset all moved labels to center">
+                <span class="ms-icon" style="font-size:15px;">restart_alt</span> Reset Pos
+              </button>
+              <button id="btn-reset-label-style" type="button" class="touch-btn sm" title="Reset label style properties to default">
+                <span class="ms-icon" style="font-size:15px;">format_clear</span> Reset Style
+              </button>
+            </div>
           </div>
         </details>
 
@@ -3496,12 +3624,28 @@
           labels: {
             enabled: Boolean(o.labelEnabled),
             field: o.labelField || '',
+            fontFamily: o.labelFontFamily || "'Inter', 'Sarabun', sans-serif",
             fontSize: o.labelSize || 13,
             color: o.labelColor || '#0f172a',
             haloColor: o.haloColor || '#ffffff',
             haloWidth: o.haloWidth !== undefined ? o.haloWidth : 2.5,
             bold: o.labelBold !== false,
-            autoHide: o.labelAutoHide !== false
+            italic: Boolean(o.labelItalic),
+            uppercase: Boolean(o.labelUppercase),
+            opacity: o.labelOpacity !== undefined ? o.labelOpacity : 1,
+            bgEnabled: Boolean(o.labelBgEnabled),
+            bgColor: o.labelBgColor || '#ffffff',
+            bgBorderColor: o.labelBgBorderColor || '#cbd5e1',
+            bgOpacity: o.labelBgOpacity !== undefined ? o.labelBgOpacity : 0.88,
+            bgPadding: o.labelBgPadding !== undefined ? o.labelBgPadding : 4,
+            bgRadius: o.labelBgRadius !== undefined ? o.labelBgRadius : 4,
+            rotation: Number(o.labelRotation) || 0,
+            offsetX: Number(o.labelOffsetX) || 0,
+            offsetY: Number(o.labelOffsetY) || 0,
+            align: o.labelAlign || 'center',
+            minZoom: Number(o.labelMinZoom) || 0,
+            autoHide: o.labelAutoHide !== false,
+            avoidOverlap: Boolean(o.labelAvoidOverlap)
           }
         };
       }
@@ -3664,8 +3808,42 @@
               if (lyr.symbology.single.pointSize === undefined) lyr.symbology.single.pointSize = 7;
               if (!lyr.symbology.single.pointShape) lyr.symbology.single.pointShape = 'circle';
             }
+            lyr.labels = {
+              enabled: false,
+              field: '',
+              fontFamily: "'Inter', 'Sarabun', sans-serif",
+              fontSize: 13,
+              color: '#0f172a',
+              haloColor: '#ffffff',
+              haloWidth: 2.5,
+              bold: true,
+              italic: false,
+              uppercase: false,
+              opacity: 1,
+              prefix: '',
+              suffix: '',
+              bgEnabled: false,
+              bgColor: '#ffffff',
+              bgBorderColor: '#cbd5e1',
+              bgOpacity: 0.88,
+              bgPadding: 4,
+              bgRadius: 4,
+              rotation: 0,
+              offsetX: 0,
+              offsetY: 0,
+              align: 'center',
+              minZoom: 0,
+              autoHide: true,
+              avoidOverlap: false,
+              ...(lyr.labels || {})
+            };
             lyr.group = String(lyr.group || '').trim();
           });
+          if (p.mapView && Number.isFinite(p.mapView.k) && Number.isFinite(p.mapView.tx) && Number.isFinite(p.mapView.ty)) {
+            p.mapView = { tx: Number(p.mapView.tx), ty: Number(p.mapView.ty), k: Math.min(50, Math.max(0.25, Number(p.mapView.k))) };
+          } else {
+            p.mapView = null;
+          }
           p.groupStates = (p.groupStates && typeof p.groupStates === 'object') ? p.groupStates : {};
           p.layerGroups = Array.isArray(p.layerGroups) ? p.layerGroups.map((g) => String(g || '').trim()).filter(Boolean) : [];
           p.pageConfig = { preset: 'a4_portrait', w: 830, h: 1170, margin: 48, ...(p.pageConfig || {}) };
@@ -3713,6 +3891,40 @@
       let hoverPoint = null;
       let snapEnabled = true;
       let mapView = { tx: 60, ty: 50, k: 1 };
+      let mapViewSaveTimer = null;
+      function syncMapViewToProject(immediate) {
+        try {
+          const p = currentProject();
+          if (p) {
+            p.mapView = {
+              tx: +mapView.tx.toFixed(2),
+              ty: +mapView.ty.toFixed(2),
+              k: +mapView.k.toFixed(4)
+            };
+          }
+          if (immediate) {
+            if (mapViewSaveTimer) { clearTimeout(mapViewSaveTimer); mapViewSaveTimer = null; }
+            saveStore();
+          } else {
+            if (mapViewSaveTimer) clearTimeout(mapViewSaveTimer);
+            mapViewSaveTimer = setTimeout(() => {
+              mapViewSaveTimer = null;
+              saveStore();
+            }, 260);
+          }
+        } catch (_) {}
+      }
+      function restoreMapViewFromProject(projData) {
+        if (projData && projData.mapView && Number.isFinite(projData.mapView.k) && Number.isFinite(projData.mapView.tx) && Number.isFinite(projData.mapView.ty)) {
+          mapView = {
+            tx: Number(projData.mapView.tx),
+            ty: Number(projData.mapView.ty),
+            k: Math.min(50, Math.max(0.25, Number(projData.mapView.k)))
+          };
+          return true;
+        }
+        return false;
+      }
       let measureActive = false;
       let measureMode = 'distance'; // 'distance' | 'area'
       let measurePoints = [];
@@ -3829,6 +4041,8 @@
       }
 
       function flushPendingSave() {
+        syncMapViewToProject(false);
+        if (mapViewSaveTimer) { clearTimeout(mapViewSaveTimer); mapViewSaveTimer = null; }
         if (idbPendingSave) {
           saveStore(true);
         }
@@ -4390,6 +4604,7 @@
           tx: 450 - cx * k,
           ty: 360 - cy * k
         };
+        syncMapViewToProject(false);
         renderMapPage();
       }
 
@@ -5020,6 +5235,104 @@
         ctx.fillText(str, drawX, y);
       }
 
+      function formatLayerLabelText(rawVal, lbl) {
+        let s = String(rawVal ?? '').trim();
+        if (!s) return '';
+        if (lbl && lbl.uppercase) s = s.toUpperCase();
+        const pre = (lbl && lbl.prefix) ? String(lbl.prefix) : '';
+        const suf = (lbl && lbl.suffix) ? String(lbl.suffix) : '';
+        return pre + s + suf;
+      }
+
+      function drawRoundedRectPath(ctx, x, y, w, h, r) {
+        const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+        ctx.beginPath();
+        ctx.moveTo(x + rr, y);
+        ctx.lineTo(x + w - rr, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+        ctx.lineTo(x + w, y + h - rr);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+        ctx.lineTo(x + rr, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+        ctx.lineTo(x, y + rr);
+        ctx.quadraticCurveTo(x, y, x + rr, y);
+        ctx.closePath();
+      }
+
+      function drawStyledCanvasLabel(ctx, item, placedBoxes) {
+        const str = String(item.text ?? '');
+        if (!str) return;
+        const fStyle = item.italic ? 'italic ' : '';
+        const fWeight = item.bold ? '700 ' : '400 ';
+        const fFamily = item.fontFamily || "'Inter', 'Sarabun', sans-serif";
+        ctx.font = `${fStyle}${fWeight}${item.fontSize.toFixed(2)}px ${fFamily}`;
+
+        const m = ctx.measureText(str);
+        const textW = (m && Number.isFinite(m.width)) ? m.width : (str.length * item.fontSize * 0.55);
+        const textH = item.fontSize * 1.18;
+        const pad = item.bgEnabled ? (Number(item.bgPadding) || 0) : 0;
+        const align = item.align || 'center';
+
+        const ax = item.x + (Number(item.offsetX) || 0);
+        const ay = item.y + (Number(item.offsetY) || 0);
+
+        let leftRel = -textW / 2;
+        if (align === 'left') leftRel = 0;
+        else if (align === 'right') leftRel = -textW;
+
+        // Overlap avoidance in current coordinate space
+        if (item.avoidOverlap && Array.isArray(placedBoxes)) {
+          const bMinX = ax + leftRel - pad - item.fontSize * 0.15;
+          const bMaxX = ax + leftRel + textW + pad + item.fontSize * 0.15;
+          const bMinY = ay - textH / 2 - pad - item.fontSize * 0.1;
+          const bMaxY = ay + textH / 2 + pad + item.fontSize * 0.1;
+          for (let bi = 0; bi < placedBoxes.length; bi++) {
+            const pb = placedBoxes[bi];
+            if (bMinX < pb.maxX && bMaxX > pb.minX && bMinY < pb.maxY && bMaxY > pb.minY) {
+              return;
+            }
+          }
+          placedBoxes.push({ minX: bMinX, maxX: bMaxX, minY: bMinY, maxY: bMaxY });
+        }
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.05, Math.min(1, item.opacity !== undefined ? Number(item.opacity) : 1));
+        ctx.translate(ax, ay);
+        if (item.rotation) {
+          ctx.rotate((Number(item.rotation) * Math.PI) / 180);
+        }
+
+        if (item.bgEnabled) {
+          const bx = leftRel - pad;
+          const by = -textH / 2 - pad * 0.65;
+          const bw = textW + pad * 2;
+          const bh = textH + pad * 1.3;
+          ctx.save();
+          ctx.globalAlpha *= Math.max(0.05, Math.min(1, Number(item.bgOpacity ?? 0.88)));
+          drawRoundedRectPath(ctx, bx, by, bw, bh, Number(item.bgRadius) || 0);
+          ctx.fillStyle = item.bgColor || '#ffffff';
+          ctx.fill();
+          if (item.bgBorderColor) {
+            ctx.strokeStyle = item.bgBorderColor;
+            ctx.lineWidth = Math.max(0.6, item.fontSize * 0.08);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        if (item.haloColor && item.haloWidth > 0) {
+          ctx.strokeStyle = item.haloColor;
+          ctx.lineWidth = item.haloWidth;
+          ctx.strokeText(str, leftRel, 0);
+        }
+        ctx.fillStyle = item.color || '#0f172a';
+        ctx.fillText(str, leftRel, 0);
+        ctx.restore();
+      }
+
       const canvasPathCache = new WeakMap();
       const reportCanvasPathCache = new WeakMap();
 
@@ -5233,9 +5546,11 @@
         if (!canvas || !stage) return;
 
         const rect = stage.getBoundingClientRect();
-        const cssW = Math.max(1, Math.round(rect.width));
-        const cssH = Math.max(1, Math.round(rect.height));
-        const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+        const cssW = Math.round(rect.width);
+        const cssH = Math.round(rect.height);
+        if (cssW < 2 || cssH < 2) return;
+        // Supersample 1x Windows PC screens to Retina-like sharpness matching iPad
+        const dpr = Math.max(1.75, Math.min(2.5, window.devicePixelRatio || 1));
         const targetW = Math.round(cssW * dpr);
         const targetH = Math.round(cssH * dpr);
 
@@ -5245,6 +5560,8 @@
         }
 
         const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, targetW, targetH);
 
@@ -5315,9 +5632,10 @@
             drawFeatureCacheOnCanvas(ctx, cache, st, invK, isSel);
 
             if (wantLabels) {
-              const rawVal = f.properties ? f.properties[lbl.field] : '';
-              if (rawVal !== undefined && rawVal !== null && String(rawVal).trim() !== '') {
-                const textStr = String(rawVal);
+              const minZ = Number(lbl.minZoom) || 0;
+              const rawVal = (minZ <= 0 || mapView.k >= minZ) && f.properties ? f.properties[lbl.field] : '';
+              const textStr = formatLayerLabelText(rawVal, lbl);
+              if (textStr !== '') {
                 const fontSize = (Number(lbl.fontSize) || 13) * invK;
                 let skip = false;
                 if (lbl.autoHide) {
@@ -5337,11 +5655,25 @@
                     text: textStr,
                     x: lx,
                     y: ly,
+                    fontFamily: lbl.fontFamily || "'Inter', 'Sarabun', sans-serif",
                     fontSize: isDraggingLabel ? fontSize * 1.15 : fontSize,
                     color: isDraggingLabel ? '#2563eb' : (lbl.color || '#0f172a'),
                     haloColor: isDraggingLabel ? '#ffffff' : (lbl.haloColor || '#ffffff'),
-                    haloWidth: (isDraggingLabel ? 4 : (Number(lbl.haloWidth) || 2.5)) * invK,
-                    bold: lbl.bold !== false
+                    haloWidth: (isDraggingLabel ? 4 : (lbl.haloWidth !== undefined ? Number(lbl.haloWidth) : 2.5)) * invK,
+                    bold: lbl.bold !== false,
+                    italic: Boolean(lbl.italic),
+                    opacity: lbl.opacity !== undefined ? Number(lbl.opacity) : 1,
+                    bgEnabled: Boolean(lbl.bgEnabled),
+                    bgColor: lbl.bgColor || '#ffffff',
+                    bgBorderColor: lbl.bgBorderColor || '#cbd5e1',
+                    bgOpacity: lbl.bgOpacity !== undefined ? Number(lbl.bgOpacity) : 0.88,
+                    bgPadding: (Number(lbl.bgPadding ?? 4)) * invK,
+                    bgRadius: (Number(lbl.bgRadius ?? 4)) * invK,
+                    rotation: Number(lbl.rotation) || 0,
+                    offsetX: (Number(lbl.offsetX) || 0) * invK,
+                    offsetY: (Number(lbl.offsetY) || 0) * invK,
+                    align: lbl.align || 'center',
+                    avoidOverlap: Boolean(lbl.avoidOverlap) && !isDraggingLabel
                   });
                 }
               }
@@ -5350,13 +5682,9 @@
         });
 
         if (labelQueue.length) {
-          ctx.textBaseline = 'middle';
-          ctx.lineJoin = 'round';
+          const placedBoxes = [];
           for (let i = 0; i < labelQueue.length; i++) {
-            const item = labelQueue[i];
-            ctx.font = `${item.bold ? '700' : '400'} ${item.fontSize.toFixed(1)}px Inter, Sarabun, sans-serif`;
-            ctx.fillStyle = item.color;
-            drawCanvasTextAligned(ctx, item.text, item.x, item.y, 'center', item.haloWidth > 0 ? item.haloColor : null, item.haloWidth);
+            drawStyledCanvasLabel(ctx, labelQueue[i], placedBoxes);
           }
         }
 
@@ -5488,9 +5816,10 @@
             drawFeatureCacheOnCanvas(ctx, cache, st, fscale * invZ, false);
 
             if (wantLabels) {
-              const rawVal = f.properties ? f.properties[lbl.field] : '';
-              if (rawVal !== undefined && rawVal !== null && String(rawVal).trim() !== '') {
-                const textStr = String(rawVal);
+              const minZ = Number(lbl.minZoom) || 0;
+              const rawVal = (minZ <= 0 || zoom >= minZ) && f.properties ? f.properties[lbl.field] : '';
+              const textStr = formatLayerLabelText(rawVal, lbl);
+              if (textStr !== '') {
                 let skip = false;
                 if (lbl.autoHide) {
                   const screenW = (cache.screenW * zoom) / fscale;
@@ -5512,11 +5841,25 @@
                       text: textStr,
                       x: px,
                       y: py,
+                      fontFamily: lbl.fontFamily || fontFamily,
                       fontSize: (Number(lbl.fontSize) || 13) * fscale,
                       color: lbl.color || '#0f172a',
                       haloColor: lbl.haloColor || '#ffffff',
-                      haloWidth: (Number(lbl.haloWidth) || 2.5) * fscale,
-                      bold: lbl.bold !== false
+                      haloWidth: (lbl.haloWidth !== undefined ? Number(lbl.haloWidth) : 2.5) * fscale,
+                      bold: lbl.bold !== false,
+                      italic: Boolean(lbl.italic),
+                      opacity: lbl.opacity !== undefined ? Number(lbl.opacity) : 1,
+                      bgEnabled: Boolean(lbl.bgEnabled),
+                      bgColor: lbl.bgColor || '#ffffff',
+                      bgBorderColor: lbl.bgBorderColor || '#cbd5e1',
+                      bgOpacity: lbl.bgOpacity !== undefined ? Number(lbl.bgOpacity) : 0.88,
+                      bgPadding: (Number(lbl.bgPadding ?? 4)) * fscale,
+                      bgRadius: (Number(lbl.bgRadius ?? 4)) * fscale,
+                      rotation: Number(lbl.rotation) || 0,
+                      offsetX: (Number(lbl.offsetX) || 0) * fscale,
+                      offsetY: (Number(lbl.offsetY) || 0) * fscale,
+                      align: lbl.align || 'center',
+                      avoidOverlap: Boolean(lbl.avoidOverlap)
                     });
                   }
                 }
@@ -5528,13 +5871,9 @@
 
         // Draw labels crisply in paper space (still clipped to frame)
         if (labelQueue.length) {
-          ctx.textBaseline = 'middle';
-          ctx.lineJoin = 'round';
+          const placedBoxes = [];
           for (let i = 0; i < labelQueue.length; i++) {
-            const item = labelQueue[i];
-            ctx.font = `${item.bold ? '700' : '400'} ${item.fontSize.toFixed(1)}px ${fontFamily}`;
-            ctx.fillStyle = item.color;
-            drawCanvasTextAligned(ctx, item.text, item.x, item.y, 'center', item.haloWidth > 0 ? item.haloColor : null, item.haloWidth);
+            drawStyledCanvasLabel(ctx, labelQueue[i], placedBoxes);
           }
         }
 
@@ -5551,7 +5890,7 @@
         const cssH = Math.max(1, Math.round(rect.height));
         if (cssW < 2 || cssH < 2) return;
 
-        const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+        const dpr = Math.max(1.75, Math.min(2.5, window.devicePixelRatio || 1));
         const targetW = Math.round(cssW * dpr);
         const targetH = Math.round(cssH * dpr);
 
@@ -5562,6 +5901,8 @@
 
         const fr = getReportFrame(projData);
         const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, targetW, targetH);
 
@@ -7096,18 +7437,45 @@
             });
           }
 
-          // Labels controls
-          const lbl = actLyr.labels;
-          document.getElementById('lbl-enabled-chk').checked = Boolean(lbl.enabled);
+          // Labels controls (full per-layer label properties)
+          const lbl = actLyr.labels || (actLyr.labels = {});
+          const syncVal = (id, val) => {
+            const el = document.getElementById(id);
+            if (el && document.activeElement !== el) el.value = String(val);
+          };
+          const syncChk = (id, checked) => {
+            const el = document.getElementById(id);
+            if (el) el.checked = Boolean(checked);
+          };
+          syncChk('lbl-enabled-chk', lbl.enabled);
           populateFieldSelect(document.getElementById('lbl-field-select'), keys, lbl.field, '-- Select Label Field --');
-          const lsz = document.getElementById('lbl-size-input');
-          if (document.activeElement !== lsz) lsz.value = String(lbl.fontSize || 13);
-          document.getElementById('lbl-color-input').value = lbl.color || '#0f172a';
-          document.getElementById('lbl-halo-color').value = lbl.haloColor || '#ffffff';
-          const lhw = document.getElementById('lbl-halo-width');
-          if (document.activeElement !== lhw) lhw.value = String(lbl.haloWidth ?? 2.5);
-          document.getElementById('lbl-bold-chk').checked = lbl.bold !== false;
-          document.getElementById('lbl-autohide-chk').checked = lbl.autoHide !== false;
+          syncVal('lbl-prefix-input', lbl.prefix || '');
+          syncVal('lbl-suffix-input', lbl.suffix || '');
+          syncVal('lbl-font-select', lbl.fontFamily || "'Inter', 'Sarabun', sans-serif");
+          syncVal('lbl-size-input', lbl.fontSize || 13);
+          syncVal('lbl-color-input', lbl.color || '#0f172a');
+          syncVal('lbl-halo-color', lbl.haloColor || '#ffffff');
+          syncVal('lbl-halo-width', lbl.haloWidth ?? 2.5);
+          const opPct = Math.round((lbl.opacity !== undefined ? Number(lbl.opacity) : 1) * 100);
+          syncVal('lbl-opacity-input', opPct);
+          const opValEl = document.getElementById('lbl-opacity-val');
+          if (opValEl) opValEl.textContent = String(opPct);
+          syncChk('lbl-bold-chk', lbl.bold !== false);
+          syncChk('lbl-italic-chk', lbl.italic);
+          syncChk('lbl-upper-chk', lbl.uppercase);
+          syncChk('lbl-bg-enabled-chk', lbl.bgEnabled);
+          syncVal('lbl-bg-color', lbl.bgColor || '#ffffff');
+          syncVal('lbl-bg-border', lbl.bgBorderColor || '#cbd5e1');
+          syncVal('lbl-bg-opacity', lbl.bgOpacity ?? 0.88);
+          syncVal('lbl-bg-padding', lbl.bgPadding ?? 4);
+          syncVal('lbl-bg-radius', lbl.bgRadius ?? 4);
+          syncVal('lbl-offset-x', lbl.offsetX ?? 0);
+          syncVal('lbl-offset-y', lbl.offsetY ?? 0);
+          syncVal('lbl-rotation', lbl.rotation ?? 0);
+          syncVal('lbl-align-select', lbl.align || 'center');
+          syncVal('lbl-minzoom', lbl.minZoom ?? 0);
+          syncChk('lbl-autohide-chk', lbl.autoHide !== false);
+          syncChk('lbl-overlap-chk', lbl.avoidOverlap);
 
           // Schema table
           const schemaBox = document.getElementById('layer-attr-schema');
@@ -8007,12 +8375,39 @@
         }
       }
 
-      function zoomMapAround(svgX, svgY, factor) {
+      let mapWheelHandlesTimer = null;
+
+      function updateZoomHudReadout() {
+        const hud = document.getElementById('map-coords-hud');
+        if (!hud) return;
+        const txt = hud.textContent || '';
+        if (txt.includes('Zoom ')) {
+          hud.textContent = txt.replace(/Zoom\s+[0-9.]+x/, `Zoom ${mapView.k.toFixed(1)}x`);
+        }
+      }
+
+      function zoomMapAround(svgX, svgY, factor, fastMode) {
         const nextK = Math.min(50, Math.max(0.25, mapView.k * factor));
         mapView.tx = svgX - (svgX - mapView.tx) * (nextK / mapView.k);
         mapView.ty = svgY - (svgY - mapView.ty) * (nextK / mapView.k);
         mapView.k = nextK;
-        renderMapPage();
+        syncMapViewToProject(false);
+        updateZoomHudReadout();
+        if (fastMode) {
+          renderMapTransformOnly();
+          if (mapWheelHandlesTimer) clearTimeout(mapWheelHandlesTimer);
+          mapWheelHandlesTimer = setTimeout(() => {
+            mapWheelHandlesTimer = null;
+            const projData = currentProject();
+            renderMapHandlesOnly(projData, activeLayer(projData), getEditorProjection(projData));
+            renderMapReticleOnly();
+          }, 90);
+        } else {
+          renderMapTransformOnly();
+          const projData = currentProject();
+          renderMapHandlesOnly(projData, activeLayer(projData), getEditorProjection(projData));
+          renderMapReticleOnly();
+        }
       }
 
       const mapSvg = document.getElementById('map-svg');
@@ -8403,7 +8798,12 @@
         }
 
         if (mapPointers.size === 0 && p.moved) {
-          renderMapPage();
+          syncMapViewToProject(false);
+          updateZoomHudReadout();
+          const projData = currentProject();
+          renderMapTransformOnly();
+          renderMapHandlesOnly(projData, activeLayer(projData), getEditorProjection(projData));
+          renderMapReticleOnly();
         }
         if (!p.moved && !p.pinched && (e.type === 'pointerup' || e.pointerType === 'touch')) {
           handleMapTap(p.sx, p.sy, p.target);
@@ -8415,7 +8815,11 @@
       mapSvg.addEventListener('wheel', (e) => {
         e.preventDefault();
         const [sx, sy] = svgPoint(mapSvg, e.clientX, e.clientY);
-        zoomMapAround(sx, sy, e.deltaY < 0 ? 1.2 : 1 / 1.2);
+        // Smooth exponential wheel zoom (supports both discrete PC mouse wheel & smooth trackpad)
+        const rawDelta = e.deltaMode === 1 ? e.deltaY * 28 : (e.deltaMode === 2 ? e.deltaY * 120 : e.deltaY);
+        const clamped = Math.max(-180, Math.min(180, rawDelta));
+        const factor = Math.exp(-clamped * 0.0018);
+        zoomMapAround(sx, sy, factor, true);
       }, { passive: false });
 
       function buildDefaultPropsForLayer(projData, layer, baseProps) {
@@ -10215,6 +10619,8 @@
       // NAVIGATION & EVENT WIRING
       // =====================================================================
       function setActivePage(pageName) {
+        // Lock current map zoom/pan on the active project before switching tabs
+        syncMapViewToProject(false);
         store.activePage = pageName === 'layout' ? 'layout' : 'map';
         const isMap = store.activePage === 'map';
         document.getElementById('page-map').classList.toggle('hidden', !isMap);
@@ -10224,8 +10630,16 @@
         document.getElementById('tab-layout').classList.toggle('active', !isMap);
         document.getElementById('tab-layout').setAttribute('aria-pressed', String(!isMap));
         saveStore();
-        if (isMap) renderMapPage();
-        else renderLayoutPage();
+        if (isMap) {
+          renderMapPage();
+          // Ensure crisp canvas redraw after CSS Grid layout settles on PC
+          requestAnimationFrame(() => {
+            const p = currentProject();
+            if (p && store.activePage === 'map') renderMapCanvas(p, getEditorProjection(p));
+          });
+        } else {
+          renderLayoutPage();
+        }
       }
 
       function renderProjectDropdown() {
@@ -11300,7 +11714,9 @@
           draftPoints = [];
           const proj = currentProject();
           selectedElementId = proj.layoutElements[0] ? proj.layoutElements[0].id : null;
-          mapView = { tx: 60, ty: 50, k: 1 };
+          if (!restoreMapViewFromProject(proj)) {
+            mapView = { tx: 60, ty: 50, k: 1 };
+          }
           saveStore();
           renderMapPage();
           markLayoutDirty();
@@ -13865,6 +14281,114 @@
           markLayoutDirty();
         });
 
+        // Extended Per-Layer Label Properties Listeners
+        const bindLblProp = (id, eventName, applyFn) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.addEventListener(eventName, (e) => {
+            const lyr = activeLayer();
+            if (!lyr) return;
+            lyr.labels = lyr.labels || {};
+            if (applyFn(lyr.labels, e.target) === false) return;
+            saveStore();
+            renderMapVisualsOnly();
+            markLayoutDirty();
+          });
+        };
+        bindLblProp('lbl-prefix-input', 'input', (lbl, el) => { lbl.prefix = el.value; });
+        bindLblProp('lbl-suffix-input', 'input', (lbl, el) => { lbl.suffix = el.value; });
+        bindLblProp('lbl-font-select', 'change', (lbl, el) => { lbl.fontFamily = el.value; });
+        bindLblProp('lbl-opacity-input', 'input', (lbl, el) => {
+          const pct = Math.max(10, Math.min(100, Number(el.value) || 100));
+          lbl.opacity = +(pct / 100).toFixed(2);
+          const vEl = document.getElementById('lbl-opacity-val');
+          if (vEl) vEl.textContent = String(pct);
+        });
+        bindLblProp('lbl-italic-chk', 'change', (lbl, el) => { lbl.italic = el.checked; });
+        bindLblProp('lbl-upper-chk', 'change', (lbl, el) => { lbl.uppercase = el.checked; });
+        bindLblProp('lbl-bg-enabled-chk', 'change', (lbl, el) => { lbl.bgEnabled = el.checked; });
+        bindLblProp('lbl-bg-color', 'input', (lbl, el) => { lbl.bgColor = el.value; });
+        bindLblProp('lbl-bg-border', 'input', (lbl, el) => { lbl.bgBorderColor = el.value; });
+        bindLblProp('lbl-bg-opacity', 'input', (lbl, el) => {
+          const v = Number(el.value);
+          if (!Number.isFinite(v) || v < 0.05 || v > 1) return false;
+          lbl.bgOpacity = v;
+        });
+        bindLblProp('lbl-bg-padding', 'input', (lbl, el) => {
+          const v = Number(el.value);
+          if (!Number.isFinite(v) || v < 0) return false;
+          lbl.bgPadding = v;
+        });
+        bindLblProp('lbl-bg-radius', 'input', (lbl, el) => {
+          const v = Number(el.value);
+          if (!Number.isFinite(v) || v < 0) return false;
+          lbl.bgRadius = v;
+        });
+        bindLblProp('lbl-offset-x', 'input', (lbl, el) => {
+          const v = Number(el.value);
+          if (!Number.isFinite(v)) return false;
+          lbl.offsetX = v;
+        });
+        bindLblProp('lbl-offset-y', 'input', (lbl, el) => {
+          const v = Number(el.value);
+          if (!Number.isFinite(v)) return false;
+          lbl.offsetY = v;
+        });
+        bindLblProp('lbl-rotation', 'input', (lbl, el) => {
+          const v = Number(el.value);
+          if (!Number.isFinite(v)) return false;
+          lbl.rotation = v;
+        });
+        bindLblProp('lbl-align-select', 'change', (lbl, el) => { lbl.align = el.value; });
+        bindLblProp('lbl-minzoom', 'input', (lbl, el) => {
+          const v = Number(el.value);
+          if (!Number.isFinite(v) || v < 0) return false;
+          lbl.minZoom = v;
+        });
+        bindLblProp('lbl-overlap-chk', 'change', (lbl, el) => { lbl.avoidOverlap = el.checked; });
+
+        const resetStyleBtn = document.getElementById('btn-reset-label-style');
+        if (resetStyleBtn) {
+          resetStyleBtn.addEventListener('click', () => {
+            const lyr = activeLayer();
+            if (!lyr) return;
+            const keepEnabled = Boolean(lyr.labels && lyr.labels.enabled);
+            const keepField = (lyr.labels && lyr.labels.field) || '';
+            lyr.labels = {
+              enabled: keepEnabled,
+              field: keepField,
+              fontFamily: "'Inter', 'Sarabun', sans-serif",
+              fontSize: 13,
+              color: '#0f172a',
+              haloColor: '#ffffff',
+              haloWidth: 2.5,
+              bold: true,
+              italic: false,
+              uppercase: false,
+              opacity: 1,
+              prefix: '',
+              suffix: '',
+              bgEnabled: false,
+              bgColor: '#ffffff',
+              bgBorderColor: '#cbd5e1',
+              bgOpacity: 0.88,
+              bgPadding: 4,
+              bgRadius: 4,
+              rotation: 0,
+              offsetX: 0,
+              offsetY: 0,
+              align: 'center',
+              minZoom: 0,
+              autoHide: true,
+              avoidOverlap: false
+            };
+            saveStore();
+            renderMapPage();
+            markLayoutDirty();
+            showStatus(`Reset label style for "${lyr.name}"`, false);
+          });
+        }
+
         const resetPosBtn = document.getElementById('btn-reset-label-pos');
         if (resetPosBtn) {
           resetPosBtn.addEventListener('click', () => {
@@ -14526,7 +15050,10 @@
         window.TGISBridge.renderOfficeSwitcher(
           document.getElementById('office-room-switcher'),
           'overview',
-          () => writeStoreToIdb(store)
+          () => {
+            syncMapViewToProject(true);
+            return writeStoreToIdb(store);
+          }
         );
       }
 
@@ -14544,6 +15071,7 @@
         const savedIdb = await readStoreFromIdb();
         if (savedIdb && Array.isArray(savedIdb.projects) && savedIdb.projects.length) {
           store = normalizeLoadedStore(savedIdb);
+          restoreMapViewFromProject(currentProject());
           syncUtmZoneUI();
           renderProjectDropdown();
           setActivePage(store.activePage);

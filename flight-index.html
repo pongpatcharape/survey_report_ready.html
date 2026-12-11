@@ -5705,7 +5705,13 @@
           eoStyle: f.eoStyle || null,
           sortKey: f.sortKey, color: f.color, enabled: f.enabled, points: f.points
         })),
-        lineOverrides: state.lineOverrides, labelOverrides: state.labelOverrides
+        lineOverrides: state.lineOverrides, labelOverrides: state.labelOverrides,
+        cloudLink: state.cloudFileId ? {
+          profileId: state.cloudProfileId || '',
+          folderId: state.cloudFolderId || '',
+          fileId: state.cloudFileId || '',
+          fileName: state.cloudFileName || ''
+        } : null
       };
     }
 
@@ -5812,6 +5818,12 @@
       state.plannedSourceName = p.plannedSourceName || ''; state.plannedLines = Array.isArray(p.plannedLines) ? p.plannedLines : [];
       state.flights = (p.flights || []).map((f) => ({ ...f, bsNote: f.bsNote || '', eoStyle: f.eoStyle || null, showInLegend: f.showInLegend !== false, strips: FI.segmentEoPoints(f.points || []) }));
       state.lineOverrides = p.lineOverrides || {}; state.labelOverrides = p.labelOverrides || {};
+      if (p.cloudLink && p.cloudLink.fileId) {
+        state.cloudProfileId = p.cloudLink.profileId || '';
+        state.cloudFolderId = p.cloudLink.folderId || '';
+        state.cloudFileId = p.cloudLink.fileId || '';
+        state.cloudFileName = p.cloudLink.fileName || '';
+      }
       state.selectedCorridorKey = ''; state.selectedLabelKey = ''; state.timelineOpen = false;
       state.mapCam = { zoom: 1, panX: 0, panY: 0 };
       undoStack.length = 0;
@@ -6036,6 +6048,17 @@
       scheduleAutoSave();
     }
 
+    function updateCloudSaveHereBtnLabel() {
+      const btn = document.getElementById('btn-cloud-save-here');
+      const inp = document.getElementById('cloud-save-name');
+      if (!btn || !inp) return;
+      let fn = inp.value.trim() || 'FlightIndex.json';
+      if (!/\.json$/i.test(fn)) fn += '.json';
+      const files = Array.isArray(state.cloudFolderFiles) ? state.cloudFolderFiles : [];
+      const exists = files.some((f) => String(f.name || '').toLowerCase() === fn.toLowerCase());
+      btn.textContent = exists ? 'Overwrite Here' : 'Save Here';
+    }
+
     async function openCloudModal() {
       document.getElementById('cloud-modal').classList.remove('hidden');
       const profiles = window.TGISCloud ? window.TGISCloud.getProfiles() : [];
@@ -6047,24 +6070,33 @@
       sel.innerHTML = '';
       for (const p of profiles) { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; if (active && p.id === active.id) o.selected = true; sel.appendChild(o); }
       document.getElementById('cloud-save-name').value = state.cloudFileName || ((state.projectName || 'FlightIndex').replace(/[\s/\\:*?"<>|]+/g, '_') + '_FlightIndex.json');
-      state.cloudBreadcrumb = []; await browseCloudFolder('');
+      state.cloudBreadcrumb = [];
+      state.cloudFolderFiles = [];
+      const initFolder = (state.cloudProfileId === sel.value && state.cloudFolderId) ? state.cloudFolderId : '';
+      await browseCloudFolder(initFolder);
     }
 
-    async function browseCloudFolder(folderId, pushName) {
+    async function browseCloudFolder(folderId) {
       const prof = window.TGISCloud.getProfileById(document.getElementById('cloud-profile-select').value);
       if (!prof) return;
       const listEl = document.getElementById('cloud-file-list');
       listEl.innerHTML = '<div class="muted" style="padding:12px;text-align:center;">Loading...</div>';
       try {
         const res = await window.TGISCloud.listFolder(prof, folderId || '');
-        state.cloudFolderId = res.folderId || folderId || ''; state.cloudProfileId = prof.id;
-        if (!folderId) state.cloudBreadcrumb = [{ id: state.cloudFolderId, name: res.folderName || prof.rootFolderName || 'Root' }];
-        else if (pushName) state.cloudBreadcrumb.push({ id: state.cloudFolderId, name: pushName });
+        const resolvedFolderId = (res.folder && res.folder.id) || res.folderId || folderId || '';
+        state.cloudFolderId = resolvedFolderId;
+        state.cloudProfileId = prof.id;
+        state.cloudFolderFiles = Array.isArray(res.files) ? res.files : [];
+        if (Array.isArray(res.breadcrumb) && res.breadcrumb.length) {
+          state.cloudBreadcrumb = res.breadcrumb;
+        } else {
+          state.cloudBreadcrumb = [{ id: resolvedFolderId, name: (res.folder && res.folder.name) || prof.rootFolderName || 'Root' }];
+        }
         const bc = document.getElementById('cloud-breadcrumbs'); bc.innerHTML = '';
         state.cloudBreadcrumb.forEach((item, idx) => {
           if (idx > 0) bc.appendChild(document.createTextNode(' / '));
           const b = document.createElement('button'); b.type = 'button'; b.className = 'btn xs'; b.textContent = item.name;
-          b.addEventListener('click', () => { state.cloudBreadcrumb = state.cloudBreadcrumb.slice(0, idx + 1); browseCloudFolder(item.id); });
+          b.addEventListener('click', () => browseCloudFolder(item.id));
           bc.appendChild(b);
         });
         listEl.innerHTML = '';
@@ -6072,25 +6104,47 @@
           const row = document.createElement('div'); row.className = 'cloud-item';
           row.innerHTML = `<span style="font-weight:600;">${f.name}/</span>`;
           const b = document.createElement('button'); b.type = 'button'; b.className = 'btn xs'; b.textContent = 'Open';
-          b.addEventListener('click', () => browseCloudFolder(f.id, f.name));
+          b.addEventListener('click', () => browseCloudFolder(f.id));
           row.appendChild(b); listEl.appendChild(row);
         }
-        for (const f of (res.files || []).filter((x) => /\.json$/i.test(x.name))) {
+        for (const f of state.cloudFolderFiles.filter((x) => /\.json$/i.test(x.name))) {
           const row = document.createElement('div'); row.className = 'cloud-item';
-          row.innerHTML = `<div><div style="font-weight:600;">${f.name}</div><div class="muted" style="font-size:10.5px;">${window.TGISCloud.formatFileSize(f.size)}</div></div>`;
-          const b = document.createElement('button'); b.type = 'button'; b.className = 'btn xs soft'; b.textContent = 'Load';
-          b.addEventListener('click', async () => {
+          const timeStr = window.TGISCloud.formatCloudTime ? window.TGISCloud.formatCloudTime(f.updatedAt) : '';
+          row.innerHTML = `<div style="min-width:0;flex:1;"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.name}</div><div class="muted" style="font-size:10.5px;">${window.TGISCloud.formatFileSize(f.size)}${timeStr ? ' · ' + timeStr : ''}</div></div>`;
+          const actWrap = document.createElement('div');
+          actWrap.style.cssText = 'display:flex;gap:4px;flex-shrink:0;';
+          const bLoad = document.createElement('button'); bLoad.type = 'button'; bLoad.className = 'btn xs soft'; bLoad.textContent = 'Load';
+          bLoad.addEventListener('click', async () => {
             showToast(`Loading ${f.name}...`, 0);
             try {
               const dl = await window.TGISCloud.readFile(prof, f.id);
-              loadProjectPayload(JSON.parse(dl.content));
-              state.cloudFileId = f.id; state.cloudFileName = f.name;
+              const contentStr = (dl && dl.file && dl.file.content) || dl.content || '';
+              loadProjectPayload(JSON.parse(contentStr));
+              state.cloudProfileId = prof.id;
+              state.cloudFolderId = resolvedFolderId;
+              state.cloudFileId = (dl && dl.file && dl.file.id) || f.id;
+              state.cloudFileName = (dl && dl.file && dl.file.name) || f.name;
+              await flushAutoSaveNow();
               document.getElementById('cloud-modal').classList.add('hidden');
-              showToast(`Loaded ${f.name}`);
+              showToast(`Loaded ${state.cloudFileName} (linked to Drive)`);
             } catch (err) { showToast(err.message); }
           });
-          row.appendChild(b); listEl.appendChild(row);
+          const bDel = document.createElement('button'); bDel.type = 'button'; bDel.className = 'btn xs danger'; bDel.textContent = 'Trash';
+          bDel.addEventListener('click', async () => {
+            if (!confirm(`Move "${f.name}" to Google Drive Trash?`)) return;
+            try {
+              await window.TGISCloud.trashFile(prof, f.id);
+              if (state.cloudFileId === f.id) state.cloudFileId = '';
+              await browseCloudFolder(resolvedFolderId);
+              showToast(`Moved ${f.name} to Trash`);
+            } catch (err) { showToast(err.message); }
+          });
+          actWrap.appendChild(bLoad);
+          actWrap.appendChild(bDel);
+          row.appendChild(actWrap);
+          listEl.appendChild(row);
         }
+        updateCloudSaveHereBtnLabel();
       } catch (err) { listEl.innerHTML = `<div class="muted" style="color:var(--danger);padding:10px;">${err.message}</div>`; }
     }
 
@@ -7052,16 +7106,42 @@
         const prof = window.TGISCloud.getProfileById(document.getElementById('cloud-profile-select').value); if (!prof) return;
         try { await window.TGISCloud.createFolder(prof, state.cloudFolderId, name.trim()); await browseCloudFolder(state.cloudFolderId); } catch (err) { showToast(err.message); }
       });
+      document.getElementById('cloud-save-name').addEventListener('input', updateCloudSaveHereBtnLabel);
       document.getElementById('btn-cloud-save-here').addEventListener('click', async () => {
         const prof = window.TGISCloud.getProfileById(document.getElementById('cloud-profile-select').value); if (!prof) return;
         let fileName = document.getElementById('cloud-save-name').value.trim() || 'FlightIndex.json';
         if (!/\.json$/i.test(fileName)) fileName += '.json';
-        showToast(`Uploading ${fileName}...`, 0);
+        const lowerName = fileName.toLowerCase();
+        const files = Array.isArray(state.cloudFolderFiles) ? state.cloudFolderFiles : [];
+        const nameMatch = files.find((f) => String(f.name || '').toLowerCase() === lowerName);
+        let targetFileId = '';
+        if (nameMatch && nameMatch.id) {
+          targetFileId = nameMatch.id;
+        } else if (
+          state.cloudFileId &&
+          state.cloudProfileId === prof.id &&
+          String(state.cloudFileName || '').toLowerCase() === lowerName
+        ) {
+          targetFileId = state.cloudFileId;
+        }
+        const isOverwrite = Boolean(targetFileId);
+        showToast(`${isOverwrite ? 'Overwriting' : 'Uploading'} ${fileName}...`, 0);
         try {
-          const same = (state.cloudFileId && state.cloudFileName === fileName && state.cloudProfileId === prof.id);
-          const res = await window.TGISCloud.saveTextFile(prof, { fileId: same ? state.cloudFileId : '', folderId: state.cloudFolderId, fileName, content: JSON.stringify(buildProjectPayload()), mimeType: 'application/json' });
-          state.cloudFileId = res.id || state.cloudFileId; state.cloudFileName = res.name || fileName;
-          await browseCloudFolder(state.cloudFolderId); showToast(`Saved ${state.cloudFileName} to Drive`);
+          const res = await window.TGISCloud.saveTextFile(prof, {
+            fileId: targetFileId,
+            folderId: state.cloudFolderId,
+            fileName,
+            content: JSON.stringify(buildProjectPayload()),
+            mimeType: 'application/json',
+            force: true
+          });
+          const savedFile = (res && res.file) || res || {};
+          state.cloudProfileId = prof.id;
+          state.cloudFileId = savedFile.id || targetFileId || state.cloudFileId;
+          state.cloudFileName = savedFile.name || fileName;
+          await flushAutoSaveNow();
+          await browseCloudFolder(state.cloudFolderId);
+          showToast(`${isOverwrite ? 'Overwrote' : 'Saved'} ${state.cloudFileName} on Drive`);
         } catch (err) { showToast(err.message); }
       });
 

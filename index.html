@@ -11894,7 +11894,19 @@
         // Cloud Hub Modal Controls (Google Drive Sync Browser, Multi-Profile Setup, Link & Repo)
         let activeCloudTab = 'browser';
         let cloudCurrentFolderId = '';
+        let cloudCurrentFiles = [];
         let cloudEditingProfileId = null;
+
+        function updateCloudSaveProjectBtnLabel() {
+          const btn = document.getElementById('btn-cloud-save-project');
+          if (!btn || !window.TGISIO) return;
+          const projData = currentProject();
+          const safeName = `${window.TGISIO.sanitizeFilename(projData.name, 'TGIS_Project')}.json`.toLowerCase();
+          const hasMatch = cloudCurrentFiles.some((f) => String(f.name || '').toLowerCase() === safeName);
+          btn.innerHTML = hasMatch
+            ? '<span class="ms-icon" style="font-size:15px;">save</span><span>Overwrite Project Here</span>'
+            : '<span class="ms-icon" style="font-size:15px;">save</span><span>Save Project Here</span>';
+        }
 
         function setCloudHubTab(tab) {
           activeCloudTab = (tab === 'setup' || tab === 'presets') ? tab : 'browser';
@@ -11978,6 +11990,17 @@
               if (parsed && parsed.type === 'GISReportStudioProject') {
                 await rehydrateSmartProjectPayload(parsed);
                 importJsonFileObject(parsed, f.name);
+                const loadedProj = currentProject();
+                if (loadedProj) {
+                  loadedProj.cloud = {
+                    profileId: profile.id,
+                    fileId: f.id,
+                    folderId: currentFolderId || profile.projectsFolderId || profile.rootFolderId || '',
+                    fileName: f.name,
+                    updatedAt: f.updatedAt
+                  };
+                  saveStore();
+                }
               } else {
                 const proj = currentProject();
                 const wasEmpty = !proj.layers.length;
@@ -12072,6 +12095,8 @@
 
             const folders = res.folders || [];
             const files = res.files || [];
+            cloudCurrentFiles = files;
+            updateCloudSaveProjectBtnLabel();
             if (!folders.length && !files.length) {
               listEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--fg-muted);font-size:13px;border:1px dashed var(--bd-hairline);border-radius:9px;">โฟลเดอร์นี้ยังว่างอยู่ — กดสร้างโฟลเดอร์ย่อยหรือกด Save Layer/Project ลงที่นี่ได้เลย</div>`;
             } else {
@@ -12199,18 +12224,40 @@
           statusEl.textContent = `Saving "${safeName}" (${kbSize} KB${smart.strippedRefs ? ', Smart Lite' : ''}) to Google Drive…`;
           try {
             const folderId = cloudCurrentFolderId || profile.projectsFolderId || profile.rootFolderId || '';
+            const safeLower = safeName.toLowerCase();
+            let targetFileId = '';
+            const nameMatch = cloudCurrentFiles.find((f) => String(f.name || '').toLowerCase() === safeLower);
+            if (nameMatch && nameMatch.id) {
+              targetFileId = nameMatch.id;
+            } else if (
+              projData.cloud &&
+              projData.cloud.profileId === profile.id &&
+              projData.cloud.folderId === folderId &&
+              String(projData.cloud.fileName || '').toLowerCase() === safeLower &&
+              projData.cloud.fileId
+            ) {
+              targetFileId = projData.cloud.fileId;
+            }
+            const isOverwrite = Boolean(targetFileId);
             const res = await window.TGISCloud.saveTextFile(profile, {
-              fileId: (projData.cloud && projData.cloud.profileId === profile.id && projData.cloud.folderId === folderId) ? projData.cloud.fileId : '',
+              fileId: targetFileId,
               folderId,
               fileName: safeName,
               mimeType: 'application/json',
               content: smart.json,
               force: true
             });
-            projData.cloud = { profileId: profile.id, fileId: res.file.id, folderId, fileName: res.file.name, updatedAt: res.file.updatedAt };
+            const savedFile = (res && res.file) || {};
+            projData.cloud = {
+              profileId: profile.id,
+              fileId: savedFile.id || targetFileId,
+              folderId,
+              fileName: savedFile.name || safeName,
+              updatedAt: savedFile.updatedAt || new Date().toISOString()
+            };
             saveStore();
             await refreshCloudHubBrowser(cloudCurrentFolderId);
-            showStatus(`Saved "${res.file.name}" (${kbSize} KB) to ${profile.name}`, false);
+            showStatus(`${isOverwrite ? 'Overwrote' : 'Saved'} "${projData.cloud.fileName}" (${kbSize} KB) on ${profile.name}`, false);
           } catch (err) {
             statusEl.style.color = 'var(--danger)';
             statusEl.textContent = 'Project save failed: ' + err.message;

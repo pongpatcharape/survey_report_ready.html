@@ -271,11 +271,46 @@ function doPost(e) {
         }
       }
 
-      // Create new file inside folderId
+      // Create new file inside folderId — or overwrite same-name file in-place if present
       const targetFolder = resolveSafeFolder(req.folderId, root);
       const cleanName = String(req.fileName || 'TGIS_Layer.geojson').trim().replace(/[\/\\:*?"<>|]+/g, '_');
       if (!ALLOWED_EXT_RE.test(cleanName)) {
         return jsonOut({ ok: false, error: 'File extension is not allowed in Cloud Hub.' });
+      }
+
+      if (req.overwriteByName !== false) {
+        const dupIt = targetFolder.getFilesByName(cleanName);
+        while (dupIt.hasNext()) {
+          const sameFile = dupIt.next();
+          if (sameFile.isTrashed()) continue;
+          if (encoding === 'base64') {
+            const rawBytes = Utilities.base64Decode(content);
+            sameFile.setTrashed(true);
+            const replaced = targetFolder.createFile(Utilities.newBlob(rawBytes, mimeType, cleanName));
+            return jsonOut({
+              ok: true,
+              overwritten: true,
+              file: {
+                id: replaced.getId(),
+                name: replaced.getName(),
+                size: replaced.getSize(),
+                updatedAt: replaced.getLastUpdated().toISOString()
+              }
+            });
+          } else {
+            sameFile.setContent(content);
+            return jsonOut({
+              ok: true,
+              overwritten: true,
+              file: {
+                id: sameFile.getId(),
+                name: sameFile.getName(),
+                size: sameFile.getSize(),
+                updatedAt: sameFile.getLastUpdated().toISOString()
+              }
+            });
+          }
+        }
       }
 
       let blob;

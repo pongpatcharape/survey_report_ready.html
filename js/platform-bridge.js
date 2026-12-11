@@ -234,6 +234,104 @@
   }
 
   /**
+   * Cross-platform async text input modal (replaces window.prompt(), which Electron does not support).
+   * Returns entered string on confirm, or null if cancelled.
+   */
+  function promptText(message, defaultValue, options) {
+    const opts = options || {};
+    return new Promise((resolve) => {
+      try {
+        const existing = document.getElementById('tgis-prompt-modal');
+        if (existing) existing.remove();
+
+        const overlay = document.createElement('div');
+        overlay.id = 'tgis-prompt-modal';
+        overlay.style.cssText = [
+          'position:fixed', 'inset:0', 'z-index:100001',
+          'background:rgba(15,23,42,0.45)', 'backdrop-filter:blur(4px)',
+          '-webkit-backdrop-filter:blur(4px)',
+          'display:flex', 'align-items:center', 'justify-content:center', 'padding:16px'
+        ].join(';');
+
+        const card = document.createElement('div');
+        card.style.cssText = [
+          'background:#ffffff', 'color:#182536', 'width:min(420px, 100%)',
+          'border-radius:14px', 'box-shadow:0 20px 50px rgba(15,23,42,0.28)',
+          'border:1px solid #e2e8f0', 'padding:18px 20px',
+          'font-family:Inter,Sarabun,-apple-system,sans-serif', 'font-size:13.5px'
+        ].join(';');
+
+        const titleEl = document.createElement('div');
+        titleEl.textContent = String(message || 'Enter value:');
+        titleEl.style.cssText = 'font-weight:700;font-size:14.5px;margin-bottom:10px;color:#0f172a;';
+
+        const inputEl = document.createElement('input');
+        inputEl.type = 'text';
+        inputEl.value = defaultValue !== undefined && defaultValue !== null ? String(defaultValue) : '';
+        if (opts.placeholder) inputEl.placeholder = String(opts.placeholder);
+        inputEl.style.cssText = [
+          'width:100%', 'padding:9px 11px', 'border:1px solid #cbd5e1',
+          'border-radius:8px', 'font-size:13.5px', 'font-family:inherit',
+          'color:#0f172a', 'background:#ffffff', 'outline:none', 'box-sizing:border-box'
+        ].join(';');
+        inputEl.addEventListener('focus', () => { inputEl.style.borderColor = '#2457a7'; });
+        inputEl.addEventListener('blur', () => { inputEl.style.borderColor = '#cbd5e1'; });
+
+        const btnRow = document.createElement('div');
+        btnRow.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;margin-top:14px;';
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.textContent = opts.cancelLabel || 'Cancel';
+        cancelBtn.style.cssText = 'padding:7px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#ffffff;color:#334155;font-weight:600;font-size:13px;cursor:pointer;';
+
+        const okBtn = document.createElement('button');
+        okBtn.type = 'button';
+        okBtn.textContent = opts.okLabel || 'OK';
+        okBtn.style.cssText = 'padding:7px 16px;border-radius:8px;border:none;background:#2457a7;color:#ffffff;font-weight:600;font-size:13px;cursor:pointer;';
+
+        btnRow.appendChild(cancelBtn);
+        btnRow.appendChild(okBtn);
+        card.appendChild(titleEl);
+        card.appendChild(inputEl);
+        card.appendChild(btnRow);
+        overlay.appendChild(card);
+        document.body.appendChild(overlay);
+
+        let settled = false;
+        const finish = (val) => {
+          if (settled) return;
+          settled = true;
+          document.removeEventListener('keydown', onKeyDown, true);
+          overlay.remove();
+          resolve(val);
+        };
+        const onKeyDown = (ev) => {
+          if (ev.key === 'Escape') {
+            ev.preventDefault();
+            finish(null);
+          } else if (ev.key === 'Enter') {
+            ev.preventDefault();
+            finish(inputEl.value);
+          }
+        };
+
+        document.addEventListener('keydown', onKeyDown, true);
+        cancelBtn.addEventListener('click', () => finish(null));
+        okBtn.addEventListener('click', () => finish(inputEl.value));
+        overlay.addEventListener('click', (ev) => { if (ev.target === overlay) finish(null); });
+
+        setTimeout(() => {
+          inputEl.focus();
+          inputEl.select();
+        }, 15);
+      } catch (_) {
+        resolve(null);
+      }
+    });
+  }
+
+  /**
    * Lightweight in-app modal for configuring Desktop Auto Web-Sync URL (GitHub Pages / HTTPS).
    */
   function showWebSyncConfigModal(info) {
@@ -447,6 +545,7 @@
     requestPersistentStorage,
     dispatchExternalFiles,
     showBridgeToast,
+    promptText,
     showWebSyncConfigModal
   };
 

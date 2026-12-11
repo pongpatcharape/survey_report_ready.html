@@ -6165,8 +6165,11 @@
 
       // Multi-Project Controls
       document.getElementById('project-select').addEventListener('change', (e) => switchActiveProject(e.target.value));
-      document.getElementById('btn-new-proj').addEventListener('click', () => {
-        const name = prompt('New Flight Index project name:', `Block ${state.projectIndex.length + 1}`);
+      document.getElementById('btn-new-proj').addEventListener('click', async () => {
+        const defName = `Block ${state.projectIndex.length + 1}`;
+        const name = (window.TGISPlatform && window.TGISPlatform.promptText)
+          ? await window.TGISPlatform.promptText('New Flight Index project name:', defName)
+          : prompt('New Flight Index project name:', defName);
         if (name !== null) createNewProject(name);
       });
       document.getElementById('btn-manage-proj').addEventListener('click', () => {
@@ -7042,7 +7045,10 @@
       document.getElementById('cloud-profile-select').addEventListener('change', () => { state.cloudBreadcrumb = []; browseCloudFolder(''); });
       document.getElementById('btn-cloud-refresh').addEventListener('click', () => browseCloudFolder(state.cloudFolderId));
       document.getElementById('btn-cloud-new-folder').addEventListener('click', async () => {
-        const name = prompt('New folder name:'); if (!name || !name.trim()) return;
+        const name = (window.TGISPlatform && window.TGISPlatform.promptText)
+          ? await window.TGISPlatform.promptText('New folder name:', '')
+          : prompt('New folder name:');
+        if (!name || !name.trim()) return;
         const prof = window.TGISCloud.getProfileById(document.getElementById('cloud-profile-select').value); if (!prof) return;
         try { await window.TGISCloud.createFolder(prof, state.cloudFolderId, name.trim()); await browseCloudFolder(state.cloudFolderId); } catch (err) { showToast(err.message); }
       });

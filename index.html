@@ -6793,7 +6793,7 @@
         });
 
         pop.querySelectorAll('[data-pop-act]').forEach((b) => {
-          b.addEventListener('click', () => {
+          b.addEventListener('click', async () => {
             const act = b.getAttribute('data-pop-act');
             closeLayerPopover();
             if (act === 'attr') {
@@ -6801,7 +6801,9 @@
             } else if (act === 'zoom') {
               zoomToSpecificLayer(projData, lyr);
             } else if (act === 'rename') {
-              const next = prompt('Rename layer:', lyr.name);
+              const next = (window.TGISPlatform && window.TGISPlatform.promptText)
+                ? await window.TGISPlatform.promptText('Rename layer:', lyr.name)
+                : prompt('Rename layer:', lyr.name);
               if (next && next.trim()) {
                 lyr.name = next.trim();
                 saveStore();
@@ -6840,7 +6842,9 @@
               renderMapPage();
               openCloudHubModal('browser');
             } else if (act === 'newgrp') {
-              const name = prompt('New group name:');
+              const name = (window.TGISPlatform && window.TGISPlatform.promptText)
+                ? await window.TGISPlatform.promptText('New group name:', '')
+                : prompt('New group name:');
               if (name && name.trim()) {
                 const grp = name.trim();
                 moveLayerInProject(projData, lyr.id, null, 'into-group', grp);
@@ -6893,11 +6897,13 @@
         positionPopover(pop, anchorEl);
 
         pop.querySelectorAll('[data-gpop]').forEach((b) => {
-          b.addEventListener('click', () => {
+          b.addEventListener('click', async () => {
             const act = b.getAttribute('data-gpop');
             closeLayerPopover();
             if (act === 'rename') {
-              const next = prompt('Rename group:', grpName);
+              const next = (window.TGISPlatform && window.TGISPlatform.promptText)
+                ? await window.TGISPlatform.promptText('Rename group:', grpName)
+                : prompt('Rename group:', grpName);
               if (!next || !next.trim() || next.trim() === grpName) return;
               const newName = next.trim();
               pushUndo();
@@ -11722,9 +11728,11 @@
           markLayoutDirty();
         });
 
-        document.getElementById('btn-new-project').addEventListener('click', () => {
+        document.getElementById('btn-new-project').addEventListener('click', async () => {
           const defaultName = `Project ${store.projects.length + 1}`;
-          const typed = window.prompt('Enter new project name:', defaultName);
+          const typed = (window.TGISPlatform && window.TGISPlatform.promptText)
+            ? await window.TGISPlatform.promptText('Enter new project name:', defaultName)
+            : window.prompt('Enter new project name:', defaultName);
           if (typed === null) return;
           const fresh = createProject((typed || '').trim() || defaultName);
           store.projects.push(fresh);
@@ -12157,7 +12165,9 @@
         document.getElementById('btn-cloud-new-folder').addEventListener('click', async () => {
           const profile = window.TGISCloud.getActiveProfile();
           if (!profile || !profile.url) return setCloudHubTab('setup');
-          const name = prompt('New subfolder name:');
+          const name = (window.TGISPlatform && window.TGISPlatform.promptText)
+            ? await window.TGISPlatform.promptText('New subfolder name:', '')
+            : prompt('New subfolder name:');
           if (!name || !name.trim()) return;
           const statusEl = document.getElementById('cloud-browser-status');
           statusEl.style.color = 'var(--accent)';
@@ -12264,8 +12274,10 @@
             statusEl.textContent = err.message;
           }
         });
-        document.getElementById('btn-cloud-paste-config').addEventListener('click', () => {
-          const raw = prompt('Paste TGIS Cloud Config Code (TGIS-CLOUD-V1:...):');
+        document.getElementById('btn-cloud-paste-config').addEventListener('click', async () => {
+          const raw = (window.TGISPlatform && window.TGISPlatform.promptText)
+            ? await window.TGISPlatform.promptText('Paste TGIS Cloud Config Code (TGIS-CLOUD-V1:...):', '')
+            : prompt('Paste TGIS Cloud Config Code (TGIS-CLOUD-V1:...):');
           if (!raw) return;
           const statusEl = document.getElementById('cloud-setup-status');
           try {
@@ -12459,8 +12471,10 @@
           }
         });
 
-        document.getElementById('btn-new-layer-group').addEventListener('click', () => {
-          const name = prompt('New Layer Group name:');
+        document.getElementById('btn-new-layer-group').addEventListener('click', async () => {
+          const name = (window.TGISPlatform && window.TGISPlatform.promptText)
+            ? await window.TGISPlatform.promptText('New Layer Group name:', '')
+            : prompt('New Layer Group name:');
           if (!name || !name.trim()) return;
           const grp = name.trim();
           const proj = currentProject();

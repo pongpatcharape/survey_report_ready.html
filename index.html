@@ -10,10 +10,9 @@
   <meta name="apple-mobile-web-app-title" content="TGIS Studio">
   <meta name="theme-color" content="#2457a7">
   <link rel="manifest" href="./manifest.json">
-  <link rel="apple-touch-icon" href="./logo.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png">
+  <link rel="stylesheet" href="./vendor/fonts/fonts.css">
   <style>
     :root {
       --bg-app: #edf3f7;
@@ -165,6 +164,44 @@
       border-radius: 8px;
       border: 1px solid var(--bd-hairline);
       gap: 2px;
+    }
+
+    /* TGIS Office Suite Switcher (Top-Left beside brand logo) */
+    .tgis-office-switcher {
+      display: inline-flex;
+      align-items: center;
+      background: #e6eef7;
+      padding: 2px;
+      border-radius: 9px;
+      border: 1px solid #d5e2f2;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .office-room-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #475569;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .office-room-btn:hover { color: #0f172a; background: rgba(255, 255, 255, 0.55); }
+    .office-room-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 1px 4px rgba(36, 87, 167, 0.28);
+    }
+    .office-room-btn .orb-short { display: none; }
+    @media (max-width: 1100px) {
+      .office-room-btn { padding: 0 8px; font-size: 11.5px; }
+      .office-room-btn .orb-long { display: none; }
+      .office-room-btn .orb-short { display: inline; }
     }
 
     /* Status Banner */
@@ -1690,6 +1727,8 @@
         </svg>
       </a>
 
+      <div id="office-room-switcher" class="tgis-office-switcher"></div>
+
       <div class="crs-pill">
         <span class="k">CRS</span>
         <select id="utm-zone-select" aria-label="UTM Zone for Import" title="UTM Zone for GeoJSON/JSON Import">
@@ -1707,10 +1746,6 @@
           <span class="ms-icon" style="font-size:15px;">grid_view</span>
           <span class="lbl-long">Layout</span><span class="lbl-short">Layout</span>
         </button>
-        <a id="tab-flight-index" href="./flight-index.html" class="touch-btn sm" style="text-decoration:none;" title="Open Flight Index Studio (EO + FlightLines Report Builder)">
-          <span class="ms-icon" style="font-size:15px;">flight</span>
-          <span class="lbl-long">Flight Index</span><span class="lbl-short">Flight</span>
-        </a>
       </div>
 
       <button id="btn-menu" type="button" class="touch-btn sm" aria-expanded="false" aria-controls="project-select">
@@ -3392,11 +3427,13 @@
     </button>
   </nav>
 
+  <script src="./js/platform-bridge.js"></script>
   <script src="./js/geometry-core.js"></script>
   <script src="./js/geoprocessing.js"></script>
   <script src="./js/notam.js"></script>
   <script src="./js/io-formats.js"></script>
   <script src="./js/cloud-hub.js"></script>
+  <script src="./js/tgis-bridge.js"></script>
   <script src="./js/field-tools.js"></script>
   <script>
     (function () {
@@ -6375,6 +6412,12 @@
             <span class="ms-icon" style="font-size:16px;color:var(--accent);">download</span>
             <span>Export Layer…</span>
           </button>
+          ${lyr.geometryType === 'line' && window.TGISBridge ? `
+            <button type="button" class="layer-popover-item" data-pop-act="send-flight-index">
+              <span class="ms-icon" style="font-size:16px;color:var(--accent);">flight</span>
+              <span>Send to Flight Index</span>
+            </button>
+          ` : ''}
           ${cloudSection}
           <div class="layer-popover-sep"></div>
           <div class="layer-popover-lbl">Group</div>
@@ -6437,6 +6480,8 @@
               showStatus(`Duplicated layer "${copy.name}"`, false);
             } else if (act === 'export') {
               openExportModal(lyr.id);
+            } else if (act === 'send-flight-index') {
+              sendLineLayerToFlightIndex(projData, lyr);
             } else if (act === 'cloud-save') {
               saveLayerToStorage(lyr);
             } else if (act === 'cloud-pull') {
@@ -9086,8 +9131,14 @@
       // =====================================================================
       // IMPORT / EXPORT HANDLERS
       // =====================================================================
-      function triggerFileDownload(filename, blob) {
+      async function triggerFileDownload(filename, blob) {
         try {
+          if (window.TGISPlatform && typeof window.TGISPlatform.saveFile === 'function') {
+            const res = await window.TGISPlatform.saveFile(filename, blob, blob && blob.type);
+            if (res && res.cancelled) return;
+            showStatus(res && res.path ? `Saved ${filename}` : `Downloaded ${filename}`, false);
+            return;
+          }
           const url = URL.createObjectURL(blob);
           const link = document.createElement('a');
           link.href = url;
@@ -9096,7 +9147,7 @@
           document.body.appendChild(link);
           link.click();
           link.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
           showStatus(`Downloaded ${filename}`, false);
         } catch (err) {
           showStatus('Download failed: ' + err.message, true);
@@ -9162,6 +9213,7 @@
 
         sqlJsInstancePromise = (async () => {
           const bases = [
+            './vendor/sqljs/',
             './',
             'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/',
             'https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/'
@@ -10737,14 +10789,7 @@
         const safeName = String(lyr.name || 'layer').replace(/[^a-zA-Z0-9\u0E00-\u0E7F_-]+/g, '_').replace(/^_+|_+$/g, '') || 'layer';
         const filename = `${safeName}_attributes.csv`;
         const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        triggerFileDownload(filename, blob);
         showStatus(`Exported ${feats.length} rows to "${filename}"`, false);
       }
 
@@ -14348,6 +14393,149 @@
         if (repWrap) stageRo.observe(repWrap);
       }
 
+      async function sendLineLayerToFlightIndex(projData, lyr) {
+        if (!window.TGISBridge || !lyr) return false;
+        const payload = window.TGISBridge.extractPlannedLinesFromGeoLayer(lyr, projData ? projData.name : '');
+        if (!payload || !payload.lines || !payload.lines.length) {
+          showStatus('Layer has no valid line features to send to Flight Index.', true);
+          return false;
+        }
+        try {
+          saveStore();
+          await writeStoreToIdb(store);
+          await window.TGISBridge.pushHandoff('to-flight-index', payload);
+          window.location.href = './flight-index.html?bridge=from-overview';
+          return true;
+        } catch (err) {
+          showStatus('Failed to send layer to Flight Index: ' + (err && err.message ? err.message : err), true);
+          return false;
+        }
+      }
+
+      async function applyFlightIndexBridgeHandoff(payload) {
+        if (!payload || !Array.isArray(payload.layers) || !payload.layers.length) return 0;
+        const proj = currentProject();
+        if (!proj) return 0;
+        proj.layers = Array.isArray(proj.layers) ? proj.layers : [];
+        proj.layerGroups = Array.isArray(proj.layerGroups) ? proj.layerGroups : [];
+        proj.groupStates = (proj.groupStates && typeof proj.groupStates === 'object') ? proj.groupStates : {};
+
+        const groupName = String(payload.groupName || '').trim();
+        if (groupName && !proj.layerGroups.includes(groupName)) {
+          proj.layerGroups.push(groupName);
+        }
+        if (groupName) {
+          proj.groupStates[groupName] = { ...(proj.groupStates[groupName] || {}), collapsed: false };
+        }
+
+        const importedLayers = [];
+        let updatedCount = 0;
+        let createdCount = 0;
+        const nowIso = new Date().toISOString();
+
+        for (const spec of payload.layers) {
+          const normFeats = [];
+          const rawFeats = Array.isArray(spec.features) ? spec.features : [];
+          for (let i = 0; i < rawFeats.length; i++) {
+            const rf = rawFeats[i];
+            if (!rf || !rf.geometry) continue;
+            const mp = normalizeGeometry(rf.geometry, store.utmZone || 47);
+            if (!mp) continue;
+            const props = { ...(rf.properties || {}) };
+            props.uid = props.uid || ('fi_' + Date.now().toString(36) + '_' + i + '_' + Math.random().toString(36).slice(2, 5));
+            props.deleted = false;
+            props.updated = nowIso;
+            normFeats.push({ type: 'Feature', properties: props, geometry: mp });
+          }
+          if (!normFeats.length) continue;
+
+          const st = spec.style || {};
+          const existing = spec.bridgeKey
+            ? proj.layers.find((l) => l.bridgeKey && l.bridgeKey === spec.bridgeKey)
+            : null;
+
+          if (existing) {
+            existing.name = spec.name || existing.name;
+            existing.group = String(spec.group || groupName || existing.group || '').trim();
+            existing.geometryType = spec.geometryType || existing.geometryType;
+            existing.features = normFeats;
+            existing.visible = true;
+            if (existing.symbology) {
+              existing.symbology.mode = st.mode || existing.symbology.mode || 'single';
+              if (existing.symbology.single) {
+                if (st.fillColor) existing.symbology.single.fillColor = st.fillColor;
+                if (st.fillOpacity !== undefined) existing.symbology.single.fillOpacity = st.fillOpacity;
+                if (st.strokeColor) existing.symbology.single.strokeColor = st.strokeColor;
+                if (st.strokeWidth !== undefined) existing.symbology.single.strokeWidth = st.strokeWidth;
+                if (st.pointSize !== undefined) existing.symbology.single.pointSize = st.pointSize;
+              }
+              if (st.mode === 'categorized' && existing.symbology.categorized) {
+                existing.symbology.categorized.field = st.catField || 'flight';
+                existing.symbology.categorized.strokeWidth = st.catStrokeWidth !== undefined ? st.catStrokeWidth : 2.6;
+                existing.symbology.categorized.categories = Array.isArray(st.categories) ? st.categories : [];
+              }
+            }
+            if (spec.labelField && existing.labels) existing.labels.field = spec.labelField;
+            importedLayers.push(existing);
+            updatedCount++;
+          } else {
+            const newLyr = createDefaultLayer(spec.name || 'Flight Index Layer', normFeats, {
+              group: String(spec.group || groupName || '').trim(),
+              geometryType: spec.geometryType || 'line',
+              mode: st.mode || 'single',
+              fillColor: st.fillColor,
+              fillOpacity: st.fillOpacity,
+              strokeColor: st.strokeColor,
+              strokeWidth: st.strokeWidth,
+              pointSize: st.pointSize,
+              catField: st.catField,
+              catStrokeWidth: st.catStrokeWidth,
+              categories: st.categories,
+              labelField: spec.labelField || ''
+            });
+            if (spec.bridgeKey) newLyr.bridgeKey = spec.bridgeKey;
+            proj.layers.unshift(newLyr);
+            importedLayers.push(newLyr);
+            createdCount++;
+          }
+        }
+
+        if (importedLayers.length) {
+          proj.activeLayerId = importedLayers[0].id;
+          saveStore();
+          await writeStoreToIdb(store);
+          setActivePage('map');
+          renderMapPage();
+          zoomToLayers(proj, importedLayers);
+          markLayoutDirty();
+          const summary = updatedCount && !createdCount
+            ? `Updated ${updatedCount} Flight Index layer${updatedCount > 1 ? 's' : ''} (${payload.codeStr || 'Block'})`
+            : createdCount && !updatedCount
+              ? `Imported ${createdCount} Flight Index layer${createdCount > 1 ? 's' : ''} (${payload.codeStr || 'Block'})`
+              : `Synced ${importedLayers.length} Flight Index layers (${createdCount} new, ${updatedCount} updated)`;
+          showStatus(summary, false);
+        }
+        return importedLayers.length;
+      }
+
+      if (window.TGISBridge) {
+        window.TGISBridge.renderOfficeSwitcher(
+          document.getElementById('office-room-switcher'),
+          'overview',
+          () => writeStoreToIdb(store)
+        );
+      }
+
+      window.__TGIS_OVERVIEW_BRIDGE__ = {
+        getStore: () => store,
+        sendLayerToFlightIndex: (layerId) => {
+          const p = currentProject();
+          const lyr = p && p.layers.find((l) => l.id === layerId);
+          return sendLineLayerToFlightIndex(p, lyr);
+        },
+        importBridgePayload: (payload) => applyFlightIndexBridgeHandoff(payload)
+      };
+
       (async function hydrateFromIndexedDb() {
         const savedIdb = await readStoreFromIdb();
         if (savedIdb && Array.isArray(savedIdb.projects) && savedIdb.projects.length) {
@@ -14363,6 +14551,24 @@
         }
         // Clean up any stale oversized localStorage backup once IndexedDB is active
         try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+
+        // Handle 2-way handoff from Flight Index Studio
+        if (window.TGISBridge) {
+          try {
+            const params = new URLSearchParams(window.location.search || '');
+            if (params.get('bridge') === 'from-flight') {
+              params.delete('bridge');
+              const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + (window.location.hash || '');
+              try { history.replaceState(null, '', cleanUrl); } catch (_) {}
+              const payload = await window.TGISBridge.consumeHandoff('to-overview');
+              if (payload) {
+                await applyFlightIndexBridgeHandoff(payload);
+              }
+            }
+          } catch (err) {
+            console.warn('[TGISBridge] Failed to consume flight handoff:', err);
+          }
+        }
       })();
 
       // Landscape / Desktop Collapsible Sidebar Handles
@@ -14451,11 +14657,7 @@
         applyDockState(false);
       })();
 
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('./sw.js').catch(() => {});
-        });
-      }
+      // Service Worker & Desktop/PWA integration are handled by js/platform-bridge.js
     })();
   
       // ===================== Mobile bottom nav / sheets =====================

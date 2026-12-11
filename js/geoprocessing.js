@@ -32,6 +32,7 @@
     if (!polyClipPromise) {
       polyClipPromise = (async () => {
         const urls = [
+          './vendor/polygon-clipping/polygon-clipping.umd.min.js',
           './js/polygon-clipping.umd.min.js',
           'https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/dist/polygon-clipping.umd.min.js',
           'https://unpkg.com/polygon-clipping@0.15.7/dist/polygon-clipping.umd.min.js'

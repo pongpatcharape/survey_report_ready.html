@@ -5,11 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0f172a">
   <title>TGIS — Flight Index Studio</title>
-  <link rel="icon" type="image/png" href="./logo.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="TGIS Studio">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png">
   <link rel="manifest" href="./manifest.json">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./vendor/fonts/fonts.css">
   <style>
     :root {
       --bg-canvas: #e5eaf1;
@@ -21,9 +23,9 @@
       --fg-muted: #64748b;
       --bd-hairline: #e2e8f0;
       --bd-strong: #cbd5e1;
-      --accent: #1d4ed8;
-      --accent-soft: #eff6ff;
-      --accent-bd: #bfdbfe;
+      --accent: #2457a7;
+      --accent-soft: #edf3fc;
+      --accent-bd: #c7d9f6;
       --danger: #dc2626;
       --danger-soft: #fef2f2;
       --danger-bd: #fecaca;
@@ -33,7 +35,7 @@
       --warn: #b45309;
       --warn-soft: #fffbeb;
       --warn-bd: #fde68a;
-      --topbar-h: 48px;
+      --topbar-h: 52px;
       --sidebar-w: 318px;
       --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -69,6 +71,30 @@
     .brand-link:hover { background: var(--bg-hover); }
     .brand-link img { width: 22px; height: 22px; border-radius: 5px; }
     .v-sep { width: 1px; height: 20px; background: var(--bd-hairline); margin: 0 2px; }
+
+    /* Shared TGIS Office Room Switcher (Matches index.html) */
+    .tgis-office-switcher {
+      display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+      border-radius: 999px; background: #f1f5f9; border: 1px solid #e2e8f0;
+      flex-shrink: 0;
+    }
+    .office-room-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      text-decoration: none; border-radius: 999px; padding: 4px 11px;
+      min-height: 26px; font-size: 12px; font-weight: 600; color: #64748b;
+      white-space: nowrap; transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .office-room-btn:hover { color: #0f172a; }
+    .office-room-btn.active {
+      background: var(--accent); color: #ffffff;
+      box-shadow: 0 2px 6px rgba(36, 87, 167, 0.25);
+    }
+    .office-room-btn .orb-short { display: none; }
+    @media (max-width: 1120px) {
+      .office-room-btn .orb-long { display: none; }
+      .office-room-btn .orb-short { display: inline; }
+      .office-room-btn { padding: 4px 9px; font-size: 11.5px; }
+    }
 
     .seg-control {
       display: inline-flex; align-items: center; gap: 2px; padding: 2px;
@@ -627,10 +653,11 @@
   <!-- TOPBAR -->
   <header class="topbar">
     <div class="topbar-group">
-      <a id="link-home-tgis" href="./index.html" class="brand-link" title="Back to TGIS GeoStudio">
+      <a id="link-home-tgis" href="./index.html" class="brand-link" title="TGIS Office">
         <img src="./logo.png" alt="TGIS">
         <span>TGIS</span>
       </a>
+      <div id="office-room-switcher" class="tgis-office-switcher"></div>
       <span class="v-sep"></span>
       <div class="seg-control" role="tablist" aria-label="Workspace Mode">
         <button id="mode-btn-map" type="button" class="seg-btn active" data-mode="map">
@@ -661,6 +688,10 @@
         <span class="hide-sm">Undo</span>
       </button>
       <span class="v-sep hide-sm"></span>
+      <button id="btn-send-overview" type="button" class="btn sm soft" title="Send Stitched Flight Lines to Overview Map">
+        <svg class="ico" viewBox="0 0 24 24"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
+        <span class="hide-sm">To Overview</span>
+      </button>
       <button id="btn-cloud-hub" type="button" class="btn sm" title="Google Drive Cloud Hub">
         <svg class="ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
         <span class="hide-sm">Cloud</span>
@@ -1709,6 +1740,60 @@
     </div>
   </div>
 
+  <!-- MODAL: Send to Overview Map -->
+  <div id="send-overview-modal" class="modal-backdrop hidden">
+    <div class="modal-box" style="width:min(480px, 96vw);">
+      <div class="panel-hd" style="margin-bottom:10px;">
+        <div>
+          <h2 style="margin:0;font-size:14px;font-weight:700;">Send to Overview Map</h2>
+          <div class="muted" style="font-size:11px;margin-top:2px;">Transfer layers into Overview workspace (re-sending updates existing block layers)</div>
+        </div>
+        <button id="btn-close-send-overview" type="button" class="btn sm">Close</button>
+      </div>
+
+      <div class="prop-section">
+        <div class="prop-section-title">Flight Lines Layer Mode</div>
+        <label class="check-row" style="margin-bottom:7px;align-items:flex-start;">
+          <input id="rad-so-split" type="radio" name="so-line-mode" value="split" checked style="margin-top:2px;">
+          <span>
+            <strong style="display:block;font-size:12px;">Split layers by flight</strong>
+            <span class="muted" style="font-size:11px;">One layer per flight preserving exact flight colors</span>
+          </span>
+        </label>
+        <label class="check-row" style="align-items:flex-start;">
+          <input id="rad-so-combined" type="radio" name="so-line-mode" value="combined" style="margin-top:2px;">
+          <span>
+            <strong style="display:block;font-size:12px;">Single combined layer (Categorized)</strong>
+            <span class="muted" style="font-size:11px;">One unified block layer color-coded by flight attribute</span>
+          </span>
+        </label>
+      </div>
+
+      <div class="prop-section">
+        <div class="prop-section-title">Additional Layers</div>
+        <div style="display:flex;flex-direction:column;gap:7px;">
+          <label class="check-row">
+            <input id="chk-so-area" type="checkbox" checked>
+            <span>Include L7018 ProjectArea Boundary</span>
+          </label>
+          <label class="check-row">
+            <input id="chk-so-eo" type="checkbox">
+            <span>Include Stitched EO Exposure Points</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="send-overview-summary" style="font-size:11.5px;color:var(--fg-secondary);background:var(--accent-soft);border:1px solid var(--accent-bd);border-radius:7px;padding:8px 10px;margin-bottom:12px;">
+        Ready to send
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:7px;">
+        <button id="btn-cancel-send-overview" type="button" class="btn sm">Cancel</button>
+        <button id="btn-do-send-overview" type="button" class="btn sm accent">Send to Overview</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: Cloud Hub -->
   <div id="cloud-modal" class="modal-backdrop hidden">
     <div class="modal-box">
@@ -1738,10 +1823,12 @@
 
   <div id="print-sheet-container"><img id="print-sheet-img" alt="Flight Index Report"></div>
 
+  <script src="./js/platform-bridge.js"></script>
   <script src="./js/geometry-core.js"></script>
   <script src="./js/io-formats.js"></script>
   <script src="./js/field-tools.js"></script>
   <script src="./js/cloud-hub.js"></script>
+  <script src="./js/tgis-bridge.js"></script>
   <script src="./js/flight-index.js"></script>
 
   <script>
@@ -3801,10 +3888,15 @@
     function exportTemplateJson(tplObj) {
       const payload = tplObj.data ? { ...tplObj.data, name: tplObj.name } : tplObj;
       const safe = (payload.name || 'Layout_Template').replace(/[\s/\\:*?"<>|]+/g, '_');
-      const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
-      const a = document.createElement('a'); a.href = url; a.download = `${safe}_LayoutTemplate.json`;
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      const tplBlob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      if (window.TGISPlatform && typeof window.TGISPlatform.saveFile === 'function') {
+        window.TGISPlatform.saveFile(`${safe}_LayoutTemplate.json`, tplBlob, 'application/json');
+      } else {
+        const url = URL.createObjectURL(tplBlob);
+        const a = document.createElement('a'); a.href = url; a.download = `${safe}_LayoutTemplate.json`;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      }
       showToast(`Exported ${safe}_LayoutTemplate.json`);
     }
 
@@ -5408,9 +5500,14 @@
         const canvas = await renderHighResReportCanvas(w, h);
         const safeName = (state.fullTitle || 'Flight_Index_Report').replace(/[\s/\\:*?"<>|]+/g, '_');
         const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.94));
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a'); a.href = url; a.download = `${safeName}.jpg`;
-        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+        if (window.TGISPlatform && typeof window.TGISPlatform.saveFile === 'function') {
+          const res = await window.TGISPlatform.saveFile(`${safeName}.jpg`, blob, 'image/jpeg');
+          if (res && res.cancelled) { showToast('Export cancelled'); return; }
+        } else {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a'); a.href = url; a.download = `${safeName}.jpg`;
+          document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+        }
         showToast(`Exported ${safeName}.jpg (${canvas.width}x${canvas.height})`);
       } catch (err) { showToast('Export failed: ' + err.message); }
     }
@@ -5428,7 +5525,19 @@
         img.src = canvas.toDataURL('image/png');
         await new Promise((r) => { img.onload = r; setTimeout(r, 400); });
         document.getElementById('toast-bar').classList.add('hidden');
-        window.print();
+        const safeName = (state.fullTitle || 'Flight_Index_Report').replace(/[\s/\\:*?"<>|]+/g, '_');
+        if (window.TGISPlatform && typeof window.TGISPlatform.printOrExportPdf === 'function') {
+          const res = await window.TGISPlatform.printOrExportPdf({
+            filename: `${safeName}.pdf`,
+            landscape: dims.w >= dims.h,
+            pageSize: (state.pageSetup && state.pageSetup.paperSize) || 'A4'
+          });
+          if (res && res.mode === 'electron-pdf' && res.ok) {
+            showToast(`Exported PDF: ${safeName}.pdf`);
+          }
+        } else {
+          window.print();
+        }
       } catch (err) { showToast('PDF failed: ' + err.message); }
     }
 
@@ -5883,7 +5992,9 @@
         }
         if (e.key === 'Escape') {
           document.getElementById('add-element-menu').classList.add('hidden');
-          if (!document.getElementById('templates-modal').classList.contains('hidden')) {
+          if (!document.getElementById('send-overview-modal').classList.contains('hidden')) {
+            document.getElementById('send-overview-modal').classList.add('hidden');
+          } else if (!document.getElementById('templates-modal').classList.contains('hidden')) {
             document.getElementById('templates-modal').classList.add('hidden');
           } else if (!document.getElementById('eo-style-modal').classList.contains('hidden')) {
             document.getElementById('eo-style-modal').classList.add('hidden');
@@ -6503,11 +6614,17 @@
       // Export & Local Save
       document.getElementById('btn-export-jpg').addEventListener('click', exportReportJpg);
       document.getElementById('btn-export-pdf').addEventListener('click', exportReportPdf);
-      document.getElementById('btn-save-json').addEventListener('click', () => {
+      document.getElementById('btn-save-json').addEventListener('click', async () => {
         const safeName = (state.projectName || 'FlightIndex').replace(/[\s/\\:*?"<>|]+/g, '_') + '_FlightIndex.json';
-        const url = URL.createObjectURL(new Blob([JSON.stringify(buildProjectPayload())], { type: 'application/json' }));
-        const a = document.createElement('a'); a.href = url; a.download = safeName;
-        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+        const projBlob = new Blob([JSON.stringify(buildProjectPayload())], { type: 'application/json' });
+        if (window.TGISPlatform && typeof window.TGISPlatform.saveFile === 'function') {
+          const res = await window.TGISPlatform.saveFile(safeName, projBlob, 'application/json');
+          if (res && res.cancelled) return;
+        } else {
+          const url = URL.createObjectURL(projBlob);
+          const a = document.createElement('a'); a.href = url; a.download = safeName;
+          document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+        }
         showToast(`Saved ${safeName}`);
       });
 
@@ -6534,6 +6651,85 @@
         } catch (err) { showToast(err.message); }
       });
 
+      // TGIS Office Shell: Render shared Room Switcher & 2-Way Overview Bridge
+      if (window.TGISBridge) {
+        window.TGISBridge.renderOfficeSwitcher(
+          document.getElementById('office-room-switcher'),
+          'flight-index',
+          () => flushAutoSaveNow()
+        );
+      }
+
+      function readSendOverviewOptions() {
+        const split = !document.getElementById('rad-so-combined').checked;
+        return {
+          splitByFlight: split,
+          includeLines: true,
+          includeArea: document.getElementById('chk-so-area').checked,
+          includeEoPoints: document.getElementById('chk-so-eo').checked
+        };
+      }
+
+      function updateSendOverviewPreview() {
+        const sumEl = document.getElementById('send-overview-summary');
+        const btnEl = document.getElementById('btn-do-send-overview');
+        if (!sumEl || !window.TGISBridge) return;
+        const opts = readSendOverviewOptions();
+        const preview = window.TGISBridge.buildFlightIndexHandoff(state, opts);
+        const lineLayers = preview.layers.filter((l) => l.geometryType === 'line');
+        const areaLayers = preview.layers.filter((l) => l.geometryType === 'polygon');
+        const ptLayers = preview.layers.filter((l) => l.geometryType === 'point');
+        if (!preview.layers.length) {
+          sumEl.textContent = 'No flight lines or L7018 area available yet. Import EO files or SHP lines first.';
+          if (btnEl) btnEl.disabled = true;
+          return;
+        }
+        if (btnEl) btnEl.disabled = false;
+        const parts = [];
+        if (lineLayers.length) {
+          const totalSegs = lineLayers.reduce((s, l) => s + l.features.length, 0);
+          parts.push(opts.splitByFlight
+            ? `${lineLayers.length} flight line layer${lineLayers.length > 1 ? 's' : ''} (${totalSegs} segments)`
+            : `1 combined flight layer (${totalSegs} segments)`);
+        }
+        if (areaLayers.length) {
+          parts.push(`1 ProjectArea (${areaLayers[0].features.length} sheet${areaLayers[0].features.length > 1 ? 's' : ''})`);
+        }
+        if (ptLayers.length) {
+          parts.push(`1 EO Points layer (${ptLayers[0].features.length} pts)`);
+        }
+        sumEl.textContent = `Group "${preview.groupName}" — ${parts.join(' + ')}`;
+      }
+
+      function openSendOverviewModal() {
+        updateSendOverviewPreview();
+        document.getElementById('send-overview-modal').classList.remove('hidden');
+      }
+
+      async function executeSendToOverview(optsOverride) {
+        if (!window.TGISBridge) return false;
+        const opts = optsOverride || readSendOverviewOptions();
+        const payload = window.TGISBridge.buildFlightIndexHandoff(state, opts);
+        if (!payload || !payload.layers || !payload.layers.length) {
+          showToast('No flight lines or area available to send.');
+          return false;
+        }
+        document.getElementById('send-overview-modal').classList.add('hidden');
+        await flushAutoSaveNow();
+        await window.TGISBridge.pushHandoff('to-overview', payload);
+        window.location.href = './index.html?bridge=from-flight';
+        return true;
+      }
+
+      document.getElementById('btn-send-overview').addEventListener('click', openSendOverviewModal);
+      document.getElementById('btn-close-send-overview').addEventListener('click', () => document.getElementById('send-overview-modal').classList.add('hidden'));
+      document.getElementById('btn-cancel-send-overview').addEventListener('click', () => document.getElementById('send-overview-modal').classList.add('hidden'));
+      document.getElementById('rad-so-split').addEventListener('change', updateSendOverviewPreview);
+      document.getElementById('rad-so-combined').addEventListener('change', updateSendOverviewPreview);
+      document.getElementById('chk-so-area').addEventListener('change', updateSendOverviewPreview);
+      document.getElementById('chk-so-eo').addEventListener('change', updateSendOverviewPreview);
+      document.getElementById('btn-do-send-overview').addEventListener('click', () => executeSendToOverview());
+
       window.addEventListener('resize', () => { if (state.mode === 'map') renderMapCanvas(); else fitLayoutPaper(); });
     }
 
@@ -6548,8 +6744,39 @@
       drawAllEoPointsToCanvas, addCustomElement, deleteCustomElement, duplicateCustomElement,
       selectLayoutBox, renderContextualInspector, renderCustomElements,
       openTemplatesModal, buildLayoutTemplatePayload, applyLayoutTemplate,
-      computeScaleBarSpec, computeMissionSummaryRows
+      computeScaleBarSpec, computeMissionSummaryRows,
+      sendToOverview: async (opts) => {
+        if (!window.TGISBridge) return false;
+        const payload = window.TGISBridge.buildFlightIndexHandoff(state, opts || { splitByFlight: true, includeLines: true, includeArea: true, includeEoPoints: false });
+        if (!payload || !payload.layers || !payload.layers.length) return false;
+        await flushAutoSaveNow();
+        await window.TGISBridge.pushHandoff('to-overview', payload);
+        window.location.href = './index.html?bridge=from-flight';
+        return true;
+      }
     };
+
+    async function applyOverviewBridgeHandoff(payload) {
+      if (!payload || !Array.isArray(payload.lines) || !payload.lines.length) return false;
+      const desiredName = String(payload.sourceProjectName || payload.layerName || 'Overview Lines').trim();
+      const isBlank = !state.flights.length && !state.plannedLines.length;
+      if (isBlank) {
+        state.projectName = desiredName;
+        const curMeta = state.projectIndex.find((p) => p.id === state.projectId);
+        if (curMeta) curMeta.name = desiredName;
+      } else {
+        await createNewProject(desiredName);
+      }
+      state.plannedLines = payload.lines;
+      state.plannedSourceName = payload.layerName || 'Overview Layer';
+      updateShpStatusUI();
+      autoDetectSheets();
+      recomputeAndRender(true);
+      renderProjectSelect();
+      await flushAutoSaveNow();
+      showToast(`Loaded ${payload.lines.length} planned line${payload.lines.length > 1 ? 's' : ''} from Overview`);
+      return true;
+    }
 
     (async () => {
       initListeners();
@@ -6576,6 +6803,24 @@
       }
       isBooting = false;
       await flushAutoSaveNow();
+
+      // Handle 2-way handoff from Overview Map (?bridge=from-overview)
+      if (window.TGISBridge) {
+        try {
+          const params = new URLSearchParams(window.location.search || '');
+          if (params.get('bridge') === 'from-overview') {
+            params.delete('bridge');
+            const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + (window.location.hash || '');
+            try { history.replaceState(null, '', cleanUrl); } catch (_) {}
+            const payload = await window.TGISBridge.consumeHandoff('to-flight-index');
+            if (payload) {
+              await applyOverviewBridgeHandoff(payload);
+            }
+          }
+        } catch (err) {
+          console.warn('[TGISBridge] Failed to consume overview handoff:', err);
+        }
+      }
     })();
   })();
   </script>

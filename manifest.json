@@ -1,25 +1,48 @@
 {
-  "name": "TGIS \u2014 GeoStudio Minimal Workspace",
+  "id": "./index.html",
+  "name": "TGIS - GEOWORKSPACE",
   "short_name": "TGIS Studio",
-  "description": "Mobile & Tablet GIS Mapping, Geodetic Area & Print Layout Studio",
+  "description": "Offline-First Desktop & iPad GIS Mapping, Geodetic Area, NOTAM & Flight Index Studio",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
   "background_color": "#edf3f7",
   "theme_color": "#2457a7",
+  "categories": ["productivity", "utilities", "navigation"],
   "icons": [
     {
-      "src": "./logo.png",
+      "src": "./icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "./logo.png",
+      "src": "./icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": "./index.html",
+      "accept": {
+        "application/geo+json": [".geojson"],
+        "application/json": [".json"],
+        "application/vnd.google-earth.kml+xml": [".kml"],
+        "application/vnd.google-earth.kmz": [".kmz"],
+        "application/gpx+xml": [".gpx"],
+        "application/geopackage+sqlite3": [".gpkg"],
+        "text/csv": [".csv"]
+      }
     }
   ]
 }

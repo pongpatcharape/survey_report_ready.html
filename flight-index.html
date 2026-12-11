@@ -5638,10 +5638,15 @@
         document.getElementById('toast-bar').classList.add('hidden');
         const safeName = (state.fullTitle || 'Flight_Index_Report').replace(/[\s/\\:*?"<>|]+/g, '_');
         if (window.TGISPlatform && typeof window.TGISPlatform.printOrExportPdf === 'function') {
+          const ps = state.pageSetup || {};
+          const isCustom = ps.size === 'custom';
+          const pdfPageSize = isCustom
+            ? { width: +(dims.mmW / 25.4).toFixed(3), height: +(dims.mmH / 25.4).toFixed(3) }
+            : (ps.size === 'A3' ? 'A3' : 'A4');
           const res = await window.TGISPlatform.printOrExportPdf({
             filename: `${safeName}.pdf`,
-            landscape: dims.w >= dims.h,
-            pageSize: (state.pageSetup && state.pageSetup.paperSize) || 'A4'
+            landscape: isCustom ? false : (dims.w >= dims.h),
+            pageSize: pdfPageSize
           });
           if (res && res.mode === 'electron-pdf' && res.ok) {
             showToast(`Exported PDF: ${safeName}.pdf`);
@@ -5651,6 +5656,7 @@
         }
       } catch (err) { showToast('PDF failed: ' + err.message); }
     }
+    window.__tgisExportReportPdf = exportReportPdf;
 
     // ------------------------------------------------------------------------
     // Project Payload Serialization

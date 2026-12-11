@@ -329,9 +329,10 @@
       await writable.close();
       return { saved: true, mode: 'direct', fileName: handle.name || safeName };
     }
-    // iPadOS Safari fallback: download updated .geojson file
+    // iPadOS Safari / Desktop fallback: download or native Save Dialog
     if (typeof fallbackDownloadFn === 'function') {
-      fallbackDownloadFn(safeName, new Blob([jsonStr], { type: 'application/geo+json' }));
+      const res = await fallbackDownloadFn(safeName, new Blob([jsonStr], { type: 'application/geo+json' }));
+      if (res && res.cancelled) return { saved: false, mode: 'cancelled' };
     }
     return { saved: true, mode: 'download', fileName: safeName };
   }

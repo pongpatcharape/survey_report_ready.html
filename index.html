@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <title>TGIS — GeoStudio Minimal Workspace</title>
+  <title>TGIS - GEOWORKSPACE</title>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="TGIS Studio">
@@ -1713,7 +1713,7 @@
   <!-- Global Top Navigation Bar -->
   <header class="topbar">
     <div class="topbar-group">
-      <a href="#top" class="brand-link" title="TGIS GeoStudio Minimal">
+      <a href="#top" class="brand-link" title="TGIS - GEOWORKSPACE">
         <img src="./logo.png" alt="TGIS Logo" style="height:24px;width:auto;display:block;object-fit:contain;" onerror="this.style.display='none';this.nextElementSibling.style.display='block';">
         <svg style="display:none;height:22px;width:auto;flex-shrink:0;" viewBox="0 0 220 56" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="TGIS Logo">
           <rect x="4" y="6" width="44" height="10" fill="#061b4b"/>
@@ -9137,9 +9137,9 @@
         try {
           if (window.TGISPlatform && typeof window.TGISPlatform.saveFile === 'function') {
             const res = await window.TGISPlatform.saveFile(filename, blob, blob && blob.type);
-            if (res && res.cancelled) return;
+            if (res && res.cancelled) return { ok: false, cancelled: true };
             showStatus(res && res.path ? `Saved ${filename}` : `Downloaded ${filename}`, false);
-            return;
+            return res || { ok: true };
           }
           const url = URL.createObjectURL(blob);
           const link = document.createElement('a');
@@ -9151,8 +9151,10 @@
           link.remove();
           setTimeout(() => URL.revokeObjectURL(url), 5000);
           showStatus(`Downloaded ${filename}`, false);
+          return { ok: true };
         } catch (err) {
           showStatus('Download failed: ' + err.message, true);
+          return { ok: false, error: err.message };
         }
       }
 

@@ -964,25 +964,33 @@
 
         for (const lbl of lineLabels) {
           const ov = overrides[lbl.key] || null;
+          const displayText = (ov && typeof ov.text === 'string' && ov.text.trim() !== '') ? ov.text : lbl.text;
+          const lblWithText = displayText !== lbl.text ? { ...lbl, text: displayText } : lbl;
           let dir = (ov && ov.dir) ? ov.dir : lbl.defaultDir;
           const align = (ov && ov.align) ? ov.align : lbl.defaultAlign;
           const hidden = !!(ov && ov.hidden);
           if (!ov || !ov.dir) {
-            const bPref = getBox(lbl, align);
+            const bPref = getBox(lblWithText, align);
             const listPref = dir === 'up' ? placedUp : placedDown;
             const listAlt = dir === 'up' ? placedDown : placedUp;
             if (collides(bPref, listPref) && !collides(bPref, listAlt)) dir = (dir === 'up' ? 'down' : 'up');
           }
-          const finalBox = getBox(lbl, align);
+          const finalBox = getBox(lblWithText, align);
           if (!hidden) { if (dir === 'up') placedUp.push(finalBox); else placedDown.push(finalBox); }
           const baseDy = dir === 'up' ? -7 : (fontSize + 5);
           const baseDx = align === 'start' ? 2 : (align === 'end' ? -2 : 0);
           labels.push({
-            ...lbl, dir, align, hidden,
+            ...lbl,
+            defaultText: lbl.text,
+            text: displayText,
+            dir, align, hidden,
             dx: baseDx + (ov && isFinite(ov.dx) ? ov.dx : 0),
             dy: baseDy + (ov && isFinite(ov.dy) ? ov.dy : 0),
             customDx: (ov && isFinite(ov.dx)) ? ov.dx : 0,
-            customDy: (ov && isFinite(ov.dy)) ? ov.dy : 0
+            customDy: (ov && isFinite(ov.dy)) ? ov.dy : 0,
+            customFontSize: (ov && isFinite(ov.fontSize) && ov.fontSize > 0) ? Number(ov.fontSize) : null,
+            customColor: (ov && typeof ov.color === 'string' && ov.color.trim()) ? ov.color.trim() : '',
+            customAngle: (ov && ov.angle !== null && ov.angle !== undefined && ov.angle !== '' && isFinite(Number(ov.angle))) ? Number(ov.angle) : null
           });
         }
       } else {
@@ -1022,6 +1030,7 @@
 
         for (const lbl of lineLabels) {
           const ov = overrides[lbl.key] || null;
+          const displayText = (ov && typeof ov.text === 'string' && ov.text.trim() !== '') ? ov.text : lbl.text;
           const dir = (ov && ov.dir) ? ov.dir : lbl.defaultDir;
           const align = dir === 'left' ? 'end' : (dir === 'right' ? 'start' : ((ov && ov.align) ? ov.align : lbl.defaultAlign));
           const hidden = !!(ov && ov.hidden);
@@ -1031,11 +1040,17 @@
           else if (dir === 'left') { baseDx = -7; baseDy = Math.round(fontSize * 0.35); }
           else if (dir === 'right') { baseDx = 7; baseDy = Math.round(fontSize * 0.35); }
           labels.push({
-            ...lbl, dir, align, hidden,
+            ...lbl,
+            defaultText: lbl.text,
+            text: displayText,
+            dir, align, hidden,
             dx: baseDx + (ov && isFinite(ov.dx) ? ov.dx : 0),
             dy: baseDy + (ov && isFinite(ov.dy) ? ov.dy : 0),
             customDx: (ov && isFinite(ov.dx)) ? ov.dx : 0,
-            customDy: (ov && isFinite(ov.dy)) ? ov.dy : 0
+            customDy: (ov && isFinite(ov.dy)) ? ov.dy : 0,
+            customFontSize: (ov && isFinite(ov.fontSize) && ov.fontSize > 0) ? Number(ov.fontSize) : null,
+            customColor: (ov && typeof ov.color === 'string' && ov.color.trim()) ? ov.color.trim() : '',
+            customAngle: (ov && ov.angle !== null && ov.angle !== undefined && ov.angle !== '' && isFinite(Number(ov.angle))) ? Number(ov.angle) : null
           });
         }
       }

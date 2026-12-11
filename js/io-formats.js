@@ -1502,6 +1502,231 @@ ${trks.join('\n')}
     };
   }
 
+  // ---------------------------------------------------------------------------
+  // 7. Shared OGC GeoPackage (.gpkg) Writer (ArcGIS Pro & QGIS Compatible)
+  // ---------------------------------------------------------------------------
+  const GPKG_WGS84_WKT = 'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563,AUTHORITY["EPSG","7030"]],AUTHORITY["EPSG","6326"]],PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],AUTHORITY["EPSG","4326"]]';
+  let sharedSqlJsPromise = null;
+
+  function loadSqlJsScriptOnce(src) {
+    return new Promise((resolve, reject) => {
+      if (typeof document === 'undefined') return reject(new Error('DOM unavailable'));
+      const existing = document.querySelector(`script[data-tgis-sqljs="${src}"]`);
+      if (existing) {
+        if (global.initSqlJs) return resolve();
+        existing.addEventListener('load', () => resolve(), { once: true });
+        existing.addEventListener('error', () => reject(new Error(`Failed to load ${src}`)), { once: true });
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.setAttribute('data-tgis-sqljs', src);
+      s.onload = () => resolve();
+      s.onerror = () => { s.remove(); reject(new Error(`Failed to load ${src}`)); };
+      document.head.appendChild(s);
+    });
+  }
+
+  async function ensureSqlJs() {
+    if (global.__TGIS_SQL_FACTORY) return global.__TGIS_SQL_FACTORY();
+    if (sharedSqlJsPromise) return sharedSqlJsPromise;
+    sharedSqlJsPromise = (async () => {
+      const bases = [
+        './vendor/sqljs/',
+        './',
+        'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/',
+        'https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/'
+      ];
+      let lastErr = null;
+      for (const base of bases) {
+        try {
+          if (typeof global.initSqlJs !== 'function') {
+            await loadSqlJsScriptOnce(base + 'sql-wasm.js');
+          }
+          const SQL = await global.initSqlJs({ locateFile: (file) => base + file });
+          return SQL;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      sharedSqlJsPromise = null;
+      throw new Error('Could not load GeoPackage engine (sql.js): ' + (lastErr ? lastErr.message : ''));
+    })();
+    return sharedSqlJsPromise;
+  }
+
+  function sanitizeGpkgIdent(raw, usedSet, prefix) {
+    let base = String(raw || '').trim()
+      .replace(/[\s\-\/\\.,:;!?()\[\]{}'"`]+/g, '_')
+      .replace(/[^a-zA-Z0-9\u0E00-\u0E7F_]/g, '')
+      .replace(/^_+|_+$/g, '');
+    if (!base || /^[0-9]/.test(base) || /^gpkg_/i.test(base) || /^sqlite_/i.test(base)) {
+      base = (prefix || 'lyr') + (base ? '_' + base : '');
+    }
+    let candidate = base.slice(0, 60);
+    let n = 2;
+    while (usedSet.has(candidate.toLowerCase())) {
+      candidate = `${base.slice(0, 54)}_${n++}`;
+    }
+    usedSet.add(candidate.toLowerCase());
+    return candidate;
+  }
+
+  function quoteSqlIdent(ident) {
+    return `"${String(ident).replace(/"/g, '""')}"`;
+  }
+
+  function inferGpkgSqlType(features, key) {
+    let seenAny = false;
+    let allInt = true;
+    let allNum = true;
+    for (let i = 0; i < features.length; i++) {
+      const v = features[i] && features[i].properties ? features[i].properties[key] : null;
+      if (v === undefined || v === null || v === '') continue;
+      seenAny = true;
+      if (typeof v === 'number' && isFinite(v)) {
+        if (!Number.isInteger(v)) allInt = false;
+      } else {
+        allInt = false;
+        allNum = false;
+        break;
+      }
+    }
+    if (!seenAny) return 'TEXT';
+    if (allInt) return 'INTEGER';
+    if (allNum) return 'REAL';
+    return 'TEXT';
+  }
+
+  async function exportLayersToGpkgBytes(layers, opts) {
+    const geo = getGeo();
+    if (!geo || typeof geo.encodeGeoPackageGeometry !== 'function') {
+      throw new Error('TGISGeo geometry encoder is required for GeoPackage export.');
+    }
+    const SQL = (opts && opts.SQL) || await ensureSqlJs();
+    const db = new SQL.Database();
+    try {
+      db.run('PRAGMA application_id = 1196444487;');
+      db.run('PRAGMA user_version = 10300;');
+      db.run(`
+        CREATE TABLE gpkg_spatial_ref_sys (
+          srs_name TEXT NOT NULL,
+          srs_id INTEGER NOT NULL PRIMARY KEY,
+          organization TEXT NOT NULL,
+          organization_coordsys_id INTEGER NOT NULL,
+          definition TEXT NOT NULL,
+          description TEXT
+        );
+        CREATE TABLE gpkg_contents (
+          table_name TEXT NOT NULL PRIMARY KEY,
+          data_type TEXT NOT NULL,
+          identifier TEXT UNIQUE,
+          description TEXT DEFAULT '',
+          last_change DATETIME NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+          min_x DOUBLE, min_y DOUBLE, max_x DOUBLE, max_y DOUBLE,
+          srs_id INTEGER,
+          CONSTRAINT fk_gc_r_srs_id FOREIGN KEY (srs_id) REFERENCES gpkg_spatial_ref_sys(srs_id)
+        );
+        CREATE TABLE gpkg_geometry_columns (
+          table_name TEXT NOT NULL,
+          column_name TEXT NOT NULL,
+          geometry_type_name TEXT NOT NULL,
+          srs_id INTEGER NOT NULL,
+          z TINYINT NOT NULL,
+          m TINYINT NOT NULL,
+          CONSTRAINT pk_geom_cols PRIMARY KEY (table_name, column_name),
+          CONSTRAINT fk_gc_tn FOREIGN KEY (table_name) REFERENCES gpkg_contents(table_name),
+          CONSTRAINT fk_gc_srs FOREIGN KEY (srs_id) REFERENCES gpkg_spatial_ref_sys(srs_id)
+        );
+      `);
+      const srsStmt = db.prepare('INSERT INTO gpkg_spatial_ref_sys (srs_name, srs_id, organization, organization_coordsys_id, definition, description) VALUES (?, ?, ?, ?, ?, ?);');
+      srsStmt.run(['Undefined cartesian SRS', -1, 'NONE', -1, 'undefined', 'undefined cartesian coordinate reference system']);
+      srsStmt.run(['Undefined geographic SRS', 0, 'NONE', 0, 'undefined', 'undefined geographic coordinate reference system']);
+      srsStmt.run(['WGS 84 geodetic', 4326, 'EPSG', 4326, GPKG_WGS84_WKT, 'longitude/latitude coordinates in decimal degrees on the WGS 84 spheroid']);
+      srsStmt.free();
+
+      const usedTables = new Set(['gpkg_spatial_ref_sys', 'gpkg_contents', 'gpkg_geometry_columns']);
+      const nowIso = new Date().toISOString();
+      db.run('BEGIN TRANSACTION;');
+
+      for (let li = 0; li < layers.length; li++) {
+        const lyr = layers[li];
+        const feats = (lyr.features || []).filter((f) => f && f.geometry && !(f.properties && f.properties.deleted));
+        if (!feats.length) continue;
+
+        const gType = (lyr.geometryType || geo.inferLayerGeomType(feats, 'line')).toLowerCase();
+        const gpkgGeomName = gType === 'point' ? 'MULTIPOINT' : (gType === 'line' ? 'MULTILINESTRING' : 'MULTIPOLYGON');
+        const tableName = sanitizeGpkgIdent(lyr.name || `Layer_${li + 1}`, usedTables, 'layer');
+
+        const keySet = new Set();
+        feats.forEach((f) => {
+          const p = f.properties || {};
+          Object.keys(p).forEach((k) => {
+            if (k !== 'uid' && k !== 'deleted' && k !== 'updated' && !k.startsWith('_lbl_')) keySet.add(k);
+          });
+        });
+        const usedCols = new Set(['fid', 'geom']);
+        const colDefs = [...keySet].map((k) => ({
+          rawKey: k,
+          sqlCol: sanitizeGpkgIdent(k, usedCols, 'col'),
+          sqlType: inferGpkgSqlType(feats, k)
+        }));
+
+        const colsSql = colDefs.map((c) => `, ${quoteSqlIdent(c.sqlCol)} ${c.sqlType}`).join('');
+        db.run(`CREATE TABLE ${quoteSqlIdent(tableName)} ("fid" INTEGER PRIMARY KEY AUTOINCREMENT, "geom" ${gpkgGeomName}${colsSql});`);
+
+        const placeholders = ['?'].concat(colDefs.map(() => '?')).join(', ');
+        const insertColsSql = ['"geom"'].concat(colDefs.map((c) => quoteSqlIdent(c.sqlCol))).join(', ');
+        const insStmt = db.prepare(`INSERT INTO ${quoteSqlIdent(tableName)} (${insertColsSql}) VALUES (${placeholders});`);
+
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (let fi = 0; fi < feats.length; fi++) {
+          const f = feats[fi];
+          const norm = geo.normalizeGeometry(f.geometry, 47);
+          if (!norm) continue;
+          const enc = geo.encodeGeoPackageGeometry(norm);
+          if (!enc) continue;
+          if (enc.minX < minX) minX = enc.minX;
+          if (enc.minY < minY) minY = enc.minY;
+          if (enc.maxX > maxX) maxX = enc.maxX;
+          if (enc.maxY > maxY) maxY = enc.maxY;
+
+          const props = f.properties || {};
+          const vals = [enc.bytes];
+          for (let ci = 0; ci < colDefs.length; ci++) {
+            const cd = colDefs[ci];
+            const v = props[cd.rawKey];
+            if (v === undefined || v === null || v === '') vals.push(null);
+            else if (cd.sqlType === 'INTEGER') vals.push(Math.round(Number(v)));
+            else if (cd.sqlType === 'REAL') vals.push(Number(v));
+            else vals.push(String(v));
+          }
+          insStmt.run(vals);
+        }
+        insStmt.free();
+
+        const cStmt = db.prepare('INSERT INTO gpkg_contents (table_name, data_type, identifier, description, last_change, min_x, min_y, max_x, max_y, srs_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);');
+        cStmt.run([
+          tableName, 'features', tableName, lyr.name || tableName, nowIso,
+          isFinite(minX) ? minX : null, isFinite(minY) ? minY : null,
+          isFinite(maxX) ? maxX : null, isFinite(maxY) ? maxY : null,
+          4326
+        ]);
+        cStmt.free();
+
+        const gStmt = db.prepare('INSERT INTO gpkg_geometry_columns (table_name, column_name, geometry_type_name, srs_id, z, m) VALUES (?, ?, ?, ?, ?, ?);');
+        gStmt.run([tableName, 'geom', gpkgGeomName, 4326, 0, 0]);
+        gStmt.free();
+      }
+
+      db.run('COMMIT;');
+      return db.export();
+    } finally {
+      db.close();
+    }
+  }
+
   global.TGISIO = {
     sanitizeFilename,
     stripExt,
@@ -1520,6 +1745,8 @@ ${trks.join('\n')}
     buildPointFeaturesFromCsv,
     parseGpxText,
     exportLayersToGpx,
-    exportLayersToGeoJsonPackage
+    exportLayersToGeoJsonPackage,
+    ensureSqlJs,
+    exportLayersToGpkgBytes
   };
 })(typeof window !== 'undefined' ? window : globalThis);

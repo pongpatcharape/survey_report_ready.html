@@ -1731,18 +1731,10 @@
 
       <div id="office-room-switcher" class="tgis-office-switcher"></div>
 
-      <div class="crs-pill">
-        <span class="k">CRS</span>
-        <select id="utm-zone-select" aria-label="UTM Zone for Import" title="UTM Zone for GeoJSON/JSON Import">
-          <option value="47">WGS84 / UTM 47N</option>
-          <option value="48">WGS84 / UTM 48N</option>
-        </select>
-      </div>
-
       <div class="mode-switcher">
         <button id="tab-map" type="button" class="touch-btn sm active" aria-pressed="true">
           <span class="ms-icon" style="font-size:15px;">map</span>
-          <span class="lbl-long">Map View</span><span class="lbl-short">Map</span>
+          <span class="lbl-long">Map</span><span class="lbl-short">Map</span>
         </button>
         <button id="tab-layout" type="button" class="touch-btn sm" aria-pressed="false">
           <span class="ms-icon" style="font-size:15px;">grid_view</span>
@@ -1759,6 +1751,14 @@
         <select id="project-select" aria-label="Select Project" style="width:auto;min-width:130px;max-width:190px;min-height:32px;padding:4px 8px;font-weight:600;"></select>
         <button id="btn-new-project" type="button" class="touch-btn sm icon-btn" title="New Project" aria-label="New Project"><span class="ms-icon" style="font-size:16px;">add</span></button>
         <button id="btn-manage-project" type="button" class="touch-btn sm icon-btn" title="Manage Project (Rename, Clone, Delete)" aria-label="Manage Project"><span class="ms-icon" style="font-size:16px;">more_horiz</span></button>
+      </div>
+
+      <div class="crs-pill">
+        <span class="k">CRS</span>
+        <select id="utm-zone-select" aria-label="UTM Zone for Import" title="UTM Zone for GeoJSON/JSON Import">
+          <option value="47">WGS84 / UTM 47N</option>
+          <option value="48">WGS84 / UTM 48N</option>
+        </select>
       </div>
     </div>
 

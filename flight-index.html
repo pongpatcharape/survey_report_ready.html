@@ -55,72 +55,81 @@
       stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;
     }
 
-    /* Topbar — Minimalist Architectural Chrome */
+    /* Topbar — Unified TGIS Office Chrome (Pixel-matched to Overview) */
     .topbar {
-      height: var(--topbar-h); background: var(--bg-surface);
-      border-bottom: 1px solid var(--bd-hairline); padding: 0 12px;
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      height: var(--topbar-h); background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--bd-hairline);
+      box-shadow: 0 1px 8px rgba(24, 37, 54, 0.04);
+      padding: 6px 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
       position: relative; z-index: 40;
     }
     .topbar-group { display: flex; align-items: center; gap: 6px; min-width: 0; }
     .brand-link {
-      display: inline-flex; align-items: center; gap: 7px; text-decoration: none;
-      color: var(--fg-main); font-weight: 700; font-size: 13px; letter-spacing: -0.02em;
-      padding: 4px 6px; border-radius: 6px;
+      display: inline-flex; align-items: center; gap: 8px; text-decoration: none;
+      color: var(--fg-main); padding: 0 8px 0 0; border-right: 1px solid var(--bd-hairline);
+      flex-shrink: 0;
     }
-    .brand-link:hover { background: var(--bg-hover); }
-    .brand-link img { width: 22px; height: 22px; border-radius: 5px; }
+    .brand-link img { height: 24px; width: auto; display: block; object-fit: contain; }
     .v-sep { width: 1px; height: 20px; background: var(--bd-hairline); margin: 0 2px; }
+    .topbar-divider {
+      display: flex; align-items: center; gap: 6px;
+      padding-left: 8px; border-left: 1px solid var(--bd-hairline);
+    }
 
-    /* Shared TGIS Office Room Switcher (Matches index.html) */
+    /* Shared TGIS Office Room Switcher (Pixel-identical to index.html) */
     .tgis-office-switcher {
-      display: inline-flex; align-items: center; gap: 2px; padding: 3px;
-      border-radius: 999px; background: #f1f5f9; border: 1px solid #e2e8f0;
+      display: inline-flex; align-items: center; gap: 2px; padding: 2px;
+      border-radius: 9px; background: #e6eef7; border: 1px solid #d5e2f2;
       flex-shrink: 0;
     }
     .office-room-btn {
       display: inline-flex; align-items: center; justify-content: center;
-      text-decoration: none; border-radius: 999px; padding: 4px 11px;
-      min-height: 26px; font-size: 12px; font-weight: 600; color: #64748b;
+      text-decoration: none; border-radius: 7px; height: 28px; padding: 0 10px;
+      font-size: 12px; font-weight: 600; color: #475569;
       white-space: nowrap; transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
     }
-    .office-room-btn:hover { color: #0f172a; }
+    .office-room-btn:hover { color: #0f172a; background: rgba(255, 255, 255, 0.55); }
     .office-room-btn.active {
       background: var(--accent); color: #ffffff;
-      box-shadow: 0 2px 6px rgba(36, 87, 167, 0.25);
+      box-shadow: 0 1px 4px rgba(36, 87, 167, 0.28);
     }
     .office-room-btn .orb-short { display: none; }
-    @media (max-width: 1120px) {
+    @media (max-width: 1100px) {
       .office-room-btn .orb-long { display: none; }
       .office-room-btn .orb-short { display: inline; }
-      .office-room-btn { padding: 4px 9px; font-size: 11.5px; }
+      .office-room-btn { padding: 0 8px; font-size: 11.5px; }
     }
 
     .seg-control {
       display: inline-flex; align-items: center; gap: 2px; padding: 2px;
-      border-radius: 8px; background: var(--bg-hover); border: 1px solid var(--bd-hairline);
+      border-radius: 8px; background: #eef4f8; border: 1px solid var(--bd-hairline);
     }
     .seg-btn {
-      appearance: none; border: none; background: transparent; color: var(--fg-muted);
-      border-radius: 6px; padding: 4px 11px; min-height: 26px; font: inherit;
+      appearance: none; border: none; background: transparent; color: var(--fg-secondary);
+      border-radius: 6px; padding: 4px 10px; min-height: 28px; font: inherit;
       font-size: 12px; font-weight: 600; cursor: pointer;
       display: inline-flex; align-items: center; gap: 5px;
+      transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
     }
     .seg-btn:hover { color: var(--fg-main); }
     .seg-btn.active {
-      background: var(--bg-surface); color: var(--fg-main);
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+      background: var(--accent); color: #ffffff;
+      box-shadow: 0 2px 6px rgba(36, 87, 167, 0.22);
     }
 
-    .proj-bar { display: flex; align-items: center; gap: 4px; }
+    .proj-bar { display: flex; align-items: center; gap: 6px; }
     .proj-select {
-      width: auto !important; min-width: 140px; max-width: 210px;
-      min-height: 28px !important; padding: 3px 8px !important;
-      font-size: 12px !important; font-weight: 600;
+      width: auto !important; min-width: 130px; max-width: 190px;
+      min-height: 32px !important; padding: 4px 8px !important;
+      font-size: 12px !important; font-weight: 600; border-radius: 8px !important;
     }
+    .topbar .btn.sm { min-height: 32px; padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+    .topbar .btn.sm.icon-only { min-width: 32px; padding: 4px; }
     .autosave-indicator {
-      font-size: 11px; font-weight: 500; color: var(--fg-muted);
-      padding: 0 4px; white-space: nowrap;
+      font-size: 11px; font-weight: 600; color: var(--fg-muted);
+      padding: 3px 8px; border-radius: 7px; background: #eef4f8; white-space: nowrap;
     }
 
     /* Buttons */
@@ -650,15 +659,13 @@
   </style>
 </head>
 <body>
-  <!-- TOPBAR -->
+  <!-- TOPBAR (Unified TGIS Office Shell — Pixel-matched to Overview) -->
   <header class="topbar">
     <div class="topbar-group">
       <a id="link-home-tgis" href="./index.html" class="brand-link" title="TGIS Office">
-        <img src="./logo.png" alt="TGIS">
-        <span>TGIS</span>
+        <img src="./logo.png" alt="TGIS Logo">
       </a>
       <div id="office-room-switcher" class="tgis-office-switcher"></div>
-      <span class="v-sep"></span>
       <div class="seg-control" role="tablist" aria-label="Workspace Mode">
         <button id="mode-btn-map" type="button" class="seg-btn active" data-mode="map">
           <svg class="ico" viewBox="0 0 24 24"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
@@ -669,13 +676,12 @@
           <span>Layout</span>
         </button>
       </div>
-      <span class="v-sep hide-sm"></span>
-      <div class="proj-bar">
+      <div class="topbar-divider proj-bar">
         <select id="project-select" class="proj-select" aria-label="Project"></select>
         <button id="btn-new-proj" type="button" class="btn sm icon-only" title="New Project">
           <svg class="ico" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         </button>
-        <button id="btn-manage-proj" type="button" class="btn sm icon-only" title="Rename / Delete Project">
+        <button id="btn-manage-proj" type="button" class="btn sm icon-only" title="Manage Project (Rename, Duplicate, Delete)">
           <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
         </button>
         <span id="autosave-status" class="autosave-indicator hide-sm">Saved</span>
@@ -683,29 +689,25 @@
     </div>
 
     <div class="topbar-group">
-      <button id="btn-undo" type="button" class="btn sm" disabled title="Undo (Ctrl+Z)">
+      <button id="btn-undo" type="button" class="btn sm icon-only" disabled title="Undo (Ctrl+Z)">
         <svg class="ico" viewBox="0 0 24 24"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
-        <span class="hide-sm">Undo</span>
       </button>
-      <span class="v-sep hide-sm"></span>
       <button id="btn-send-overview" type="button" class="btn sm soft" title="Send Stitched Flight Lines to Overview Map">
         <svg class="ico" viewBox="0 0 24 24"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
         <span class="hide-sm">To Overview</span>
       </button>
       <button id="btn-cloud-hub" type="button" class="btn sm" title="Google Drive Cloud Hub">
         <svg class="ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
-        <span class="hide-sm">Cloud</span>
+        <span class="hide-sm">Cloud Hub</span>
       </button>
-      <button id="btn-open-json" type="button" class="btn sm" title="Import Project JSON">
-        <svg class="ico" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-        <span class="hide-sm">Open</span>
+      <button id="btn-open-export-modal" type="button" class="btn sm" title="Export GeoPackage (.gpkg), KML/KMZ, Shapefile (.zip), GeoJSON, PDF or Project JSON">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span class="hide-sm">Export</span>
       </button>
-      <button id="btn-save-json" type="button" class="btn sm" title="Export Project JSON">
-        <svg class="ico" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-        <span class="hide-sm">Save</span>
+      <button id="btn-export-jpg" type="button" class="btn sm accent" title="Quick Export High-Res Report JPG">
+        <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        <span>Export JPG</span>
       </button>
-      <button id="btn-export-pdf" type="button" class="btn sm" title="Print / Save Landscape PDF">PDF</button>
-      <button id="btn-export-jpg" type="button" class="btn sm primary" title="Export High-Res JPG (3200x2262)">Export JPG</button>
     </div>
   </header>
 
@@ -1719,23 +1721,113 @@
     </div>
   </div>
 
-  <!-- MODAL: Manage Local Projects -->
+  <!-- MODAL: Manage Local Projects (Matches Overview Manage Project modal) -->
   <div id="proj-modal" class="modal-backdrop hidden">
-    <div class="modal-box">
+    <div class="modal-box" style="width:min(460px, 96vw);">
       <div class="panel-hd" style="margin-bottom:10px;">
-        <h2 style="margin:0;font-size:14px;font-weight:700;">Manage Project</h2>
+        <div>
+          <h2 style="margin:0;font-size:14px;font-weight:700;">Manage Project</h2>
+          <div id="proj-modal-meta" class="muted" style="font-size:11px;margin-top:2px;"></div>
+        </div>
         <button id="btn-close-proj-modal" type="button" class="btn sm">Close</button>
       </div>
-      <div class="field">
-        <label class="field-lbl" for="inp-proj-rename">Project Name</label>
+      <div class="prop-section">
+        <div class="prop-section-title">Project Name</div>
         <div style="display:flex;gap:6px;">
-          <input id="inp-proj-rename" type="text">
+          <input id="inp-proj-rename" type="text" style="flex:1;">
           <button id="btn-do-rename-proj" type="button" class="btn sm primary">Rename</button>
         </div>
       </div>
-      <div style="display:flex;justify-content:space-between;margin-top:14px;padding-top:12px;border-top:1px solid var(--bd-hairline);">
-        <button id="btn-do-clone-proj" type="button" class="btn sm">Duplicate Project</button>
-        <button id="btn-do-delete-proj" type="button" class="btn sm danger">Delete Project</button>
+      <div class="prop-section">
+        <div class="prop-section-title">Project Actions</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="btn-do-clone-proj" type="button" class="btn sm">Duplicate Project</button>
+          <button id="btn-open-json" type="button" class="btn sm">Import Backup (.json)</button>
+          <button id="btn-proj-open-export" type="button" class="btn sm soft">Export GIS / Backup...</button>
+        </div>
+      </div>
+      <div class="prop-section" style="margin-bottom:0;border-color:var(--danger-bd);background:var(--danger-soft);">
+        <div class="prop-section-title" style="color:var(--danger);">Danger Zone</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <button id="btn-proj-clear-data" type="button" class="btn sm">Clear Flights &amp; Lines</button>
+          <button id="btn-proj-del-reveal" type="button" class="btn sm danger">Delete Project...</button>
+        </div>
+        <div id="proj-del-confirm-box" class="hidden" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--danger-bd);">
+          <div style="font-size:11.5px;color:#991b1b;font-weight:600;margin-bottom:6px;">
+            This will permanently delete the current project and all of its flights and layout settings.
+          </div>
+          <label class="check-row" style="margin-bottom:8px;color:#7f1d1d;">
+            <input id="proj-del-confirm-chk" type="checkbox">
+            <span>I confirm permanent deletion of this project</span>
+          </label>
+          <div style="display:flex;justify-content:flex-end;gap:6px;">
+            <button id="btn-proj-del-cancel" type="button" class="btn xs">Cancel</button>
+            <button id="btn-do-delete-proj" type="button" class="btn xs danger" disabled style="background:var(--danger);color:#fff;border-color:var(--danger);">Delete Permanently</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Unified GIS & Report Export (Shared TGIS Office IO Engine) -->
+  <div id="export-modal" class="modal-backdrop hidden">
+    <div class="modal-box" style="width:min(540px, 96vw);">
+      <div class="panel-hd" style="margin-bottom:10px;">
+        <div>
+          <h2 style="margin:0;font-size:14px;font-weight:700;">Export Flight Index</h2>
+          <div class="muted" style="font-size:11px;margin-top:2px;">Standard GIS formats for ArcGIS Pro, QGIS &amp; Google Earth (WGS84 / EPSG:4326)</div>
+        </div>
+        <button id="btn-close-export-modal" type="button" class="btn sm">Close</button>
+      </div>
+
+      <div class="prop-section">
+        <div class="prop-section-title">GIS Export Format</div>
+        <div id="fi-export-format-pills" style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:7px;">
+          <button type="button" class="btn sm active-toggle" data-fi-exp-fmt="gpkg">GeoPackage (.gpkg)</button>
+          <button type="button" class="btn sm" data-fi-exp-fmt="kml">KML (.kml)</button>
+          <button type="button" class="btn sm" data-fi-exp-fmt="kmz">KMZ (.kmz)</button>
+          <button type="button" class="btn sm" data-fi-exp-fmt="shp">Shapefile (.zip)</button>
+          <button type="button" class="btn sm" data-fi-exp-fmt="geojson">GeoJSON</button>
+        </div>
+        <div id="fi-export-format-hint" class="muted" style="font-size:11px;">
+          Exports selected layers into one standard OGC GeoPackage (WGS84 / EPSG:4326, UTF-8 Thai-safe) ready for ArcGIS Pro &amp; QGIS.
+        </div>
+      </div>
+
+      <div class="prop-section">
+        <div class="prop-section-title">Flight Lines Grouping</div>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;">
+          <label class="check-row"><input id="rad-exp-split" type="radio" name="fi-exp-group" value="split" checked><span>Split layers by flight (exact colors)</span></label>
+          <label class="check-row"><input id="rad-exp-combined" type="radio" name="fi-exp-group" value="combined"><span>Single combined layer</span></label>
+        </div>
+      </div>
+
+      <div class="prop-section">
+        <div class="prop-section-title">Include Layers</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+          <label class="check-row"><input id="chk-exp-lines" type="checkbox" checked><span>Stitched Flight Lines</span></label>
+          <label class="check-row"><input id="chk-exp-area" type="checkbox" checked><span>L7018 ProjectArea</span></label>
+          <label class="check-row"><input id="chk-exp-eo" type="checkbox"><span>Stitched EO Points</span></label>
+          <label class="check-row"><input id="chk-exp-planned" type="checkbox"><span>Planned SHP Lines</span></label>
+        </div>
+      </div>
+
+      <div id="fi-export-summary" style="font-size:11.5px;color:var(--fg-secondary);background:var(--accent-soft);border:1px solid var(--accent-bd);border-radius:7px;padding:8px 10px;margin-bottom:10px;">
+        Ready to export
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:7px;margin-bottom:12px;">
+        <button id="btn-cancel-export-modal" type="button" class="btn sm">Cancel</button>
+        <button id="btn-do-fi-export" type="button" class="btn sm accent">Export GeoPackage (.gpkg)</button>
+      </div>
+
+      <div style="padding-top:10px;border-top:1px solid var(--bd-hairline);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <span class="muted" style="font-size:11px;font-weight:600;">Report &amp; Backup</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="btn-export-pdf" type="button" class="btn sm" title="Print / Save Report PDF">Report PDF</button>
+          <button id="btn-modal-export-jpg" type="button" class="btn sm" title="Export High-Res Report JPG">Report JPG</button>
+          <button id="btn-save-json" type="button" class="btn sm" title="Save Editable Flight Index Backup JSON">Project Backup (.json)</button>
+        </div>
       </div>
     </div>
   </div>
@@ -2175,6 +2267,14 @@
         eoPointsSource: state.eoPointsSource,
         eoPointStyle: state.eoPointStyle,
         labelStyle: state.labelStyle,
+        snapToPlanned: state.snapToPlanned,
+        showUnflown: state.showUnflown,
+        showProjectArea: state.showProjectArea,
+        showDots: state.showDots,
+        showLabels: state.showLabels,
+        showSheetGrid: state.showSheetGrid,
+        basemapStyle: state.basemapStyle,
+        lineWidth: state.lineWidth,
         selectedSheets: state.selectedSheets,
         sheetsManuallyEdited: state.sheetsManuallyEdited,
         fullTitle: state.fullTitle,
@@ -2230,6 +2330,14 @@
         state.labelSize = state.labelStyle.fontSize;
         state.labelColorByFlight = state.labelStyle.colorMode === 'flight';
         state.labelShowLeader = state.labelStyle.leaderEnabled !== false;
+        if (d.snapToPlanned !== undefined) state.snapToPlanned = !!d.snapToPlanned;
+        if (d.showUnflown !== undefined) state.showUnflown = !!d.showUnflown;
+        if (d.showProjectArea !== undefined) state.showProjectArea = !!d.showProjectArea;
+        if (d.showDots !== undefined) state.showDots = !!d.showDots;
+        if (d.showLabels !== undefined) state.showLabels = !!d.showLabels;
+        if (d.showSheetGrid !== undefined) state.showSheetGrid = !!d.showSheetGrid;
+        if (d.basemapStyle !== undefined) state.basemapStyle = d.basemapStyle;
+        if (isFinite(d.lineWidth)) state.lineWidth = Number(d.lineWidth);
         state.sheetsManuallyEdited = !!d.sheetsManuallyEdited;
         state.fullTitle = d.fullTitle || '';
         state.titleManuallyEdited = !!d.titleManuallyEdited;
@@ -2492,8 +2600,11 @@
       syncAllInputsFromState();
     }
 
-    async function switchActiveProject(projId) {
-      if (state.projectId && state.projectId !== projId) await flushAutoSaveNow();
+    async function switchActiveProject(projId, skipSaveCurrent = false) {
+      clearTimeout(saveTimer);
+      if (!skipSaveCurrent && state.projectId && state.projectId !== projId) {
+        await flushAutoSaveNow();
+      }
       const rec = await idbGet(projId);
       state.projectId = projId;
       const metaEntry = state.projectIndex.find((p) => p.id === projId);
@@ -5982,17 +6093,26 @@
       document.getElementById('toast-close').addEventListener('click', () => document.getElementById('toast-bar').classList.add('hidden'));
       document.getElementById('btn-undo').addEventListener('click', performUndo);
       document.addEventListener('keydown', (e) => {
-        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
-          const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
-          if (tag !== 'input' && tag !== 'textarea' && !e.target.isContentEditable) {
+        const isUndoKey = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey &&
+          (e.code === 'KeyZ' || (e.key && e.key.toLowerCase() === 'z'));
+        if (isUndoKey) {
+          const el = e.target;
+          const tag = (el && el.tagName) ? el.tagName.toLowerCase() : '';
+          const inpType = tag === 'input' ? String(el.type || 'text').toLowerCase() : '';
+          const isTextEditing = tag === 'textarea' || (el && el.isContentEditable) ||
+            (tag === 'input' && /^(text|search|number|email|url|password|tel)$/.test(inpType));
+          if (!isTextEditing) {
             e.preventDefault();
-            performUndo();
+            if (undoStack.length) performUndo();
+            else showToast('Nothing to undo', 1800);
             return;
           }
         }
         if (e.key === 'Escape') {
           document.getElementById('add-element-menu').classList.add('hidden');
-          if (!document.getElementById('send-overview-modal').classList.contains('hidden')) {
+          if (!document.getElementById('export-modal').classList.contains('hidden')) {
+            document.getElementById('export-modal').classList.add('hidden');
+          } else if (!document.getElementById('send-overview-modal').classList.contains('hidden')) {
             document.getElementById('send-overview-modal').classList.add('hidden');
           } else if (!document.getElementById('templates-modal').classList.contains('hidden')) {
             document.getElementById('templates-modal').classList.add('hidden');
@@ -6040,6 +6160,13 @@
       });
       document.getElementById('btn-manage-proj').addEventListener('click', () => {
         document.getElementById('inp-proj-rename').value = state.projectName;
+        const metaEl = document.getElementById('proj-modal-meta');
+        if (metaEl) {
+          metaEl.textContent = `${state.flights.length} flight${state.flights.length === 1 ? '' : 's'} · ${state.corridors.length} lines · ${state.projectIndex.length} saved project${state.projectIndex.length === 1 ? '' : 's'}`;
+        }
+        document.getElementById('proj-del-confirm-box').classList.add('hidden');
+        document.getElementById('proj-del-confirm-chk').checked = false;
+        document.getElementById('btn-do-delete-proj').disabled = true;
         document.getElementById('proj-modal').classList.remove('hidden');
       });
       document.getElementById('btn-close-proj-modal').addEventListener('click', () => document.getElementById('proj-modal').classList.add('hidden'));
@@ -6058,21 +6185,56 @@
         const oldName = state.projectName;
         await createNewProject(`${oldName} (Copy)`);
         loadProjectPayload(copyPayload);
+        await flushAutoSaveNow();
         document.getElementById('proj-modal').classList.add('hidden');
         showToast('Project duplicated');
       });
+      document.getElementById('btn-proj-open-export').addEventListener('click', () => {
+        document.getElementById('proj-modal').classList.add('hidden');
+        openFlightExportModal();
+      });
+      document.getElementById('btn-proj-clear-data').addEventListener('click', async () => {
+        if (!confirm(`Clear all flights and lines inside "${state.projectName}"?`)) return;
+        pushUndoSnapshot();
+        resetStateForBlankProject();
+        recomputeAndRender(true);
+        await flushAutoSaveNow();
+        document.getElementById('proj-modal').classList.add('hidden');
+        showToast('Cleared project data');
+      });
+      document.getElementById('btn-proj-del-reveal').addEventListener('click', () => {
+        if (state.projectIndex.length <= 1) {
+          showToast('At least one project must remain. Use "Clear Flights & Lines" to empty it.');
+          return;
+        }
+        const chk = document.getElementById('proj-del-confirm-chk');
+        chk.checked = false;
+        document.getElementById('btn-do-delete-proj').disabled = true;
+        document.getElementById('proj-del-confirm-box').classList.remove('hidden');
+      });
+      document.getElementById('btn-proj-del-cancel').addEventListener('click', () => {
+        document.getElementById('proj-del-confirm-box').classList.add('hidden');
+        document.getElementById('proj-del-confirm-chk').checked = false;
+        document.getElementById('btn-do-delete-proj').disabled = true;
+      });
+      document.getElementById('proj-del-confirm-chk').addEventListener('change', (e) => {
+        document.getElementById('btn-do-delete-proj').disabled = !e.target.checked;
+      });
       document.getElementById('btn-do-delete-proj').addEventListener('click', async () => {
         if (state.projectIndex.length <= 1) {
-          resetStateForBlankProject(); recomputeAndRender();
-          document.getElementById('proj-modal').classList.add('hidden');
-          return showToast('Cleared current project');
+          showToast('At least one project must remain.');
+          return;
         }
+        if (!document.getElementById('proj-del-confirm-chk').checked) return;
+        clearTimeout(saveTimer);
         const delId = state.projectId;
+        const delName = state.projectName;
         state.projectIndex = state.projectIndex.filter((p) => p.id !== delId);
+        state.projectId = '';
         await idbDelete(delId);
-        await switchActiveProject(state.projectIndex[0].id);
+        await switchActiveProject(state.projectIndex[0].id, true);
         document.getElementById('proj-modal').classList.add('hidden');
-        showToast('Project deleted');
+        showToast(`Deleted project "${delName}"`);
       });
 
       // Map QA Bar & Zoom HUD
@@ -6111,7 +6273,10 @@
       document.getElementById('btn-add-eo').addEventListener('click', () => { inEo.value = ''; inEo.click(); });
       document.getElementById('btn-add-folder').addEventListener('click', () => { inDir.value = ''; inDir.click(); });
       document.getElementById('btn-add-shp').addEventListener('click', () => { inShp.value = ''; inShp.click(); });
-      document.getElementById('btn-open-json').addEventListener('click', () => { inProj.value = ''; inProj.click(); });
+      document.getElementById('btn-open-json').addEventListener('click', () => {
+        document.getElementById('proj-modal').classList.add('hidden');
+        inProj.value = ''; inProj.click();
+      });
       inEo.addEventListener('change', () => handleImportedFiles(inEo.files));
       inDir.addEventListener('change', () => handleImportedFiles(inDir.files));
       inShp.addEventListener('change', () => handleImportedFiles(inShp.files));
@@ -6584,23 +6749,25 @@
       document.getElementById('btn-modal-add-custom').addEventListener('click', () => { addManualFlight(); renderLegendModalTable(); });
 
       const redrawCurrent = () => { if (state.mode === 'map') renderMapCanvas(); else renderLayoutCanvas(); scheduleAutoSave(); };
-      document.getElementById('chk-snap-shp').addEventListener('change', (e) => { state.snapToPlanned = e.target.checked; recomputeAndRender(); });
-      document.getElementById('chk-show-unflown').addEventListener('change', (e) => { state.showUnflown = e.target.checked; redrawCurrent(); });
-      document.getElementById('chk-show-area').addEventListener('change', (e) => { state.showProjectArea = e.target.checked; redrawCurrent(); });
-      document.getElementById('chk-show-dots').addEventListener('change', (e) => { state.showDots = e.target.checked; redrawCurrent(); });
-      document.getElementById('chk-show-labels').addEventListener('change', (e) => { state.showLabels = e.target.checked; redrawCurrent(); });
-      document.getElementById('chk-show-grid').addEventListener('change', (e) => { state.showSheetGrid = e.target.checked; renderSheetGrid(); scheduleAutoSave(); });
+      document.getElementById('chk-snap-shp').addEventListener('change', (e) => { pushUndoSnapshot(); state.snapToPlanned = e.target.checked; recomputeAndRender(); });
+      document.getElementById('chk-show-unflown').addEventListener('change', (e) => { pushUndoSnapshot(); state.showUnflown = e.target.checked; redrawCurrent(); });
+      document.getElementById('chk-show-area').addEventListener('change', (e) => { pushUndoSnapshot(); state.showProjectArea = e.target.checked; redrawCurrent(); });
+      document.getElementById('chk-show-dots').addEventListener('change', (e) => { pushUndoSnapshot(); state.showDots = e.target.checked; redrawCurrent(); });
+      document.getElementById('chk-show-labels').addEventListener('change', (e) => { pushUndoSnapshot(); state.showLabels = e.target.checked; redrawCurrent(); });
+      document.getElementById('chk-show-grid').addEventListener('change', (e) => { pushUndoSnapshot(); state.showSheetGrid = e.target.checked; renderSheetGrid(); scheduleAutoSave(); });
       document.getElementById('chk-label-color').addEventListener('change', (e) => {
+        pushUndoSnapshot();
         state.labelStyle.colorMode = e.target.checked ? 'flight' : 'solid';
         state.labelColorByFlight = e.target.checked;
         redrawCurrent();
       });
       document.getElementById('chk-label-leader').addEventListener('change', (e) => {
+        pushUndoSnapshot();
         state.labelStyle.leaderEnabled = e.target.checked;
         state.labelShowLeader = e.target.checked;
         redrawCurrent();
       });
-      document.getElementById('sel-basemap').addEventListener('change', (e) => { state.basemapStyle = e.target.value; redrawCurrent(); });
+      document.getElementById('sel-basemap').addEventListener('change', (e) => { pushUndoSnapshot(); state.basemapStyle = e.target.value; redrawCurrent(); });
       document.getElementById('rng-basemap-opacity').addEventListener('input', (e) => { state.basemapOpacity = Number(e.target.value) / 100; document.getElementById('val-basemap-opacity').textContent = e.target.value + '%'; redrawCurrent(); });
       document.getElementById('rng-line-width').addEventListener('input', (e) => { state.lineWidth = parseFloat(e.target.value); document.getElementById('val-line-width').textContent = e.target.value; redrawCurrent(); });
       document.getElementById('rng-label-size').addEventListener('input', (e) => {
@@ -6611,21 +6778,251 @@
         redrawCurrent();
       });
 
+      // Shared TGIS Office GIS Export (GPKG / KML / KMZ / Shapefile .zip / GeoJSON) + Report JPG/PDF/JSON
+      const FI_EXPORT_FORMATS = {
+        gpkg: {
+          label: 'Export GeoPackage (.gpkg)',
+          hint: 'Exports selected layers into one standard OGC GeoPackage (WGS84 / EPSG:4326, UTF-8 Thai-safe) ready for ArcGIS Pro & QGIS.'
+        },
+        kml: {
+          label: 'Export KML (.kml)',
+          hint: 'Exports selected layers as Google Earth KML with preserved flight colors, labels & attributes.'
+        },
+        kmz: {
+          label: 'Export KMZ (.kmz)',
+          hint: 'Exports selected layers as a single compressed KMZ package ready for Google Earth & ArcGIS Pro.'
+        },
+        shp: {
+          label: 'Export Shapefile (.zip)',
+          hint: 'Exports selected layers as WGS84 (EPSG:4326) Shapefiles (.shp, .shx, .dbf, .prj, .cpg UTF-8) packaged in one .zip.'
+        },
+        geojson: {
+          label: 'Export GeoJSON',
+          hint: 'Exports 1 layer as .geojson (WGS84) or multiple layers cleanly packaged inside one .zip.'
+        }
+      };
+      let activeFiExportFormat = 'gpkg';
+
+      function readFiExportOptions() {
+        return {
+          format: activeFiExportFormat,
+          splitByFlight: !document.getElementById('rad-exp-combined').checked,
+          includeLines: document.getElementById('chk-exp-lines').checked,
+          includeArea: document.getElementById('chk-exp-area').checked,
+          includeEoPoints: document.getElementById('chk-exp-eo').checked,
+          includePlanned: document.getElementById('chk-exp-planned').checked
+        };
+      }
+
+      function buildFlightIndexExportLayers(opts) {
+        const o = opts || readFiExportOptions();
+        const geo = window.TGISGeo;
+        const bridge = window.TGISBridge;
+        if (!bridge) return { codeStr: 'FlightIndex', layers: [] };
+        const handoff = bridge.buildFlightIndexHandoff(state, {
+          splitByFlight: o.splitByFlight,
+          includeLines: o.includeLines,
+          includeArea: o.includeArea,
+          includeEoPoints: o.includeEoPoints
+        });
+        const layers = (handoff.layers || []).map((spec) => {
+          const st = spec.style || {};
+          const normFeats = (spec.features || []).map((f) => {
+            const normGeom = (geo && typeof geo.normalizeGeometry === 'function')
+              ? geo.normalizeGeometry(f.geometry, 47)
+              : f.geometry;
+            return normGeom ? { type: 'Feature', properties: { ...(f.properties || {}) }, geometry: normGeom } : null;
+          }).filter(Boolean);
+          return {
+            name: spec.name,
+            group: spec.group || '',
+            geometryType: spec.geometryType || 'line',
+            features: normFeats,
+            symbology: {
+              mode: st.mode || 'single',
+              single: {
+                fillColor: st.fillColor || '#2457a7',
+                fillOpacity: st.fillOpacity !== undefined ? st.fillOpacity : (spec.geometryType === 'polygon' ? 0.1 : 1),
+                strokeColor: st.strokeColor || '#2457a7',
+                strokeWidth: st.strokeWidth !== undefined ? st.strokeWidth : 2.6,
+                pointSize: st.pointSize !== undefined ? st.pointSize : 4
+              },
+              categorized: {
+                field: st.catField || 'flight',
+                strokeWidth: st.catStrokeWidth !== undefined ? st.catStrokeWidth : 2.6,
+                categories: Array.isArray(st.categories) ? st.categories : []
+              }
+            },
+            labels: { field: spec.labelField || '' }
+          };
+        }).filter((l) => l.features.length > 0);
+
+        if (o.includePlanned && Array.isArray(state.plannedLines) && state.plannedLines.length) {
+          const pFeats = state.plannedLines.map((pl, idx) => {
+            const rawG = { type: 'LineString', coordinates: [[Number(pl.p0[0]), Number(pl.p0[1])], [Number(pl.p1[0]), Number(pl.p1[1])]] };
+            const normG = (geo && typeof geo.normalizeGeometry === 'function') ? geo.normalizeGeometry(rawG, 47) : rawG;
+            return {
+              type: 'Feature',
+              properties: {
+                line_id: pl.lineId || `L${idx + 1}`,
+                axis: pl.axis || '',
+                length_m: Math.round(Number(pl.lengthM) || 0)
+              },
+              geometry: normG
+            };
+          });
+          layers.push({
+            name: `${handoff.codeStr}_PlannedLines`,
+            group: handoff.groupName || '',
+            geometryType: 'line',
+            features: pFeats,
+            symbology: {
+              mode: 'single',
+              single: { fillColor: '#64748b', fillOpacity: 1, strokeColor: '#64748b', strokeWidth: 1.5, pointSize: 4 },
+              categorized: { field: '', strokeWidth: 1.5, categories: [] }
+            },
+            labels: { field: 'line_id' }
+          });
+        }
+        return { codeStr: handoff.codeStr || 'FlightIndex', layers };
+      }
+
+      function setActiveFiExportFormat(fmt) {
+        activeFiExportFormat = FI_EXPORT_FORMATS[fmt] ? fmt : 'gpkg';
+        const info = FI_EXPORT_FORMATS[activeFiExportFormat];
+        document.querySelectorAll('#fi-export-format-pills [data-fi-exp-fmt]').forEach((b) => {
+          b.classList.toggle('active-toggle', b.getAttribute('data-fi-exp-fmt') === activeFiExportFormat);
+        });
+        const hintEl = document.getElementById('fi-export-format-hint');
+        if (hintEl) hintEl.textContent = info.hint;
+        const btnEl = document.getElementById('btn-do-fi-export');
+        if (btnEl) btnEl.textContent = info.label;
+      }
+
+      function updateFiExportPreview() {
+        const sumEl = document.getElementById('fi-export-summary');
+        const btnEl = document.getElementById('btn-do-fi-export');
+        if (!sumEl) return;
+        const built = buildFlightIndexExportLayers();
+        if (!built.layers.length) {
+          sumEl.textContent = 'No exportable layers selected. Import EO files or SHP lines first.';
+          if (btnEl) btnEl.disabled = true;
+          return;
+        }
+        if (btnEl) btnEl.disabled = false;
+        const totalFeats = built.layers.reduce((s, l) => s + l.features.length, 0);
+        const names = built.layers.slice(0, 4).map((l) => `${l.name} (${l.features.length})`).join(', ');
+        const more = built.layers.length > 4 ? ` +${built.layers.length - 4} more` : '';
+        sumEl.textContent = `${built.layers.length} layer${built.layers.length > 1 ? 's' : ''} (${totalFeats} features): ${names}${more}`;
+      }
+
+      function openFlightExportModal() {
+        setActiveFiExportFormat(activeFiExportFormat);
+        updateFiExportPreview();
+        document.getElementById('export-modal').classList.remove('hidden');
+      }
+
+      async function saveExportBlob(filename, blob, mime) {
+        if (window.TGISPlatform && typeof window.TGISPlatform.saveFile === 'function') {
+          const res = await window.TGISPlatform.saveFile(filename, blob, mime);
+          if (res && res.cancelled) return false;
+          return true;
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        return true;
+      }
+
+      async function executeFlightIndexGisExport(optsOverride) {
+        const IO = window.TGISIO;
+        if (!IO) throw new Error('Shared TGISIO export engine unavailable.');
+        const opts = optsOverride ? { ...readFiExportOptions(), ...optsOverride } : readFiExportOptions();
+        const built = buildFlightIndexExportLayers(opts);
+        if (!built.layers.length) {
+          showToast('No layers selected to export.');
+          return null;
+        }
+        const baseName = IO.sanitizeFilename(state.projectName || built.codeStr || 'FlightIndex', 'FlightIndex');
+        const fmt = opts.format || 'gpkg';
+        let filename = '';
+        let mime = 'application/octet-stream';
+        let bytes = null;
+
+        if (fmt === 'gpkg') {
+          showToast('Building GeoPackage (.gpkg)...', 0);
+          bytes = await IO.exportLayersToGpkgBytes(built.layers);
+          filename = `${baseName}_FlightIndex.gpkg`;
+          mime = 'application/geopackage+sqlite3';
+        } else if (fmt === 'kml') {
+          const kmlText = IO.exportLayersToKml(built.layers, state.fullTitle || baseName);
+          bytes = new TextEncoder().encode(kmlText);
+          filename = `${baseName}_FlightIndex.kml`;
+          mime = 'application/vnd.google-earth.kml+xml';
+        } else if (fmt === 'kmz') {
+          bytes = IO.exportLayersToKmz(built.layers, state.fullTitle || baseName);
+          filename = `${baseName}_FlightIndex.kmz`;
+          mime = 'application/vnd.google-earth.kmz';
+        } else if (fmt === 'shp') {
+          bytes = IO.exportLayersToShapefileZip(built.layers);
+          filename = `${baseName}_FlightIndex_SHP.zip`;
+          mime = 'application/zip';
+        } else if (fmt === 'geojson') {
+          const pkg = IO.exportLayersToGeoJsonPackage(built.layers, `${baseName}_FlightIndex`);
+          bytes = pkg.data;
+          filename = pkg.filename;
+          mime = pkg.mime;
+        }
+
+        if (opts.returnBytesOnly) {
+          return { filename, mime, bytes, layerCount: built.layers.length };
+        }
+        const blob = new Blob([bytes], { type: mime });
+        const saved = await saveExportBlob(filename, blob, mime);
+        if (saved) {
+          document.getElementById('export-modal').classList.add('hidden');
+          showToast(`Exported ${filename} (${built.layers.length} layer${built.layers.length > 1 ? 's' : ''})`);
+        }
+        return { filename, mime, size: bytes.byteLength || bytes.length, layerCount: built.layers.length };
+      }
+
+      window.__TGIS_FLIGHT_EXPORT__ = executeFlightIndexGisExport;
+      document.getElementById('btn-open-export-modal').addEventListener('click', openFlightExportModal);
+      document.getElementById('btn-close-export-modal').addEventListener('click', () => document.getElementById('export-modal').classList.add('hidden'));
+      document.getElementById('btn-cancel-export-modal').addEventListener('click', () => document.getElementById('export-modal').classList.add('hidden'));
+      document.querySelectorAll('#fi-export-format-pills [data-fi-exp-fmt]').forEach((b) => {
+        b.addEventListener('click', () => setActiveFiExportFormat(b.getAttribute('data-fi-exp-fmt')));
+      });
+      ['rad-exp-split', 'rad-exp-combined', 'chk-exp-lines', 'chk-exp-area', 'chk-exp-eo', 'chk-exp-planned'].forEach((id) => {
+        document.getElementById(id).addEventListener('change', updateFiExportPreview);
+      });
+      document.getElementById('btn-do-fi-export').addEventListener('click', async () => {
+        try {
+          await executeFlightIndexGisExport();
+        } catch (err) {
+          showToast('Export failed: ' + (err && err.message ? err.message : err), 5000);
+        }
+      });
+
       // Export & Local Save
       document.getElementById('btn-export-jpg').addEventListener('click', exportReportJpg);
-      document.getElementById('btn-export-pdf').addEventListener('click', exportReportPdf);
+      document.getElementById('btn-modal-export-jpg').addEventListener('click', () => {
+        document.getElementById('export-modal').classList.add('hidden');
+        exportReportJpg();
+      });
+      document.getElementById('btn-export-pdf').addEventListener('click', () => {
+        document.getElementById('export-modal').classList.add('hidden');
+        exportReportPdf();
+      });
       document.getElementById('btn-save-json').addEventListener('click', async () => {
         const safeName = (state.projectName || 'FlightIndex').replace(/[\s/\\:*?"<>|]+/g, '_') + '_FlightIndex.json';
         const projBlob = new Blob([JSON.stringify(buildProjectPayload())], { type: 'application/json' });
-        if (window.TGISPlatform && typeof window.TGISPlatform.saveFile === 'function') {
-          const res = await window.TGISPlatform.saveFile(safeName, projBlob, 'application/json');
-          if (res && res.cancelled) return;
-        } else {
-          const url = URL.createObjectURL(projBlob);
-          const a = document.createElement('a'); a.href = url; a.download = safeName;
-          document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+        const saved = await saveExportBlob(safeName, projBlob, 'application/json');
+        if (saved) {
+          document.getElementById('export-modal').classList.add('hidden');
+          showToast(`Saved ${safeName}`);
         }
-        showToast(`Saved ${safeName}`);
       });
 
       // Cloud Hub

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tgis-geostudio-pwa-v27';
+const CACHE_NAME = 'tgis-geostudio-pwa-v28';
 const APP_SHELL = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const APP_SHELL = [
   './js/tgis-bridge.js',
   './js/field-tools.js',
   './js/flight-index.js',
+  './js/layout-union.js',
   './cloud/TGIS_Drive_Bridge.gs',
   './manifest.json',
   './logo.png',
@@ -49,11 +50,7 @@ const APP_SHELL = [
   './vendor/fonts/font_21.woff2',
   './vendor/fonts/font_22.woff2',
   './vendor/fonts/font_23.woff2',
-  './vendor/fonts/font_24.woff2',
-  './vendor/fonts/font_25.woff2',
-  './vendor/fonts/font_26.woff2',
-  './vendor/fonts/font_27.woff2',
-  './vendor/fonts/font_28.woff2'
+  './vendor/fonts/font_24.woff2'
 ];
 
 self.addEventListener('install', (event) => {
@@ -78,7 +75,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // Cache-first for fallback CDN libraries & fonts if ever requested externally
+  // Cache-first for external fallback CDN libraries & fonts
   if (url.origin !== self.location.origin) {
     if (
       url.pathname.includes('sql-wasm.') ||
@@ -102,10 +99,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for immutable local vendor/fonts/icons assets for instant offline startup on iPad
+  // Cache-first for immutable local vendor/fonts/icons & reference JSONs for instant iPad startup
   if (
     url.pathname.includes('/vendor/') ||
-    url.pathname.includes('/icons/')
+    url.pathname.includes('/icons/') ||
+    url.pathname.endsWith('/province.json') ||
+    url.pathname.endsWith('/index_l7018.json')
   ) {
     event.respondWith(
       caches.match(req).then((cached) => {
@@ -122,16 +121,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for HTML, JS & JSON data so updates arrive immediately, falling back to cache offline
+  // Stale-While-Revalidate for HTML & JS: opens instantly (<50ms) on iPad even on slow field cellular,
+  // while quietly refreshing the cache in the background for next reload!
   event.respondWith(
-    fetch(req)
-      .then((resp) => {
-        if (resp && resp.ok) {
-          const copy = resp.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(req, { ignoreSearch: true }).then((cached) => {
+        const netPromise = fetch(req).then((resp) => {
+          if (resp && resp.ok) {
+            cache.put(req, resp.clone());
+          }
+          return resp;
+        }).catch(() => cached || cache.match('./index.html'));
+
+        if (cached) {
+          event.waitUntil(netPromise);
+          return cached;
         }
-        return resp;
+        return netPromise;
       })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
+    )
   );
 });

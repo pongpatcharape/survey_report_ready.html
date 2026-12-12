@@ -43,13 +43,19 @@
       padding: 0;
       background-color: var(--bg-app);
       color: var(--fg-main);
-      font-family: 'Inter', 'Sarabun', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-family: 'Inter', 'IBM Plex Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       font-feature-settings: "tnum" 1;
       text-rendering: optimizeLegibility;
       overflow: hidden;
       overscroll-behavior: none;
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
+      -webkit-font-smoothing: auto;
+    }
+
+    /* Use antialiased smoothing on Apple Retina (iPad/iOS), keep crisp ClearType on Windows PC */
+    @supports (-webkit-touch-callout: none) {
+      html, body {
+        -webkit-font-smoothing: antialiased;
+      }
     }
 
     /* Sleek thin scrollbars on Windows PC matching iPadOS feel */
@@ -61,11 +67,6 @@
     *::-webkit-scrollbar-track { background: transparent; }
     *::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.5); border-radius: 999px; }
     *::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.75); }
-
-    #map-canvas, #report-canvas {
-      transform: translateZ(0);
-      will-change: contents;
-    }
 
     body {
       display: flex;
@@ -1724,7 +1725,26 @@
       letter-spacing: 0.04em;
     }
 
+    #print-sheet-container { display: none; }
+    @media print {
+      @page { size: A4 portrait; margin: 0; }
+      body > *:not(#print-sheet-container) { display: none !important; }
+      #print-sheet-container {
+        display: flex !important;
+        width: 100vw;
+        height: 100vh;
+        align-items: center;
+        justify-content: center;
+        background: #ffffff;
+      }
+      #print-sheet-container img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+    }
   </style>
+  <style id="dynamic-print-page-style"></style>
 </head>
 <body>
   <!-- Global Top Navigation Bar -->
@@ -1745,8 +1765,6 @@
           <polygon points="148,40 176,10 182,16 154,46" fill="#00a8e8"/>
         </svg>
       </a>
-
-      <div id="office-room-switcher" class="tgis-office-switcher"></div>
 
       <div class="mode-switcher">
         <button id="tab-map" type="button" class="touch-btn sm active" aria-pressed="true">
@@ -1792,9 +1810,13 @@
         <span class="ms-icon" style="font-size:15px;">download</span>
         <span class="lbl-long">Export</span><span class="lbl-short">Export</span>
       </button>
-      <button id="btn-export-png" type="button" class="touch-btn sm active" title="Quick Export Layout JPG">
+      <button id="btn-export-png" type="button" class="touch-btn sm active" title="Quick Export High-Res Layout JPG">
         <span class="ms-icon" style="font-size:15px;">image</span>
         <span class="lbl-long">Export JPG</span><span class="lbl-short">JPG</span>
+      </button>
+      <button id="btn-export-pdf" type="button" class="touch-btn sm soft-active" title="Export Crisp Print Layout PDF (A4 / A3 / Custom)">
+        <span class="ms-icon" style="font-size:15px;">picture_as_pdf</span>
+        <span class="lbl-long">PDF</span><span class="lbl-short">PDF</span>
       </button>
       <!-- Omit accept filter so iPadOS Safari never grays out .gpkg, .geojson, .kml, .kmz, .shp, .gpx in Files -->
       <input id="file-json-input" type="file" multiple class="hidden">
@@ -2145,11 +2167,12 @@
             <div>
               <label class="field-label" for="lbl-font-select">Font Family</label>
               <select id="lbl-font-select">
-                <option value="'Inter', 'Sarabun', sans-serif">Inter + Sarabun (Default)</option>
+                <option value="'Inter', 'IBM Plex Sans Thai', sans-serif">Inter + IBM Plex Sans Thai (Default)</option>
                 <option value="'Sarabun', sans-serif">Sarabun (สารบรรณ / ราชการ)</option>
+                <option value="'IBM Plex Sans Thai', sans-serif">IBM Plex Sans Thai (UI คมชัด)</option>
                 <option value="'Inter', sans-serif">Inter (Modern Sans)</option>
-                <option value="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Sarabun', sans-serif">System UI</option>
-                <option value="ui-monospace, Consolas, 'Sarabun', monospace">Monospace (รหัสระวาง/พิกัด)</option>
+                <option value="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'IBM Plex Sans Thai', sans-serif">System UI</option>
+                <option value="ui-monospace, Consolas, 'IBM Plex Sans Thai', monospace">Monospace (รหัสระวาง/พิกัด)</option>
               </select>
             </div>
 
@@ -2375,9 +2398,18 @@
           </button>
         </div>
 
-        <div style="display:flex;align-items:center;gap:4px;margin-left:auto;padding-left:6px;border-left:1px solid var(--bd-hairline);">
+        <div style="display:flex;align-items:center;gap:4px;margin-left:auto;padding-left:6px;border-left:1px solid var(--bd-hairline);flex-wrap:nowrap;">
           <button id="btn-add-text-box" type="button" class="touch-btn sm" title="Add Text Box">+ Text</button>
           <button id="btn-add-legend-box" type="button" class="touch-btn sm" title="Add Legend Box">+ Legend</button>
+          <button id="btn-add-north-box" type="button" class="touch-btn sm" title="Add North Arrow">+ North</button>
+          <button id="btn-add-grid-box" type="button" class="touch-btn sm" title="Add L7018 Adjoining Sheet Grid 3×3">+ Grid 3×3</button>
+          <button id="btn-add-scale-box" type="button" class="touch-btn sm" title="Add Auto Geodesic Scale Bar">+ Scale</button>
+          <button id="btn-add-image-box" type="button" class="touch-btn sm" title="Add Image / Agency Logo">+ Image</button>
+          <button id="btn-add-frame-box" type="button" class="touch-btn sm" title="Add Decorative Frame / Border">+ Frame</button>
+          <button id="btn-open-layout-tpls" type="button" class="touch-btn soft-active sm" title="Layout Templates (Presets, Save, Export/Import)">
+            <span class="ms-icon" style="font-size:15px;">view_quilt</span>
+            <span>Templates</span>
+          </button>
         </div>
       </div>
 
@@ -2403,6 +2435,7 @@
                 <g id="report-labels-root" pointer-events="none"></g>
               </g>
               <rect id="report-frame-rect" x="48" y="48" width="734" height="1074" fill="none" stroke="#182536" stroke-width="1.6" pointer-events="none"/>
+              <g id="report-page-border" pointer-events="none"></g>
               <g id="report-grid-ticks" pointer-events="none"></g>
               <g id="report-guides" pointer-events="none"></g>
               <g id="report-frame-handles"></g>
@@ -2460,6 +2493,16 @@
         <div class="grid-2" style="margin-bottom:8px;">
           <button id="btn-side-rep-fit" type="button" class="touch-btn sm">Fit Frame</button>
           <button id="btn-side-rep-center" type="button" class="touch-btn sm">Center Map</button>
+        </div>
+
+        <div style="margin-bottom:8px;">
+          <label class="field-label" for="rep-rotation-select">Map Rotation (North Arrow auto-rotates)</label>
+          <select id="rep-rotation-select">
+            <option value="0">0° (North Up)</option>
+            <option value="90">+90° CW (North → Right)</option>
+            <option value="-90">-90° CCW (North → Left)</option>
+            <option value="180">180° (North Down)</option>
+          </select>
         </div>
         
         <details style="padding-top:4px;border-top:1px solid var(--bd-hairline);">
@@ -2551,8 +2594,9 @@
           <div>
             <label class="field-label" for="report-font-select">Report Font</label>
             <select id="report-font-select">
-              <option value="'Inter', -apple-system, BlinkMacSystemFont, sans-serif">Inter</option>
-              <option value="'Sarabun', 'TH Sarabun New', sans-serif">Sarabun / TH Sarabun New</option>
+              <option value="'Sarabun', 'TH Sarabun New', sans-serif">Sarabun / TH Sarabun New (งานพิมพ์)</option>
+              <option value="'Inter', 'IBM Plex Sans Thai', sans-serif">Inter + IBM Plex Sans Thai (คมชัด)</option>
+              <option value="'Inter', -apple-system, BlinkMacSystemFont, sans-serif">Inter (Standard)</option>
               <option value="Tahoma, 'Inter', sans-serif">Tahoma</option>
             </select>
           </div>
@@ -2585,12 +2629,52 @@
             </div>
           </div>
         </div>
+
+        <details style="margin-top:8px;padding:8px;border-radius:9px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);">
+          <summary style="font-weight:700;font-size:12px;cursor:pointer;">Page Border (กรอบหน้ากระดาษ)</summary>
+          <div style="display:flex;flex-direction:column;gap:7px;padding-top:7px;">
+            <label class="touch-btn sm" style="justify-content:flex-start;">
+              <input id="pb-enabled-chk" type="checkbox" style="width:15px;height:15px;accent-color:var(--accent);">
+              <span>Enable Page Border</span>
+            </label>
+            <div class="grid-2">
+              <div>
+                <label class="field-label" for="pb-style-select">Style</label>
+                <select id="pb-style-select">
+                  <option value="solid">Solid</option>
+                  <option value="double">Double</option>
+                  <option value="dashed">Dashed</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label" for="pb-color-input">Color</label>
+                <input id="pb-color-input" type="color" value="#0f172a">
+              </div>
+            </div>
+            <div class="grid-2">
+              <div>
+                <label class="field-label" for="pb-width-input">Width (px)</label>
+                <input id="pb-width-input" type="number" step="0.5" min="0.5" max="8" value="1.5">
+              </div>
+              <div>
+                <label class="field-label" for="pb-inset-input">Inset (px)</label>
+                <input id="pb-inset-input" type="number" step="2" min="4" max="60" value="14">
+              </div>
+            </div>
+          </div>
+        </details>
       </div>
 
       <div class="panel-card">
-        <div class="card-header">
+        <div class="card-header" style="flex-wrap:wrap;gap:4px;">
           <h2 class="card-title">Selected Box</h2>
-          <button id="btn-delete-element" type="button" class="touch-btn danger sm">Delete</button>
+          <div style="display:flex;gap:3px;flex-wrap:wrap;">
+            <button id="btn-el-center-h" type="button" class="touch-btn sm" style="padding:3px 6px;font-size:11px;" title="Center Horizontally">Center</button>
+            <button id="btn-el-dup" type="button" class="touch-btn sm" style="padding:3px 6px;font-size:11px;" title="Duplicate Box">Dup</button>
+            <button id="btn-el-up" type="button" class="touch-btn sm" style="padding:3px 6px;font-size:11px;" title="Bring Forward">Up</button>
+            <button id="btn-el-dn" type="button" class="touch-btn sm" style="padding:3px 6px;font-size:11px;" title="Send Backward">Dn</button>
+            <button id="btn-delete-element" type="button" class="touch-btn danger sm" style="padding:3px 7px;font-size:11px;">Del</button>
+          </div>
         </div>
         <div id="layout-inspector-body" style="display:flex;flex-direction:column;gap:8px;font-size:13px;"></div>
       </div>
@@ -3359,6 +3443,10 @@
               <span class="ms-icon" style="font-size:15px;">flight_takeoff</span>
               <span>NOTAM Area</span>
             </button>
+            <button id="btn-tb-tab-fi" type="button" class="touch-btn sm" data-tb-tab="fi">
+              <span class="ms-icon" style="font-size:15px;">flight</span>
+              <span>Flight Index</span>
+            </button>
           </div>
         </div>
         <button id="btn-toolbox-close" type="button" class="touch-btn sm">Close</button>
@@ -3534,6 +3622,30 @@
             </div>
           </div>
         </div>
+
+        <!-- TAB 3: FLIGHT INDEX STUDIO LAUNCHER -->
+        <div id="toolbox-tab-fi" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+          <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--accent-soft);color:var(--accent);font-size:12.5px;line-height:1.5;">
+            <strong>Flight Index Studio</strong> — เครื่องมือเฉพาะทางสำหรับแยกโปรเจกต์รายบล็อก, นำเข้า EO (<code>.txt</code>), ต่อแนวบินอัตโนมัติ, ตรวจ Gap, เลื่อนจุด EO (<code>‹ ›</code> / <code>Pick</code>) พร้อมหน้า <strong>Layout &amp; Export JPG/PDF</strong> ในตัว (และส่ง Layer กลับมาที่หน้า Map หลักได้ทุกเมื่อผ่านปุ่ม <strong>Add to Map</strong>)
+          </div>
+
+          <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
+            <label class="field-label" for="fi-tb-planned-layer">ส่ง Layer เส้นแนวบิน (Planned Lines) ไปด้วย (ไม่บังคับ)</label>
+            <select id="fi-tb-planned-layer" style="background:var(--bg-panel);">
+              <option value="">-- เปิด Flight Index Studio โดยตรง (จัดการโปรเจกต์บล็อกเดิมหรือสร้างใหม่) --</option>
+            </select>
+            <div style="font-size:11.5px;color:var(--fg-muted);">
+              สามารถสร้าง/สลับหลายโปรเจกต์บล็อก (ปุ่ม <code>+</code>), จัดหน้า <strong>Layout</strong> แยกเฉพาะงานสายบิน, ส่งออก JPG/PDF หรือกด <strong>Add to Map</strong> ส่งแนวบินกลับมาซ้อนบนแผนที่หลักได้
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button id="btn-launch-flight-editor" type="button" class="touch-btn active sm">
+              <span class="ms-icon" style="font-size:16px;">flight</span>
+              <span>Open Flight Index Studio</span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -3557,6 +3669,29 @@
     </button>
   </nav>
 
+  <!-- Layout Templates Modal -->
+  <div id="layout-tpl-modal" class="attr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="layout-tpl-title">
+    <div class="attr-modal-card" style="width:min(540px, 95vw);height:auto;max-height:85dvh;">
+      <div class="attr-modal-header">
+        <h2 id="layout-tpl-title" class="card-title" style="margin:0;">Layout Templates</h2>
+        <button id="btn-layout-tpl-close" type="button" class="touch-btn sm">Close</button>
+      </div>
+      <div class="attr-modal-body" style="padding:14px;display:flex;flex-direction:column;gap:12px;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <input id="inp-layout-tpl-name" type="text" placeholder="Template name..." style="flex:1;min-width:150px;">
+          <button id="btn-layout-tpl-save" type="button" class="touch-btn active sm">Save Current</button>
+          <button id="btn-layout-tpl-export" type="button" class="touch-btn sm">Export JSON</button>
+          <button id="btn-layout-tpl-import" type="button" class="touch-btn sm">Import JSON</button>
+        </div>
+        <div id="layout-tpl-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <input id="input-layout-el-img" type="file" accept="image/*" class="hidden">
+  <input id="input-layout-tpl-json" type="file" accept=".json,application/json" class="hidden">
+  <div id="print-sheet-container"><img id="print-sheet-img" alt="TGIS Layout Report"></div>
+
   <script src="./js/platform-bridge.js"></script>
   <script src="./js/geometry-core.js"></script>
   <script src="./js/geoprocessing.js"></script>
@@ -3565,6 +3700,7 @@
   <script src="./js/cloud-hub.js"></script>
   <script src="./js/tgis-bridge.js"></script>
   <script src="./js/field-tools.js"></script>
+  <script src="./js/layout-union.js"></script>
   <script>
     (function () {
       'use strict';
@@ -3738,8 +3874,105 @@
       const IDB_NAME = 'TGIS_GeoStudio_DB';
       const IDB_STORE = 'workspace_state';
       const IDB_KEY = 'root_store_v2';
+      const MAPVIEW_LS_KEY = 'tgis_mapview_v1';
       let idbHandle = null;
       let idbSaveTimer = null;
+      let idbWriteChain = Promise.resolve(true);
+      let isNavigatingAway = false;
+      const repoPresetFeatCache = new Map();
+
+      function detectUntouchedPresetPath(lyr) {
+        if (!lyr || lyr._repoPresetDirty) return null;
+        if (lyr._repoPreset && lyr._repoPreset.path) {
+          const feats = Array.isArray(lyr.features) ? lyr.features : [];
+          // If user moved any label on this preset layer, keep full copy in IDB
+          if (feats.some((f) => f && f.properties && (f.properties._lbl_lon !== undefined || f.properties.deleted))) {
+            return null;
+          }
+          if (lyr._repoPreset.count === undefined || feats.length === lyr._repoPreset.count) {
+            return lyr._repoPreset.path;
+          }
+          return null;
+        }
+        // Backward-compat detection for already-loaded built-in reference layers
+        const nm = String(lyr.name || '').trim().toLowerCase();
+        const feats = Array.isArray(lyr.features) ? lyr.features : [];
+        if (feats.some((f) => f && f.properties && (f.properties._lbl_lon !== undefined || f.properties.deleted))) {
+          return null;
+        }
+        if (nm === 'province' && feats.length === 77) return './province.json';
+        if (nm === 'index_l7018' && feats.length === 830) return './index_l7018.json';
+        return null;
+      }
+
+      function buildDehydratedStoreSnapshot(srcStore) {
+        if (!srcStore || !Array.isArray(srcStore.projects)) return srcStore;
+        let dehydratedCount = 0;
+        const projects = srcStore.projects.map((p) => ({
+          ...p,
+          layers: (p.layers || []).map((lyr) => {
+            const presetPath = detectUntouchedPresetPath(lyr);
+            if (presetPath) {
+              dehydratedCount++;
+              return {
+                ...lyr,
+                _dehydratedPresetPath: presetPath,
+                _repoPreset: lyr._repoPreset || { path: presetPath, count: (lyr.features || []).length },
+                features: []
+              };
+            }
+            return lyr;
+          })
+        }));
+        return { ...srcStore, projects, _dehydratedCount: dehydratedCount };
+      }
+
+      async function loadPresetFeaturesCached(relPath, utmZone) {
+        const key = `${relPath}|${utmZone || 47}`;
+        if (repoPresetFeatCache.has(key)) return repoPresetFeatCache.get(key);
+        const resp = await fetch(relPath);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const json = await resp.json();
+        const rawFeats = Array.isArray(json.features) ? json.features : [];
+        const normFeats = [];
+        for (let i = 0; i < rawFeats.length; i++) {
+          const rf = rawFeats[i];
+          if (!rf || !rf.geometry) continue;
+          const mp = normalizeGeometry(rf.geometry, utmZone || 47);
+          if (!mp) continue;
+          const props = { ...(rf.properties || {}) };
+          if (!props.uid) props.uid = 'ref_' + i;
+          props.deleted = false;
+          normFeats.push({ type: 'Feature', properties: props, geometry: mp });
+        }
+        repoPresetFeatCache.set(key, normFeats);
+        return normFeats;
+      }
+
+      async function rehydratePresetLayers(targetStore) {
+        if (!targetStore || !Array.isArray(targetStore.projects)) return;
+        const zone = targetStore.utmZone || 47;
+        for (const p of targetStore.projects) {
+          for (const lyr of (p.layers || [])) {
+            const presetPath = lyr._dehydratedPresetPath;
+            if (presetPath && (!Array.isArray(lyr.features) || lyr.features.length === 0)) {
+              try {
+                const feats = await loadPresetFeaturesCached(presetPath, zone);
+                // Shallow-clone feature objects so each project has independent properties
+                lyr.features = feats.map((f) => ({
+                  type: 'Feature',
+                  properties: { ...f.properties },
+                  geometry: f.geometry
+                }));
+                lyr._repoPreset = { path: presetPath, count: lyr.features.length };
+                delete lyr._dehydratedPresetPath;
+              } catch (err) {
+                console.warn('[TGIS] Could not rehydrate preset layer:', presetPath, err);
+              }
+            }
+          }
+        }
+      }
 
       function openWorkspaceDb() {
         return new Promise((resolve) => {
@@ -3780,18 +4013,21 @@
       }
 
       function writeStoreToIdb(snapshotObj) {
-        return new Promise(async (resolve) => {
+        const leanSnapshot = buildDehydratedStoreSnapshot(snapshotObj);
+        idbWriteChain = idbWriteChain.then(() => new Promise(async (resolve) => {
           const db = await openWorkspaceDb();
           if (!db) return resolve(false);
           try {
             const tx = db.transaction(IDB_STORE, 'readwrite');
-            tx.objectStore(IDB_STORE).put(snapshotObj, IDB_KEY);
+            tx.objectStore(IDB_STORE).put(leanSnapshot, IDB_KEY);
             tx.oncomplete = () => resolve(true);
             tx.onerror = () => resolve(false);
+            tx.onabort = () => resolve(false);
           } catch (_) {
             resolve(false);
           }
-        });
+        }));
+        return idbWriteChain;
       }
 
       function normalizeLoadedStore(parsed) {
@@ -3892,34 +4128,51 @@
       let snapEnabled = true;
       let mapView = { tx: 60, ty: 50, k: 1 };
       let mapViewSaveTimer = null;
+      function loadMapViewMapFromLs() {
+        try {
+          const raw = localStorage.getItem(MAPVIEW_LS_KEY);
+          const parsed = raw ? JSON.parse(raw) : {};
+          return (parsed && typeof parsed === 'object') ? parsed : {};
+        } catch (_) { return {}; }
+      }
       function syncMapViewToProject(immediate) {
         try {
           const p = currentProject();
-          if (p) {
-            p.mapView = {
-              tx: +mapView.tx.toFixed(2),
-              ty: +mapView.ty.toFixed(2),
-              k: +mapView.k.toFixed(4)
-            };
-          }
+          if (!p) return;
+          const snap = {
+            tx: +mapView.tx.toFixed(2),
+            ty: +mapView.ty.toFixed(2),
+            k: +mapView.k.toFixed(4)
+          };
+          p.mapView = snap;
+          const writeLs = () => {
+            try {
+              const all = loadMapViewMapFromLs();
+              all[p.id] = snap;
+              localStorage.setItem(MAPVIEW_LS_KEY, JSON.stringify(all));
+            } catch (_) {}
+          };
           if (immediate) {
             if (mapViewSaveTimer) { clearTimeout(mapViewSaveTimer); mapViewSaveTimer = null; }
-            saveStore();
+            writeLs();
           } else {
             if (mapViewSaveTimer) clearTimeout(mapViewSaveTimer);
             mapViewSaveTimer = setTimeout(() => {
               mapViewSaveTimer = null;
-              saveStore();
-            }, 260);
+              writeLs();
+            }, 120);
           }
         } catch (_) {}
       }
       function restoreMapViewFromProject(projData) {
-        if (projData && projData.mapView && Number.isFinite(projData.mapView.k) && Number.isFinite(projData.mapView.tx) && Number.isFinite(projData.mapView.ty)) {
+        if (!projData) return false;
+        const lsAll = loadMapViewMapFromLs();
+        const cand = (lsAll && lsAll[projData.id]) || projData.mapView;
+        if (cand && Number.isFinite(cand.k) && Number.isFinite(cand.tx) && Number.isFinite(cand.ty)) {
           mapView = {
-            tx: Number(projData.mapView.tx),
-            ty: Number(projData.mapView.ty),
-            k: Math.min(50, Math.max(0.25, Number(projData.mapView.k)))
+            tx: Number(cand.tx),
+            ty: Number(cand.ty),
+            k: Math.min(50, Math.max(0.25, Number(cand.k)))
           };
           return true;
         }
@@ -4041,8 +4294,8 @@
       }
 
       function flushPendingSave() {
-        syncMapViewToProject(false);
-        if (mapViewSaveTimer) { clearTimeout(mapViewSaveTimer); mapViewSaveTimer = null; }
+        syncMapViewToProject(true);
+        if (isNavigatingAway) return;
         if (idbPendingSave) {
           saveStore(true);
         }
@@ -4070,6 +4323,7 @@
             reportMapView: JSON.parse(JSON.stringify(proj.reportMapView || { zoom: 1, panX: 0, panY: 0 }))
           });
         } else if (o.kind === 'layer-edit' && o.layer) {
+          if (o.layer._repoPreset) o.layer._repoPresetDirty = true;
           undoStack.push({
             projectId: proj.id,
             kind: 'layer-edit',
@@ -5549,8 +5803,8 @@
         const cssW = Math.round(rect.width);
         const cssH = Math.round(rect.height);
         if (cssW < 2 || cssH < 2) return;
-        // Supersample 1x Windows PC screens to Retina-like sharpness matching iPad
-        const dpr = Math.max(1.75, Math.min(2.5, window.devicePixelRatio || 1));
+        // Exact physical device pixels so 1px lines & Thai labels stay razor-sharp on both PC and iPad
+        const dpr = Math.min(2.5, window.devicePixelRatio || 1);
         const targetW = Math.round(cssW * dpr);
         const targetH = Math.round(cssH * dpr);
 
@@ -5754,6 +6008,14 @@
         ctx.rect(fr.fX, fr.fY, fr.frameW, fr.frameH);
         ctx.clip();
 
+        // Optional Map Rotation (0 / 90 / -90 / 180 deg around frame center)
+        const mapRotDeg = Number(view.rotation) || 0;
+        if (mapRotDeg) {
+          ctx.translate(fr.frameCx, fr.frameCy);
+          ctx.rotate((mapRotDeg * Math.PI) / 180);
+          ctx.translate(-fr.frameCx, -fr.frameCy);
+        }
+
         const bmOn = Boolean(projData.basemap && projData.basemap.enabled);
         if (bmOn) {
           try {
@@ -5890,7 +6152,7 @@
         const cssH = Math.max(1, Math.round(rect.height));
         if (cssW < 2 || cssH < 2) return;
 
-        const dpr = Math.max(1.75, Math.min(2.5, window.devicePixelRatio || 1));
+        const dpr = Math.min(2.5, window.devicePixelRatio || 1);
         const targetW = Math.round(cssW * dpr);
         const targetH = Math.round(cssH * dpr);
 
@@ -6017,6 +6279,11 @@
           gridEl.innerHTML = ticksHtml;
         }
 
+        const pbEl = document.getElementById('report-page-border');
+        if (pbEl && window.TGISLayoutUnion) {
+          pbEl.innerHTML = window.TGISLayoutUnion.renderPageBorderSvg(fr, opts.pageBorder);
+        }
+
         renderLayoutFrameHandles(projData);
         renderLayoutGuides(projData);
       }
@@ -6131,6 +6398,13 @@
           selectedElementId = projData.layoutElements[0].id;
         }
 
+        const fr = getReportFrame(projData);
+        const repProj = getReportProjection(projData);
+        const mapRotation = Number((projData.reportMapView && projData.reportMapView.rotation) || 0);
+        const l7018Lyr = (projData.layers || []).find((l) => /l7018|sheet/i.test(String(l.name || '')) && liveFeatures(l).length > 0);
+        const l7018Feats = l7018Lyr ? liveFeatures(l7018Lyr) : [];
+        const extraCtx = { fr, reportProj: repProj, fscale, mapRotation, l7018Features: l7018Feats, vars, fillPlaceholders };
+
         const boxModeActive = reportInteractionMode === 'box';
         const peAttr = boxModeActive ? 'all' : 'none';
         const cursorStyle = boxModeActive ? 'cursor:move;' : 'cursor:grab;';
@@ -6144,30 +6418,49 @@
           if (el.type === 'legend') {
             const items = Array.isArray(el.items) ? el.items : [];
             const titleStr = fillPlaceholders(el.title || 'Legend', vars);
-            const rowH = Math.max(30, lineH + 10);
-            const computedH = Math.max(Number(el.h) || 140, 50 + items.length * rowH + 14);
+            const rightNote = fillPlaceholders(el.rightNote || '', vars);
+            const cols = Number(el.columns) === 2 && items.length > 1 ? 2 : 1;
+            const rowH = Math.max(28, lineH + 9);
+            const rowsPerCol = cols === 2 ? Math.ceil(items.length / 2) : items.length;
+            const computedH = Math.max(Number(el.h) || 140, 50 + rowsPerCol * rowH + 14);
             el.h = computedH;
             let inner = `<rect x="${el.x}" y="${el.y}" width="${el.w}" height="${computedH}" fill="${fillBg}" stroke="${strokeCol}" stroke-width="1.4"/>`;
-            inner += `<text x="${el.x + el.w / 2}" y="${el.y + 30}" text-anchor="middle" fill="#0f172a" font-size="${sz * 1.15}" font-weight="700">${escapeXml(titleStr)}</text>`;
-            let curY = el.y + 46;
-            items.forEach((item) => {
+            if (rightNote) {
+              inner += `<text x="${el.x + 14}" y="${el.y + 28}" text-anchor="start" fill="#0f172a" font-size="${sz * 1.1}" font-weight="700">${escapeXml(titleStr)}</text>`;
+              inner += `<text x="${el.x + el.w - 14}" y="${el.y + 28}" text-anchor="end" fill="#475569" font-size="${sz * 0.92}" font-weight="600">${escapeXml(rightNote)}</text>`;
+            } else {
+              inner += `<text x="${el.x + el.w / 2}" y="${el.y + 30}" text-anchor="middle" fill="#0f172a" font-size="${sz * 1.15}" font-weight="700">${escapeXml(titleStr)}</text>`;
+            }
+            const colW = el.w / cols;
+            items.forEach((item, idx) => {
+              const ci = cols === 2 ? Math.floor(idx / rowsPerCol) : 0;
+              const ri = cols === 2 ? (idx % rowsPerCol) : idx;
+              const baseX = el.x + ci * colW;
+              const curY = el.y + 44 + ri * rowH;
               const txt = fillPlaceholders(item.text || '', vars);
               const lines = txt.split('\n');
-              const sym = item.symbol || 'fill';
+              const sym = item.symbol || item.kind || 'fill';
               const col = item.color || '#2563eb';
               const sc = item.strokeColor || col;
-              if (sym === 'outline') inner += `<rect x="${el.x + 16}" y="${curY + 5}" width="32" height="18" fill="none" stroke="${sc}" stroke-width="2.6"/>`;
-              else if (sym === 'line') inner += `<line x1="${el.x + 16}" x2="${el.x + 48}" y1="${curY + 14}" y2="${curY + 14}" stroke="${sc}" stroke-width="3"/>`;
-              else if (sym === 'fill') inner += `<rect x="${el.x + 16}" y="${curY + 5}" width="32" height="18" fill="${col}" fill-opacity="${item.fillOpacity ?? 0.85}" stroke="${sc}" stroke-width="1.2"/>`;
-              const textStartX = sym === 'none' ? el.x + 16 : el.x + 58;
+              if (sym === 'outline') inner += `<rect x="${baseX + 14}" y="${curY + 5}" width="28" height="16" fill="none" stroke="${sc}" stroke-width="2.4"/>`;
+              else if (sym === 'line') inner += `<line x1="${baseX + 14}" x2="${baseX + 42}" y1="${curY + 13}" y2="${curY + 13}" stroke="${sc}" stroke-width="3"/>`;
+              else if (sym === 'fill') inner += `<rect x="${baseX + 14}" y="${curY + 5}" width="28" height="16" fill="${col}" fill-opacity="${item.fillOpacity ?? 0.85}" stroke="${sc}" stroke-width="1.2"/>`;
+              const textStartX = sym === 'none' ? baseX + 14 : baseX + 50;
               lines.forEach((ln, lIdx) => {
-                inner += `<text x="${textStartX}" y="${curY + 18 + lIdx * lineH}" fill="#0f172a" font-size="${sz}" font-weight="${item.bold ? '700' : '400'}">${escapeXml(ln)}</text>`;
+                inner += `<text x="${textStartX}" y="${curY + 17 + lIdx * lineH}" fill="#0f172a" font-size="${sz}" font-weight="${item.bold ? '700' : '400'}">${escapeXml(ln)}</text>`;
               });
-              curY += Math.max(rowH, lines.length * lineH + 6);
             });
             if (isSel && boxModeActive) {
               inner += `<rect x="${el.x - 3}" y="${el.y - 3}" width="${el.w + 6}" height="${computedH + 6}" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-dasharray="6 4"/>`;
               inner += `<circle data-resize-el="${escapeXml(el.id)}" cx="${el.x + el.w}" cy="${el.y + computedH}" r="12" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>`;
+            }
+            elsHtml += `<g data-layout-el="${escapeXml(el.id)}" pointer-events="${peAttr}" style="${cursorStyle}">${inner}</g>`;
+          } else if (window.TGISLayoutUnion && ['north_arrow', 'adjoining_grid', 'scale_bar', 'image', 'frame'].includes(el.type)) {
+            const hVal = Number(el.h) || 100;
+            let inner = window.TGISLayoutUnion.renderExtraElementSvg(el, extraCtx);
+            if (isSel && boxModeActive) {
+              inner += `<rect x="${el.x - 3}" y="${el.y - 3}" width="${el.w + 6}" height="${hVal + 6}" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-dasharray="6 4"/>`;
+              inner += `<circle data-resize-el="${escapeXml(el.id)}" cx="${el.x + el.w}" cy="${el.y + hVal}" r="12" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>`;
             }
             elsHtml += `<g data-layout-el="${escapeXml(el.id)}" pointer-events="${peAttr}" style="${cursorStyle}">${inner}</g>`;
           } else {
@@ -7855,6 +8148,21 @@
         const pc = projData.pageConfig || { preset: 'a4_portrait', w: 830, h: 1170, margin: 48 };
         const opts = projData.reportOptions || {};
 
+        const rotSel = document.getElementById('rep-rotation-select');
+        if (rotSel) rotSel.value = String(Number(view.rotation) || 0);
+
+        const pb = (window.TGISLayoutUnion ? window.TGISLayoutUnion.normalizePageBorder(opts.pageBorder) : (opts.pageBorder || {}));
+        const pbChk = document.getElementById('pb-enabled-chk');
+        if (pbChk) pbChk.checked = Boolean(pb.enabled);
+        const pbStyle = document.getElementById('pb-style-select');
+        if (pbStyle) pbStyle.value = pb.style || 'solid';
+        const pbCol = document.getElementById('pb-color-input');
+        if (pbCol) pbCol.value = pb.color || '#0f172a';
+        const pbW = document.getElementById('pb-width-input');
+        if (pbW && document.activeElement !== pbW) pbW.value = String(pb.width ?? 1.5);
+        const pbIns = document.getElementById('pb-inset-input');
+        if (pbIns && document.activeElement !== pbIns) pbIns.value = String(pb.inset ?? 14);
+
         const presetSel = document.getElementById('page-preset-select');
         presetSel.value = pc.preset || 'a4_portrait';
         document.getElementById('custom-page-dims').classList.toggle('hidden', presetSel.value !== 'custom');
@@ -7959,9 +8267,30 @@
           if (selEl.type === 'legend') {
             selEl.items = Array.isArray(selEl.items) ? selEl.items : [];
             html += `
-              <div>
-                <label class="field-label">Legend Title</label>
-                <input id="el-legend-title" type="text" value="${escapeXml(selEl.title || '')}">
+              <div class="grid-2">
+                <div>
+                  <label class="field-label">Legend Title</label>
+                  <input id="el-legend-title" type="text" value="${escapeXml(selEl.title || '')}">
+                </div>
+                <div>
+                  <label class="field-label">Right Note (e.g. BS01)</label>
+                  <input id="el-legend-note" type="text" value="${escapeXml(selEl.rightNote || '')}" placeholder="ทั้งหมดใช้ BS01">
+                </div>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="field-label">Columns</label>
+                  <select id="el-legend-cols">
+                    <option value="1" ${(Number(selEl.columns) || 1) === 1 ? 'selected' : ''}>1 Column</option>
+                    <option value="2" ${Number(selEl.columns) === 2 ? 'selected' : ''}>2 Columns</option>
+                  </select>
+                </div>
+                <div style="display:flex;align-items:flex-end;">
+                  <label class="touch-btn sm" style="width:100%;">
+                    <input id="el-prop-border" type="checkbox" ${selEl.border !== false ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--accent);">
+                    <span>Border</span>
+                  </label>
+                </div>
               </div>
               <div style="display:flex;gap:6px;align-items:center;">
                 <select id="lg-import-layer-sel" aria-label="Source Layer" style="flex:1;min-width:0;">
@@ -8007,6 +8336,101 @@
                   </div>
                 `).join('')}
               </div>
+            `;
+          } else if (selEl.type === 'north_arrow') {
+            html += `
+              <div class="grid-2">
+                <div>
+                  <label class="field-label">Arrow Color</label>
+                  <input id="el-extra-color" type="color" value="${escapeXml(selEl.color || '#0f172a')}">
+                </div>
+                <div style="display:flex;align-items:flex-end;">
+                  <label class="touch-btn sm" style="width:100%;">
+                    <input id="el-prop-border" type="checkbox" ${selEl.border ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--accent);">
+                    <span>Box Border</span>
+                  </label>
+                </div>
+              </div>
+              <div class="muted-hint">หมุนอัตโนมัติตามค่า Map Rotation โดยตัว N ตั้งตรงเสมอ</div>
+            `;
+          } else if (selEl.type === 'adjoining_grid') {
+            const sheetsStr = Array.isArray(selEl.sheets) ? selEl.sheets.join(', ') : String(selEl.sheets || '');
+            html += `
+              <div>
+                <label class="field-label">Grid Title</label>
+                <input id="el-legend-title" type="text" value="${escapeXml(selEl.title || 'สารบัญระวางติดต่อ')}">
+              </div>
+              <div>
+                <label class="field-label">Main L7018 Sheets (e.g. 4944 II, 5044 III)</label>
+                <input id="el-grid-sheets" type="text" value="${escapeXml(sheetsStr)}" placeholder="4944 II, 5044 III">
+              </div>
+              <label class="touch-btn sm">
+                <input id="el-prop-border" type="checkbox" ${selEl.border !== false ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--accent);">
+                <span>Border</span>
+              </label>
+            `;
+          } else if (selEl.type === 'scale_bar') {
+            html += `
+              <div class="grid-2">
+                <div>
+                  <label class="field-label">Bar Color</label>
+                  <input id="el-extra-color" type="color" value="${escapeXml(selEl.color || '#0f172a')}">
+                </div>
+                <div style="display:flex;align-items:flex-end;">
+                  <label class="touch-btn sm" style="width:100%;">
+                    <input id="el-prop-border" type="checkbox" ${selEl.border !== false ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--accent);">
+                    <span>Box Border</span>
+                  </label>
+                </div>
+              </div>
+              <div class="muted-hint">คำนวณระยะทางจริง (m / km) ตามมาตราส่วนแผนที่อัตโนมัติ</div>
+            `;
+          } else if (selEl.type === 'image') {
+            html += `
+              <button id="btn-el-upload-img" type="button" class="touch-btn soft-active sm" style="width:100%;">
+                <span class="ms-icon" style="font-size:15px;">upload_file</span>
+                <span>Upload / Replace Logo (PNG / JPG)</span>
+              </button>
+              <div class="grid-2">
+                <div>
+                  <label class="field-label">Image Fit</label>
+                  <select id="el-img-fit">
+                    <option value="contain" ${selEl.fit !== 'cover' ? 'selected' : ''}>Contain (สมส่วน)</option>
+                    <option value="cover" ${selEl.fit === 'cover' ? 'selected' : ''}>Cover (เต็มกรอบ)</option>
+                  </select>
+                </div>
+                <div style="display:flex;align-items:flex-end;">
+                  <label class="touch-btn sm" style="width:100%;">
+                    <input id="el-prop-border" type="checkbox" ${selEl.border !== false ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--accent);">
+                    <span>Border</span>
+                  </label>
+                </div>
+              </div>
+            `;
+          } else if (selEl.type === 'frame') {
+            html += `
+              <div class="grid-3">
+                <div>
+                  <label class="field-label">Style</label>
+                  <select id="el-frame-style">
+                    <option value="solid" ${(selEl.frameStyle || 'solid') === 'solid' ? 'selected' : ''}>Solid</option>
+                    <option value="double" ${selEl.frameStyle === 'double' ? 'selected' : ''}>Double</option>
+                    <option value="dashed" ${selEl.frameStyle === 'dashed' ? 'selected' : ''}>Dashed</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label">Stroke</label>
+                  <input id="el-frame-stroke" type="color" value="${escapeXml(selEl.strokeColor || '#0f172a')}">
+                </div>
+                <div>
+                  <label class="field-label">Width</label>
+                  <input id="el-frame-width" type="number" step="0.5" min="0.5" max="8" value="${Number(selEl.strokeWidth || 1.6)}">
+                </div>
+              </div>
+              <label class="touch-btn sm">
+                <input id="el-frame-transparent" type="checkbox" ${selEl.transparentBg ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--accent);">
+                <span>Transparent Fill (โปร่งใส)</span>
+              </label>
             `;
           } else if (selEl.type === 'annotation') {
             html += `
@@ -8104,6 +8528,22 @@
           bindDirect('el-prop-bold', 'change', 'bold', (e) => e.target.checked);
           bindDirect('el-prop-border', 'change', 'border', (e) => e.target.checked);
           bindVisualDirect('el-legend-title', 'input', 'title', (e) => e.target.value);
+          bindVisualDirect('el-legend-note', 'input', 'rightNote', (e) => e.target.value);
+          bindDirect('el-legend-cols', 'change', 'columns', (e) => Number(e.target.value) === 2 ? 2 : 1);
+          bindVisualDirect('el-extra-color', 'input', 'color', (e) => e.target.value);
+          bindVisualDirect('el-grid-sheets', 'input', 'sheets', (e) => window.TGISLayoutUnion ? window.TGISLayoutUnion.parseSheetTokens(e.target.value) : e.target.value.split(',').map((s) => s.trim()).filter(Boolean));
+          bindDirect('el-img-fit', 'change', 'fit', (e) => e.target.value);
+          bindDirect('el-frame-style', 'change', 'frameStyle', (e) => e.target.value);
+          bindVisualDirect('el-frame-stroke', 'input', 'strokeColor', (e) => e.target.value);
+          bindVisualDirect('el-frame-width', 'input', 'strokeWidth', (e) => Math.max(0.5, Number(e.target.value) || 1.6));
+          bindDirect('el-frame-transparent', 'change', 'transparentBg', (e) => e.target.checked);
+          const upImgBtn = document.getElementById('btn-el-upload-img');
+          if (upImgBtn) {
+            upImgBtn.addEventListener('click', () => {
+              const inp = document.getElementById('input-layout-el-img');
+              if (inp) { inp.value = ''; inp.click(); }
+            });
+          }
 
           const syncLgBtn = document.getElementById('btn-lg-sync-layer');
           if (syncLgBtn) {
@@ -10358,7 +10798,22 @@
           ctx.restore();
         }
 
-        // 3. Layout Elements (Title / Text / Legend Boxes — no selection outlines)
+        // 2b. Page Border (if enabled)
+        if (window.TGISLayoutUnion) {
+          window.TGISLayoutUnion.drawPageBorderCanvas(ctx, fr, opts.pageBorder);
+        }
+
+        // 3. Layout Elements (All 7 Union Element Types — no selection outlines)
+        const repProjForEx = getReportProjection(projData);
+        const mapRotForEx = Number((projData.reportMapView && projData.reportMapView.rotation) || 0);
+        const l7018LyrEx = (projData.layers || []).find((l) => /l7018|sheet/i.test(String(l.name || '')) && liveFeatures(l).length > 0);
+        const l7018FeatsEx = l7018LyrEx ? liveFeatures(l7018LyrEx) : [];
+        const extraCanvasCtx = {
+          fr, reportProj: repProjForEx, fscale, mapRotation: mapRotForEx,
+          l7018Features: l7018FeatsEx, vars, fillPlaceholders, fontFamily,
+          drawTextAligned: drawCanvasTextAligned
+        };
+
         (projData.layoutElements || []).forEach((el) => {
           if (el.type === 'annotation') return;
           const ex = Number(el.x) || 0;
@@ -10374,8 +10829,11 @@
           if (el.type === 'legend') {
             const items = Array.isArray(el.items) ? el.items : [];
             const titleStr = fillPlaceholders(el.title || 'Legend', vars);
-            const rowH = Math.max(30, lineH + 10);
-            const computedH = Math.max(Number(el.h) || 140, 50 + items.length * rowH + 14);
+            const rightNote = fillPlaceholders(el.rightNote || '', vars);
+            const cols = Number(el.columns) === 2 && items.length > 1 ? 2 : 1;
+            const rowH = Math.max(28, lineH + 9);
+            const rowsPerCol = cols === 2 ? Math.ceil(items.length / 2) : items.length;
+            const computedH = Math.max(Number(el.h) || 140, 50 + rowsPerCol * rowH + 14);
 
             ctx.fillStyle = fillBg;
             ctx.fillRect(ex, ey, ew, computedH);
@@ -10386,47 +10844,60 @@
             }
 
             ctx.fillStyle = '#0f172a';
-            ctx.font = `700 ${(sz * 1.15).toFixed(1)}px ${fontFamily}`;
-            drawCanvasTextAligned(ctx, titleStr, ex + ew / 2, ey + 30, 'center');
+            if (rightNote) {
+              ctx.font = `700 ${(sz * 1.1).toFixed(1)}px ${fontFamily}`;
+              drawCanvasTextAligned(ctx, titleStr, ex + 14, ey + 28, 'left');
+              ctx.fillStyle = '#475569';
+              ctx.font = `600 ${(sz * 0.92).toFixed(1)}px ${fontFamily}`;
+              drawCanvasTextAligned(ctx, rightNote, ex + ew - 14, ey + 28, 'right');
+            } else {
+              ctx.font = `700 ${(sz * 1.15).toFixed(1)}px ${fontFamily}`;
+              drawCanvasTextAligned(ctx, titleStr, ex + ew / 2, ey + 30, 'center');
+            }
 
-            let curY = ey + 46;
-            items.forEach((item) => {
+            const colW = ew / cols;
+            items.forEach((item, idx) => {
+              const ci = cols === 2 ? Math.floor(idx / rowsPerCol) : 0;
+              const ri = cols === 2 ? (idx % rowsPerCol) : idx;
+              const baseX = ex + ci * colW;
+              const curY = ey + 44 + ri * rowH;
               const txt = fillPlaceholders(item.text || '', vars);
               const lines = txt.split('\n');
-              const sym = item.symbol || 'fill';
+              const sym = item.symbol || item.kind || 'fill';
               const col = item.color || '#2563eb';
               const sc = item.strokeColor || col;
 
               if (sym === 'outline') {
                 ctx.strokeStyle = sc;
-                ctx.lineWidth = 2.6;
-                ctx.strokeRect(ex + 16, curY + 5, 32, 18);
+                ctx.lineWidth = 2.4;
+                ctx.strokeRect(baseX + 14, curY + 5, 28, 16);
               } else if (sym === 'line') {
                 ctx.strokeStyle = sc;
                 ctx.lineWidth = 3;
                 ctx.beginPath();
-                ctx.moveTo(ex + 16, curY + 14);
-                ctx.lineTo(ex + 48, curY + 14);
+                ctx.moveTo(baseX + 14, curY + 13);
+                ctx.lineTo(baseX + 42, curY + 13);
                 ctx.stroke();
               } else if (sym === 'fill') {
                 ctx.save();
                 ctx.globalAlpha = Number(item.fillOpacity ?? 0.85);
                 ctx.fillStyle = col;
-                ctx.fillRect(ex + 16, curY + 5, 32, 18);
+                ctx.fillRect(baseX + 14, curY + 5, 28, 16);
                 ctx.restore();
                 ctx.strokeStyle = sc;
                 ctx.lineWidth = 1.2;
-                ctx.strokeRect(ex + 16, curY + 5, 32, 18);
+                ctx.strokeRect(baseX + 14, curY + 5, 28, 16);
               }
 
-              const textStartX = sym === 'none' ? ex + 16 : ex + 58;
+              const textStartX = sym === 'none' ? baseX + 14 : baseX + 50;
               ctx.fillStyle = '#0f172a';
               ctx.font = `${item.bold ? '700' : '400'} ${sz.toFixed(1)}px ${fontFamily}`;
               lines.forEach((ln, lIdx) => {
-                drawCanvasTextAligned(ctx, ln, textStartX, curY + 18 + lIdx * lineH, 'left');
+                drawCanvasTextAligned(ctx, ln, textStartX, curY + 17 + lIdx * lineH, 'left');
               });
-              curY += Math.max(rowH, lines.length * lineH + 6);
             });
+          } else if (window.TGISLayoutUnion && ['north_arrow', 'adjoining_grid', 'scale_bar', 'image', 'frame'].includes(el.type)) {
+            window.TGISLayoutUnion.drawExtraElementCanvas(ctx, el, extraCanvasCtx);
           } else {
             const hVal = Number(el.h) || 84;
             const txt = fillPlaceholders(el.text || '', vars);
@@ -10468,46 +10939,58 @@
         }
       }
 
+      async function renderReportCompositeCanvas(projData, scaleMul) {
+        const fr = getReportFrame(projData);
+        const outW = Math.round(fr.pageW * scaleMul);
+        const outH = Math.round(fr.pageH * scaleMul);
+
+        if (document.fonts) {
+          try {
+            const ff = (projData.reportOptions && projData.reportOptions.fontFamily) || "'Sarabun', sans-serif";
+            await Promise.allSettled([
+              document.fonts.load(`400 16px ${ff}`),
+              document.fonts.load(`700 16px ${ff}`),
+              document.fonts.ready
+            ]);
+          } catch (_) {}
+        }
+
+        // Preload any custom Image/Logo elements before drawing onto Canvas
+        const imgPreloads = (projData.layoutElements || [])
+          .filter((e) => e.type === 'image' && e.dataUrl && window.TGISLayoutUnion)
+          .map((e) => new Promise((res) => {
+            if (window.TGISLayoutUnion.getLoadedImage(e.dataUrl, res)) res();
+            else setTimeout(res, 1200);
+          }));
+        if (imgPreloads.length) await Promise.allSettled(imgPreloads);
+
+        const bmInfo = await preloadBasemapTilesForExport(projData, scaleMul);
+        const vars = buildPlaceholderMap(projData);
+        const canvas = document.createElement('canvas');
+        canvas.width = outW;
+        canvas.height = outH;
+        const ctx = canvas.getContext('2d');
+
+        ctx.save();
+        ctx.scale(scaleMul, scaleMul);
+        drawReportMapToCanvas(ctx, projData, {
+          tileMap: bmInfo.tileMap,
+          basemapViewTransform: { tx: 0, ty: 0, k: scaleMul },
+          maxTiles: 450
+        });
+        drawReportOverlaysToCanvas(ctx, projData, vars);
+        ctx.restore();
+        return { canvas, fr, bmInfo };
+      }
+
       async function exportReportJpg() {
         let exportWarn = '';
         try {
           const projData = currentProject();
-          const fr = getReportFrame(projData);
-          const scaleMul = 2; // Crisp & fast (A4 -> 1660x2340px)
-          const outW = Math.round(fr.pageW * scaleMul);
-          const outH = Math.round(fr.pageH * scaleMul);
-
-          if (document.fonts) {
-            try {
-              const ff = (projData.reportOptions && projData.reportOptions.fontFamily) || "'Inter', sans-serif";
-              await Promise.allSettled([
-                document.fonts.load(`400 16px ${ff}`),
-                document.fonts.load(`700 16px ${ff}`),
-                document.fonts.ready
-              ]);
-            } catch (_) {}
-          }
-
-          const bmInfo = await preloadBasemapTilesForExport(projData, scaleMul);
+          const { canvas, bmInfo } = await renderReportCompositeCanvas(projData, 2);
           if (bmInfo.failed) {
             exportWarn = `${bmInfo.failed}/${bmInfo.total} satellite tiles failed to load (offline or slow network).`;
           }
-
-          const vars = buildPlaceholderMap(projData);
-          const canvas = document.createElement('canvas');
-          canvas.width = outW;
-          canvas.height = outH;
-          const ctx = canvas.getContext('2d');
-
-          ctx.save();
-          ctx.scale(scaleMul, scaleMul);
-          drawReportMapToCanvas(ctx, projData, {
-            tileMap: bmInfo.tileMap,
-            basemapViewTransform: { tx: 0, ty: 0, k: scaleMul },
-            maxTiles: 450
-          });
-          drawReportOverlaysToCanvas(ctx, projData, vars);
-          ctx.restore();
 
           canvas.toBlob((jpgBlob) => {
             if (!jpgBlob) {
@@ -10523,6 +11006,55 @@
           showStatus('JPG export error: ' + err.message, true);
         }
       }
+
+      async function exportReportPdf() {
+        try {
+          const projData = currentProject();
+          showStatus('Preparing crisp PDF layout…', false);
+          const { canvas, fr } = await renderReportCompositeCanvas(projData, 2.2);
+          const isLand = fr.pageW >= fr.pageH;
+          const preset = (projData.pageConfig && projData.pageConfig.preset) || 'a4_portrait';
+          const isA3 = preset.startsWith('a3');
+          const isCustom = preset === 'custom';
+
+          // Update dynamic @page CSS for browser/iPad print
+          const dynStyle = document.getElementById('dynamic-print-page-style');
+          if (dynStyle) {
+            const cssSize = isCustom
+              ? `${(fr.pageW / 3.95).toFixed(1)}mm ${(fr.pageH / 3.95).toFixed(1)}mm`
+              : `${isA3 ? 'A3' : 'A4'} ${isLand ? 'landscape' : 'portrait'}`;
+            dynStyle.textContent = `@media print { @page { size: ${cssSize}; margin: 0; } }`;
+          }
+
+          const imgEl = document.getElementById('print-sheet-img');
+          imgEl.src = canvas.toDataURL('image/png');
+          await new Promise((res) => { imgEl.onload = res; setTimeout(res, 450); });
+          hideStatus();
+
+          const safeProj = (projData.name || 'TGIS_Report').replace(/[^a-zA-Z0-9ก-๙_-]+/g, '_');
+          const datePart = (projData.reportDate || '').replace(/-/g, '');
+          const pdfName = `${safeProj}_${datePart || 'layout'}.pdf`;
+
+          if (window.TGISPlatform && typeof window.TGISPlatform.printOrExportPdf === 'function') {
+            const pdfPageSize = isCustom
+              ? { width: +(fr.pageW / 100).toFixed(3), height: +(fr.pageH / 100).toFixed(3) }
+              : (isA3 ? 'A3' : 'A4');
+            const res = await window.TGISPlatform.printOrExportPdf({
+              filename: pdfName,
+              landscape: isCustom ? false : isLand,
+              pageSize: pdfPageSize
+            });
+            if (res && res.mode === 'electron-pdf' && res.ok) {
+              showStatus(`Saved PDF "${pdfName}"`, false);
+            }
+          } else {
+            window.print();
+          }
+        } catch (err) {
+          showStatus('PDF export error: ' + err.message, true);
+        }
+      }
+      window.__tgisExportReportPdf = exportReportPdf;
 
       function importJsonFileObject(data, filename) {
         if (!data || typeof data !== 'object') {
@@ -13234,14 +13766,26 @@
           return all;
         }
 
+        function populateFlightToolboxSelect() {
+          const sel = document.getElementById('fi-tb-planned-layer');
+          if (!sel) return;
+          const proj = currentProject();
+          const lineLayers = ((proj && proj.layers) || []).filter((l) => layerGeomType(l) === 'line' && liveFeatures(l).length > 0);
+          sel.innerHTML = `<option value="">-- เปิด Flight Index Editor โดยตรง (ใช้งานเดิมหรือนำเข้า SHP เอง) --</option>` +
+            lineLayers.map((l) => `<option value="${escapeXml(l.id)}">${escapeXml(l.name)} (${liveFeatures(l).length} lines)</option>`).join('');
+        }
+
         function setToolboxTab(tab) {
-          activeToolboxTab = tab === 'notam' ? 'notam' : 'gp';
+          activeToolboxTab = tab === 'notam' ? 'notam' : (tab === 'fi' ? 'fi' : 'gp');
           document.querySelectorAll('[data-tb-tab]').forEach((b) => {
             b.classList.toggle('active', b.getAttribute('data-tb-tab') === activeToolboxTab);
           });
           document.getElementById('toolbox-tab-gp').classList.toggle('hidden', activeToolboxTab !== 'gp');
           document.getElementById('toolbox-tab-notam').classList.toggle('hidden', activeToolboxTab !== 'notam');
+          const fiTabEl = document.getElementById('toolbox-tab-fi');
+          if (fiTabEl) fiTabEl.classList.toggle('hidden', activeToolboxTab !== 'fi');
           if (activeToolboxTab === 'notam') updateNotamPreview();
+          if (activeToolboxTab === 'fi') populateFlightToolboxSelect();
         }
 
         function syncGpToolUI() {
@@ -13586,6 +14130,29 @@
         document.querySelectorAll('[data-tb-tab]').forEach((btn) => {
           btn.addEventListener('click', () => setToolboxTab(btn.getAttribute('data-tb-tab')));
         });
+        const launchFiBtn = document.getElementById('btn-launch-flight-editor');
+        if (launchFiBtn) {
+          launchFiBtn.addEventListener('click', async () => {
+            const proj = currentProject();
+            const selId = (document.getElementById('fi-tb-planned-layer') || {}).value || '';
+            document.getElementById('toolbox-modal').classList.add('hidden');
+            if (selId && proj) {
+              const lyr = (proj.layers || []).find((l) => l.id === selId);
+              if (lyr) {
+                await sendLineLayerToFlightIndex(proj, lyr);
+                return;
+              }
+            }
+            isNavigatingAway = true;
+            syncMapViewToProject(true);
+            if (idbSaveTimer) { clearTimeout(idbSaveTimer); idbSaveTimer = null; }
+            if (idbPendingSave) {
+              idbPendingSave = false;
+              await writeStoreToIdb(store);
+            }
+            window.location.href = './flight-index.html';
+          });
+        }
         document.querySelectorAll('[data-gp-tool]').forEach((btn) => {
           btn.addEventListener('click', () => {
             activeGpTool = btn.getAttribute('data-gp-tool') || 'dissolve';
@@ -14948,6 +15515,300 @@
           renderLayoutElementsOnly(p, vars);
           renderLayoutSidebar(p, vars);
         });
+
+        // Union Layout Controls: New Elements, Arrangement, Rotation, Page Border, Templates, PDF Export
+        const addUnionLayoutEl = (elObj) => {
+          const p = currentProject();
+          pushUndo({ kind: 'layout' });
+          p.layoutElements = Array.isArray(p.layoutElements) ? p.layoutElements : [];
+          p.layoutElements.push(elObj);
+          selectedElementId = elObj.id;
+          reportInteractionMode = 'box';
+          syncReportModeButtons();
+          saveStore();
+          const vars = cachedLayoutVars || buildPlaceholderMap(p);
+          renderLayoutElementsOnly(p, vars);
+          renderLayoutSidebar(p, vars);
+        };
+
+        document.getElementById('btn-add-north-box')?.addEventListener('click', () => {
+          const p = currentProject();
+          const pc = p.pageConfig || { w: 830, h: 1170, margin: 48 };
+          addUnionLayoutEl({
+            id: 'el_north_' + Date.now().toString(36),
+            type: 'north_arrow', label: 'North Arrow',
+            x: (pc.w || 830) - (pc.margin || 48) - 78, y: (pc.margin || 48) + 18,
+            w: 62, h: 78, fontSize: 13, fill: '#ffffff', border: false, color: '#0f172a'
+          });
+        });
+
+        document.getElementById('btn-add-grid-box')?.addEventListener('click', () => {
+          const p = currentProject();
+          const pc = p.pageConfig || { w: 830, h: 1170, margin: 48 };
+          addUnionLayoutEl({
+            id: 'el_grid_' + Date.now().toString(36),
+            type: 'adjoining_grid', label: 'Adjoining Sheet Grid 3×3',
+            x: (pc.margin || 48) + 16, y: Math.max(120, (pc.h || 1170) - (pc.margin || 48) - 186),
+            w: 192, h: 168, fontSize: 11, fill: '#ffffff', border: true,
+            title: 'สารบัญระวางติดต่อ', sheets: []
+          });
+        });
+
+        document.getElementById('btn-add-scale-box')?.addEventListener('click', () => {
+          const p = currentProject();
+          const pc = p.pageConfig || { w: 830, h: 1170, margin: 48 };
+          addUnionLayoutEl({
+            id: 'el_scale_' + Date.now().toString(36),
+            type: 'scale_bar', label: 'Scale Bar',
+            x: (pc.margin || 48) + 16, y: Math.max(120, (pc.h || 1170) - (pc.margin || 48) - 66),
+            w: 196, h: 48, fontSize: 11, fill: '#ffffff', border: true, color: '#0f172a'
+          });
+        });
+
+        document.getElementById('btn-add-image-box')?.addEventListener('click', () => {
+          const p = currentProject();
+          const pc = p.pageConfig || { w: 830, h: 1170, margin: 48 };
+          addUnionLayoutEl({
+            id: 'el_img_' + Date.now().toString(36),
+            type: 'image', label: 'Image / Logo',
+            x: (pc.margin || 48) + 16, y: (pc.margin || 48) + 16,
+            w: 120, h: 90, fontSize: 12, fill: '#ffffff', border: false, fit: 'contain', dataUrl: ''
+          });
+          const inp = document.getElementById('input-layout-el-img');
+          if (inp) { inp.value = ''; inp.click(); }
+        });
+
+        document.getElementById('btn-add-frame-box')?.addEventListener('click', () => {
+          const p = currentProject();
+          const pc = p.pageConfig || { w: 830, h: 1170, margin: 48 };
+          addUnionLayoutEl({
+            id: 'el_frame_' + Date.now().toString(36),
+            type: 'frame', label: 'Decorative Frame',
+            x: (pc.margin || 48) + 20, y: (pc.margin || 48) + 20,
+            w: 240, h: 140, fontSize: 12, fill: '#ffffff', border: true,
+            frameStyle: 'solid', strokeColor: '#0f172a', strokeWidth: 1.6, transparentBg: true
+          });
+        });
+
+        document.getElementById('input-layout-el-img')?.addEventListener('change', (e) => {
+          const f = e.target.files && e.target.files[0];
+          if (!f) return;
+          const p = currentProject();
+          const selEl = (p.layoutElements || []).find((el) => el.id === selectedElementId && el.type === 'image');
+          if (!selEl) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            selEl.dataUrl = String(reader.result || '');
+            saveStore();
+            if (window.TGISLayoutUnion) window.TGISLayoutUnion.getLoadedImage(selEl.dataUrl, () => scheduleLayoutElementsRender());
+            scheduleLayoutElementsRender();
+          };
+          reader.readAsDataURL(f);
+        });
+
+        // Element Arrangement: Center H, Duplicate, Up (Bring Forward), Dn (Send Backward)
+        document.getElementById('btn-el-center-h')?.addEventListener('click', () => {
+          const p = currentProject();
+          const selEl = (p.layoutElements || []).find((el) => el.id === selectedElementId);
+          if (!selEl) return;
+          pushUndo({ kind: 'layout' });
+          const fr = getReportFrame(p);
+          selEl.x = Math.round((fr.pageW - (Number(selEl.w) || 200)) / 2);
+          saveStore();
+          const vars = cachedLayoutVars || buildPlaceholderMap(p);
+          renderLayoutElementsOnly(p, vars);
+          renderLayoutSidebar(p, vars);
+        });
+        document.getElementById('btn-el-dup')?.addEventListener('click', () => {
+          const p = currentProject();
+          const selEl = (p.layoutElements || []).find((el) => el.id === selectedElementId);
+          if (!selEl) return;
+          const copy = JSON.parse(JSON.stringify(selEl));
+          copy.id = 'el_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+          copy.label = (selEl.label || 'Box') + ' (Copy)';
+          copy.x = (Number(selEl.x) || 0) + 18;
+          copy.y = (Number(selEl.y) || 0) + 18;
+          addUnionLayoutEl(copy);
+        });
+        document.getElementById('btn-el-up')?.addEventListener('click', () => {
+          const p = currentProject();
+          const arr = p.layoutElements || [];
+          const idx = arr.findIndex((el) => el.id === selectedElementId);
+          if (idx < 0 || idx >= arr.length - 1) return;
+          pushUndo({ kind: 'layout' });
+          [arr[idx], arr[idx + 1]] = [arr[idx + 1], arr[idx]];
+          saveStore();
+          const vars = cachedLayoutVars || buildPlaceholderMap(p);
+          renderLayoutElementsOnly(p, vars);
+          renderLayoutSidebar(p, vars);
+        });
+        document.getElementById('btn-el-dn')?.addEventListener('click', () => {
+          const p = currentProject();
+          const arr = p.layoutElements || [];
+          const idx = arr.findIndex((el) => el.id === selectedElementId);
+          if (idx <= 0) return;
+          pushUndo({ kind: 'layout' });
+          [arr[idx], arr[idx - 1]] = [arr[idx - 1], arr[idx]];
+          saveStore();
+          const vars = cachedLayoutVars || buildPlaceholderMap(p);
+          renderLayoutElementsOnly(p, vars);
+          renderLayoutSidebar(p, vars);
+        });
+
+        // Map Rotation & Page Border Controls
+        document.getElementById('rep-rotation-select')?.addEventListener('change', (e) => {
+          const p = currentProject();
+          p.reportMapView = p.reportMapView || { zoom: 1, panX: 0, panY: 0 };
+          p.reportMapView.rotation = Number(e.target.value) || 0;
+          saveStore();
+          renderLayoutVisualsOnly();
+        });
+
+        const updatePageBorderProp = (mutator) => {
+          const p = currentProject();
+          p.reportOptions = p.reportOptions || {};
+          p.reportOptions.pageBorder = window.TGISLayoutUnion
+            ? window.TGISLayoutUnion.normalizePageBorder(p.reportOptions.pageBorder)
+            : { enabled: false, style: 'solid', color: '#0f172a', width: 1.5, inset: 14, ...(p.reportOptions.pageBorder || {}) };
+          mutator(p.reportOptions.pageBorder);
+          saveStore();
+          renderLayoutGridTicks(p);
+        };
+        document.getElementById('pb-enabled-chk')?.addEventListener('change', (e) => updatePageBorderProp((pb) => { pb.enabled = e.target.checked; }));
+        document.getElementById('pb-style-select')?.addEventListener('change', (e) => updatePageBorderProp((pb) => { pb.style = e.target.value; }));
+        document.getElementById('pb-color-input')?.addEventListener('input', (e) => updatePageBorderProp((pb) => { pb.color = e.target.value; }));
+        document.getElementById('pb-width-input')?.addEventListener('input', (e) => updatePageBorderProp((pb) => { const v = Number(e.target.value); if (v >= 0.5) pb.width = v; }));
+        document.getElementById('pb-inset-input')?.addEventListener('input', (e) => updatePageBorderProp((pb) => { const v = Number(e.target.value); if (v >= 4) pb.inset = v; }));
+
+        // Export PDF button
+        document.getElementById('btn-export-pdf')?.addEventListener('click', exportReportPdf);
+
+        // Layout Templates Modal (Presets + Save + Load + Export/Import JSON)
+        function applyLayoutTemplateData(tplData) {
+          if (!tplData || typeof tplData !== 'object') return;
+          const p = currentProject();
+          pushUndo({ kind: 'layout' });
+          if (tplData.pageConfig) p.pageConfig = { ...p.pageConfig, ...JSON.parse(JSON.stringify(tplData.pageConfig)) };
+          if (tplData.pageBorder) {
+            p.reportOptions = p.reportOptions || {};
+            p.reportOptions.pageBorder = JSON.parse(JSON.stringify(tplData.pageBorder));
+          }
+          if (tplData.mapRotation !== undefined) {
+            p.reportMapView = p.reportMapView || { zoom: 1, panX: 0, panY: 0 };
+            p.reportMapView.rotation = Number(tplData.mapRotation) || 0;
+          }
+          if (Array.isArray(tplData.layoutElements)) {
+            p.layoutElements = JSON.parse(JSON.stringify(tplData.layoutElements)).map((el, i) => ({
+              ...el,
+              id: 'el_' + Date.now().toString(36) + '_' + i
+            }));
+            selectedElementId = p.layoutElements[0] ? p.layoutElements[0].id : null;
+          }
+          saveStore();
+          renderLayoutPage();
+          showStatus('Applied Layout Template', false);
+        }
+
+        function renderLayoutTemplatesModal() {
+          const box = document.getElementById('layout-tpl-list');
+          if (!box || !window.TGISLayoutUnion) return;
+          const all = [
+            ...window.TGISLayoutUnion.getBuiltInTemplates(),
+            ...window.TGISLayoutUnion.loadUserTemplates()
+          ];
+          box.innerHTML = all.map((t) => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--bd-hairline);border-radius:9px;background:var(--bg-subtle);">
+              <div style="min-width:0;flex:1;">
+                <div style="font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeXml(t.name)}</div>
+                <div style="font-size:11px;color:var(--fg-muted);">${t.builtIn ? 'Built-in Preset' : 'Saved Template'} · ${(t.data.layoutElements || []).length} boxes</div>
+              </div>
+              <div style="display:flex;gap:5px;">
+                <button type="button" class="touch-btn soft-active sm" data-tpl-apply="${escapeXml(t.id)}">Apply</button>
+                ${t.builtIn ? '' : `<button type="button" class="touch-btn danger sm" data-tpl-del="${escapeXml(t.id)}">Del</button>`}
+              </div>
+            </div>
+          `).join('');
+          box.querySelectorAll('[data-tpl-apply]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const id = btn.getAttribute('data-tpl-apply');
+              const found = all.find((x) => x.id === id);
+              if (found) {
+                applyLayoutTemplateData(found.data);
+                document.getElementById('layout-tpl-modal').classList.add('hidden');
+              }
+            });
+          });
+          box.querySelectorAll('[data-tpl-del]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const id = btn.getAttribute('data-tpl-del');
+              const next = window.TGISLayoutUnion.loadUserTemplates().filter((x) => x.id !== id);
+              window.TGISLayoutUnion.saveUserTemplates(next);
+              renderLayoutTemplatesModal();
+            });
+          });
+        }
+
+        document.getElementById('btn-open-layout-tpls')?.addEventListener('click', () => {
+          renderLayoutTemplatesModal();
+          document.getElementById('layout-tpl-modal').classList.remove('hidden');
+        });
+        document.getElementById('btn-layout-tpl-close')?.addEventListener('click', () => {
+          document.getElementById('layout-tpl-modal').classList.add('hidden');
+        });
+        document.getElementById('layout-tpl-modal')?.addEventListener('click', (e) => {
+          if (e.target.id === 'layout-tpl-modal') document.getElementById('layout-tpl-modal').classList.add('hidden');
+        });
+        document.getElementById('btn-layout-tpl-save')?.addEventListener('click', () => {
+          if (!window.TGISLayoutUnion) return;
+          const p = currentProject();
+          const name = (document.getElementById('inp-layout-tpl-name').value || '').trim() || `Template ${new Date().toLocaleDateString('th-TH')}`;
+          const list = window.TGISLayoutUnion.loadUserTemplates();
+          list.unshift({
+            id: 'utpl_' + Date.now().toString(36),
+            name,
+            builtIn: false,
+            data: {
+              pageConfig: JSON.parse(JSON.stringify(p.pageConfig || {})),
+              pageBorder: JSON.parse(JSON.stringify((p.reportOptions && p.reportOptions.pageBorder) || {})),
+              mapRotation: Number((p.reportMapView && p.reportMapView.rotation) || 0),
+              layoutElements: JSON.parse(JSON.stringify(p.layoutElements || []))
+            }
+          });
+          window.TGISLayoutUnion.saveUserTemplates(list);
+          document.getElementById('inp-layout-tpl-name').value = '';
+          renderLayoutTemplatesModal();
+          showStatus(`Saved layout template "${name}"`, false);
+        });
+        document.getElementById('btn-layout-tpl-export')?.addEventListener('click', () => {
+          const p = currentProject();
+          const name = (document.getElementById('inp-layout-tpl-name').value || p.name || 'TGIS_Layout').replace(/[^a-zA-Z0-9ก-๙_-]+/g, '_');
+          const payload = {
+            type: 'tgis-union-layout-template-v1',
+            name,
+            data: {
+              pageConfig: p.pageConfig || {},
+              pageBorder: (p.reportOptions && p.reportOptions.pageBorder) || {},
+              mapRotation: Number((p.reportMapView && p.reportMapView.rotation) || 0),
+              layoutElements: p.layoutElements || []
+            }
+          };
+          triggerFileDownload(`${name}_LayoutTemplate.json`, new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+        });
+        document.getElementById('btn-layout-tpl-import')?.addEventListener('click', () => {
+          const inp = document.getElementById('input-layout-tpl-json');
+          if (inp) { inp.value = ''; inp.click(); }
+        });
+        document.getElementById('input-layout-tpl-json')?.addEventListener('change', async (e) => {
+          const f = e.target.files && e.target.files[0];
+          if (!f) return;
+          try {
+            const parsed = JSON.parse(await f.text());
+            applyLayoutTemplateData(parsed.data || parsed);
+            document.getElementById('layout-tpl-modal').classList.add('hidden');
+          } catch (err) {
+            showStatus('Invalid layout template JSON: ' + err.message, true);
+          }
+        });
       }
 
       // Initialize
@@ -14990,12 +15851,16 @@
           return false;
         }
         try {
-          saveStore();
+          isNavigatingAway = true;
+          syncMapViewToProject(true);
+          if (idbSaveTimer) { clearTimeout(idbSaveTimer); idbSaveTimer = null; }
+          idbPendingSave = false;
           await writeStoreToIdb(store);
           await window.TGISBridge.pushHandoff('to-flight-index', payload);
           window.location.href = './flight-index.html?bridge=from-overview';
           return true;
         } catch (err) {
+          isNavigatingAway = false;
           showStatus('Failed to send layer to Flight Index: ' + (err && err.message ? err.message : err), true);
           return false;
         }
@@ -15064,7 +15929,11 @@
                 existing.symbology.categorized.categories = Array.isArray(st.categories) ? st.categories : [];
               }
             }
-            if (spec.labelField && existing.labels) existing.labels.field = spec.labelField;
+            if (spec.labelConfig && typeof spec.labelConfig === 'object') {
+              existing.labels = { ...(existing.labels || {}), ...spec.labelConfig };
+            } else if (spec.labelField && existing.labels) {
+              existing.labels.field = spec.labelField;
+            }
             importedLayers.push(existing);
             updatedCount++;
           } else {
@@ -15082,6 +15951,9 @@
               categories: st.categories,
               labelField: spec.labelField || ''
             });
+            if (spec.labelConfig && typeof spec.labelConfig === 'object') {
+              newLyr.labels = { ...(newLyr.labels || {}), ...spec.labelConfig };
+            }
             if (spec.bridgeKey) newLyr.bridgeKey = spec.bridgeKey;
             proj.layers.unshift(newLyr);
             importedLayers.push(newLyr);
@@ -15089,9 +15961,50 @@
           }
         }
 
+        // Auto-populate Unified Layout elements (Adjoining Grid 3x3 & Flight Legend) when requested
+        if (payload.autoUpdateLayout && importedLayers.length) {
+          proj.layoutElements = Array.isArray(proj.layoutElements) ? proj.layoutElements : [];
+          const pc = proj.pageConfig || { w: 830, h: 1170, margin: 48 };
+          if (Array.isArray(payload.mainSheets) && payload.mainSheets.length) {
+            let gridEl = proj.layoutElements.find((e) => e.type === 'adjoining_grid');
+            if (!gridEl) {
+              gridEl = {
+                id: 'el_grid_' + Date.now().toString(36),
+                type: 'adjoining_grid',
+                label: 'Adjoining Sheet Grid 3×3',
+                x: (pc.margin || 48) + 14,
+                y: Math.max(120, (pc.h || 1170) - (pc.margin || 48) - 185),
+                w: 185,
+                h: 170,
+                fontSize: 11,
+                fill: '#ffffff',
+                border: true,
+                title: 'สารบัญระวางติดต่อ',
+                sheets: [...payload.mainSheets]
+              };
+              proj.layoutElements.push(gridEl);
+            } else {
+              gridEl.sheets = [...payload.mainSheets];
+            }
+          }
+          if (Array.isArray(payload.flightLegendRows) && payload.flightLegendRows.length) {
+            let legEl = proj.layoutElements.find((e) => e.type === 'legend');
+            if (legEl) {
+              legEl.title = payload.legendTitle || legEl.title || 'คำอธิบายสัญลักษณ์';
+              if (payload.legendNote !== undefined) legEl.rightNote = payload.legendNote;
+              legEl.items = payload.flightLegendRows.map((r) => ({
+                kind: 'line',
+                color: r.color || '#2457a7',
+                text: r.bsNote ? `${r.label} (${r.bsNote})` : r.label
+              }));
+            }
+          }
+        }
+
         if (importedLayers.length) {
           proj.activeLayerId = importedLayers[0].id;
-          saveStore();
+          if (idbSaveTimer) { clearTimeout(idbSaveTimer); idbSaveTimer = null; }
+          idbPendingSave = false;
           await writeStoreToIdb(store);
           setActivePage('map');
           renderMapPage();
@@ -15107,16 +16020,7 @@
         return importedLayers.length;
       }
 
-      if (window.TGISBridge) {
-        window.TGISBridge.renderOfficeSwitcher(
-          document.getElementById('office-room-switcher'),
-          'overview',
-          () => {
-            syncMapViewToProject(true);
-            return writeStoreToIdb(store);
-          }
-        );
-      }
+      // Flight Index Editor is launched cleanly from TGIS Toolbox (no duplicate topbar room switcher)
 
       window.__TGIS_OVERVIEW_BRIDGE__ = {
         getStore: () => store,
@@ -15132,6 +16036,7 @@
         const savedIdb = await readStoreFromIdb();
         if (savedIdb && Array.isArray(savedIdb.projects) && savedIdb.projects.length) {
           store = normalizeLoadedStore(savedIdb);
+          await rehydratePresetLayers(store);
           restoreMapViewFromProject(currentProject());
           syncUtmZoneUI();
           renderProjectDropdown();

@@ -37,7 +37,7 @@
       --warn-bd: #fde68a;
       --topbar-h: 52px;
       --sidebar-w: 318px;
-      --font-ui: 'Inter', 'Sarabun', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-ui: 'Inter', 'IBM Plex Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       --font-report: 'TH Sarabun New', 'THSarabunNew', 'Sarabun', sans-serif;
     }
@@ -51,7 +51,10 @@
       margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
       font-family: var(--font-ui); font-size: 12.5px; color: var(--fg-main);
       text-rendering: optimizeLegibility;
-      background: var(--bg-canvas); -webkit-font-smoothing: antialiased;
+      background: var(--bg-canvas); -webkit-font-smoothing: auto;
+    }
+    @supports (-webkit-touch-callout: none) {
+      html, body { -webkit-font-smoothing: antialiased; }
     }
 
     .ico {
@@ -664,26 +667,20 @@
   </style>
 </head>
 <body>
-  <!-- TOPBAR (Unified TGIS Office Shell — Pixel-matched to Overview) -->
+  <!-- TOPBAR (Full Flight Index Studio — launched from TGIS Toolbox) -->
   <header class="topbar">
     <div class="topbar-group">
-      <a id="link-home-tgis" href="./index.html" class="brand-link" title="TGIS Office">
-        <img src="./logo.png" alt="TGIS Logo">
+      <a id="link-home-tgis" href="./index.html" class="btn sm" title="Return to Main TGIS Map & Layout" style="text-decoration:none;font-weight:700;">
+        <svg class="ico" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        <span>Back to Map</span>
       </a>
-      <div id="office-room-switcher" class="tgis-office-switcher"></div>
       <div class="seg-control" role="tablist" aria-label="Workspace Mode">
-        <button id="mode-btn-map" type="button" class="seg-btn active" data-mode="map">
-          <svg class="ico" viewBox="0 0 24 24"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
-          <span>Map</span>
-        </button>
-        <button id="mode-btn-layout" type="button" class="seg-btn" data-mode="layout">
-          <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
-          <span>Layout</span>
-        </button>
+        <button id="mode-btn-map" type="button" class="seg-btn active" data-mode="map"><span>Map</span></button>
+        <button id="mode-btn-layout" type="button" class="seg-btn" data-mode="layout"><span>Layout</span></button>
       </div>
       <div class="topbar-divider proj-bar">
         <select id="project-select" class="proj-select" aria-label="Project"></select>
-        <button id="btn-new-proj" type="button" class="btn sm icon-only" title="New Project">
+        <button id="btn-new-proj" type="button" class="btn sm icon-only" title="New Project / Block">
           <svg class="ico" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         </button>
         <button id="btn-manage-proj" type="button" class="btn sm icon-only" title="Manage Project (Rename, Duplicate, Delete)">
@@ -697,10 +694,6 @@
       <button id="btn-undo" type="button" class="btn sm icon-only" disabled title="Undo (Ctrl+Z)">
         <svg class="ico" viewBox="0 0 24 24"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
       </button>
-      <button id="btn-send-overview" type="button" class="btn sm soft" title="Send Stitched Flight Lines to Overview Map">
-        <svg class="ico" viewBox="0 0 24 24"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
-        <span class="hide-sm">To Overview</span>
-      </button>
       <button id="btn-cloud-hub" type="button" class="btn sm" title="Google Drive Cloud Hub">
         <svg class="ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
         <span class="hide-sm">Cloud Hub</span>
@@ -709,7 +702,15 @@
         <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
         <span class="hide-sm">Export</span>
       </button>
-      <button id="btn-export-jpg" type="button" class="btn sm accent" title="Quick Export High-Res Report JPG">
+      <button id="btn-send-overview" type="button" class="btn sm soft" title="Send Flight Lines / Area / Labels to Main Overview Map">
+        <svg class="ico" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        <span class="hide-sm">Add to Map</span>
+      </button>
+      <button id="btn-export-pdf-top" type="button" class="btn sm" title="Export Report PDF (Ctrl+P)">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <span class="hide-sm">PDF</span>
+      </button>
+      <button id="btn-export-jpg" type="button" class="btn sm accent" title="Export High-Res Report JPG">
         <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
         <span>Export JPG</span>
       </button>
@@ -1842,8 +1843,8 @@
     <div class="modal-box" style="width:min(480px, 96vw);">
       <div class="panel-hd" style="margin-bottom:10px;">
         <div>
-          <h2 style="margin:0;font-size:14px;font-weight:700;">Send to Overview Map</h2>
-          <div class="muted" style="font-size:11px;margin-top:2px;">Transfer layers into Overview workspace (re-sending updates existing block layers)</div>
+          <h2 style="margin:0;font-size:14px;font-weight:700;">Add to Map &amp; Layout</h2>
+          <div class="muted" style="font-size:11px;margin-top:2px;">ส่ง Layer แนวบินกลับเข้าแผนที่หลัก (ส่งซ้ำจะอัปเดตทับ Layer เดิมให้อัตโนมัติ)</div>
         </div>
         <button id="btn-close-send-overview" type="button" class="btn sm">Close</button>
       </div>
@@ -1867,26 +1868,34 @@
       </div>
 
       <div class="prop-section">
-        <div class="prop-section-title">Additional Layers</div>
+        <div class="prop-section-title">Additional Layers &amp; Unified Layout</div>
         <div style="display:flex;flex-direction:column;gap:7px;">
+          <label class="check-row">
+            <input id="chk-so-endpoints" type="checkbox" checked>
+            <span>Include Start/End Photo Labels (ป้ายหัว-ท้ายเลขภาพ)</span>
+          </label>
           <label class="check-row">
             <input id="chk-so-area" type="checkbox" checked>
             <span>Include L7018 ProjectArea Boundary</span>
           </label>
           <label class="check-row">
+            <input id="chk-so-layout" type="checkbox" checked>
+            <span>Auto-fill Layout Legend &amp; Adjoining Grid 3×3</span>
+          </label>
+          <label class="check-row">
             <input id="chk-so-eo" type="checkbox">
-            <span>Include Stitched EO Exposure Points</span>
+            <span>Include All Stitched EO Points <span id="so-eo-count-hint" class="muted" style="font-size:10.5px;"></span></span>
           </label>
         </div>
       </div>
 
       <div id="send-overview-summary" style="font-size:11.5px;color:var(--fg-secondary);background:var(--accent-soft);border:1px solid var(--accent-bd);border-radius:7px;padding:8px 10px;margin-bottom:12px;">
-        Ready to send
+        Ready to add to map
       </div>
 
       <div style="display:flex;justify-content:flex-end;gap:7px;">
         <button id="btn-cancel-send-overview" type="button" class="btn sm">Cancel</button>
-        <button id="btn-do-send-overview" type="button" class="btn sm accent">Send to Overview</button>
+        <button id="btn-do-send-overview" type="button" class="btn sm accent">Add to Map</button>
       </div>
     </div>
   </div>
@@ -2602,6 +2611,7 @@
       undoStack.length = 0;
       updateUndoBtn();
       updateDynamicPrintStyle();
+      updateShpStatusUI();
       syncAllInputsFromState();
     }
 
@@ -2636,6 +2646,7 @@
       recomputeAndRender(true);
       renderProjectSelect();
       await flushAutoSaveNow();
+      showToast(`Created project "${cleanName}"`);
     }
 
     // ------------------------------------------------------------------------
@@ -6194,13 +6205,16 @@
       });
 
       // Flush auto-save before navigating back to TGIS or leaving page
+      let fiNavigatingAway = false;
       document.getElementById('link-home-tgis').addEventListener('click', async (ev) => {
         ev.preventDefault();
+        fiNavigatingAway = true;
+        clearTimeout(saveTimer);
         await flushAutoSaveNow();
         window.location.href = './index.html';
       });
-      window.addEventListener('pagehide', () => { flushAutoSaveNow(); });
-      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushAutoSaveNow(); });
+      window.addEventListener('pagehide', () => { if (!fiNavigatingAway) flushAutoSaveNow(); });
+      document.addEventListener('visibilitychange', () => { if (!fiNavigatingAway && document.visibilityState === 'hidden') flushAutoSaveNow(); });
 
       // Mode Switcher & Sidebar Toggles
       document.getElementById('mode-btn-map').addEventListener('click', () => setWorkspaceMode('map'));
@@ -7075,6 +7089,7 @@
 
       // Export & Local Save
       document.getElementById('btn-export-jpg').addEventListener('click', exportReportJpg);
+      document.getElementById('btn-export-pdf-top')?.addEventListener('click', exportReportPdf);
       document.getElementById('btn-modal-export-jpg').addEventListener('click', () => {
         document.getElementById('export-modal').classList.add('hidden');
         exportReportJpg();
@@ -7145,21 +7160,15 @@
         } catch (err) { showToast(err.message); }
       });
 
-      // TGIS Office Shell: Render shared Room Switcher & 2-Way Overview Bridge
-      if (window.TGISBridge) {
-        window.TGISBridge.renderOfficeSwitcher(
-          document.getElementById('office-room-switcher'),
-          'flight-index',
-          () => flushAutoSaveNow()
-        );
-      }
-
+      // 2-Way Add-to-Map Bridge (launched from TGIS Toolbox)
       function readSendOverviewOptions() {
         const split = !document.getElementById('rad-so-combined').checked;
         return {
           splitByFlight: split,
           includeLines: true,
+          includeEndpoints: document.getElementById('chk-so-endpoints').checked,
           includeArea: document.getElementById('chk-so-area').checked,
+          autoUpdateLayout: document.getElementById('chk-so-layout').checked,
           includeEoPoints: document.getElementById('chk-so-eo').checked
         };
       }
@@ -7167,14 +7176,23 @@
       function updateSendOverviewPreview() {
         const sumEl = document.getElementById('send-overview-summary');
         const btnEl = document.getElementById('btn-do-send-overview');
+        const eoHint = document.getElementById('so-eo-count-hint');
         if (!sumEl || !window.TGISBridge) return;
         const opts = readSendOverviewOptions();
         const preview = window.TGISBridge.buildFlightIndexHandoff(state, opts);
+        if (eoHint) {
+          const cnt = preview.eoPointCount || 0;
+          eoHint.textContent = cnt > 2000
+            ? `(${cnt.toLocaleString()} pts — ใหญ่ อาจหน่วงบน iPad)`
+            : (cnt > 0 ? `(${cnt.toLocaleString()} pts)` : '');
+          eoHint.style.color = cnt > 2000 ? 'var(--warn)' : '';
+        }
         const lineLayers = preview.layers.filter((l) => l.geometryType === 'line');
         const areaLayers = preview.layers.filter((l) => l.geometryType === 'polygon');
-        const ptLayers = preview.layers.filter((l) => l.geometryType === 'point');
+        const epLayers = preview.layers.filter((l) => l.bridgeKey && l.bridgeKey.startsWith('fi_endpoints::'));
+        const eoLayers = preview.layers.filter((l) => l.bridgeKey && l.bridgeKey.startsWith('fi_eo::'));
         if (!preview.layers.length) {
-          sumEl.textContent = 'No flight lines or L7018 area available yet. Import EO files or SHP lines first.';
+          sumEl.textContent = 'ยังไม่มีแนวบินหรือระวาง L7018 กรุณานำเข้าไฟล์ EO หรือ SHP ก่อน';
           if (btnEl) btnEl.disabled = true;
           return;
         }
@@ -7183,15 +7201,13 @@
         if (lineLayers.length) {
           const totalSegs = lineLayers.reduce((s, l) => s + l.features.length, 0);
           parts.push(opts.splitByFlight
-            ? `${lineLayers.length} flight line layer${lineLayers.length > 1 ? 's' : ''} (${totalSegs} segments)`
-            : `1 combined flight layer (${totalSegs} segments)`);
+            ? `${lineLayers.length} flight line layer${lineLayers.length > 1 ? 's' : ''} (${totalSegs} seg)`
+            : `1 combined flight layer (${totalSegs} seg)`);
         }
-        if (areaLayers.length) {
-          parts.push(`1 ProjectArea (${areaLayers[0].features.length} sheet${areaLayers[0].features.length > 1 ? 's' : ''})`);
-        }
-        if (ptLayers.length) {
-          parts.push(`1 EO Points layer (${ptLayers[0].features.length} pts)`);
-        }
+        if (epLayers.length) parts.push(`Endpoint Labels (${epLayers[0].features.length} pts)`);
+        if (areaLayers.length) parts.push(`ProjectArea (${areaLayers[0].features.length} sheets)`);
+        if (eoLayers.length) parts.push(`EO Points (${eoLayers[0].features.length.toLocaleString()} pts)`);
+        if (opts.autoUpdateLayout) parts.push('Auto-fill Layout');
         sumEl.textContent = `Group "${preview.groupName}" — ${parts.join(' + ')}`;
       }
 
@@ -7205,10 +7221,13 @@
         const opts = optsOverride || readSendOverviewOptions();
         const payload = window.TGISBridge.buildFlightIndexHandoff(state, opts);
         if (!payload || !payload.layers || !payload.layers.length) {
-          showToast('No flight lines or area available to send.');
+          showToast('No flight lines or area available to add.');
           return false;
         }
         document.getElementById('send-overview-modal').classList.add('hidden');
+        fiNavigatingAway = true;
+        clearTimeout(saveTimer);
+        showToast('Adding to Main Map...', 0);
         await flushAutoSaveNow();
         await window.TGISBridge.pushHandoff('to-overview', payload);
         window.location.href = './index.html?bridge=from-flight';
@@ -7220,7 +7239,9 @@
       document.getElementById('btn-cancel-send-overview').addEventListener('click', () => document.getElementById('send-overview-modal').classList.add('hidden'));
       document.getElementById('rad-so-split').addEventListener('change', updateSendOverviewPreview);
       document.getElementById('rad-so-combined').addEventListener('change', updateSendOverviewPreview);
+      document.getElementById('chk-so-endpoints').addEventListener('change', updateSendOverviewPreview);
       document.getElementById('chk-so-area').addEventListener('change', updateSendOverviewPreview);
+      document.getElementById('chk-so-layout').addEventListener('change', updateSendOverviewPreview);
       document.getElementById('chk-so-eo').addEventListener('change', updateSendOverviewPreview);
       document.getElementById('btn-do-send-overview').addEventListener('click', () => executeSendToOverview());
 

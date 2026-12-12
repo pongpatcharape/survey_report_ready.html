@@ -1958,6 +1958,15 @@
     const MAX_UNDO = 40;
     const customImgCache = new Map();
 
+    function escHtml(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     function defaultPageSetup() {
       return { size: 'A4', orientation: 'landscape', customW: 297, customH: 210, unit: 'mm' };
     }
@@ -2607,6 +2616,10 @@
       state.selectedLabelKey = '';
       state.soloFlightId = '';
       state.timelineOpen = false;
+      state.cloudFileId = '';
+      state.cloudFileName = '';
+      state.cloudFolderId = '';
+      state.cloudProfileId = '';
       state.mapCam = { zoom: 1, panX: 0, panY: 0 };
       undoStack.length = 0;
       updateUndoBtn();
@@ -3621,7 +3634,7 @@
           tbl.className = 'el-summary-tbl';
           for (const [k, v] of rows) {
             const tr = document.createElement('tr');
-            tr.innerHTML = `<td>${k}</td><td>${v}</td>`;
+            tr.innerHTML = `<td>${escHtml(k)}</td><td>${escHtml(v)}</td>`;
             tbl.appendChild(tr);
           }
           inner.append(hd, tbl);
@@ -4039,7 +4052,7 @@
           const ps = tpl.data?.pageSetup || defaultPageSetup();
           const elCount = (tpl.data?.customElements || []).length;
           const card = document.createElement('div'); card.className = 'tpl-card';
-          card.innerHTML = `<div><div class="tpl-card-title">${tpl.name}</div><div class="tpl-card-meta">${ps.size} ${ps.orientation} · ${elCount} custom elements</div></div>`;
+          card.innerHTML = `<div><div class="tpl-card-title">${escHtml(tpl.name)}</div><div class="tpl-card-meta">${escHtml(ps.size)} ${escHtml(ps.orientation)} · ${elCount} custom elements</div></div>`;
           const acts = document.createElement('div'); acts.style.cssText = 'display:flex;gap:4px;flex-shrink:0;';
           const bApply = document.createElement('button'); bApply.type = 'button'; bApply.className = 'btn xs primary'; bApply.textContent = 'Apply';
           bApply.addEventListener('click', () => { applyLayoutTemplate(tpl.data, tpl.name); document.getElementById('templates-modal').classList.add('hidden'); });
@@ -4056,7 +4069,7 @@
       presetList.innerHTML = '';
       for (const preset of getBuiltInTemplates()) {
         const card = document.createElement('div'); card.className = 'tpl-card';
-        card.innerHTML = `<div><div class="tpl-card-title">${preset.name}</div><div class="tpl-card-meta">${preset.desc}</div></div>`;
+        card.innerHTML = `<div><div class="tpl-card-title">${escHtml(preset.name)}</div><div class="tpl-card-meta">${escHtml(preset.desc)}</div></div>`;
         const acts = document.createElement('div'); acts.style.cssText = 'display:flex;gap:4px;flex-shrink:0;';
         const bApply = document.createElement('button'); bApply.type = 'button'; bApply.className = 'btn xs soft'; bApply.textContent = 'Apply';
         bApply.addEventListener('click', () => { applyLayoutTemplate(preset.data, preset.name); document.getElementById('templates-modal').classList.add('hidden'); });
@@ -4355,7 +4368,7 @@
       for (const roman of state.selectedSheets) {
         const pill = document.createElement('span');
         pill.className = 'sheet-pill';
-        pill.innerHTML = `<span>${roman} (${FI.romanSheetToArabic(roman)})</span>`;
+        pill.innerHTML = `<span>${escHtml(roman)} (${escHtml(FI.romanSheetToArabic(roman))})</span>`;
         const b = document.createElement('button'); b.type = 'button'; b.textContent = '×';
         b.addEventListener('click', () => {
           state.sheetsManuallyEdited = true;
@@ -4423,7 +4436,7 @@
         bar.style.left = l.toFixed(2) + '%'; bar.style.width = Math.max(1.5, r - l).toFixed(2) + '%';
         bar.style.background = seg.color;
         bar.title = `${seg.flightName}: ${seg.startPt.name} -> ${seg.endPt.name}`;
-        bar.innerHTML = `<span>${seg.startPt.name}</span><span>${seg.endPt.name}</span>`;
+        bar.innerHTML = `<span>${escHtml(seg.startPt.name)}</span><span>${escHtml(seg.endPt.name)}</span>`;
         bar.addEventListener('click', () => setMapSidebarTab('inspector'));
         resTrack.appendChild(bar);
       }
@@ -4472,7 +4485,7 @@
           const bar = document.createElement('div'); bar.className = 'tl-bar';
           bar.style.left = l.toFixed(2) + '%'; bar.style.width = Math.max(1.5, r - l).toFixed(2) + '%';
           bar.style.background = fl.color; bar.style.opacity = '0.82';
-          bar.innerHTML = `<span>${cd.ptsOrdered[0].name}</span><span>${cd.ptsOrdered[cd.ptsOrdered.length - 1].name}</span>`;
+          bar.innerHTML = `<span>${escHtml(cd.ptsOrdered[0].name)}</span><span>${escHtml(cd.ptsOrdered[cd.ptsOrdered.length - 1].name)}</span>`;
           trk.appendChild(bar);
         }
         row.append(lbl, trk);
@@ -5834,6 +5847,11 @@
         state.cloudFolderId = p.cloudLink.folderId || '';
         state.cloudFileId = p.cloudLink.fileId || '';
         state.cloudFileName = p.cloudLink.fileName || '';
+      } else {
+        state.cloudProfileId = '';
+        state.cloudFolderId = '';
+        state.cloudFileId = '';
+        state.cloudFileName = '';
       }
       state.selectedCorridorKey = ''; state.selectedLabelKey = ''; state.timelineOpen = false;
       state.mapCam = { zoom: 1, panX: 0, panY: 0 };
@@ -6113,7 +6131,7 @@
         listEl.innerHTML = '';
         for (const f of (res.folders || [])) {
           const row = document.createElement('div'); row.className = 'cloud-item';
-          row.innerHTML = `<span style="font-weight:600;">${f.name}/</span>`;
+          row.innerHTML = `<span style="font-weight:600;">${escHtml(f.name)}/</span>`;
           const b = document.createElement('button'); b.type = 'button'; b.className = 'btn xs'; b.textContent = 'Open';
           b.addEventListener('click', () => browseCloudFolder(f.id));
           row.appendChild(b); listEl.appendChild(row);
@@ -6121,7 +6139,7 @@
         for (const f of state.cloudFolderFiles.filter((x) => /\.json$/i.test(x.name))) {
           const row = document.createElement('div'); row.className = 'cloud-item';
           const timeStr = window.TGISCloud.formatCloudTime ? window.TGISCloud.formatCloudTime(f.updatedAt) : '';
-          row.innerHTML = `<div style="min-width:0;flex:1;"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${f.name}</div><div class="muted" style="font-size:10.5px;">${window.TGISCloud.formatFileSize(f.size)}${timeStr ? ' · ' + timeStr : ''}</div></div>`;
+          row.innerHTML = `<div style="min-width:0;flex:1;"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(f.name)}</div><div class="muted" style="font-size:10.5px;">${escHtml(window.TGISCloud.formatFileSize(f.size))}${timeStr ? ' · ' + escHtml(timeStr) : ''}</div></div>`;
           const actWrap = document.createElement('div');
           actWrap.style.cssText = 'display:flex;gap:4px;flex-shrink:0;';
           const bLoad = document.createElement('button'); bLoad.type = 'button'; bLoad.className = 'btn xs soft'; bLoad.textContent = 'Load';
@@ -6156,7 +6174,7 @@
           listEl.appendChild(row);
         }
         updateCloudSaveHereBtnLabel();
-      } catch (err) { listEl.innerHTML = `<div class="muted" style="color:var(--danger);padding:10px;">${err.message}</div>`; }
+      } catch (err) { listEl.innerHTML = `<div class="muted" style="color:var(--danger);padding:10px;">${escHtml(err && err.message ? err.message : err)}</div>`; }
     }
 
     // ------------------------------------------------------------------------

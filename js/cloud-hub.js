@@ -139,16 +139,38 @@
     if (!profile || !profile.url) {
       throw new Error('Cloud Hub is not configured. Open Setup tab to connect.');
     }
+    const urlStr = String(profile.url).trim();
+    let parsedUrl;
+    try { parsedUrl = new URL(urlStr); } catch (_) {
+      throw new Error('Invalid Cloud Hub Web App URL.');
+    }
+    const isLocal = parsedUrl.hostname === 'localhost' || parsedUrl.hostname === '127.0.0.1';
+    if (parsedUrl.protocol !== 'https:' && !(parsedUrl.protocol === 'http:' && isLocal)) {
+      throw new Error('Cloud Hub URL must use https://.');
+    }
     const body = JSON.stringify({
       ...payload,
       pin: profile.pin || ''
     });
-    const resp = await fetch(profile.url, {
-      method: 'POST',
-      redirect: 'follow',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body
-    });
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 45000) : null;
+    let resp;
+    try {
+      resp = await fetch(urlStr, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body,
+        signal: controller ? controller.signal : undefined
+      });
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        throw new Error('Cloud Hub request timed out (45s). Check internet connection and try again.');
+      }
+      throw err;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
     if (!resp.ok) {
       throw new Error(`Cloud Hub HTTP ${resp.status}`);
     }

@@ -155,17 +155,27 @@
   function dispatchExternalFiles(fileList) {
     if (!fileList || !fileList.length) return false;
     const input = document.getElementById('file-json-input');
-    if (!input) return false;
-    try {
-      const dt = new DataTransfer();
-      for (const f of fileList) dt.items.add(f);
-      input.files = dt.files;
-      input.dispatchEvent(new Event('change', { bubbles: true }));
-      return true;
-    } catch (err) {
-      console.warn('[TGISPlatform] Could not dispatch external files:', err);
-      return false;
+    if (input) {
+      try {
+        const dt = new DataTransfer();
+        for (const f of fileList) dt.items.add(f);
+        input.files = dt.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+      } catch (err) {
+        console.warn('[TGISPlatform] Could not dispatch external files:', err);
+        return false;
+      }
     }
+    if (global.__TGIS_FLIGHT_API__ && typeof global.__TGIS_FLIGHT_API__.handleImportedFiles === 'function') {
+      try {
+        global.__TGIS_FLIGHT_API__.handleImportedFiles(Array.from(fileList));
+        return true;
+      } catch (err) {
+        console.warn('[TGISPlatform] Could not dispatch external files to Flight Index:', err);
+      }
+    }
+    return false;
   }
 
   /**

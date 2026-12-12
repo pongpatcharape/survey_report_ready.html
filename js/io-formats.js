@@ -211,6 +211,9 @@
       const lNameLen = dv.getUint16(localOff + 26, true);
       const lExtraLen = dv.getUint16(localOff + 28, true);
       const dataStart = localOff + 30 + lNameLen + lExtraLen;
+      if (dataStart < 0 || dataStart + compSize > bytes.length) {
+        throw new Error(`Corrupted or truncated ZIP entry "${name}".`);
+      }
       const slice = bytes.subarray(dataStart, dataStart + compSize);
 
       let data;

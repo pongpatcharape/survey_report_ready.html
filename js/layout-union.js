@@ -12,6 +12,12 @@
 
   const TPL_STORAGE_KEY = 'tgis_layout_templates_v1';
   const imgCache = new Map();
+  const l7018CentroidCache = new WeakMap();
+  const SAFE_DATA_IMAGE_RE = /^data:image\/(png|jpe?g|webp|gif|svg\+xml);base64,/i;
+
+  function isSafeImageDataUrl(url) {
+    return typeof url === 'string' && SAFE_DATA_IMAGE_RE.test(url.trim());
+  }
 
   function escXml(s) {
     return String(s ?? '')
@@ -109,28 +115,32 @@
     const mainList = parseSheetTokens(sheetsInput);
     const mainSet = new Set(mainList.map((s) => s.replace(/\s+/g, ' ').toUpperCase()));
 
-    // Try spatial lookup from index_l7018 features if available
+    // Try spatial lookup from index_l7018 features if available (cached per features array)
     if (Array.isArray(l7018Features) && l7018Features.length && mainList.length) {
-      const items = [];
-      for (let i = 0; i < l7018Features.length; i++) {
-        const f = l7018Features[i];
-        if (!f || !f.geometry || (f.properties && f.properties.deleted)) continue;
-        const p = f.properties || {};
-        const codeRaw = String(p.sheet_dash || p.SHEET_DASH || p.sheet || p.SHEET || p.mapsheet || '').trim();
-        if (!codeRaw) continue;
-        const normCode = parseSheetTokens(codeRaw)[0] || codeRaw;
-        // Fast ring bbox
-        const ring = f.geometry.type === 'Polygon'
-          ? f.geometry.coordinates[0]
-          : (f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates[0][0] : null);
-        if (!ring || !ring.length) continue;
-        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        for (let k = 0; k < ring.length; k++) {
-          const x = ring[k][0], y = ring[k][1];
-          if (x < minX) minX = x; if (x > maxX) maxX = x;
-          if (y < minY) minY = y; if (y > maxY) maxY = y;
+      let items = l7018CentroidCache.get(l7018Features);
+      if (!items) {
+        items = [];
+        for (let i = 0; i < l7018Features.length; i++) {
+          const f = l7018Features[i];
+          if (!f || !f.geometry || (f.properties && f.properties.deleted)) continue;
+          const p = f.properties || {};
+          const codeRaw = String(p.sheet_dash || p.SHEET_DASH || p.sheet || p.SHEET || p.mapsheet || '').trim();
+          if (!codeRaw) continue;
+          const normCode = parseSheetTokens(codeRaw)[0] || codeRaw;
+          // Fast ring bbox
+          const ring = f.geometry.type === 'Polygon'
+            ? f.geometry.coordinates[0]
+            : (f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates[0][0] : null);
+          if (!ring || !ring.length) continue;
+          let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+          for (let k = 0; k < ring.length; k++) {
+            const x = ring[k][0], y = ring[k][1];
+            if (x < minX) minX = x; if (x > maxX) maxX = x;
+            if (y < minY) minY = y; if (y > maxY) maxY = y;
+          }
+          items.push({ code: normCode, key: normCode.toUpperCase(), cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 });
         }
-        items.push({ code: normCode, key: normCode.toUpperCase(), cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 });
+        l7018CentroidCache.set(l7018Features, items);
       }
       const matched = items.filter((it) => mainSet.has(it.key));
       if (matched.length) {
@@ -224,13 +234,18 @@
   // 4. Unified SVG & Canvas Element Renderers
   // --------------------------------------------------------------------------
   function getLoadedImage(dataUrl, onLoaded) {
-    if (!dataUrl) return null;
+    if (!isSafeImageDataUrl(dataUrl)) return null;
     let entry = imgCache.get(dataUrl);
     if (!entry) {
       const img = new Image();
-      entry = { img, loaded: false };
+      entry = { img, loaded: false, failed: false };
       img.onload = () => {
         entry.loaded = true;
+        if (typeof onLoaded === 'function') onLoaded();
+      };
+      img.onerror = () => {
+        entry.failed = true;
+        imgCache.delete(dataUrl);
         if (typeof onLoaded === 'function') onLoaded();
       };
       img.src = dataUrl;
@@ -246,7 +261,7 @@
     const ew = Number(el.w) || 140;
     const eh = Number(el.h) || 100;
     const sz = (Number(el.fontSize) || 12) * fscale;
-    const fillBg = el.fill || '#ffffff';
+    const fillBg = escXml(el.fill || '#ffffff');
     const strokeCol = el.border !== false ? '#1e293b' : 'none';
 
     if (el.type === 'north_arrow') {
@@ -314,7 +329,7 @@
     if (el.type === 'image') {
       const fit = el.fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet';
       let out = `<rect x="${ex}" y="${ey}" width="${ew}" height="${eh}" fill="${fillBg}" stroke="${strokeCol}" stroke-width="1.2"/>`;
-      if (el.dataUrl) {
+      if (isSafeImageDataUrl(el.dataUrl)) {
         out += `<image href="${escXml(el.dataUrl)}" x="${ex + 2}" y="${ey + 2}" width="${Math.max(4, ew - 4)}" height="${Math.max(4, eh - 4)}" preserveAspectRatio="${fit}"/>`;
       } else {
         out += `<text x="${(ex + ew / 2).toFixed(1)}" y="${(ey + eh / 2).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#64748b" font-size="12" font-weight="600">Image / Logo</text>`;

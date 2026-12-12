@@ -6806,13 +6806,24 @@
         }
 
         const isNewCopy = Boolean(o.saveAsNew);
-        const existingFileId = (!isNewCopy && !o.folderId && lyr.cloud && lyr.cloud.provider === 'gdrive') ? lyr.cloud.fileId : '';
         const targetFolderId = o.folderId || (lyr.cloud && lyr.cloud.folderId) || profile.layersFolderId || profile.rootFolderId || '';
         let fileName = o.fileName || (lyr.cloud && lyr.cloud.fileName) || `${window.TGISIO.sanitizeFilename(lyr.name, 'Layer')}.geojson`;
         if (!/\.(geojson|json)$/i.test(fileName)) fileName += '.geojson';
         if (isNewCopy) {
           const stamp = new Date().toISOString().slice(11, 16).replace(':', '');
           fileName = fileName.replace(/\.(geojson|json)$/i, `_copy_${stamp}.geojson`);
+        }
+        let existingFileId = '';
+        if (!isNewCopy) {
+          const sameFolder = !o.folderId || (lyr.cloud && lyr.cloud.folderId === targetFolderId);
+          const sameProfile = !o.profile || (lyr.cloud && lyr.cloud.profileId === profile.id);
+          if (lyr.cloud && lyr.cloud.provider === 'gdrive' && lyr.cloud.fileId && sameFolder && sameProfile) {
+            existingFileId = lyr.cloud.fileId;
+          } else if (Array.isArray(o.folderFiles)) {
+            const nameLower = fileName.toLowerCase();
+            const match = o.folderFiles.find((f) => String(f.name || '').toLowerCase() === nameLower);
+            if (match && match.id) existingFileId = match.id;
+          }
         }
 
         showStatus(`Saving "${lyr.name}" to Google Drive…`, false);
@@ -11383,13 +11394,18 @@
       }
 
       const FIELD_CALC_BLOCKED_IDENTS = new Set([
-        'window', 'document', 'globalThis', 'self', 'Function', 'eval',
+        'window', 'document', 'globalThis', 'self', 'top', 'parent', 'frames',
+        'Function', 'eval', 'Reflect', 'Proxy', 'arguments', 'navigator', 'location',
         'fetch', 'XMLHttpRequest', 'localStorage', 'sessionStorage', 'indexedDB',
+        'tgisDesktop', 'TGISCloud', 'TGISPlatform', 'TGISBridge', 'TGISIO', 'TGISGeo',
         'import', 'constructor', '__proto__', 'prototype', 'this', 'alert', 'prompt', 'confirm'
       ]);
 
       function transformFieldExprOutsideStrings(rawExpr) {
         const src = String(rawExpr || '');
+        if (src.includes('`')) {
+          throw new Error('Template literals (`) are not allowed in Field Calculator');
+        }
         let out = '';
         let i = 0;
         const n = src.length;
@@ -12741,7 +12757,7 @@
           const profile = window.TGISCloud.getActiveProfile();
           const act = activeLayer(currentProject());
           if (!act) { showStatus('No active layer to save.', true); return; }
-          const ok = await saveLayerToStorage(act, { profile, folderId: cloudCurrentFolderId });
+          const ok = await saveLayerToStorage(act, { profile, folderId: cloudCurrentFolderId, folderFiles: cloudCurrentFiles });
           if (ok) await refreshCloudHubBrowser(cloudCurrentFolderId);
         });
         document.getElementById('btn-cloud-save-project').addEventListener('click', async () => {
@@ -14669,6 +14685,24 @@
             renderLayoutPage();
           }
           showStatus('Undid last action', false);
+        });
+
+        // Global Ctrl+Z / Cmd+Z Undo shortcut (works on both English and Thai keyboard layouts)
+        document.addEventListener('keydown', (e) => {
+          const isUndoKey = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey &&
+            (e.code === 'KeyZ' || (e.key && e.key.toLowerCase() === 'z'));
+          if (!isUndoKey) return;
+          const el = e.target;
+          const tag = (el && el.tagName) ? el.tagName.toLowerCase() : '';
+          const inpType = tag === 'input' ? String(el.type || 'text').toLowerCase() : '';
+          const isTextEditing = tag === 'textarea' || (el && el.isContentEditable) ||
+            (tag === 'input' && /^(text|search|number|email|url|password|tel)$/.test(inpType));
+          if (isTextEditing) return;
+          const openModal = document.querySelector('.modal-backdrop:not(.hidden)');
+          if (openModal) return;
+          e.preventDefault();
+          const undoBtn = document.getElementById('btn-undo');
+          if (undoBtn) undoBtn.click();
         });
 
         document.getElementById('btn-zoom-in').addEventListener('click', () => zoomMapAround(450, 360, 1.35));

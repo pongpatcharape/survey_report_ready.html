@@ -1,9 +1,8 @@
 /* ============================================================================
- * TGIS Office Shell & 2-Way Workspace Bridge (js/tgis-bridge.js)
- * Shared room registry + IndexedDB handoff queue connecting:
- *   - Overview Map (index.html)
- *   - Flight Index Studio (flight-index.html)
- *   - Future specialized TGIS Office rooms
+ * TGIS Workspace Bridge (js/tgis-bridge.js)
+ * Lightweight, deadlock-safe IndexedDB handoff connecting:
+ *   - Main TGIS Workspace (index.html)
+ *   - Flight Index Editor Tool (flight-index.html)
  * ============================================================================ */
 (function (global) {
   'use strict';
@@ -11,31 +10,28 @@
   const DB_NAME = 'TGIS_Shared_Bridge_DB';
   const STORE_NAME = 'handoff';
   const LS_FALLBACK_PREFIX = 'tgis_bridge_handoff_';
-  const MAX_AGE_MS = 15 * 60 * 1000;
-
-  // Extensible TGIS Office Room Registry — add future rooms here (1 line!)
-  const OFFICE_ROOMS = [
-    {
-      id: 'overview',
-      label: 'Overview',
-      shortLabel: 'Overview',
-      href: './index.html',
-      title: 'Overview Map & General GIS Workspace'
-    },
-    {
-      id: 'flight-index',
-      label: 'Flight Index',
-      shortLabel: 'Flight',
-      href: './flight-index.html',
-      title: 'Flight Index Studio (Block Report)'
-    }
-  ];
+  const MAX_AGE_MS = 30 * 60 * 1000;
+  const IDB_TIMEOUT_MS = 4000;
 
   let dbPromise = null;
 
+  function withTimeout(promise, ms, fallbackVal) {
+    return new Promise((resolve) => {
+      let done = false;
+      const t = setTimeout(() => {
+        if (!done) { done = true; resolve(fallbackVal); }
+      }, ms);
+      Promise.resolve(promise).then((v) => {
+        if (!done) { done = true; clearTimeout(t); resolve(v); }
+      }).catch(() => {
+        if (!done) { done = true; clearTimeout(t); resolve(fallbackVal); }
+      });
+    });
+  }
+
   function openBridgeDb() {
     if (dbPromise) return dbPromise;
-    dbPromise = new Promise((resolve) => {
+    dbPromise = withTimeout(new Promise((resolve) => {
       if (!global.indexedDB) return resolve(null);
       try {
         const req = global.indexedDB.open(DB_NAME, 1);
@@ -47,10 +43,11 @@
         };
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => resolve(null);
+        req.onblocked = () => resolve(null);
       } catch (_) {
         resolve(null);
       }
-    });
+    }), IDB_TIMEOUT_MS, null);
     return dbPromise;
   }
 
@@ -65,29 +62,29 @@
       try { global.localStorage.setItem(LS_FALLBACK_PREFIX + rec.direction, JSON.stringify(rec)); } catch (_) {}
       return true;
     }
-    return new Promise((resolve) => {
+    const ok = await withTimeout(new Promise((resolve) => {
       try {
         const tx = db.transaction(STORE_NAME, 'readwrite');
         tx.objectStore(STORE_NAME).put(rec, rec.direction);
         tx.oncomplete = () => resolve(true);
         tx.onerror = () => resolve(false);
+        tx.onabort = () => resolve(false);
       } catch (_) {
         resolve(false);
       }
-    });
+    }), IDB_TIMEOUT_MS, false);
+    if (!ok) {
+      try { global.localStorage.setItem(LS_FALLBACK_PREFIX + rec.direction, JSON.stringify(rec)); } catch (_) {}
+    }
+    return true;
   }
 
   async function consumeHandoff(direction) {
     const key = String(direction || '');
     const db = await openBridgeDb();
     let rec = null;
-    if (!db) {
-      try {
-        rec = JSON.parse(global.localStorage.getItem(LS_FALLBACK_PREFIX + key) || 'null');
-        global.localStorage.removeItem(LS_FALLBACK_PREFIX + key);
-      } catch (_) {}
-    } else {
-      rec = await new Promise((resolve) => {
+    if (db) {
+      rec = await withTimeout(new Promise((resolve) => {
         try {
           const tx = db.transaction(STORE_NAME, 'readwrite');
           const store = tx.objectStore(STORE_NAME);
@@ -101,39 +98,17 @@
         } catch (_) {
           resolve(null);
         }
-      });
+      }), IDB_TIMEOUT_MS, null);
+    }
+    if (!rec) {
+      try {
+        rec = JSON.parse(global.localStorage.getItem(LS_FALLBACK_PREFIX + key) || 'null');
+        global.localStorage.removeItem(LS_FALLBACK_PREFIX + key);
+      } catch (_) {}
     }
     if (!rec || !rec.payload) return null;
     if (rec.createdAt && (Date.now() - rec.createdAt) > MAX_AGE_MS) return null;
     return rec.payload;
-  }
-
-  function renderOfficeSwitcher(containerEl, activeRoomId, onBeforeNavigate) {
-    if (!containerEl) return;
-    containerEl.innerHTML = '';
-    containerEl.classList.add('tgis-office-switcher');
-    containerEl.setAttribute('role', 'navigation');
-    containerEl.setAttribute('aria-label', 'TGIS Office Rooms');
-
-    for (const room of OFFICE_ROOMS) {
-      const isCurrent = room.id === activeRoomId;
-      const a = document.createElement('a');
-      a.href = room.href;
-      a.className = 'office-room-btn' + (isCurrent ? ' active' : '');
-      a.dataset.officeRoom = room.id;
-      a.title = room.title;
-      if (isCurrent) a.setAttribute('aria-current', 'page');
-      a.innerHTML = `<span class="orb-long">${room.label}</span><span class="orb-short">${room.shortLabel}</span>`;
-      a.addEventListener('click', async (ev) => {
-        if (isCurrent) { ev.preventDefault(); return; }
-        ev.preventDefault();
-        if (typeof onBeforeNavigate === 'function') {
-          try { await onBeforeNavigate(room); } catch (_) {}
-        }
-        global.location.href = room.href;
-      });
-      containerEl.appendChild(a);
-    }
   }
 
   function haversineMeters(lon1, lat1, lon2, lat2) {
@@ -149,8 +124,10 @@
     const o = opts || {};
     const splitByFlight = o.splitByFlight !== false;
     const includeLines = o.includeLines !== false;
+    const includeEndpoints = o.includeEndpoints !== false;
     const includeArea = o.includeArea !== false;
-    const includeEoPoints = !!o.includeEoPoints;
+    const includeEoPoints = Boolean(o.includeEoPoints);
+    const autoUpdateLayout = o.autoUpdateLayout !== false;
 
     const codeStr = (fiState.projectArea && fiState.projectArea.codeStr)
       ? fiState.projectArea.codeStr
@@ -159,6 +136,7 @@
     const groupName = `Flight Index · ${codeStr}`;
     const layers = [];
     const flMap = new Map((fiState.flights || []).map((f) => [f.id, f]));
+    const usedFlights = new Map();
 
     // 1) Stitched Flight Lines
     if (includeLines) {
@@ -169,18 +147,21 @@
         for (const seg of (c.segments || [])) {
           if (!seg.coords || seg.coords.length < 2) continue;
           const fl = flMap.get(seg.flightId) || null;
+          const flName = fl ? fl.legendName : (seg.flightName || seg.flightId);
+          const flColor = seg.color || (fl ? fl.color : '#2457a7');
+          const bsNote = (fl && fl.bsNote) ? fl.bsNote : (fiState.legendNote || '');
           const feat = {
             type: 'Feature',
             properties: {
               block: codeStr,
               line_id: c.lineId || `L${c.index}`,
               line_no: c.index,
-              flight: fl ? fl.legendName : (seg.flightName || seg.flightId),
+              flight: flName,
               start_img: seg.startPt ? seg.startPt.name : '',
               end_img: seg.endPt ? seg.endPt.name : '',
               photos: seg.photoCount || 0,
-              bs_note: (fl && fl.bsNote) ? fl.bsNote : (fiState.legendNote || ''),
-              color: seg.color || (fl ? fl.color : '#2457a7')
+              bs_note: bsNote,
+              color: flColor
             },
             geometry: {
               type: 'LineString',
@@ -190,14 +171,12 @@
           allSegFeats.push(feat);
           const fKey = seg.flightId || 'unknown';
           if (!byFlight.has(fKey)) {
-            byFlight.set(fKey, {
-              id: fKey,
-              name: fl ? fl.legendName : (seg.flightName || 'Flight'),
-              color: seg.color || (fl ? fl.color : '#2457a7'),
-              features: []
-            });
+            byFlight.set(fKey, { id: fKey, name: flName, color: flColor, bsNote, features: [] });
           }
           byFlight.get(fKey).features.push(feat);
+          if (!usedFlights.has(fKey)) {
+            usedFlights.set(fKey, { label: flName, color: flColor, bsNote });
+          }
         }
       }
 
@@ -246,7 +225,85 @@
       }
     }
 
-    // 2) L7018 ProjectArea Boundary Polygon(s)
+    // 2) Start / End Photo Endpoint Markers & Labels (staggered up/down cleanly)
+    if (includeEndpoints) {
+      const epFeats = [];
+      let epIdx = 0;
+      for (const c of (fiState.corridors || [])) {
+        for (const seg of (c.segments || [])) {
+          if (!seg.coords || seg.coords.length < 2) continue;
+          const fl = flMap.get(seg.flightId) || null;
+          const flName = fl ? fl.legendName : (seg.flightName || '');
+          const flColor = seg.color || (fl ? fl.color : '#2457a7');
+          const startCoord = seg.coords[0];
+          const endCoord = seg.coords[seg.coords.length - 1];
+          const startName = (seg.startPt && seg.startPt.name) ? String(seg.startPt.name) : '';
+          const endName = (seg.endPt && seg.endPt.name) ? String(seg.endPt.name) : '';
+
+          if (startCoord && startName) {
+            epFeats.push({
+              type: 'Feature',
+              properties: {
+                photo: startName,
+                line_id: c.lineId || `L${c.index}`,
+                flight: flName,
+                end_type: 'start',
+                color: flColor
+              },
+              geometry: { type: 'Point', coordinates: [Number(startCoord[0]), Number(startCoord[1])] }
+            });
+            epIdx++;
+          }
+          if (endCoord && endName && endName !== startName) {
+            epFeats.push({
+              type: 'Feature',
+              properties: {
+                photo: endName,
+                line_id: c.lineId || `L${c.index}`,
+                flight: flName,
+                end_type: 'end',
+                color: flColor
+              },
+              geometry: { type: 'Point', coordinates: [Number(endCoord[0]), Number(endCoord[1])] }
+            });
+            epIdx++;
+          }
+        }
+      }
+      if (epFeats.length) {
+        layers.push({
+          bridgeKey: `fi_endpoints::${codeStr}`,
+          name: `${codeStr}_Endpoints`,
+          group: groupName,
+          geometryType: 'point',
+          style: {
+            mode: 'single',
+            fillColor: '#0f172a',
+            fillOpacity: 0.9,
+            strokeColor: '#ffffff',
+            strokeWidth: 1.5,
+            pointSize: 3.5
+          },
+          labelField: 'photo',
+          labelConfig: {
+            enabled: true,
+            field: 'photo',
+            fontFamily: "'Sarabun', 'IBM Plex Sans Thai', sans-serif",
+            fontSize: 11,
+            color: '#0f172a',
+            haloColor: '#ffffff',
+            haloWidth: 2.5,
+            bold: true,
+            offsetY: -10,
+            autoHide: false,
+            avoidOverlap: true
+          },
+          features: epFeats
+        });
+      }
+    }
+
+    // 3) L7018 ProjectArea Boundary Polygon(s)
     if (includeArea && fiState.projectArea && Array.isArray(fiState.projectArea.cells) && fiState.projectArea.cells.length) {
       const areaFeats = fiState.projectArea.cells.map((cell) => {
         const [x0, y0, x1, y1] = cell.bbox;
@@ -272,7 +329,7 @@
         style: {
           mode: 'single',
           fillColor: '#2457a7',
-          fillOpacity: 0.08,
+          fillOpacity: 0.06,
           strokeColor: '#0f172a',
           strokeWidth: 2.0
         },
@@ -281,10 +338,20 @@
       });
     }
 
-    // 3) Optional Stitched EO Exposure Points
-    if (includeEoPoints) {
+    // 4) Optional Stitched EO Exposure Points (count tracked for iPad RAM safety)
+    let eoPointCount = 0;
+    const FI = global.TGISFlightIndex;
+    for (const c of (fiState.corridors || [])) {
+      for (const seg of (c.segments || [])) {
+        if (seg.isManual || !Array.isArray(seg.ptsOrdered)) continue;
+        const i0 = Math.max(0, seg.startIdx || 0);
+        const i1 = Math.min(seg.ptsOrdered.length - 1, isFinite(seg.endIdx) ? seg.endIdx : seg.ptsOrdered.length - 1);
+        if (i1 >= i0) eoPointCount += (i1 - i0 + 1);
+      }
+    }
+
+    if (includeEoPoints && eoPointCount > 0) {
       const eoFeats = [];
-      const FI = global.TGISFlightIndex;
       for (const c of (fiState.corridors || [])) {
         const canSnap = !!(fiState.snapToPlanned && FI && c.p0 && c.p1);
         for (const seg of (c.segments || [])) {
@@ -304,9 +371,7 @@
               properties: {
                 photo: pt.name || '',
                 line_id: c.lineId || `L${c.index}`,
-                flight: fl ? fl.legendName : (seg.flightName || ''),
-                alt: isFinite(pt.alt) ? pt.alt : null,
-                heading: isFinite(pt.heading) ? pt.heading : null
+                flight: fl ? fl.legendName : (seg.flightName || '')
               },
               geometry: { type: 'Point', coordinates: [lon, lat] }
             });
@@ -325,7 +390,7 @@
             fillOpacity: 0.85,
             strokeColor: '#ffffff',
             strokeWidth: 1.0,
-            pointSize: 4
+            pointSize: 3.5
           },
           labelField: 'photo',
           features: eoFeats
@@ -333,11 +398,21 @@
       }
     }
 
+    const mainSheets = (fiState.projectArea && Array.isArray(fiState.projectArea.mainSheets))
+      ? [...fiState.projectArea.mainSheets]
+      : (Array.isArray(fiState.selectedSheets) ? [...fiState.selectedSheets] : []);
+
     return {
       sourceRoom: 'flight-index',
       sourceProjectName: blockLabel,
       codeStr,
       groupName,
+      mainSheets,
+      legendTitle: fiState.legendTitle || 'คำอธิบายสัญลักษณ์',
+      legendNote: fiState.legendNote || '',
+      flightLegendRows: [...usedFlights.values()],
+      autoUpdateLayout,
+      eoPointCount,
       layers
     };
   }
@@ -391,8 +466,6 @@
   }
 
   global.TGISBridge = {
-    OFFICE_ROOMS,
-    renderOfficeSwitcher,
     pushHandoff,
     consumeHandoff,
     buildFlightIndexHandoff,

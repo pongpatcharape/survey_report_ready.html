@@ -124,16 +124,9 @@
   }
 
   /**
-   * Open Flight Index Studio.
-   * - On Electron when openInNewWindow=true: spawns a separate desktop window (dual-monitor ready).
-   * - Otherwise navigates within current window.
+   * Open Flight Index Editor within the current window.
    */
-  async function openFlightIndex(openInNewWindow) {
-    const desktop = getDesktopApi();
-    if (openInNewWindow && desktop && typeof desktop.openFlightIndexWindow === 'function') {
-      await desktop.openFlightIndexWindow();
-      return true;
-    }
+  async function openFlightIndex() {
     global.location.href = './flight-index.html';
     return true;
   }
@@ -485,19 +478,6 @@
       if (typeof desktop.onOpenSyncUrlModal === 'function') {
         desktop.onOpenSyncUrlModal((info) => showWebSyncConfigModal(info));
       }
-
-      // Ctrl/Shift+Click any link to flight-index.html (works with TGISBridge Office Switcher too!) -> open 2nd desktop window
-      document.addEventListener('click', (e) => {
-        if (!(e.ctrlKey || e.metaKey || e.shiftKey)) return;
-        const link = e.target && e.target.closest ? e.target.closest('a[href]') : null;
-        if (!link) return;
-        const href = link.getAttribute('href') || '';
-        if (/(?:^|\/)flight-index\.html(?:[?#]|$)/i.test(href)) {
-          e.preventDefault();
-          e.stopPropagation();
-          openFlightIndex(true);
-        }
-      }, true);
     }
 
     // 2) PC PWA File Handling API (double-click .geojson/.kml/.gpkg on Windows when installed as PWA)

@@ -190,7 +190,7 @@
 
           <div class="toolbar-sep"></div>
 
-          <button id="btn-multi-select" type="button" class="touch-btn sm ghost" title="Tap multiple features to select together">
+          <button id="btn-multi-select" type="button" class="touch-btn sm" title="Tap multiple features to select together">
             <span class="ms-icon" style="font-size:15px;">checklist</span>
             <span>Multi</span>
           </button>
@@ -2718,15 +2718,24 @@
         }
       }
 
+      let statusBannerTimer = null;
       function showStatus(text, isError) {
         const banner = document.getElementById('status-banner');
         const label = document.getElementById('status-text');
         label.textContent = text;
         label.style.color = isError ? 'var(--danger)' : 'var(--fg-main)';
         banner.classList.remove('hidden');
+        if (statusBannerTimer) clearTimeout(statusBannerTimer);
+        statusBannerTimer = setTimeout(() => {
+          banner.classList.add('hidden');
+        }, isError ? 5500 : 2800);
       }
 
       function hideStatus() {
+        if (statusBannerTimer) {
+          clearTimeout(statusBannerTimer);
+          statusBannerTimer = null;
+        }
         document.getElementById('status-banner').classList.add('hidden');
       }
 
@@ -12759,7 +12768,6 @@
         document.getElementById('btn-multi-select').addEventListener('click', () => {
           multiSelectEnabled = !multiSelectEnabled;
           syncMapToolbarUI();
-          showStatus(multiSelectEnabled ? 'Multi-Select ON — tap multiple features to select together' : 'Multi-Select OFF', false);
         });
 
         document.getElementById('btn-edit-merge-sel').addEventListener('click', mergeSelectedFeaturesInActiveLayer);

@@ -2,30 +2,32 @@
    TGIS Studio — Core UI Components (Buttons, Inputs, Cards, Badges, Popovers)
    ============================================================================ */
 
-/* --- Status Banner / Toast --- */
+/* --- Status Banner / Non-Intrusive Bottom Toast --- */
 .status-banner {
   position: fixed;
-  top: calc(var(--topbar-h) + 8px);
+  bottom: 18px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 55;
-  max-width: min(680px, 92vw);
+  max-width: min(560px, 92vw);
   width: auto;
+  pointer-events: none;
 }
 
 .status-banner-inner {
+  pointer-events: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  border-radius: 10px;
-  border: 1px solid var(--bd-hairline);
-  background: rgba(255, 255, 255, 0.96);
+  border-radius: var(--ui-radius-md);
+  border: 1px solid var(--ui-border-default);
+  background: var(--ui-bg-glass-strong);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   padding: 7px 12px;
-  font-size: 13px;
-  box-shadow: 0 6px 20px rgba(24, 37, 54, 0.12);
+  font-size: 12.5px;
+  box-shadow: var(--ui-shadow-md);
 }
 
 /* --- Inputs & Form Controls (16px min on mobile to prevent iOS Safari auto-zoom) --- */
@@ -144,6 +146,19 @@ input[data-lyr-name]:focus {
   box-shadow: none;
 }
 
+.touch-btn.ghost {
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--ui-fg-secondary);
+  box-shadow: none;
+}
+
+.touch-btn.ghost:hover:not(:disabled) {
+  background-color: var(--ui-bg-muted);
+  border-color: transparent;
+  color: var(--ui-fg-primary);
+}
+
 .touch-btn.active {
   background-color: var(--ui-accent);
   border-color: var(--ui-accent);
@@ -166,19 +181,6 @@ input[data-lyr-name]:focus {
 .touch-btn.soft-active:hover:not(:disabled) {
   background-color: var(--ui-accent-soft-hover);
   border-color: rgba(36, 87, 167, 0.32);
-}
-
-.touch-btn.ghost {
-  background-color: transparent;
-  border-color: transparent;
-  color: var(--ui-fg-secondary);
-  box-shadow: none;
-}
-
-.touch-btn.ghost:hover:not(:disabled) {
-  background-color: var(--ui-bg-muted);
-  border-color: transparent;
-  color: var(--ui-fg-primary);
 }
 
 .touch-btn.danger {

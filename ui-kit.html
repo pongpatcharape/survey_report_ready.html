@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <title>TGIS Studio UI v2 — Design System & Interactive Prototype</title>
+  <title>TGIS Studio UI v2 — Grid Atlas × TGIS Prototype</title>
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="stylesheet" href="./vendor/fonts/fonts.css">
   <link rel="stylesheet" href="./css/tokens.css">
@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="./css/components.css">
   <link rel="stylesheet" href="./css/modals.css">
   <style>
-    /* ui-kit.html Showcase Shell — Dev-only interactive sandbox */
+    /* ui-kit.html — Grid Atlas x TGIS Reference Prototype Sandbox */
     html, body {
       height: auto;
       max-height: none;
@@ -21,10 +21,11 @@
       color: var(--ui-fg-primary);
     }
 
+    /* Sticky Dev Sandbox Control Bar */
     .kit-topbar {
       position: sticky;
       top: 0;
-      z-index: 50;
+      z-index: 60;
       background: var(--ui-bg-glass-strong);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
@@ -35,7 +36,6 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      box-shadow: var(--ui-shadow-xs);
     }
 
     .kit-brand {
@@ -44,12 +44,12 @@
       gap: 10px;
     }
     .kit-brand img {
-      height: 22px;
+      height: 21px;
       width: auto;
       display: block;
     }
     .kit-brand-title {
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 700;
       letter-spacing: -0.015em;
     }
@@ -58,41 +58,17 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
-    }
-
-    .kit-swatch-row {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 3px 6px;
-      border-radius: var(--ui-radius-pill);
-      background: var(--ui-bg-subtle);
-      border: 1px solid var(--ui-border-default);
-    }
-    .kit-swatch {
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      border: 2px solid #ffffff;
-      box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.16);
-      cursor: pointer;
-      padding: 0;
-      transition: transform 120ms ease;
-    }
-    .kit-swatch:hover { transform: scale(1.12); }
-    .kit-swatch.is-active {
-      box-shadow: 0 0 0 2px var(--ui-fg-primary);
+      gap: 8px;
     }
 
     .kit-main {
-      max-width: 1380px;
+      max-width: 1420px;
       width: 100%;
       margin: 0 auto;
       padding: 20px 20px 64px;
       display: flex;
       flex-direction: column;
-      gap: 24px;
+      gap: 28px;
     }
 
     .kit-section-head {
@@ -101,13 +77,13 @@
       align-items: baseline;
       justify-content: space-between;
       gap: 8px;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
     }
     .kit-section-head h2 {
       margin: 0;
       font-size: 16px;
       font-weight: 700;
-      letter-spacing: -0.015em;
+      letter-spacing: -0.02em;
       color: var(--ui-fg-primary);
     }
     .kit-section-head p {
@@ -117,9 +93,9 @@
     }
 
     /* ================================================================
-       Interactive Mini-Workspace v2 Shell Preview
+       Soft-Framed Pro Workspace (Grid Atlas x TGIS Navy-Blue)
        ================================================================ */
-    .proto-frame {
+    .proto-window {
       border-radius: var(--ui-radius-xl);
       border: 1px solid var(--ui-border-default);
       background: var(--ui-bg-canvas);
@@ -127,21 +103,20 @@
       overflow: hidden;
       display: flex;
       flex-direction: column;
-      height: 620px;
-      transition: border-radius var(--ui-dur-base) var(--ui-ease);
+      height: 700px;
     }
 
+    /* Airy Grid Atlas Topbar */
     .proto-topbar {
       height: var(--ui-topbar-h);
       flex: 0 0 auto;
-      background: var(--ui-bg-glass-strong);
-      backdrop-filter: blur(12px);
+      background: var(--ui-bg-surface);
       border-bottom: 1px solid var(--ui-border-default);
-      padding: 0 12px;
+      padding: 0 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 12px;
     }
 
     .proto-bar-group {
@@ -150,32 +125,52 @@
       gap: 8px;
       min-width: 0;
     }
+
     .proto-sep {
       width: 1px;
-      height: 20px;
+      height: 18px;
       background: var(--ui-border-default);
       flex-shrink: 0;
     }
 
-    .proto-project-pill {
-      height: var(--ui-control-h-sm);
-      padding: 0 10px;
-      border-radius: var(--ui-radius-sm);
-      border: 1px solid var(--ui-border-default);
-      background: var(--ui-bg-subtle);
-      color: var(--ui-fg-primary);
-      font-size: var(--ui-text-xs);
-      font-weight: 600;
+    .proto-breadcrumb {
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      font-size: var(--ui-text-sm);
+      color: var(--ui-fg-muted);
+      min-width: 0;
+    }
+    .proto-proj-select {
+      height: var(--ui-control-h-sm);
+      padding: 0 8px;
+      border-radius: var(--ui-radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ui-fg-primary);
+      font-family: var(--ui-font-sans);
+      font-size: var(--ui-text-sm);
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: background var(--ui-dur-fast), border-color var(--ui-dur-fast);
+    }
+    .proto-proj-select:hover {
+      background: var(--ui-bg-subtle);
+      border-color: var(--ui-border-default);
     }
 
+    /* Soft-Framed 3-Column Body (#F7F8FA outer frame + 14px rounded white cards) */
     .proto-body {
       flex: 1 1 auto;
       min-height: 0;
+      padding: var(--ui-frame-gap);
       display: grid;
       grid-template-columns: var(--ui-dock-left-w) minmax(0, 1fr) var(--ui-dock-right-w);
+      gap: var(--ui-frame-gap);
+      background: var(--ui-bg-canvas);
       transition: grid-template-columns var(--ui-dur-base) var(--ui-ease);
     }
     .proto-body.hide-left {
@@ -188,48 +183,71 @@
       grid-template-columns: 0px minmax(0, 1fr) 0px;
     }
 
-    .proto-dock-left,
-    .proto-dock-right {
+    .proto-dock {
       min-width: 0;
+      min-height: 0;
+      background: var(--ui-bg-surface);
+      border: 1px solid var(--ui-border-default);
+      border-radius: var(--ui-radius-lg);
+      box-shadow: var(--ui-shadow-xs);
       overflow-y: auto;
       overflow-x: hidden;
-      background: var(--ui-bg-subtle);
-      padding: 12px;
+      display: flex;
+      flex-direction: column;
+    }
+    .proto-body.hide-left .proto-dock-left,
+    .proto-body.hide-right .proto-dock-right {
+      opacity: 0;
+      border: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    /* Dock Section Dividers (Clean Hairline Sections inside White Rounded Dock) */
+    .dock-sec {
+      padding: 14px;
+      border-bottom: 1px solid var(--ui-border-subtle);
       display: flex;
       flex-direction: column;
       gap: 10px;
     }
-    .proto-dock-left {
-      border-right: 1px solid var(--ui-border-default);
+    .dock-sec:last-child {
+      border-bottom: 0;
     }
-    .proto-dock-right {
-      border-left: 1px solid var(--ui-border-default);
+    .dock-sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
     }
-    .proto-body.hide-left .proto-dock-left,
-    .proto-body.hide-right .proto-dock-right {
-      padding: 0;
-      border: 0;
-      overflow: hidden;
+    .dock-sec-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--ui-fg-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
 
-    /* Clean v2 Layer Tree Rows */
-    .v2-layer-list {
+    /* Quiet Grid Atlas Layer Tree Rows (Flat, hairline hover, dot indicator) */
+    .ga-layer-list {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 2px;
     }
-    .v2-layer-group {
+    .ga-layer-group {
       display: flex;
       align-items: center;
       gap: 6px;
-      padding: 5px 8px;
+      padding: 6px 8px;
       border-radius: var(--ui-radius-sm);
-      background: var(--ui-bg-muted);
-      color: var(--ui-fg-secondary);
-      font-size: var(--ui-text-xs);
+      color: var(--ui-fg-muted);
+      font-size: 11.5px;
       font-weight: 700;
     }
-    .v2-layer-item {
+    .ga-layer-row {
       display: flex;
       align-items: center;
       gap: 8px;
@@ -237,65 +255,72 @@
       padding: 4px 8px;
       border-radius: var(--ui-radius-sm);
       border: 1px solid transparent;
-      background: var(--ui-bg-surface);
       cursor: pointer;
       transition: background var(--ui-dur-fast) var(--ui-ease),
-                  border-color var(--ui-dur-fast) var(--ui-ease);
+                  color var(--ui-dur-fast) var(--ui-ease);
     }
-    .v2-layer-item.in-group {
+    .ga-layer-row.in-group {
       margin-left: 14px;
     }
-    .v2-layer-item:hover {
+    .ga-layer-row:hover {
       background: var(--ui-bg-subtle);
-      border-color: var(--ui-border-default);
     }
-    .v2-layer-item.is-active {
+    .ga-layer-row.is-active {
       background: var(--ui-accent-soft);
-      border-color: rgba(36, 87, 167, 0.25);
-      box-shadow: inset 3px 0 0 var(--ui-accent);
     }
-    .v2-layer-swatch {
-      width: 10px;
-      height: 10px;
-      border-radius: 3px;
+    .ga-layer-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
       flex-shrink: 0;
     }
-    .v2-layer-name {
+    .ga-layer-name {
       flex: 1;
       min-width: 0;
       font-size: var(--ui-text-sm);
-      font-weight: 600;
+      font-weight: 500;
       color: var(--ui-fg-primary);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .v2-layer-item.is-dimmed .v2-layer-name {
+    .ga-layer-row.is-active .ga-layer-name {
+      font-weight: 600;
+      color: var(--ui-accent);
+    }
+    .ga-layer-row.is-dimmed .ga-layer-name {
       color: var(--ui-fg-subtle);
       text-decoration: line-through;
     }
-    .v2-eye-btn {
+    .ga-eye-btn {
       width: 24px;
       height: 24px;
       border: 0;
       border-radius: var(--ui-radius-xs);
       background: transparent;
-      color: var(--ui-fg-muted);
+      color: var(--ui-fg-subtle);
       display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
+      opacity: 0.7;
     }
-    .v2-eye-btn:hover {
+    .ga-layer-row:hover .ga-eye-btn,
+    .ga-layer-row.is-dimmed .ga-eye-btn {
+      opacity: 1;
+    }
+    .ga-eye-btn:hover {
       background: var(--ui-bg-muted);
       color: var(--ui-fg-primary);
     }
 
-    /* Map Canvas Mockup */
+    /* Soft-Framed Map Stage (14px Rounded Frame, Crisp Border, Quiet Floating Tools) */
     .proto-stage {
       position: relative;
       min-width: 0;
-      background: #e5ecf2;
+      border-radius: var(--ui-radius-lg);
+      border: 1px solid var(--ui-border-default);
+      background: #edf1f4;
       overflow: hidden;
       display: flex;
       align-items: center;
@@ -306,15 +331,16 @@
       height: 100%;
       display: block;
     }
+
+    /* Floating Pure-White Hairline Map Toolbar */
     .proto-floating-bar {
       position: absolute;
       top: 12px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 10;
-      background: var(--ui-bg-glass);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      left: 12px;
+      z-index: 12;
+      background: var(--ui-bg-glass-strong);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border: 1px solid var(--ui-border-default);
       border-radius: var(--ui-radius-md);
       padding: 4px;
@@ -322,56 +348,105 @@
       align-items: center;
       gap: 4px;
       box-shadow: var(--ui-shadow-md);
-      max-width: calc(100% - 96px);
+      max-width: calc(100% - 76px);
     }
+
+    /* Vertical Right-Edge HUD Stack (Grid Atlas Image 2) */
     .proto-hud-right {
       position: absolute;
       top: 12px;
       right: 12px;
-      z-index: 10;
+      z-index: 12;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
     }
-    .proto-hud-card {
-      background: var(--ui-bg-glass);
-      backdrop-filter: blur(12px);
+    .proto-north-pill {
+      width: var(--ui-control-h-md);
+      height: var(--ui-control-h-md);
+      background: var(--ui-bg-glass-strong);
       border: 1px solid var(--ui-border-default);
       border-radius: var(--ui-radius-md);
       box-shadow: var(--ui-shadow-sm);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 9.5px;
+      font-weight: 800;
+      line-height: 1;
+      color: var(--ui-fg-primary);
     }
-    .proto-scale {
+
+    /* Floating Parcel Callout Card on Map (Grid Atlas Image 2 Signature!) */
+    .proto-map-callout {
       position: absolute;
-      bottom: 14px;
-      left: 14px;
-      padding: 5px 10px;
+      top: 38%;
+      left: 14%;
+      z-index: 8;
+      background: var(--ui-bg-glass-strong);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--ui-border-default);
+      border-radius: var(--ui-radius-md);
+      padding: 8px 11px;
+      box-shadow: var(--ui-shadow-md);
+      pointer-events: none;
+    }
+    .proto-map-callout-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ui-fg-primary);
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 5px;
+    }
+    .proto-map-callout-sub {
+      font-size: 11px;
+      color: var(--ui-fg-muted);
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Quiet Bottom Map HUD Pills */
+    .proto-hud-bottom {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .proto-hud-pill {
+      pointer-events: auto;
+      background: var(--ui-bg-glass-strong);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--ui-border-default);
+      border-radius: var(--ui-radius-sm);
+      padding: 5px 10px;
       font-size: 11px;
       font-weight: 600;
       color: var(--ui-fg-secondary);
+      box-shadow: var(--ui-shadow-xs);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
     }
-    .proto-coords {
-      position: absolute;
-      bottom: 14px;
-      right: 14px;
-      padding: 5px 10px;
-      font-family: var(--ui-font-mono);
-      font-size: 11px;
-      color: var(--ui-fg-secondary);
-    }
+
+    /* Edge Collapse Handles */
     .proto-edge-btn {
       position: absolute;
       top: 50%;
       transform: translateY(-50%);
-      z-index: 12;
-      width: 20px;
-      height: 48px;
+      z-index: 14;
+      width: 18px;
+      height: 44px;
       border: 1px solid var(--ui-border-default);
-      background: var(--ui-bg-glass-strong);
-      color: var(--ui-fg-muted);
+      background: var(--ui-bg-surface);
+      color: var(--ui-fg-subtle);
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -379,85 +454,42 @@
       box-shadow: var(--ui-shadow-xs);
       transition: color var(--ui-dur-fast), width var(--ui-dur-fast);
     }
-    .proto-edge-btn:hover { color: var(--ui-accent); width: 24px; }
+    .proto-edge-btn:hover { color: var(--ui-accent); width: 22px; }
     .proto-edge-btn.left { left: 0; border-left: 0; border-radius: 0 8px 8px 0; }
     .proto-edge-btn.right { right: 0; border-right: 0; border-radius: 8px 0 0 8px; }
 
-    /* Inspector Properties */
-    .v2-prop-row {
+    /* Right Dock Key-Value Rows */
+    .ga-kv-list {
+      display: flex;
+      flex-direction: column;
+    }
+    .ga-kv-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 4px 0;
-    }
-    .v2-prop-key {
+      gap: 10px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--ui-border-subtle);
       font-size: var(--ui-text-xs);
-      font-weight: 600;
-      color: var(--ui-fg-muted);
     }
-    .v2-prop-val {
-      font-size: var(--ui-text-sm);
-      font-weight: 700;
-      color: var(--ui-fg-primary);
-    }
-    .v2-stat-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-    }
-    .v2-stat-tile {
-      padding: 8px 10px;
-      border-radius: var(--ui-radius-sm);
-      background: var(--ui-bg-subtle);
-      border: 1px solid var(--ui-border-subtle);
-    }
-    .v2-stat-tile .k {
-      font-size: var(--ui-text-2xs);
-      font-weight: 600;
-      color: var(--ui-fg-muted);
-      margin-bottom: 2px;
-    }
-    .v2-stat-tile .v {
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--ui-fg-primary);
-    }
+    .ga-kv-row:last-child { border-bottom: 0; }
+    .ga-kv-k { color: var(--ui-fg-muted); font-weight: 500; }
+    .ga-kv-v { color: var(--ui-fg-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
 
     /* Specimen Grids */
     .kit-grid-2 {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
       gap: 16px;
-    }
-    .kit-grid-3 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 16px;
-    }
-    .token-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 6px 0;
-      border-bottom: 1px solid var(--ui-border-subtle);
-    }
-    .token-row:last-child { border-bottom: 0; }
-    .token-chip {
-      width: 32px;
-      height: 32px;
-      border-radius: var(--ui-radius-sm);
-      border: 1px solid var(--ui-border-default);
-      flex-shrink: 0;
     }
 
-    /* Sample Modal Preview */
+    /* Unified v2 Modal Preview */
     .v2-modal-backdrop {
       position: fixed;
       inset: 0;
       z-index: 100;
-      background: rgba(15, 23, 42, 0.42);
-      backdrop-filter: blur(5px);
+      background: rgba(17, 24, 39, 0.36);
+      backdrop-filter: blur(4px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -475,7 +507,7 @@
       flex-direction: column;
     }
     .v2-modal-head {
-      padding: 14px 18px;
+      padding: 16px 20px;
       border-bottom: 1px solid var(--ui-border-subtle);
       display: flex;
       align-items: center;
@@ -483,13 +515,13 @@
       gap: 10px;
     }
     .v2-modal-body {
-      padding: 16px 18px;
+      padding: 18px 20px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 14px;
     }
     .v2-modal-foot {
-      padding: 12px 18px;
+      padding: 12px 20px;
       background: var(--ui-bg-subtle);
       border-top: 1px solid var(--ui-border-subtle);
       display: flex;
@@ -498,40 +530,35 @@
       gap: 8px;
     }
 
-    @media (max-width: 980px) {
-      .proto-frame { height: auto; }
-      .proto-body {
-        grid-template-columns: 1fr !important;
-      }
-      .proto-stage { height: 320px; }
-      .proto-dock-left, .proto-dock-right {
-        border: 0;
-        border-top: 1px solid var(--ui-border-default);
-      }
+    @media (max-width: 1020px) {
+      .proto-window { height: auto; }
+      .proto-body { grid-template-columns: 1fr !important; }
+      .proto-stage { height: 360px; }
+      .ui-search-pill { min-width: 150px; }
     }
   </style>
 </head>
-<body data-ui-preset="tgis-pro" data-ui-density="desktop">
+<body data-ui-preset="tgis-grid-atlas" data-ui-density="desktop">
 
-  <!-- Dev Sandbox Sticky Control Bar -->
+  <!-- Dev Sandbox Control Bar -->
   <header class="kit-topbar">
     <div class="kit-brand">
       <img src="./logo.png" alt="TGIS" onerror="this.style.display='none'">
       <div>
-        <div class="kit-brand-title">TGIS Studio UI v2 — Design System &amp; Prototype</div>
-        <div style="font-size:11px;color:var(--ui-fg-muted);">Branch: <code>ui-v2</code> · Reference Checkpoint Sandbox</div>
+        <div class="kit-brand-title">Grid Atlas × TGIS Studio UI v2 — Prototype</div>
+        <div style="font-size:11px;color:var(--ui-fg-muted);">Branch <code>ui-v2</code> · ตรวจรับก่อนเริ่มแก้หน้าจริง <code>index.html</code></div>
       </div>
     </div>
 
     <div class="kit-controls">
-      <!-- 3 Curated Light Visual Directions -->
-      <div class="ui-seg is-accent" role="group" aria-label="Visual Style Preset">
-        <button type="button" class="ui-seg-item is-active" data-set-preset="tgis-pro">1. TGIS Clean Pro</button>
-        <button type="button" class="ui-seg-item" data-set-preset="slate-minimal">2. Slate Minimal</button>
-        <button type="button" class="ui-seg-item" data-set-preset="carto-glass">3. Carto Glass</button>
+      <!-- Visual Presets -->
+      <div class="ui-seg is-accent" role="group" aria-label="Theme Comparison">
+        <button type="button" class="ui-seg-item is-active" data-set-preset="tgis-grid-atlas">1. Grid Atlas × TGIS Navy</button>
+        <button type="button" class="ui-seg-item" data-set-preset="grid-atlas-emerald">2. เทียบสี Emerald เดิม</button>
+        <button type="button" class="ui-seg-item" data-set-preset="slate-minimal">3. Monochrome Slate</button>
       </div>
 
-      <!-- Desktop vs iPad Touch Density Preview -->
+      <!-- Desktop vs iPad Touch Density -->
       <div class="ui-seg" role="group" aria-label="Device Density">
         <button type="button" class="ui-seg-item is-active" data-set-density="desktop">
           <span class="ms-icon" style="font-size:15px;">desktop_windows</span> Desktop
@@ -541,18 +568,6 @@
         </button>
       </div>
 
-      <!-- Quick Accent Swatches -->
-      <div class="kit-swatch-row" title="Try Accent Color">
-        <button type="button" class="kit-swatch is-active" style="background:#2457a7" data-set-accent="#2457a7|#1d4a91|#eff5ff" aria-label="TGIS Navy Blue"></button>
-        <button type="button" class="kit-swatch" style="background:#1d4ed8" data-set-accent="#1d4ed8|#1e40af|#eff6ff" aria-label="Cobalt Blue"></button>
-        <button type="button" class="kit-swatch" style="background:#0f766e" data-set-accent="#0f766e|#115e59|#f0fdfa" aria-label="Survey Teal"></button>
-        <button type="button" class="kit-swatch" style="background:#1e293b" data-set-accent="#1e293b|#0f172a|#f1f5f9" aria-label="Pro Ink Slate"></button>
-      </div>
-
-      <!-- Side-by-side Links -->
-      <a href="./index.html" target="_blank" class="ui-btn is-sm is-soft" style="text-decoration:none;">
-        <span class="ms-icon" style="font-size:15px;">open_in_new</span> เปิด v2 ปัจจุบัน
-      </a>
       <a href="./.worktrees/v1-stable/index.html" target="_blank" class="ui-btn is-sm is-ghost" style="text-decoration:none;">
         <span class="ms-icon" style="font-size:15px;">history</span> เทียบ v1.2.1 เดิม
       </a>
@@ -561,18 +576,21 @@
 
   <main class="kit-main">
 
-    <!-- SECTION 1: Interactive Workspace v2 Shell Prototype -->
+    <!-- ================================================================
+         SECTION 1: Interactive Soft-Framed Workspace Prototype
+         ================================================================ -->
     <section>
       <div class="kit-section-head">
-        <h2>1. Workspace Shell Prototype (จำลองหน้าจอ TGIS GeoWorkspace v2)</h2>
-        <p>ลองกดสลับ Preset ด้านบน, พับ Dock ซ้าย-ขวา, สลับโหมดเครื่องมือ หรือเปิด Modal ตัวอย่างเพื่อประเมินความเรียบง่ายและสัดส่วนพื้นที่แผนที่</p>
+        <h2>1. TGIS GeoWorkspace v2 — Soft-Framed Pro Workspace (สไตล์ Grid Atlas)</h2>
+        <p>ลองกดปุ่ม <strong>Export ▾</strong>, พับ Dock ซ้าย-ขวา, สลับ Toggle Switch ของ Basemap/Labels, หรือสลับโหมด Desktop / iPad Touch ด้านบน</p>
       </div>
 
-      <div class="proto-frame">
-        <!-- Decluttered v2 Topbar: Left (Brand + Mode) | Center (Project + CRS) | Right (Actions) -->
+      <div class="proto-window">
+        <!-- Airy Grid Atlas Topbar -->
         <div class="proto-topbar">
+          <!-- Left: Brand + Map/Layout + Project Breadcrumb + CRS -->
           <div class="proto-bar-group">
-            <img src="./logo.png" alt="TGIS" style="height:20px;width:auto;" onerror="this.style.display='none'">
+            <img src="./logo.png" alt="TGIS" style="height:20px;width:auto;flex-shrink:0;" onerror="this.style.display='none'">
             <div class="proto-sep"></div>
             <div class="ui-seg" id="proto-mode-seg">
               <button type="button" class="ui-seg-item is-active" data-proto-mode="map">
@@ -582,120 +600,159 @@
                 <span class="ms-icon" style="font-size:15px;">grid_view</span> Layout
               </button>
             </div>
-          </div>
-
-          <div class="proto-bar-group">
-            <div class="proto-project-pill">
-              <span class="ms-icon" style="font-size:15px;color:var(--ui-accent);">folder_open</span>
-              <span>โครงการสำรวจพื้นที่ลุ่มน้ำเจ้าพระยา</span>
-              <span class="ms-icon" style="font-size:15px;color:var(--ui-fg-muted);">expand_more</span>
+            <div class="proto-sep"></div>
+            <div class="proto-breadcrumb">
+              <button type="button" class="proto-proj-select" title="Switch or Manage Project">
+                <span>โครงการสำรวจพื้นที่ลุ่มน้ำเจ้าพระยา</span>
+                <span class="ms-icon" style="font-size:16px;color:var(--ui-fg-subtle);">expand_more</span>
+              </button>
+              <span class="ui-pill">UTM 47N</span>
             </div>
-            <span class="ui-pill">UTM 47N</span>
           </div>
 
+          <!-- Right: Grid Atlas Search Pill + Cloud Icon + Add Layer (White) + Single Export CTA (Navy) -->
           <div class="proto-bar-group">
-            <button type="button" class="ui-btn is-sm is-soft">
-              <span class="ms-icon" style="font-size:15px;">add</span> Add Layer
+            <label class="ui-search-pill">
+              <span class="ms-icon">search</span>
+              <input type="text" placeholder="ค้นหาแปลง, เลเยอร์, หรือพิกัด..." aria-label="Search parcels, layers, or coordinates">
+            </label>
+            <button type="button" class="ui-btn is-sm is-icon is-ghost" title="Cloud Hub (Google Drive Sync)">
+              <span class="ms-icon" style="font-size:18px;">cloud_done</span>
             </button>
-            <button type="button" class="ui-btn is-sm is-ghost" title="Cloud Hub Sync">
-              <span class="ms-icon" style="font-size:16px;">cloud_done</span>
+            <button type="button" class="ui-btn is-sm">
+              <span class="ms-icon" style="font-size:15px;">upload_file</span> Add Layer
             </button>
-            <button type="button" class="ui-btn is-sm is-primary" id="btn-proto-open-modal">
-              <span class="ms-icon" style="font-size:15px;">ios_share</span> Export
-            </button>
+
+            <!-- Unified Export Primary CTA + Clean Popover -->
+            <div class="ui-menu-wrap">
+              <button type="button" class="ui-btn is-sm is-primary" id="btn-export-trigger" aria-expanded="false">
+                <span class="ms-icon" style="font-size:15px;">ios_share</span>
+                <span>Export</span>
+                <span class="ms-icon" style="font-size:15px;margin-left:-2px;">expand_more</span>
+              </button>
+              <div class="ui-menu-popover hidden" id="proto-export-menu" role="menu">
+                <button type="button" class="ui-menu-item" id="btn-open-export-studio">
+                  <span style="display:inline-flex;align-items:center;gap:8px;">
+                    <span class="ms-icon" style="font-size:17px;color:var(--ui-accent);">database</span>
+                    Export Data Studio
+                  </span>
+                  <span class="ui-menu-item-meta">GPKG / SHP</span>
+                </button>
+                <div class="ui-menu-sep"></div>
+                <button type="button" class="ui-menu-item" data-close-export>
+                  <span style="display:inline-flex;align-items:center;gap:8px;">
+                    <span class="ms-icon" style="font-size:17px;color:var(--ui-fg-muted);">image</span>
+                    Quick Export JPG
+                  </span>
+                  <span class="ui-menu-item-meta">High-Res</span>
+                </button>
+                <button type="button" class="ui-menu-item" data-close-export>
+                  <span style="display:inline-flex;align-items:center;gap:8px;">
+                    <span class="ms-icon" style="font-size:17px;color:var(--ui-fg-muted);">picture_as_pdf</span>
+                    Export Print PDF
+                  </span>
+                  <span class="ui-menu-item-meta">A4 / A3</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
-        <!-- 3-Column Adaptive Workspace -->
+        <!-- Soft-Framed 3-Column Body -->
         <div class="proto-body" id="proto-body">
-          <!-- Left Dock: Layers & Basemap -->
-          <aside class="proto-dock-left">
-            <div class="ui-card" style="flex:1;display:flex;flex-direction:column;min-height:0;">
-              <div class="ui-card-header">
-                <h3 class="ui-card-title">Layers <span class="ui-pill is-accent" style="margin-left:4px;">4</span></h3>
-                <div style="display:flex;gap:4px;">
-                  <button type="button" class="ui-btn is-sm is-icon is-ghost" title="Attribute Table">
+
+          <!-- Left Rounded White Dock: Layers & Basemap -->
+          <aside class="proto-dock proto-dock-left">
+            <div class="dock-sec" style="flex:1;">
+              <div class="dock-sec-head">
+                <h3 class="dock-sec-title">Layers <span class="ui-pill tabular-stat">4</span></h3>
+                <div style="display:flex;gap:2px;">
+                  <button type="button" class="ui-btn is-sm is-icon is-ghost" title="Attribute Table Pro">
                     <span class="ms-icon" style="font-size:16px;">table_chart</span>
                   </button>
                   <button type="button" class="ui-btn is-sm is-icon is-ghost" title="New Group">
                     <span class="ms-icon" style="font-size:16px;">create_new_folder</span>
                   </button>
-                  <button type="button" class="ui-btn is-sm is-icon is-soft" title="New Layer">
-                    <span class="ms-icon" style="font-size:16px;">add</span>
+                  <button type="button" class="ui-btn is-sm is-icon is-ghost" title="New Empty Layer" style="color:var(--ui-accent);">
+                    <span class="ms-icon" style="font-size:17px;">add</span>
                   </button>
                 </div>
               </div>
 
-              <div class="v2-layer-list" id="proto-layer-list">
-                <div class="v2-layer-group">
-                  <span class="ms-icon" style="font-size:15px;">folder</span>
+              <div class="ga-layer-list">
+                <div class="ga-layer-group">
+                  <span class="ms-icon" style="font-size:15px;">folder_open</span>
                   <span>ขอบเขตโครงการ</span>
                 </div>
-                <div class="v2-layer-item in-group is-active" data-layer-row>
-                  <button type="button" class="v2-eye-btn" data-toggle-vis title="Toggle visibility">
+                <div class="ga-layer-row in-group is-active" data-layer-row>
+                  <button type="button" class="ga-eye-btn" data-toggle-vis title="Toggle layer">
                     <span class="ms-icon" style="font-size:16px;">visibility</span>
                   </button>
-                  <span class="v2-layer-swatch" style="background:#2457a7;"></span>
-                  <span class="v2-layer-name">แปลงสำรวจพื้นที่หลัก</span>
+                  <span class="ga-layer-dot" style="background:var(--ui-accent);"></span>
+                  <span class="ga-layer-name">แปลงสำรวจพื้นที่หลัก</span>
                   <span class="ui-pill tabular-stat">12</span>
                 </div>
-                <div class="v2-layer-item in-group" data-layer-row>
-                  <button type="button" class="v2-eye-btn" data-toggle-vis title="Toggle visibility">
+                <div class="ga-layer-row in-group" data-layer-row>
+                  <button type="button" class="ga-eye-btn" data-toggle-vis title="Toggle layer">
                     <span class="ms-icon" style="font-size:16px;">visibility</span>
                   </button>
-                  <span class="v2-layer-swatch" style="background:#0f766e;"></span>
-                  <span class="v2-layer-name">แนวเส้นทางบิน UAV</span>
+                  <span class="ga-layer-dot" style="background:#0e8a6d;"></span>
+                  <span class="ga-layer-name">แนวเส้นทางบิน UAV</span>
                   <span class="ui-pill tabular-stat">5</span>
                 </div>
-                <div class="v2-layer-item" data-layer-row>
-                  <button type="button" class="v2-eye-btn" data-toggle-vis title="Toggle visibility">
+                <div class="ga-layer-row" data-layer-row>
+                  <button type="button" class="ga-eye-btn" data-toggle-vis title="Toggle layer">
                     <span class="ms-icon" style="font-size:16px;">visibility</span>
                   </button>
-                  <span class="v2-layer-swatch" style="background:#ea580c;"></span>
-                  <span class="v2-layer-name">เขต NOTAM รัศมี 3 NM</span>
+                  <span class="ga-layer-dot" style="background:#d97706;"></span>
+                  <span class="ga-layer-name">เขต NOTAM รัศมี 3 NM</span>
                   <span class="ui-pill is-warning tabular-stat">2</span>
                 </div>
-                <div class="v2-layer-item" data-layer-row>
-                  <button type="button" class="v2-eye-btn" data-toggle-vis title="Toggle visibility">
+                <div class="ga-layer-row is-dimmed" data-layer-row>
+                  <button type="button" class="ga-eye-btn" data-toggle-vis title="Toggle layer">
                     <span class="ms-icon" style="font-size:16px;">visibility_off</span>
                   </button>
-                  <span class="v2-layer-swatch" style="background:#64748b;"></span>
-                  <span class="v2-layer-name">ระวาง L7018 (อ้างอิง)</span>
+                  <span class="ga-layer-dot" style="background:#9ca3af;"></span>
+                  <span class="ga-layer-name">ระวาง L7018 (อ้างอิง)</span>
                   <span class="ui-pill tabular-stat">8</span>
                 </div>
               </div>
             </div>
 
-            <!-- Compact Basemap Card -->
-            <div class="ui-card">
-              <div class="ui-card-header" style="margin-bottom:6px;">
-                <h3 class="ui-card-title">Basemap</h3>
-                <span class="ui-pill is-success">Satellite</span>
+            <!-- Quiet Basemap Control with Grid Atlas Toggle Switch -->
+            <div class="dock-sec" style="background:var(--ui-bg-subtle);">
+              <div class="dock-sec-head">
+                <h3 class="dock-sec-title">Basemap</h3>
+                <label class="ui-switch">
+                  <input type="checkbox" checked id="proto-basemap-toggle">
+                </label>
               </div>
-              <select class="ui-input" style="margin-bottom:8px;">
+              <select class="ui-input" id="proto-basemap-sel">
                 <option>Esri Satellite (ดาวเทียม)</option>
                 <option>Satellite + Labels (ดาวเทียม+ชื่อ)</option>
                 <option>OpenStreetMap (แผนที่ถนน)</option>
-                <option>Clean Cartographic White</option>
+                <option>Esri Topo (ภูมิประเทศ)</option>
               </select>
-              <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--ui-fg-muted);">
-                <span>Opacity</span>
-                <strong class="tabular-stat" style="color:var(--ui-fg-primary);">75%</strong>
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--ui-fg-muted);margin-bottom:2px;">
+                  <span>Opacity</span>
+                  <strong class="tabular-stat" style="color:var(--ui-fg-primary);" id="proto-bm-op-val">65%</strong>
+                </div>
+                <input type="range" min="0" max="100" value="65" id="proto-bm-op" style="height:18px;accent-color:var(--ui-accent);">
               </div>
-              <input type="range" min="0" max="100" value="75" style="height:20px;">
             </div>
           </aside>
 
-          <!-- Center Map Stage -->
+          <!-- Center Soft-Framed Map Canvas -->
           <section class="proto-stage">
-            <button type="button" class="proto-edge-btn left" id="btn-proto-left" title="Toggle Layers Dock">
-              <span class="ms-icon" style="font-size:16px;">chevron_left</span>
+            <button type="button" class="proto-edge-btn left" id="btn-proto-left" title="Hide/Show Layers">
+              <span class="ms-icon" style="font-size:15px;">chevron_left</span>
             </button>
-            <button type="button" class="proto-edge-btn right" id="btn-proto-right" title="Toggle Inspector Dock">
-              <span class="ms-icon" style="font-size:16px;">chevron_right</span>
+            <button type="button" class="proto-edge-btn right" id="btn-proto-right" title="Hide/Show Inspector">
+              <span class="ms-icon" style="font-size:15px;">chevron_right</span>
             </button>
 
-            <!-- Floating Frosted Glass Map Toolbar -->
+            <!-- Quiet Pure-White Floating Map Toolbar -->
             <div class="proto-floating-bar">
               <div class="ui-seg is-accent" id="proto-tool-seg">
                 <button type="button" class="ui-seg-item is-active" data-proto-tool="select">
@@ -709,7 +766,7 @@
                 </button>
               </div>
               <div class="proto-sep"></div>
-              <button type="button" class="ui-btn is-sm is-soft">Snap</button>
+              <button type="button" class="ui-btn is-sm is-soft" id="btn-proto-snap">Snap</button>
               <button type="button" class="ui-btn is-sm is-ghost">
                 <span class="ms-icon" style="font-size:15px;">handyman</span> Toolbox
               </button>
@@ -722,227 +779,253 @@
               </button>
             </div>
 
-            <!-- Right HUD Overlays -->
+            <!-- Vertical HUD Pill Stack on Right Edge (Grid Atlas Image 2) -->
             <div class="proto-hud-right">
-              <div class="proto-hud-card" style="width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:var(--ui-fg-primary);">
-                N▲
+              <div class="proto-north-pill" title="North">
+                <span style="color:var(--ui-accent);font-size:10px;">▲</span>
+                <span>N</span>
               </div>
-              <button type="button" class="ui-btn is-icon proto-hud-card" title="Quick Search &amp; Go to Coordinate">
-                <span class="ms-icon" style="font-size:18px;">search</span>
-              </button>
-              <button type="button" class="ui-btn is-icon proto-hud-card" title="Measure Distance &amp; Area">
-                <span class="ms-icon" style="font-size:18px;">straighten</span>
-              </button>
+              <div class="ui-hud-stack">
+                <button type="button" class="ui-hud-stack-btn" title="Fit to Extent">
+                  <span class="ms-icon" style="font-size:17px;">fullscreen</span>
+                </button>
+                <button type="button" class="ui-hud-stack-btn" title="Zoom In">
+                  <span class="ms-icon" style="font-size:18px;">add</span>
+                </button>
+                <button type="button" class="ui-hud-stack-btn" title="Zoom Out">
+                  <span class="ms-icon" style="font-size:18px;">remove</span>
+                </button>
+              </div>
+              <div class="ui-hud-stack">
+                <button type="button" class="ui-hud-stack-btn" title="Measure Distance &amp; Area">
+                  <span class="ms-icon" style="font-size:17px;">straighten</span>
+                </button>
+                <button type="button" class="ui-hud-stack-btn" title="My Location / Center">
+                  <span class="ms-icon" style="font-size:17px;">my_location</span>
+                </button>
+              </div>
             </div>
 
-            <!-- Stylized Vector Map Preview -->
-            <svg class="proto-map-svg" viewBox="0 0 800 560" preserveAspectRatio="xMidYMid slice" aria-label="Sample Map Canvas">
+            <!-- Floating Parcel Callout Card (Grid Atlas Signature) -->
+            <div class="proto-map-callout">
+              <div class="proto-map-callout-title">
+                <span class="ga-layer-dot" style="background:var(--ui-accent);"></span>
+                <span>แปลงสำรวจ A-01 · ลุ่มน้ำเจ้าพระยา</span>
+              </div>
+              <div class="proto-map-callout-sub">125 ไร่ 2 งาน 48.5 ตร.วา · UTM 47N</div>
+            </div>
+
+            <!-- Clean Light Cartographic Vector Canvas -->
+            <svg class="proto-map-svg" viewBox="0 0 800 580" preserveAspectRatio="xMidYMid slice" aria-label="Grid Atlas Style Map">
               <defs>
-                <pattern id="grid-pat" width="40" height="40" patternUnits="userSpaceOnUse">
-                  <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#cfd9e3" stroke-width="0.7"/>
+                <pattern id="ga-grid" width="44" height="44" patternUnits="userSpaceOnUse">
+                  <path d="M 44 0 L 0 0 0 44" fill="none" stroke="#e2e7ec" stroke-width="0.75"/>
                 </pattern>
               </defs>
-              <rect width="800" height="560" fill="#eef3f7"/>
-              <rect width="800" height="560" fill="url(#grid-pat)"/>
-              <!-- Subtle Contour / River -->
-              <path d="M -20 420 Q 180 340, 340 370 T 680 260 T 830 210" fill="none" stroke="#bfdbfe" stroke-width="26" stroke-linecap="round"/>
-              <path d="M -20 420 Q 180 340, 340 370 T 680 260 T 830 210" fill="none" stroke="#93c5fd" stroke-width="2" stroke-dasharray="6 6"/>
-              <!-- NOTAM Circle -->
-              <circle cx="430" cy="285" r="145" fill="rgba(234, 88, 12, 0.06)" stroke="#ea580c" stroke-width="1.5" stroke-dasharray="6 4"/>
-              <!-- Main Selected Survey Polygon -->
-              <polygon points="275,215 470,178 525,315 355,368 250,305" fill="rgba(36, 87, 167, 0.16)" stroke="#2457a7" stroke-width="2.5" stroke-linejoin="round"/>
-              <!-- Vertices -->
-              <g fill="#ffffff" stroke="#2457a7" stroke-width="2">
-                <circle cx="275" cy="215" r="4.5"/>
-                <circle cx="470" cy="178" r="4.5"/>
-                <circle cx="525" cy="315" r="4.5"/>
-                <circle cx="355" cy="368" r="4.5"/>
-                <circle cx="250" cy="305" r="4.5"/>
+              <rect width="800" height="580" fill="#f1f4f7"/>
+              <rect width="800" height="580" fill="url(#ga-grid)"/>
+              <!-- Subtle Road / River Lines -->
+              <path d="M -20 450 Q 200 370, 380 395 T 720 275 T 840 220" fill="none" stroke="#dbe5ee" stroke-width="24" stroke-linecap="round"/>
+              <path d="M 140 -10 L 310 590" fill="none" stroke="#e2e8f0" stroke-width="3" stroke-dasharray="7 5"/>
+              <!-- Neighboring quiet polygons -->
+              <polygon points="560,180 680,155 715,245 615,280 545,235" fill="rgba(107,114,128,0.08)" stroke="#cbd5e1" stroke-width="1.2"/>
+              <polygon points="155,365 265,335 295,430 190,455 135,415" fill="rgba(107,114,128,0.08)" stroke="#cbd5e1" stroke-width="1.2"/>
+              <!-- NOTAM subtle radius -->
+              <circle cx="445" cy="295" r="155" fill="none" stroke="#d97706" stroke-width="1.2" stroke-dasharray="5 5" opacity="0.7"/>
+              <!-- Active Selected Parcel (uses dynamic --ui-accent!) -->
+              <polygon points="320,210 500,178 552,315 390,368 295,298" style="fill:var(--ui-accent);fill-opacity:0.16;stroke:var(--ui-accent);" stroke-width="2.2" stroke-linejoin="round"/>
+              <g fill="#ffffff" style="stroke:var(--ui-accent);" stroke-width="2">
+                <circle cx="320" cy="210" r="4"/>
+                <circle cx="500" cy="178" r="4"/>
+                <circle cx="552" cy="315" r="4"/>
+                <circle cx="390" cy="368" r="4"/>
+                <circle cx="295" cy="298" r="4"/>
               </g>
-              <!-- Parcel Label -->
-              <rect x="330" y="256" width="132" height="32" rx="6" fill="rgba(255,255,255,0.92)" stroke="#cbd5e1"/>
-              <text x="396" y="276" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a" font-family="Inter, IBM Plex Sans Thai, sans-serif">แปลง A-01 · 125 ไร่</text>
             </svg>
 
-            <!-- Scale Bar & Coordinate Readout -->
-            <div class="proto-hud-card proto-scale">
-              <div class="scale-ticks"></div>
-              <span class="tabular-stat">500 m · 1:10,000</span>
-            </div>
-            <div class="proto-hud-card proto-coords tabular-stat">
-              47N 668,420.15 E · 1,521,890.42 N
+            <!-- Quiet Bottom Scale & Coordinates HUD -->
+            <div class="proto-hud-bottom">
+              <div class="proto-hud-pill">
+                <div class="scale-ticks" style="border-color:var(--ui-fg-secondary);"></div>
+                <span class="tabular-stat">500 m · 1:10,000</span>
+              </div>
+              <div class="proto-hud-pill tabular-stat" style="font-family:var(--ui-font-mono);font-size:10.5px;">
+                47N 668,420.15 E · 1,521,890.42 N
+              </div>
             </div>
           </section>
 
-          <!-- Right Dock: Clean Inspector & Symbology -->
-          <aside class="proto-dock-right">
-            <div class="ui-card">
-              <div class="ui-card-header">
-                <h3 class="ui-card-title">Selection Summary</h3>
-                <span class="ui-pill is-accent">Polygon</span>
-              </div>
-              <div class="v2-stat-grid">
-                <div class="v2-stat-tile">
-                  <div class="k">พื้นที่ (ไร่-งาน-ตร.วา)</div>
-                  <div class="v tabular-stat">125-2-48.5</div>
+          <!-- Right Rounded White Dock (EXACT Existing Card Order Preserved!) -->
+          <aside class="proto-dock proto-dock-right">
+
+            <!-- 1. Symbology & Labels (Top Card — Preserved Order) -->
+            <div class="dock-sec">
+              <div class="dock-sec-head">
+                <h3 class="dock-sec-title">Symbology &amp; Labels</h3>
+                <div class="ui-seg">
+                  <button type="button" class="ui-seg-item is-active" style="height:24px;padding:0 8px;">Single</button>
+                  <button type="button" class="ui-seg-item" style="height:24px;padding:0 8px;">Cat.</button>
                 </div>
-                <div class="v2-stat-tile">
-                  <div class="k">ความยาวรอบรูป</div>
-                  <div class="v tabular-stat">2,845.2 m</div>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <div class="ui-section-label">Fill Color</div>
+                  <input type="color" value="#2457a7" style="height:30px;">
+                </div>
+                <div>
+                  <div class="ui-section-label">Stroke Color</div>
+                  <input type="color" value="#15366b" style="height:30px;">
+                </div>
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--ui-fg-muted);margin-bottom:2px;">
+                  <span>Fill Opacity</span>
+                  <strong class="tabular-stat" style="color:var(--ui-fg-primary);">18%</strong>
+                </div>
+                <input type="range" min="0" max="100" value="18" style="height:18px;accent-color:var(--ui-accent);">
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding-top:4px;border-top:1px solid var(--ui-border-subtle);">
+                <span style="font-size:12px;font-weight:600;color:var(--ui-fg-secondary);">แสดงชื่อกำกับ (Labels)</span>
+                <label class="ui-switch">
+                  <input type="checkbox" checked>
+                </label>
+              </div>
+            </div>
+
+            <!-- 2. Feature Inspector -->
+            <div class="dock-sec">
+              <div class="dock-sec-head">
+                <h3 class="dock-sec-title">Feature Inspector</h3>
+                <span class="ui-pill is-accent">A-01</span>
+              </div>
+              <div class="ga-kv-list">
+                <div class="ga-kv-row"><span class="ga-kv-k">ชื่อแปลง</span><span class="ga-kv-v">แปลงสำรวจพื้นที่หลัก A-01</span></div>
+                <div class="ga-kv-row"><span class="ga-kv-k">จังหวัด / ระวาง</span><span class="ga-kv-v">อยุธยา · 5137 IV</span></div>
+                <div class="ga-kv-row"><span class="ga-kv-k">จำนวนจุดยอด</span><span class="ga-kv-v">5 Vertices</span></div>
+              </div>
+            </div>
+
+            <!-- 3. Geodetic Area Summary (Grid Atlas KPI Metric Strip!) -->
+            <div class="dock-sec">
+              <div class="dock-sec-head">
+                <h3 class="dock-sec-title">Geodetic Area Summary</h3>
+                <span class="ui-pill is-success">WGS84</span>
+              </div>
+              <div class="ui-kpi-strip">
+                <div class="ui-kpi-cell is-full">
+                  <span class="ui-kpi-label">เนื้อที่ (ไร่ - งาน - ตร.วา)</span>
+                  <span class="ui-kpi-value" style="font-size:17px;color:var(--ui-accent);">125 - 2 - 48.5</span>
+                  <span class="ui-kpi-sub">200,994.00 ตร.ม. · 20.10 ha</span>
+                </div>
+                <div class="ui-kpi-cell">
+                  <span class="ui-kpi-label">รอบรูป (Perimeter)</span>
+                  <span class="ui-kpi-value">2,845.2 m</span>
+                </div>
+                <div class="ui-kpi-cell">
+                  <span class="ui-kpi-label">จำนวนแปลง</span>
+                  <span class="ui-kpi-value">12 แปลง</span>
                 </div>
               </div>
             </div>
 
-            <div class="ui-card">
-              <div class="ui-card-header">
-                <h3 class="ui-card-title">Symbology</h3>
-                <div class="ui-seg">
-                  <button type="button" class="ui-seg-item is-active">Single</button>
-                  <button type="button" class="ui-seg-item">Categorized</button>
-                </div>
+            <!-- 4. Project & Features -->
+            <div class="dock-sec">
+              <div class="dock-sec-head">
+                <h3 class="dock-sec-title">Project &amp; Features</h3>
+                <span style="font-size:11px;color:var(--ui-fg-subtle);">Saved</span>
               </div>
-              <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
-                <div class="grid-2">
-                  <div>
-                    <div class="ui-section-label">Fill Color</div>
-                    <input type="color" value="#2457a7">
-                  </div>
-                  <div>
-                    <div class="ui-section-label">Stroke Color</div>
-                    <input type="color" value="#0f3675">
-                  </div>
-                </div>
-                <div>
-                  <div class="v2-prop-row">
-                    <span class="v2-prop-key">Fill Opacity</span>
-                    <span class="v2-prop-val tabular-stat">20%</span>
-                  </div>
-                  <input type="range" min="0" max="100" value="20" style="height:20px;">
-                </div>
-                <div>
-                  <div class="ui-section-label">Label Field</div>
-                  <select class="ui-input">
-                    <option>ชื่อแปลง (PLOT_NAME)</option>
-                    <option>รหัสระวาง (SHEET_NO)</option>
-                    <option>เนื้อที่ (AREA_RAI)</option>
-                  </select>
-                </div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="ui-btn is-sm" style="flex:1;">Attribute Table</button>
+                <button type="button" class="ui-btn is-sm is-ghost">Zoom All</button>
               </div>
             </div>
+
           </aside>
         </div>
       </div>
     </section>
 
-    <!-- SECTION 2: Typography, Color Tokens & Component Primitives -->
+    <!-- ================================================================
+         SECTION 2: Grid Atlas Hairline Attribute Table & Micro-Controls
+         ================================================================ -->
     <section class="kit-grid-2">
-      <div class="ui-card" style="padding:18px;">
-        <div class="ui-section-label">Typography · Inter + IBM Plex Sans Thai (Offline)</div>
-        <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px;">
-          <div style="font-size:18px;font-weight:700;letter-spacing:-0.02em;">TGIS GeoWorkspace — ระบบแผนที่และสำรวจพื้นที่</div>
-          <div style="font-size:14px;font-weight:600;color:var(--ui-fg-secondary);">หัวข้อย่อยพาเนล: การจัดการเลเยอร์และสัญลักษณ์แผนที่ (Symbology)</div>
-          <div style="font-size:12.5px;color:var(--ui-fg-muted);line-height:1.5;">ข้อความอธิบาย: รองรับการทำงาน Offline-First เต็มรูปแบบทั้ง Windows Desktop และ iPad ภาคสนาม พร้อมการคำนวณพื้นที่จีออเดติกและสร้างขอบเขต NOTAM</div>
-          <div style="padding:10px 12px;border-radius:var(--ui-radius-sm);background:var(--ui-bg-subtle);border:1px solid var(--ui-border-subtle);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-            <span class="tabular-stat" style="font-family:var(--ui-font-mono);font-size:12px;">WGS84 / UTM 47N · 668,420.15 E, 1,521,890.42 N</span>
-            <span class="tabular-stat" style="font-size:12px;font-weight:700;color:var(--ui-accent);">125 ไร่ 2 งาน 48.5 ตร.วา</span>
+      <!-- Borderless Hairline Attribute Table Pro Preview -->
+      <div class="ui-card" style="padding:0;overflow:hidden;">
+        <div style="padding:14px 16px;border-bottom:1px solid var(--ui-border-subtle);display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div>
+            <h3 class="ui-card-title" style="font-size:14px;">Attribute Table Pro — สไตล์เส้นแนวนอนบาง (Grid Atlas)</h3>
+            <div style="font-size:11.5px;color:var(--ui-fg-muted);margin-top:2px;">ลดเส้นตารางแนวตั้งทึบ เพิ่มช่องไฟให้อ่านข้อมูลจำนวนมากได้สบายตา</div>
           </div>
+          <span class="ui-pill is-accent">3 แปลง</span>
         </div>
-      </div>
-
-      <div class="ui-card" style="padding:18px;">
-        <div class="ui-section-label">Buttons, Segmented Controls &amp; Status Pills</div>
-        <div style="display:flex;flex-direction:column;gap:12px;margin-top:10px;">
-          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-            <button type="button" class="ui-btn is-primary">
-              <span class="ms-icon" style="font-size:16px;">download</span> Export GeoPackage
-            </button>
-            <button type="button" class="ui-btn is-soft">
-              <span class="ms-icon" style="font-size:16px;">upload_file</span> Add Layer
-            </button>
-            <button type="button" class="ui-btn">Secondary Action</button>
-            <button type="button" class="ui-btn is-ghost">Ghost</button>
-            <button type="button" class="ui-btn is-danger">Delete</button>
-            <button type="button" class="ui-btn" disabled>Disabled</button>
-          </div>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-            <span class="ui-pill">Default Neutral</span>
-            <span class="ui-pill is-accent">Active Layer</span>
-            <span class="ui-pill is-success">Synced to Drive</span>
-            <span class="ui-pill is-warning">Unsaved Edits</span>
-            <span class="ui-pill is-danger">Conflict</span>
-          </div>
-          <div class="grid-2">
-            <input type="text" class="ui-input" value="แปลงสำรวจ 47N-01" aria-label="Sample input">
-            <select class="ui-input" aria-label="Sample select">
-              <option>GeoPackage (.gpkg)</option>
-              <option>GeoJSON (.geojson)</option>
-              <option>Shapefile (.zip)</option>
-            </select>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SECTION 3: Surface Tokens & Mini Attribute Table Preview -->
-    <section class="kit-grid-2">
-      <div class="ui-card" style="padding:18px;">
-        <div class="ui-section-label">Clean Pro Light Surface &amp; Accent Tokens</div>
-        <div style="margin-top:8px;">
-          <div class="token-row">
-            <div class="token-chip" style="background:var(--ui-bg-canvas);"></div>
-            <div><strong style="font-size:12.5px;">Canvas Background</strong><div style="font-size:11px;color:var(--ui-fg-muted);"><code>--ui-bg-canvas</code> · พื้นหลังเวิร์กสเปซ</div></div>
-          </div>
-          <div class="token-row">
-            <div class="token-chip" style="background:var(--ui-bg-surface);"></div>
-            <div><strong style="font-size:12.5px;">Elevated Surface / Card</strong><div style="font-size:11px;color:var(--ui-fg-muted);"><code>--ui-bg-surface</code> · การ์ด, ปุ่ม, หน้าต่าง Modal</div></div>
-          </div>
-          <div class="token-row">
-            <div class="token-chip" style="background:var(--ui-bg-subtle);"></div>
-            <div><strong style="font-size:12.5px;">Subtle Dock Surface</strong><div style="font-size:11px;color:var(--ui-fg-muted);"><code>--ui-bg-subtle</code> · พื้นหลัง Dock ซ้าย-ขวา</div></div>
-          </div>
-          <div class="token-row">
-            <div class="token-chip" style="background:var(--ui-accent);"></div>
-            <div><strong style="font-size:12.5px;">Primary Accent</strong><div style="font-size:11px;color:var(--ui-fg-muted);"><code>--ui-accent</code> · ปุ่มหลัก, Active state, Focus ring</div></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="ui-card" style="padding:18px;">
-        <div class="ui-card-header">
-          <div class="ui-section-label" style="margin:0;">Attribute Table Pro — Visual Preview</div>
-          <span class="ui-pill is-accent">Clean Density</span>
-        </div>
-        <div style="border:1px solid var(--ui-border-default);border-radius:var(--ui-radius-md);overflow:hidden;margin-top:8px;">
-          <table class="attr-grid">
+        <div style="overflow-x:auto;">
+          <table class="ui-table">
             <thead>
               <tr>
                 <th>รหัสแปลง</th>
-                <th>ประเภท <span class="field-type-pill is-dropdown">LIST</span></th>
-                <th>เนื้อที่ (ไร่) <span class="field-type-pill is-num">NUM</span></th>
-                <th>วันที่สำรวจ <span class="field-type-pill is-date">DATE</span></th>
+                <th>ประเภทพื้นที่</th>
+                <th>เนื้อที่ (ไร่)</th>
+                <th>สถานะ</th>
               </tr>
             </thead>
             <tbody>
-              <tr class="is-row-selected">
-                <td style="padding:7px 10px;font-weight:600;">A-01</td>
-                <td style="padding:7px 10px;">พื้นที่เกษตรกรรม</td>
-                <td style="padding:7px 10px;" class="tabular-stat">125.62</td>
-                <td style="padding:7px 10px;" class="tabular-stat">2026-12-13</td>
+              <tr class="is-selected">
+                <td style="font-weight:700;"><span class="ga-layer-dot" style="display:inline-block;background:var(--ui-accent);margin-right:6px;"></span>A-01</td>
+                <td>พื้นที่สำรวจหลัก</td>
+                <td class="tabular-stat" style="font-weight:600;">125.62</td>
+                <td><span class="ui-pill is-accent">Active</span></td>
               </tr>
               <tr>
-                <td style="padding:7px 10px;font-weight:600;">A-02</td>
-                <td style="padding:7px 10px;">เขตแนวกันชน</td>
-                <td style="padding:7px 10px;" class="tabular-stat">48.10</td>
-                <td style="padding:7px 10px;" class="tabular-stat">2026-12-12</td>
+                <td style="font-weight:600;"><span class="ga-layer-dot" style="display:inline-block;background:#0e8a6d;margin-right:6px;"></span>A-02</td>
+                <td>แนวกันชนรอบโครงการ</td>
+                <td class="tabular-stat">48.10</td>
+                <td><span class="ui-pill is-success">Verified</span></td>
               </tr>
               <tr>
-                <td style="padding:7px 10px;font-weight:600;">B-01</td>
-                <td style="padding:7px 10px;">พื้นที่บินสำรวจ UAV</td>
-                <td style="padding:7px 10px;" class="tabular-stat">310.00</td>
-                <td style="padding:7px 10px;" class="tabular-stat">2026-12-10</td>
+                <td style="font-weight:600;"><span class="ga-layer-dot" style="display:inline-block;background:#d97706;margin-right:6px;"></span>B-01</td>
+                <td>เขตบินสำรวจ UAV</td>
+                <td class="tabular-stat">310.00</td>
+                <td><span class="ui-pill is-warning">Draft</span></td>
               </tr>
             </tbody>
           </table>
+        </div>
+      </div>
+
+      <!-- Quiet Restraint Controls & Typography Specimen -->
+      <div class="ui-card" style="padding:18px;display:flex;flex-direction:column;gap:14px;">
+        <div>
+          <div class="ui-section-label">Visual Restraint · 1 Primary CTA + Quiet Secondary Controls</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;">
+            <button type="button" class="ui-btn is-primary">
+              <span class="ms-icon" style="font-size:16px;">ios_share</span> Primary CTA ปุ่มเดียว
+            </button>
+            <button type="button" class="ui-btn">Secondary ขาวเรียบ</button>
+            <button type="button" class="ui-btn is-soft">Soft Accent</button>
+            <button type="button" class="ui-btn is-ghost">Ghost</button>
+            <button type="button" class="ui-btn is-danger">Delete</button>
+          </div>
+        </div>
+
+        <div style="border-top:1px solid var(--ui-border-subtle);padding-top:12px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;">
+          <label class="ui-switch">
+            <input type="checkbox" checked>
+            <span>เปิด Basemap</span>
+          </label>
+          <label class="ui-switch">
+            <input type="checkbox" checked>
+            <span>Snap จุดยอดอัตโนมัติ</span>
+          </label>
+          <label class="ui-switch">
+            <input type="checkbox">
+            <span>แสดงเส้นกริด UTM</span>
+          </label>
+        </div>
+
+        <div style="border-top:1px solid var(--ui-border-subtle);padding-top:12px;">
+          <div class="ui-section-label">Typography · Inter + IBM Plex Sans Thai (Offline)</div>
+          <div style="font-size:16px;font-weight:700;letter-spacing:-0.02em;color:var(--ui-fg-primary);">เปรียบเทียบพื้นที่สำรวจและคำนวณเนื้อที่จีออเดติก</div>
+          <div style="font-size:12.5px;color:var(--ui-fg-muted);margin-top:3px;">พิกัดอ้างอิง WGS84 / UTM Zone 47N · ความละเอียดระดับเซนติเมตรสำหรับงาน Desktop &amp; iPad</div>
         </div>
       </div>
     </section>
@@ -954,16 +1037,16 @@
     <div class="v2-modal-dialog">
       <div class="v2-modal-head">
         <div>
-          <h3 id="proto-modal-title" style="margin:0;font-size:15px;font-weight:700;">Export Studio (ตัวอย่างโครงสร้าง Modal v2)</h3>
-          <div style="font-size:12px;color:var(--ui-fg-muted);">Header / Body / Footer เป็นมาตรฐานเดียวกันทุกหน้าต่าง</div>
+          <h3 id="proto-modal-title" style="margin:0;font-size:15px;font-weight:700;">Export Data Studio</h3>
+          <div style="font-size:12px;color:var(--ui-fg-muted);margin-top:2px;">ส่งออกข้อมูล GIS และรายงานแผนที่ด้วยโครงสร้าง Modal มาตรฐานเดียวทั้งแอป</div>
         </div>
-        <button type="button" class="ui-btn is-sm is-icon is-ghost" id="btn-proto-close-modal" aria-label="Close">
+        <button type="button" class="ui-btn is-sm is-icon is-ghost" data-close-modal aria-label="Close">
           <span class="ms-icon" style="font-size:18px;">close</span>
         </button>
       </div>
       <div class="v2-modal-body">
         <div>
-          <div class="ui-section-label">รูปแบบไฟล์ส่งออก (Export Format)</div>
+          <div class="ui-section-label">เลือกรูปแบบไฟล์</div>
           <div class="grid-2">
             <button type="button" class="ui-btn is-soft" style="justify-content:flex-start;">
               <span class="ms-icon" style="font-size:16px;">database</span> GeoPackage (.gpkg)
@@ -975,18 +1058,18 @@
               <span class="ms-icon" style="font-size:16px;">data_object</span> GeoJSON (.geojson)
             </button>
             <button type="button" class="ui-btn" style="justify-content:flex-start;">
-              <span class="ms-icon" style="font-size:16px;">picture_as_pdf</span> Print Layout PDF
+              <span class="ms-icon" style="font-size:16px;">public</span> KML / KMZ
             </button>
           </div>
         </div>
         <div>
-          <div class="ui-section-label">ชื่อไฟล์</div>
-          <input type="text" class="ui-input" value="TGIS_Survey_ChaoPhraya_2026">
+          <div class="ui-section-label">ชื่อไฟล์ส่งออก</div>
+          <input type="text" class="ui-input" value="TGIS_ChaoPhraya_Survey_47N">
         </div>
       </div>
       <div class="v2-modal-foot">
-        <button type="button" class="ui-btn is-ghost" id="btn-proto-cancel-modal">ยกเลิก</button>
-        <button type="button" class="ui-btn is-primary" id="btn-proto-confirm-modal">
+        <button type="button" class="ui-btn is-ghost" data-close-modal>ยกเลิก</button>
+        <button type="button" class="ui-btn is-primary" data-close-modal>
           <span class="ms-icon" style="font-size:16px;">download</span> ส่งออกไฟล์
         </button>
       </div>
@@ -1002,14 +1085,10 @@
         btn.addEventListener('click', () => {
           body.setAttribute('data-ui-preset', btn.dataset.setPreset);
           document.querySelectorAll('[data-set-preset]').forEach((b) => b.classList.toggle('is-active', b === btn));
-          // Reset inline custom accent override when switching presets
-          body.style.removeProperty('--ui-accent');
-          body.style.removeProperty('--ui-accent-hover');
-          body.style.removeProperty('--ui-accent-soft');
         });
       });
 
-      // Density switcher (Desktop vs iPad Touch)
+      // Density switcher
       document.querySelectorAll('[data-set-density]').forEach((btn) => {
         btn.addEventListener('click', () => {
           body.setAttribute('data-ui-density', btn.dataset.setDensity);
@@ -1017,22 +1096,12 @@
         });
       });
 
-      // Live Accent swatch switcher
-      document.querySelectorAll('[data-set-accent]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const [accent, hover, soft] = btn.dataset.setAccent.split('|');
-          body.style.setProperty('--ui-accent', accent);
-          body.style.setProperty('--ui-accent-hover', hover);
-          body.style.setProperty('--ui-accent-soft', soft);
-          document.querySelectorAll('[data-set-accent]').forEach((b) => b.classList.toggle('is-active', b === btn));
-        });
-      });
-
-      // Interactive mini-workspace controls
+      // Dock collapse handles
       const protoBody = document.getElementById('proto-body');
       document.getElementById('btn-proto-left').addEventListener('click', () => protoBody.classList.toggle('hide-left'));
       document.getElementById('btn-proto-right').addEventListener('click', () => protoBody.classList.toggle('hide-right'));
 
+      // Segmented mode & tool switches
       document.querySelectorAll('#proto-mode-seg .ui-seg-item').forEach((btn) => {
         btn.addEventListener('click', () => {
           document.querySelectorAll('#proto-mode-seg .ui-seg-item').forEach((b) => b.classList.toggle('is-active', b === btn));
@@ -1043,6 +1112,18 @@
           document.querySelectorAll('#proto-tool-seg .ui-seg-item').forEach((b) => b.classList.toggle('is-active', b === btn));
         });
       });
+
+      // Snap button toggle
+      const snapBtn = document.getElementById('btn-proto-snap');
+      snapBtn.addEventListener('click', () => {
+        snapBtn.classList.toggle('is-soft');
+        snapBtn.classList.toggle('is-ghost');
+      });
+
+      // Basemap opacity slider live readout
+      const bmRange = document.getElementById('proto-bm-op');
+      const bmVal = document.getElementById('proto-bm-op-val');
+      bmRange.addEventListener('input', () => { bmVal.textContent = bmRange.value + '%'; });
 
       // Layer active & visibility toggle
       document.querySelectorAll('[data-layer-row]').forEach((row) => {
@@ -1061,15 +1142,40 @@
         });
       });
 
-      // Sample Modal open/close
+      // Unified Export Popover
+      const exportTrigger = document.getElementById('btn-export-trigger');
+      const exportMenu = document.getElementById('proto-export-menu');
+      const closeExport = () => {
+        exportMenu.classList.add('hidden');
+        exportTrigger.setAttribute('aria-expanded', 'false');
+      };
+      exportTrigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = exportMenu.classList.contains('hidden');
+        exportMenu.classList.toggle('hidden', !willOpen);
+        exportTrigger.setAttribute('aria-expanded', String(willOpen));
+      });
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.ui-menu-wrap')) closeExport();
+      });
+      document.querySelectorAll('[data-close-export]').forEach((b) => b.addEventListener('click', closeExport));
+
+      // Sample Modal
       const modal = document.getElementById('proto-modal');
-      const closeModal = () => modal.classList.add('hidden');
-      document.getElementById('btn-proto-open-modal').addEventListener('click', () => modal.classList.remove('hidden'));
-      document.getElementById('btn-proto-close-modal').addEventListener('click', closeModal);
-      document.getElementById('btn-proto-cancel-modal').addEventListener('click', closeModal);
-      document.getElementById('btn-proto-confirm-modal').addEventListener('click', closeModal);
-      modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
-      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+      document.getElementById('btn-open-export-studio').addEventListener('click', () => {
+        closeExport();
+        modal.classList.remove('hidden');
+      });
+      document.querySelectorAll('[data-close-modal]').forEach((b) => {
+        b.addEventListener('click', () => modal.classList.add('hidden'));
+      });
+      modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.add('hidden'); });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeExport();
+          modal.classList.add('hidden');
+        }
+      });
     })();
   </script>
 </body>

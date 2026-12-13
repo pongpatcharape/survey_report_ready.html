@@ -548,3 +548,285 @@ input[data-lyr-name]:focus {
   color: var(--ui-fg-muted);
   margin: 0 0 6px 0;
 }
+
+
+/* ============================================================================
+   Grid Atlas Inspired Micro-Components (Switch, Search Pill, KPI Strip, HUD Stack, Hairline Table)
+   ============================================================================ */
+
+/* Pure CSS Toggle Switch (works on native <input type="checkbox">) */
+.ui-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
+  color: var(--ui-fg-secondary);
+}
+.ui-switch input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-border-strong);
+  border: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--ui-dur-fast) var(--ui-ease);
+}
+.ui-switch input[type="checkbox"]::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.22);
+  transition: transform var(--ui-dur-fast) var(--ui-ease);
+}
+.ui-switch input[type="checkbox"]:checked {
+  background: var(--ui-accent);
+}
+.ui-switch input[type="checkbox"]:checked::after {
+  transform: translateX(14px);
+}
+.ui-switch input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+/* Global Search Pill (Grid Atlas Topbar Search) */
+.ui-search-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: var(--ui-control-h-sm);
+  min-width: 210px;
+  max-width: 280px;
+  padding: 0 10px 0 32px;
+  border-radius: var(--ui-radius-sm);
+  border: 1px solid var(--ui-border-default);
+  background: var(--ui-bg-subtle);
+  color: var(--ui-fg-muted);
+  transition: background var(--ui-dur-fast) var(--ui-ease),
+              border-color var(--ui-dur-fast) var(--ui-ease),
+              box-shadow var(--ui-dur-fast) var(--ui-ease);
+}
+.ui-search-pill:hover {
+  border-color: var(--ui-border-strong);
+  background: var(--ui-bg-surface);
+}
+.ui-search-pill:focus-within {
+  border-color: var(--ui-accent);
+  background: var(--ui-bg-surface);
+  box-shadow: 0 0 0 3px var(--ui-accent-ring);
+}
+.ui-search-pill > .ms-icon {
+  position: absolute;
+  left: 9px;
+  font-size: 16px;
+  color: var(--ui-fg-subtle);
+  pointer-events: none;
+}
+.ui-search-pill input {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ui-fg-primary);
+  font-size: var(--ui-text-xs);
+  font-family: var(--ui-font-sans);
+  outline: none;
+  box-shadow: none;
+}
+.ui-search-pill input:focus {
+  border: 0;
+  box-shadow: none;
+}
+.ui-search-pill input::placeholder {
+  color: var(--ui-fg-subtle);
+}
+
+/* Editorial KPI Metric Strip (Grid Atlas Geodetic Area / Stats) */
+.ui-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-bg-subtle);
+  overflow: hidden;
+}
+.ui-kpi-cell {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-right: 1px solid var(--ui-border-subtle);
+  border-bottom: 1px solid var(--ui-border-subtle);
+}
+.ui-kpi-cell:nth-child(2n) {
+  border-right: 0;
+}
+.ui-kpi-cell:nth-last-child(-n+2) {
+  border-bottom: 0;
+}
+.ui-kpi-cell.is-full {
+  grid-column: 1 / -1;
+  border-right: 0;
+}
+.ui-kpi-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ui-fg-muted);
+}
+.ui-kpi-value {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ui-fg-primary);
+  font-variant-numeric: tabular-nums;
+}
+.ui-kpi-sub {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ui-fg-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Vertical Map HUD Pill Stack (Grid Atlas Image 2 Right Map Controls) */
+.ui-hud-stack {
+  display: flex;
+  flex-direction: column;
+  background: var(--ui-bg-glass-strong);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-md);
+  box-shadow: var(--ui-shadow-sm);
+  overflow: hidden;
+}
+.ui-hud-stack-btn {
+  width: var(--ui-control-h-md);
+  height: var(--ui-control-h-md);
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--ui-border-subtle);
+  background: transparent;
+  color: var(--ui-fg-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--ui-dur-fast) var(--ui-ease),
+              color var(--ui-dur-fast) var(--ui-ease);
+}
+.ui-hud-stack-btn:last-child {
+  border-bottom: 0;
+}
+.ui-hud-stack-btn:hover {
+  background: var(--ui-bg-subtle);
+  color: var(--ui-fg-primary);
+}
+.ui-hud-stack-btn.is-active {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+
+/* Unified Export Dropdown Popover */
+.ui-menu-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.ui-menu-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: var(--ui-z-popover);
+  min-width: 230px;
+  padding: 6px;
+  background: var(--ui-bg-surface);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-lg);
+  box-shadow: var(--ui-shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ui-menu-popover.hidden {
+  display: none !important;
+}
+.ui-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--ui-radius-sm);
+  background: transparent;
+  color: var(--ui-fg-primary);
+  font-family: var(--ui-font-sans);
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--ui-dur-fast) var(--ui-ease);
+}
+.ui-menu-item:hover {
+  background: var(--ui-bg-muted);
+}
+.ui-menu-item-meta {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ui-fg-subtle);
+}
+.ui-menu-sep {
+  height: 1px;
+  background: var(--ui-border-subtle);
+  margin: 4px 6px;
+}
+
+/* Grid Atlas Hairline Data Table (Horizontal dividers only, generous row padding) */
+table.ui-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ui-text-sm);
+}
+table.ui-table thead th {
+  text-align: left;
+  padding: 10px 14px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ui-fg-muted);
+  background: var(--ui-bg-subtle);
+  border-bottom: 1px solid var(--ui-border-default);
+  white-space: nowrap;
+}
+table.ui-table tbody td {
+  padding: 10px 14px;
+  color: var(--ui-fg-primary);
+  border-bottom: 1px solid var(--ui-border-subtle);
+  vertical-align: middle;
+}
+table.ui-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+table.ui-table tbody tr:hover {
+  background: var(--ui-bg-subtle);
+}
+table.ui-table tbody tr.is-selected {
+  background: var(--ui-accent-soft);
+}

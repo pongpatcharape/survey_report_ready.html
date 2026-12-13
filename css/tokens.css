@@ -1,10 +1,10 @@
 /* ============================================================================
-   TGIS Studio — Design Tokens (Clean Pro Light Mode · Adaptive Dual-Mode)
+   TGIS Studio — Design Tokens (Grid Atlas x TGIS Clean Pro Light)
    Zero-build CSS Custom Properties shared across index.html & flight-index.html
    ============================================================================ */
 
 :root {
-  /* --- Legacy v1 Aliases (100% backward-compatible with v1.2.1 styles) --- */
+  /* --- Legacy v1 Aliases (100% backward-compatible with v1.2.1 until Phase 2) --- */
   --bg-app: #edf3f7;
   --bg-panel: #ffffff;
   --bg-subtle: #f7f9fb;
@@ -21,36 +21,36 @@
   --topbar-h: 52px;
   --nav-h: 56px;
 
-  /* --- v2 Semantic Surface Palette (Clean Pro Light) --- */
-  --ui-bg-canvas: #eef2f6;
+  /* --- v2 Semantic Surface Palette (Grid Atlas Ultra-Quiet Light) --- */
+  --ui-bg-canvas: #f7f8fa;
   --ui-bg-surface: #ffffff;
-  --ui-bg-subtle: #f8fafc;
-  --ui-bg-muted: #f1f5f9;
-  --ui-bg-glass: rgba(255, 255, 255, 0.90);
-  --ui-bg-glass-strong: rgba(255, 255, 255, 0.96);
+  --ui-bg-subtle: #fafbfc;
+  --ui-bg-muted: #f2f4f7;
+  --ui-bg-glass: rgba(255, 255, 255, 0.94);
+  --ui-bg-glass-strong: rgba(255, 255, 255, 0.98);
 
-  /* --- v2 Semantic Typography Colors --- */
-  --ui-fg-primary: #0f172a;
-  --ui-fg-secondary: #475569;
-  --ui-fg-muted: #64748b;
-  --ui-fg-subtle: #94a3b8;
+  /* --- v2 Semantic Typography Colors (Editorial Contrast) --- */
+  --ui-fg-primary: #111827;
+  --ui-fg-secondary: #4b5563;
+  --ui-fg-muted: #6b7280;
+  --ui-fg-subtle: #9ca3af;
   --ui-fg-on-accent: #ffffff;
 
-  /* --- v2 Semantic Borders --- */
-  --ui-border-subtle: rgba(15, 23, 42, 0.08);
-  --ui-border-default: #e2e8f0;
-  --ui-border-strong: #cbd5e1;
+  /* --- v2 Semantic Hairline Borders --- */
+  --ui-border-subtle: #f0f2f5;
+  --ui-border-default: #e6e8ec;
+  --ui-border-strong: #d0d5dd;
   --ui-border-focus: rgba(36, 87, 167, 0.45);
 
-  /* --- v2 Brand & Semantic Accents (TGIS Navy-Blue) --- */
+  /* --- v2 Brand & Semantic Accents (TGIS Navy-Blue · Restrained Single-CTA) --- */
   --ui-accent: #2457a7;
   --ui-accent-hover: #1d4a91;
-  --ui-accent-deep: #0f3675;
-  --ui-accent-soft: #eff5ff;
-  --ui-accent-soft-hover: #e0ecff;
-  --ui-accent-ring: rgba(36, 87, 167, 0.16);
+  --ui-accent-deep: #15366b;
+  --ui-accent-soft: #eef4fc;
+  --ui-accent-soft-hover: #e1ecfa;
+  --ui-accent-ring: rgba(36, 87, 167, 0.14);
 
-  --ui-success: #15803d;
+  --ui-success: #0e8a6d;
   --ui-success-soft: #ecfdf5;
   --ui-warning: #b45309;
   --ui-warning-soft: #fffbeb;
@@ -77,30 +77,31 @@
   --ui-space-4: 16px;
   --ui-space-5: 20px;
   --ui-space-6: 24px;
+  --ui-frame-gap: 10px;
 
-  /* --- Radii --- */
+  /* --- Radii (Soft-Framed Grid Atlas Geometry) --- */
   --ui-radius-xs: 6px;
   --ui-radius-sm: 8px;
   --ui-radius-md: 10px;
-  --ui-radius-lg: 12px;
+  --ui-radius-lg: 14px;
   --ui-radius-xl: 16px;
   --ui-radius-pill: 999px;
 
-  /* --- Elevation Shadows (Crisp, layered neutral shadows) --- */
-  --ui-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --ui-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
-  --ui-shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
-  --ui-shadow-lg: 0 16px 40px rgba(15, 23, 42, 0.14), 0 4px 12px rgba(15, 23, 42, 0.06);
-  --ui-shadow-modal: 0 24px 64px rgba(15, 23, 42, 0.22), 0 4px 16px rgba(15, 23, 42, 0.08);
+  /* --- Elevation Shadows (Whisper-light ambient shadows) --- */
+  --ui-shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.03);
+  --ui-shadow-sm: 0 2px 6px rgba(16, 24, 40, 0.05), 0 1px 2px rgba(16, 24, 40, 0.03);
+  --ui-shadow-md: 0 8px 24px rgba(16, 24, 40, 0.08), 0 1px 3px rgba(16, 24, 40, 0.04);
+  --ui-shadow-lg: 0 16px 36px rgba(16, 24, 40, 0.10), 0 4px 12px rgba(16, 24, 40, 0.04);
+  --ui-shadow-modal: 0 24px 60px rgba(16, 24, 40, 0.18), 0 4px 16px rgba(16, 24, 40, 0.06);
 
   /* --- Adaptive Density (Desktop Precision Default) --- */
-  --ui-topbar-h: 48px;
-  --ui-control-h-sm: 28px;
-  --ui-control-h-md: 32px;
-  --ui-control-h-lg: 38px;
-  --ui-dock-left-w: 264px;
-  --ui-dock-right-w: 308px;
-  --ui-icon-sm: 15px;
+  --ui-topbar-h: 50px;
+  --ui-control-h-sm: 30px;
+  --ui-control-h-md: 34px;
+  --ui-control-h-lg: 40px;
+  --ui-dock-left-w: 258px;
+  --ui-dock-right-w: 312px;
+  --ui-icon-sm: 16px;
   --ui-icon-md: 18px;
 
   /* --- Motion --- */
@@ -125,7 +126,7 @@
 /* Adaptive Dual-Mode: Automatic Touch Ergonomics on iPad / Touchscreens */
 @media (pointer: coarse) {
   :root {
-    --ui-topbar-h: 52px;
+    --ui-topbar-h: 54px;
     --ui-control-h-sm: 36px;
     --ui-control-h-md: 40px;
     --ui-control-h-lg: 44px;
@@ -135,61 +136,58 @@
 }
 
 /* --- Prototype / Reference Exploration Presets (used in ui-kit.html) --- */
-[data-ui-preset="tgis-pro"] {
-  /* Default: Refined TGIS Navy-Blue + Crisp Neutral Slate */
-  --ui-bg-canvas: #eef2f6;
+[data-ui-preset="tgis-grid-atlas"] {
+  /* Default (Approved Direction): Grid Atlas Quiet Surfaces + TGIS Navy-Blue */
+  --ui-bg-canvas: #f7f8fa;
   --ui-bg-surface: #ffffff;
-  --ui-bg-subtle: #f8fafc;
-  --ui-bg-muted: #f1f5f9;
+  --ui-bg-subtle: #fafbfc;
+  --ui-bg-muted: #f2f4f7;
+  --ui-border-subtle: #f0f2f5;
+  --ui-border-default: #e6e8ec;
+  --ui-border-strong: #d0d5dd;
   --ui-accent: #2457a7;
   --ui-accent-hover: #1d4a91;
-  --ui-accent-soft: #eff5ff;
-  --ui-accent-ring: rgba(36, 87, 167, 0.16);
-  --ui-radius-md: 10px;
-  --ui-radius-lg: 12px;
+  --ui-accent-soft: #eef4fc;
+  --ui-accent-soft-hover: #e1ecfa;
+  --ui-accent-ring: rgba(36, 87, 167, 0.14);
+}
+
+[data-ui-preset="grid-atlas-emerald"] {
+  /* Direct Reference Comparison: Original Grid Atlas Emerald Teal (#0E8A6D) */
+  --ui-bg-canvas: #f7f8f8;
+  --ui-bg-surface: #ffffff;
+  --ui-bg-subtle: #fafbfb;
+  --ui-bg-muted: #f1f4f3;
+  --ui-border-subtle: #eef1f1;
+  --ui-border-default: #e4e8e7;
+  --ui-border-strong: #cfd6d4;
+  --ui-accent: #0e8a6d;
+  --ui-accent-hover: #0b735a;
+  --ui-accent-soft: #eaf7f3;
+  --ui-accent-soft-hover: #daf1ea;
+  --ui-accent-ring: rgba(14, 138, 109, 0.16);
 }
 
 [data-ui-preset="slate-minimal"] {
-  /* Ultra-Minimal Monochrome Slate (Linear / Figma inspired — map gets 100% color focus) */
-  --ui-bg-canvas: #f3f4f6;
+  /* Ultra-Minimal Monochrome Slate (Linear / Figma crispness) */
+  --ui-bg-canvas: #f5f5f7;
   --ui-bg-surface: #ffffff;
   --ui-bg-subtle: #fafafa;
-  --ui-bg-muted: #f4f4f5;
+  --ui-bg-muted: #f0f0f2;
+  --ui-border-subtle: #ededf0;
   --ui-border-default: #e4e4e7;
   --ui-border-strong: #d4d4d8;
-  --ui-fg-primary: #18181b;
-  --ui-fg-secondary: #52525b;
-  --ui-fg-muted: #71717a;
-  --ui-accent: #1e40af;
-  --ui-accent-hover: #1e3a8a;
-  --ui-accent-soft: #eff6ff;
-  --ui-accent-ring: rgba(30, 64, 175, 0.14);
-  --ui-radius-sm: 6px;
-  --ui-radius-md: 8px;
+  --ui-accent: #18181b;
+  --ui-accent-hover: #27272a;
+  --ui-accent-soft: #f4f4f5;
+  --ui-accent-soft-hover: #e4e4e7;
+  --ui-accent-ring: rgba(24, 24, 27, 0.14);
   --ui-radius-lg: 10px;
-  --ui-shadow-md: 0 4px 14px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.04);
-}
-
-[data-ui-preset="carto-glass"] {
-  /* Soft Cartographic Air & Floating Glass (Apple Maps / Felt inspired) */
-  --ui-bg-canvas: #e9eff5;
-  --ui-bg-surface: #ffffff;
-  --ui-bg-subtle: #f6f9fc;
-  --ui-bg-muted: #ebf1f7;
-  --ui-bg-glass: rgba(255, 255, 255, 0.84);
-  --ui-accent: #0b63ce;
-  --ui-accent-hover: #0852ad;
-  --ui-accent-soft: #eaf3ff;
-  --ui-accent-ring: rgba(11, 99, 206, 0.18);
-  --ui-radius-sm: 10px;
-  --ui-radius-md: 12px;
-  --ui-radius-lg: 16px;
-  --ui-shadow-md: 0 10px 30px rgba(15, 23, 42, 0.10), 0 2px 6px rgba(15, 23, 42, 0.04);
 }
 
 /* Simulated Touch Density Toggle (for Desktop previewing iPad ergonomics in ui-kit.html) */
 [data-ui-density="touch"] {
-  --ui-topbar-h: 52px;
+  --ui-topbar-h: 54px;
   --ui-control-h-sm: 36px;
   --ui-control-h-md: 40px;
   --ui-control-h-lg: 44px;

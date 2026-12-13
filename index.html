@@ -720,11 +720,11 @@
     <div class="stage-col">
       <div class="toolbar-card">
         <div class="toolbar-seg" role="group" aria-label="Layout Interaction Mode">
-          <button id="btn-rep-mode-map" type="button" class="touch-btn sm active" title="Pan & Zoom Map">
+          <button id="btn-rep-mode-map" type="button" class="touch-btn sm active" title="Pan &amp; Zoom Map">
             <span class="ms-icon" style="font-size:15px;">zoom_in_map</span>
             <span>Pan Map</span>
           </button>
-          <button id="btn-rep-mode-box" type="button" class="touch-btn sm" title="Move/Resize Title, Legend & Map Frame">
+          <button id="btn-rep-mode-box" type="button" class="touch-btn sm" title="Move/Resize Title, Legend &amp; Map Frame">
             <span class="ms-icon" style="font-size:15px;">pan_tool</span>
             <span>Edit Boxes</span>
           </button>
@@ -732,25 +732,29 @@
 
         <div class="toolbar-sep"></div>
 
-        <div style="display:flex;align-items:center;gap:4px;">
-          <button id="btn-rep-zoom-in" type="button" class="touch-btn sm icon-btn" title="Zoom In">+</button>
-          <button id="btn-rep-zoom-out" type="button" class="touch-btn sm icon-btn" title="Zoom Out">-</button>
-          <button id="btn-rep-fit" type="button" class="touch-btn sm" title="Fit Map to Frame">Fit</button>
-          <button id="btn-rep-center" type="button" class="touch-btn sm" title="Center Map in Frame">Center</button>
-          <button id="btn-rep-guides" type="button" class="touch-btn sm soft-active" title="Show Center Guides & Snap">
+        <div style="display:flex;align-items:center;gap:3px;">
+          <button id="btn-rep-zoom-in" type="button" class="touch-btn sm icon-btn ghost" title="Zoom In">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          </button>
+          <button id="btn-rep-zoom-out" type="button" class="touch-btn sm icon-btn ghost" title="Zoom Out">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+          </button>
+          <button id="btn-rep-fit" type="button" class="touch-btn sm ghost" title="Fit Map to Frame">Fit</button>
+          <button id="btn-rep-center" type="button" class="touch-btn sm ghost" title="Center Map in Frame">Center</button>
+          <button id="btn-rep-guides" type="button" class="touch-btn sm soft-active" title="Show Center Guides &amp; Snap">
             <span class="ms-icon" style="font-size:15px;">align_horizontal_center</span>
             <span>Guides</span>
           </button>
         </div>
 
-        <div style="display:flex;align-items:center;gap:4px;margin-left:auto;padding-left:6px;border-left:1px solid var(--bd-hairline);flex-wrap:nowrap;">
-          <button id="btn-add-text-box" type="button" class="touch-btn sm" title="Add Text Box">+ Text</button>
-          <button id="btn-add-legend-box" type="button" class="touch-btn sm" title="Add Legend Box">+ Legend</button>
-          <button id="btn-add-north-box" type="button" class="touch-btn sm" title="Add North Arrow">+ North</button>
-          <button id="btn-add-grid-box" type="button" class="touch-btn sm" title="Add L7018 Adjoining Sheet Grid 3×3">+ Grid 3×3</button>
-          <button id="btn-add-scale-box" type="button" class="touch-btn sm" title="Add Auto Geodesic Scale Bar">+ Scale</button>
-          <button id="btn-add-image-box" type="button" class="touch-btn sm" title="Add Image / Agency Logo">+ Image</button>
-          <button id="btn-add-frame-box" type="button" class="touch-btn sm" title="Add Decorative Frame / Border">+ Frame</button>
+        <div style="display:flex;align-items:center;gap:3px;margin-left:auto;padding-left:8px;border-left:1px solid var(--ui-border-default);flex-wrap:nowrap;">
+          <button id="btn-add-text-box" type="button" class="touch-btn sm ghost" title="Add Text Box">+ Text</button>
+          <button id="btn-add-legend-box" type="button" class="touch-btn sm ghost" title="Add Legend Box">+ Legend</button>
+          <button id="btn-add-north-box" type="button" class="touch-btn sm ghost" title="Add North Arrow">+ North</button>
+          <button id="btn-add-grid-box" type="button" class="touch-btn sm ghost" title="Add L7018 Adjoining Sheet Grid 3×3">+ Grid 3×3</button>
+          <button id="btn-add-scale-box" type="button" class="touch-btn sm ghost" title="Add Auto Geodesic Scale Bar">+ Scale</button>
+          <button id="btn-add-image-box" type="button" class="touch-btn sm ghost" title="Add Image / Agency Logo">+ Image</button>
+          <button id="btn-add-frame-box" type="button" class="touch-btn sm ghost" title="Add Decorative Frame / Border">+ Frame</button>
           <button id="btn-open-layout-tpls" type="button" class="touch-btn soft-active sm" title="Layout Templates (Presets, Save, Export/Import)">
             <span class="ms-icon" style="font-size:15px;">view_quilt</span>
             <span>Templates</span>
@@ -792,150 +796,175 @@
       </div>
     </div>
 
-    <aside class="sidebar">
+    <aside class="sidebar" id="layout-right-dock">
       <div class="sheet-mobile-bar hidden"><span class="card-title">Layout Settings</span><button type="button" class="touch-btn sm" data-close-sheet>Close</button></div>
-      <div class="panel-card">
-        <div class="card-header">
-          <h2 class="card-title">Layout Basemap</h2>
-          <label class="touch-btn sm" style="min-height:28px;padding:2px 7px;">
-            <input id="rep-basemap-enabled" type="checkbox" style="width:15px;height:15px;accent-color:var(--accent);">
-            <span>Enable</span>
-          </label>
-        </div>
-        <select id="rep-basemap-style" aria-label="Layout Basemap Style" style="font-size:12.5px;padding:5px 7px;margin-bottom:6px;">
-          <option value="esri_sat">Esri Satellite (ดาวเทียม)</option>
-          <option value="esri_hybrid">Satellite + Labels (ดาวเทียม+ชื่อ)</option>
-          <option value="osm_street">OpenStreetMap (แผนที่ถนน)</option>
-          <option value="esri_topo">Esri Topo (ภูมิประเทศ)</option>
-        </select>
-        <div style="display:flex;align-items:center;justify-content:space-between;">
-          <span class="field-label" style="margin:0;">Basemap Opacity</span>
-          <span id="rep-basemap-opacity-val" class="badge tabular-stat">65%</span>
-        </div>
-        <input id="rep-basemap-opacity" type="range" min="0" max="1" step="0.05" value="0.65">
-      </div>
 
-      <div class="panel-card">
-        <div class="card-header">
-          <h2 class="card-title">Map Frame Scale &amp; Pan</h2>
-          <span id="rep-zoom-badge" class="badge tabular-stat">1.00x</span>
-        </div>
-
-        <label class="field-label" for="rep-zoom-slider">Zoom Level</label>
-        <input id="rep-zoom-slider" type="range" min="0.2" max="15" step="0.05" value="1">
-
-        <div class="grid-2" style="margin-top:6px;margin-bottom:8px;">
-          <div>
-            <label class="field-label" for="rep-pan-x-input">Pan X (px)</label>
-            <input id="rep-pan-x-input" type="number" step="5" value="0">
+      <!-- 1. Layout Basemap -->
+      <div class="ui-collapse" data-collapse-key="layout_basemap">
+        <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+          <span class="ui-collapse-title-wrap">
+            <span class="ui-collapse-title">Layout Basemap</span>
+          </span>
+          <span class="ui-collapse-right">
+            <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </span>
+        </button>
+        <div class="ui-collapse-body">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <span style="font-size:12.5px;font-weight:600;color:var(--ui-fg-secondary);">Enable Basemap</span>
+            <label class="ui-switch"><input id="rep-basemap-enabled" type="checkbox"></label>
           </div>
-          <div>
-            <label class="field-label" for="rep-pan-y-input">Pan Y (px)</label>
-            <input id="rep-pan-y-input" type="number" step="5" value="0">
-          </div>
-        </div>
-
-        <div class="grid-2" style="margin-bottom:8px;">
-          <button id="btn-side-rep-fit" type="button" class="touch-btn sm">Fit Frame</button>
-          <button id="btn-side-rep-center" type="button" class="touch-btn sm">Center Map</button>
-        </div>
-
-        <div style="margin-bottom:8px;">
-          <label class="field-label" for="rep-rotation-select">Map Rotation (North Arrow auto-rotates)</label>
-          <select id="rep-rotation-select">
-            <option value="0">0° (North Up)</option>
-            <option value="90">+90° CW (North → Right)</option>
-            <option value="-90">-90° CCW (North → Left)</option>
-            <option value="180">180° (North Down)</option>
+          <select id="rep-basemap-style" aria-label="Layout Basemap Style" style="font-size:12.5px;padding:5px 8px;">
+            <option value="esri_sat">Esri Satellite (ดาวเทียม)</option>
+            <option value="esri_hybrid">Satellite + Labels (ดาวเทียม+ชื่อ)</option>
+            <option value="osm_street">OpenStreetMap (แผนที่ถนน)</option>
+            <option value="esri_topo">Esri Topo (ภูมิประเทศ)</option>
           </select>
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2px;">
+              <span class="field-label" style="margin:0;">Basemap Opacity</span>
+              <span id="rep-basemap-opacity-val" class="badge tabular-stat">65%</span>
+            </div>
+            <input id="rep-basemap-opacity" type="range" min="0" max="1" step="0.05" value="0.65">
+          </div>
         </div>
-        
-        <details style="padding-top:4px;border-top:1px solid var(--bd-hairline);">
-          <summary style="font-weight:600;font-size:12px;color:var(--fg-muted);cursor:pointer;padding:2px 0;">Custom Map Frame Size</summary>
-          <div class="grid-2" style="margin-top:6px;">
-            <div>
-              <label class="field-label" for="rep-frame-w">Width (px)</label>
-              <input id="rep-frame-w" type="number" min="50" max="3000">
-            </div>
-            <div>
-              <label class="field-label" for="rep-frame-h">Height (px)</label>
-              <input id="rep-frame-h" type="number" min="50" max="3000">
-            </div>
-          </div>
-          <div class="grid-2" style="margin-top:8px;">
-            <div>
-              <label class="field-label" for="rep-frame-x">Margin Left</label>
-              <input id="rep-frame-x" type="number" min="0" max="1000">
-            </div>
-            <div>
-              <label class="field-label" for="rep-frame-y">Margin Top</label>
-              <input id="rep-frame-y" type="number" min="0" max="1000">
-            </div>
-          </div>
-          <button id="btn-reset-frame" type="button" class="touch-btn sm" style="width:100%;margin-top:8px;">Reset to Page Margins</button>
-        </details>
       </div>
 
-      <div class="panel-card">
-        <div class="card-header">
-          <h2 class="card-title">Page Setup &amp; DMS Grid</h2>
-        </div>
-
-        <div class="grid-2" style="margin-bottom:8px;">
+      <!-- 2. Map Frame Scale & Pan -->
+      <div class="ui-collapse" data-collapse-key="layout_frame">
+        <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+          <span class="ui-collapse-title-wrap">
+            <span class="ui-collapse-title">Map Frame Scale &amp; Pan</span>
+          </span>
+          <span class="ui-collapse-right">
+            <span id="rep-zoom-badge" class="badge tabular-stat">1.00x</span>
+            <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </span>
+        </button>
+        <div class="ui-collapse-body">
           <div>
-            <label class="field-label" for="page-preset-select">Paper Size</label>
-            <select id="page-preset-select">
-              <option value="a4_portrait">A4 Portrait (830×1170)</option>
-              <option value="a4_landscape">A4 Landscape (1170×830)</option>
-              <option value="a3_portrait">A3 Portrait (1170×1654)</option>
-              <option value="a3_landscape">A3 Landscape (1654×1170)</option>
-              <option value="custom">Custom</option>
+            <label class="field-label" for="rep-zoom-slider">Zoom Level</label>
+            <input id="rep-zoom-slider" type="range" min="0.2" max="15" step="0.05" value="1">
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label class="field-label" for="rep-pan-x-input">Pan X (px)</label>
+              <input id="rep-pan-x-input" type="number" step="5" value="0">
+            </div>
+            <div>
+              <label class="field-label" for="rep-pan-y-input">Pan Y (px)</label>
+              <input id="rep-pan-y-input" type="number" step="5" value="0">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <button id="btn-side-rep-fit" type="button" class="touch-btn sm">Fit Frame</button>
+            <button id="btn-side-rep-center" type="button" class="touch-btn sm">Center Map</button>
+          </div>
+
+          <div>
+            <label class="field-label" for="rep-rotation-select">Map Rotation (North Arrow auto-rotates)</label>
+            <select id="rep-rotation-select">
+              <option value="0">0° (North Up)</option>
+              <option value="90">+90° CW (North → Right)</option>
+              <option value="-90">-90° CCW (North → Left)</option>
+              <option value="180">180° (North Down)</option>
             </select>
           </div>
-          <div>
-            <label class="field-label" for="dms-step-select">DMS Grid Step</label>
-            <select id="dms-step-select">
-              <option value="1">1°00'00" (Coarse)</option>
-              <option value="0.5">0°30'00" (Medium)</option>
-              <option value="0.25">0°15'00" (Fine)</option>
-              <option value="0.125">0°07'30" (Extra Fine)</option>
-              <option value="custom">Custom (Deg / Min / Sec)</option>
-            </select>
-          </div>
-        </div>
 
-        <div id="custom-dms-box" class="hidden" style="margin-bottom:8px;padding:8px;border-radius:9px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);">
-          <label class="field-label" for="dms-custom-input">Custom Grid Step (e.g. 0.1, 0°05'00", 10m)</label>
-          <input id="dms-custom-input" type="text" placeholder="e.g. 0.1 or 0°05'00&quot; or 10m">
+          <details class="nested-details">
+            <summary>Custom Map Frame Size</summary>
+            <div class="grid-2" style="margin-top:8px;">
+              <div>
+                <label class="field-label" for="rep-frame-w">Width (px)</label>
+                <input id="rep-frame-w" type="number" min="50" max="3000">
+              </div>
+              <div>
+                <label class="field-label" for="rep-frame-h">Height (px)</label>
+                <input id="rep-frame-h" type="number" min="50" max="3000">
+              </div>
+            </div>
+            <div class="grid-2" style="margin-top:8px;">
+              <div>
+                <label class="field-label" for="rep-frame-x">Margin Left</label>
+                <input id="rep-frame-x" type="number" min="0" max="1000">
+              </div>
+              <div>
+                <label class="field-label" for="rep-frame-y">Margin Top</label>
+                <input id="rep-frame-y" type="number" min="0" max="1000">
+              </div>
+            </div>
+            <button id="btn-reset-frame" type="button" class="touch-btn sm" style="width:100%;margin-top:8px;">Reset to Page Margins</button>
+          </details>
         </div>
+      </div>
 
-        <div id="custom-page-dims" class="grid-3 hidden" style="margin-bottom:8px;">
-          <div>
-            <label class="field-label" for="page-w-input">Width (px)</label>
-            <input id="page-w-input" type="number" min="300" max="3000" value="830">
+      <!-- 3. Page Setup & DMS Grid -->
+      <div class="ui-collapse" data-collapse-key="layout_page">
+        <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+          <span class="ui-collapse-title-wrap">
+            <span class="ui-collapse-title">Page Setup &amp; DMS Grid</span>
+          </span>
+          <span class="ui-collapse-right">
+            <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </span>
+        </button>
+        <div class="ui-collapse-body">
+          <div class="grid-2">
+            <div>
+              <label class="field-label" for="page-preset-select">Paper Size</label>
+              <select id="page-preset-select">
+                <option value="a4_portrait">A4 Portrait (830×1170)</option>
+                <option value="a4_landscape">A4 Landscape (1170×830)</option>
+                <option value="a3_portrait">A3 Portrait (1170×1654)</option>
+                <option value="a3_landscape">A3 Landscape (1654×1170)</option>
+                <option value="custom">Custom</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="dms-step-select">DMS Grid Step</label>
+              <select id="dms-step-select">
+                <option value="1">1°00'00" (Coarse)</option>
+                <option value="0.5">0°30'00" (Medium)</option>
+                <option value="0.25">0°15'00" (Fine)</option>
+                <option value="0.125">0°07'30" (Extra Fine)</option>
+                <option value="custom">Custom (Deg / Min / Sec)</option>
+              </select>
+            </div>
           </div>
-          <div>
-            <label class="field-label" for="page-h-input">Height (px)</label>
-            <input id="page-h-input" type="number" min="300" max="3000" value="1170">
-          </div>
-          <div>
-            <label class="field-label" for="page-margin-input">Margin (px)</label>
-            <input id="page-margin-input" type="number" min="20" max="240" value="48">
-          </div>
-        </div>
 
-        <div class="grid-2" style="margin-bottom:8px;">
-          <div>
-            <label class="field-label" for="report-date-input">Report Date</label>
-            <input id="report-date-input" type="date">
+          <div id="custom-dms-box" class="sym-subbox hidden">
+            <label class="field-label" for="dms-custom-input">Custom Grid Step (e.g. 0.1, 0°05'00", 10m)</label>
+            <input id="dms-custom-input" type="text" placeholder="e.g. 0.1 or 0°05'00&quot; or 10m">
           </div>
-          <div>
-            <label class="field-label" for="report-fscale-input">Font Scale (<span id="report-fscale-val">1.15</span>x)</label>
-            <input id="report-fscale-input" type="number" step="0.05" min="0.5" max="2.5" value="1.15">
-          </div>
-        </div>
 
-        <div class="grid-2">
+          <div id="custom-page-dims" class="grid-3 hidden">
+            <div>
+              <label class="field-label" for="page-w-input">Width (px)</label>
+              <input id="page-w-input" type="number" min="300" max="3000" value="830">
+            </div>
+            <div>
+              <label class="field-label" for="page-h-input">Height (px)</label>
+              <input id="page-h-input" type="number" min="300" max="3000" value="1170">
+            </div>
+            <div>
+              <label class="field-label" for="page-margin-input">Margin (px)</label>
+              <input id="page-margin-input" type="number" min="20" max="240" value="48">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label class="field-label" for="report-date-input">Report Date</label>
+              <input id="report-date-input" type="date">
+            </div>
+            <div>
+              <label class="field-label" for="report-fscale-input">Font Scale (<span id="report-fscale-val">1.15</span>x)</label>
+              <input id="report-fscale-input" type="number" step="0.05" min="0.5" max="2.5" value="1.15">
+            </div>
+          </div>
+
           <div>
             <label class="field-label" for="report-font-select">Report Font</label>
             <select id="report-font-select">
@@ -945,91 +974,104 @@
               <option value="Tahoma, 'Inter', sans-serif">Tahoma</option>
             </select>
           </div>
-          <div style="display:flex;align-items:flex-end;">
-            <div style="display:flex;flex-direction:column;gap:4px;width:100%;">
-              <label class="touch-btn sm" style="width:100%;justify-content:flex-start;">
-                <input id="opt-show-dms" type="checkbox" checked style="width:15px;height:15px;accent-color:var(--accent);">
-                <span>Show DMS Grid</span>
-              </label>
-            </div>
-          </div>
-        </div>
-        
-        <div id="grid-edges-box" style="margin-top:8px;padding:8px;border-radius:9px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);">
-          <div class="field-label" style="margin-bottom:6px;">Grid Edges</div>
-          <div class="grid-2">
-            <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-l" type="checkbox" checked style="width:14px;height:14px;accent-color:var(--accent);"> Left</label>
-            <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-t" type="checkbox" style="width:14px;height:14px;accent-color:var(--accent);"> Top</label>
-            <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-b" type="checkbox" checked style="width:14px;height:14px;accent-color:var(--accent);"> Bottom</label>
-            <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-r" type="checkbox" style="width:14px;height:14px;accent-color:var(--accent);"> Right</label>
-          </div>
-          <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--bd-hairline);">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-              <label class="field-label" for="dms-offset-range" style="margin:0;">Coord Label Offset</label>
-              <span id="dms-offset-val" class="badge tabular-stat">18 px</span>
-            </div>
-            <div style="display:flex;align-items:center;gap:6px;">
-              <input id="dms-offset-range" type="range" min="-30" max="50" step="1" value="18" style="flex:1;">
-              <input id="dms-offset-num" type="number" min="-40" max="80" step="1" value="18" style="width:64px;padding:4px 6px;text-align:center;">
-            </div>
-          </div>
-        </div>
 
-        <details style="margin-top:8px;padding:8px;border-radius:9px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);">
-          <summary style="font-weight:700;font-size:12px;cursor:pointer;">Page Border (กรอบหน้ากระดาษ)</summary>
-          <div style="display:flex;flex-direction:column;gap:7px;padding-top:7px;">
-            <label class="touch-btn sm" style="justify-content:flex-start;">
-              <input id="pb-enabled-chk" type="checkbox" style="width:15px;height:15px;accent-color:var(--accent);">
-              <span>Enable Page Border</span>
-            </label>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 0;">
+            <span style="font-size:12.5px;font-weight:600;color:var(--ui-fg-secondary);">Show DMS Grid</span>
+            <label class="ui-switch"><input id="opt-show-dms" type="checkbox" checked></label>
+          </div>
+
+          <div id="grid-edges-box" class="sym-subbox">
+            <div class="field-label" style="margin-bottom:2px;">Grid Edges</div>
             <div class="grid-2">
-              <div>
-                <label class="field-label" for="pb-style-select">Style</label>
-                <select id="pb-style-select">
-                  <option value="solid">Solid</option>
-                  <option value="double">Double</option>
-                  <option value="dashed">Dashed</option>
-                </select>
-              </div>
-              <div>
-                <label class="field-label" for="pb-color-input">Color</label>
-                <input id="pb-color-input" type="color" value="#0f172a">
-              </div>
+              <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-l" type="checkbox" checked style="width:14px;height:14px;accent-color:var(--accent);"> Left</label>
+              <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-t" type="checkbox" style="width:14px;height:14px;accent-color:var(--accent);"> Top</label>
+              <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-b" type="checkbox" checked style="width:14px;height:14px;accent-color:var(--accent);"> Bottom</label>
+              <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-r" type="checkbox" style="width:14px;height:14px;accent-color:var(--accent);"> Right</label>
             </div>
-            <div class="grid-2">
-              <div>
-                <label class="field-label" for="pb-width-input">Width (px)</label>
-                <input id="pb-width-input" type="number" step="0.5" min="0.5" max="8" value="1.5">
+            <div style="margin-top:4px;padding-top:8px;border-top:1px solid var(--ui-border-subtle);">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+                <label class="field-label" for="dms-offset-range" style="margin:0;">Coord Label Offset</label>
+                <span id="dms-offset-val" class="badge tabular-stat">18 px</span>
               </div>
-              <div>
-                <label class="field-label" for="pb-inset-input">Inset (px)</label>
-                <input id="pb-inset-input" type="number" step="2" min="4" max="60" value="14">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <input id="dms-offset-range" type="range" min="-30" max="50" step="1" value="18" style="flex:1;">
+                <input id="dms-offset-num" type="number" min="-40" max="80" step="1" value="18" style="width:64px;padding:4px 6px;text-align:center;">
               </div>
             </div>
           </div>
-        </details>
+
+          <details class="nested-details">
+            <summary>Page Border (กรอบหน้ากระดาษ)</summary>
+            <div style="display:flex;flex-direction:column;gap:8px;padding-top:8px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <span style="font-size:12px;font-weight:600;color:var(--ui-fg-secondary);">Enable Page Border</span>
+                <label class="ui-switch"><input id="pb-enabled-chk" type="checkbox"></label>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="field-label" for="pb-style-select">Style</label>
+                  <select id="pb-style-select">
+                    <option value="solid">Solid</option>
+                    <option value="double">Double</option>
+                    <option value="dashed">Dashed</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label" for="pb-color-input">Color</label>
+                  <input id="pb-color-input" type="color" value="#0f172a">
+                </div>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="field-label" for="pb-width-input">Width (px)</label>
+                  <input id="pb-width-input" type="number" step="0.5" min="0.5" max="8" value="1.5">
+                </div>
+                <div>
+                  <label class="field-label" for="pb-inset-input">Inset (px)</label>
+                  <input id="pb-inset-input" type="number" step="2" min="4" max="60" value="14">
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
       </div>
 
-      <div class="panel-card">
-        <div class="card-header" style="flex-wrap:wrap;gap:4px;">
-          <h2 class="card-title">Selected Box</h2>
-          <div style="display:flex;gap:3px;flex-wrap:wrap;">
-            <button id="btn-el-center-h" type="button" class="touch-btn sm" style="padding:3px 6px;font-size:11px;" title="Center Horizontally">Center</button>
-            <button id="btn-el-dup" type="button" class="touch-btn sm" style="padding:3px 6px;font-size:11px;" title="Duplicate Box">Dup</button>
-            <button id="btn-el-up" type="button" class="touch-btn sm" style="padding:3px 6px;font-size:11px;" title="Bring Forward">Up</button>
-            <button id="btn-el-dn" type="button" class="touch-btn sm" style="padding:3px 6px;font-size:11px;" title="Send Backward">Dn</button>
-            <button id="btn-delete-element" type="button" class="touch-btn danger sm" style="padding:3px 7px;font-size:11px;">Del</button>
+      <!-- 4. Selected Box -->
+      <div class="ui-collapse" data-collapse-key="layout_selected_box">
+        <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+          <span class="ui-collapse-title-wrap">
+            <span class="ui-collapse-title">Selected Box</span>
+          </span>
+          <span class="ui-collapse-right">
+            <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </span>
+        </button>
+        <div class="ui-collapse-body">
+          <div style="display:flex;gap:4px;flex-wrap:wrap;">
+            <button id="btn-el-center-h" type="button" class="touch-btn sm" style="padding:3px 7px;font-size:11px;" title="Center Horizontally">Center</button>
+            <button id="btn-el-dup" type="button" class="touch-btn sm" style="padding:3px 7px;font-size:11px;" title="Duplicate Box">Dup</button>
+            <button id="btn-el-up" type="button" class="touch-btn sm" style="padding:3px 7px;font-size:11px;" title="Bring Forward">Up</button>
+            <button id="btn-el-dn" type="button" class="touch-btn sm" style="padding:3px 7px;font-size:11px;" title="Send Backward">Dn</button>
+            <button id="btn-delete-element" type="button" class="touch-btn danger sm" style="padding:3px 8px;font-size:11px;margin-left:auto;">Del</button>
           </div>
+          <div id="layout-inspector-body" style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;"></div>
         </div>
-        <div id="layout-inspector-body" style="display:flex;flex-direction:column;gap:8px;font-size:13px;"></div>
       </div>
 
-      <div class="panel-card">
-        <div class="card-header">
-          <h2 class="card-title">Layout Stack Order</h2>
+      <!-- 5. Layout Stack Order -->
+      <div class="ui-collapse" data-collapse-key="layout_stack">
+        <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+          <span class="ui-collapse-title-wrap">
+            <span class="ui-collapse-title">Layout Stack Order</span>
+          </span>
+          <span class="ui-collapse-right">
+            <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </span>
+        </button>
+        <div class="ui-collapse-body">
+          <div id="layout-element-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+          <div id="placeholder-help-box" class="muted-hint" style="margin-top:4px;"></div>
         </div>
-        <div id="layout-element-list" style="display:flex;flex-direction:column;gap:6px;"></div>
-        <div id="placeholder-help-box" class="muted-hint" style="margin-top:8px;"></div>
       </div>
     </aside>
   </main>
@@ -14687,14 +14729,14 @@
           }
         }
 
-        // 3. Right Sidebar 5 Independent Collapsible Sections (Multi-Open + localStorage)
+        // 3. Right Sidebar Collapsible Sections (Map Dock + Layout Dock, Multi-Open + localStorage)
         const COLLAPSE_KEY = 'tgis_right_dock_collapse_v2';
         let savedState = {};
         try {
           savedState = JSON.parse(localStorage.getItem(COLLAPSE_KEY) || '{}') || {};
         } catch (_) {}
 
-        document.querySelectorAll('#map-right-dock .ui-collapse[data-collapse-key]').forEach((sec) => {
+        document.querySelectorAll('#map-right-dock .ui-collapse[data-collapse-key], #layout-right-dock .ui-collapse[data-collapse-key]').forEach((sec) => {
           const key = sec.dataset.collapseKey;
           const trigger = sec.querySelector('.ui-collapse-trigger');
           if (!trigger) return;

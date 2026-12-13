@@ -1,0 +1,258 @@
+/* ============================================================================
+   TGIS Studio UI v2 — Unified Modals & Grid Atlas Hairline Attribute Table Pro
+   ============================================================================ */
+
+.attr-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background-color: rgba(17, 24, 39, 0.36);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.attr-modal-card {
+  width: min(1140px, 98vw);
+  height: min(86dvh, 840px);
+  background-color: var(--ui-bg-surface);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-xl);
+  box-shadow: var(--ui-shadow-modal);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.attr-modal-header {
+  flex: 0 0 auto;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--ui-border-subtle);
+  background-color: var(--ui-bg-surface);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.attr-modal-header .card-title {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ui-fg-primary);
+}
+
+.attr-modal-header > button.touch-btn.sm:last-child,
+#btn-attr-close {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ui-fg-muted);
+  box-shadow: none;
+}
+.attr-modal-header > button.touch-btn.sm:last-child:hover,
+#btn-attr-close:hover {
+  background: var(--ui-bg-muted);
+  color: var(--ui-fg-primary);
+}
+
+.attr-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  background-color: var(--ui-bg-surface);
+}
+
+/* Clean Unified Modal Inner Panels & Toolbox Controls */
+.attr-modal-body .touch-btn.sm {
+  min-height: var(--ui-control-h-sm);
+}
+#toolbox-modal .calc-chip-row .touch-btn.sm {
+  border-radius: var(--ui-radius-pill);
+  padding: 4px 12px;
+}
+#gp-tool-desc {
+  background: var(--ui-bg-subtle) !important;
+  border-color: var(--ui-border-default) !important;
+  color: var(--ui-fg-secondary) !important;
+  font-weight: 500 !important;
+}
+
+/* --- Grid Atlas Hairline Attribute Table Pro --- */
+table.attr-grid {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ui-text-sm);
+}
+
+table.attr-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background-color: var(--ui-bg-subtle);
+  color: var(--ui-fg-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--ui-border-default);
+  border-right: 0;
+  white-space: nowrap;
+}
+
+table.attr-grid tbody td {
+  padding: 6px 10px;
+  color: var(--ui-fg-primary);
+  border-bottom: 1px solid var(--ui-border-subtle);
+  border-right: 0;
+  vertical-align: middle;
+}
+
+table.attr-grid tbody tr {
+  transition: background-color 0.1s ease;
+}
+
+table.attr-grid tbody tr:hover {
+  background-color: var(--ui-bg-subtle);
+}
+
+table.attr-grid tbody tr.is-row-selected {
+  background-color: var(--ui-accent-soft);
+}
+
+table.attr-grid tbody tr.is-row-checked {
+  background-color: #f3f7fe;
+}
+
+table.attr-grid thead th.sortable {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+table.attr-grid thead th.sortable:hover {
+  background-color: var(--ui-bg-muted);
+  color: var(--ui-fg-primary);
+}
+
+/* --- Field Calculator & CSV Subpanel --- */
+.attr-subpanel {
+  flex: 0 0 auto;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--ui-border-default);
+  background: var(--ui-bg-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.calc-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.calc-chip {
+  min-height: 28px;
+  padding: 3px 10px;
+  border-radius: var(--ui-radius-pill);
+  border: 1px solid var(--ui-border-default);
+  background: var(--ui-bg-surface);
+  color: var(--ui-fg-secondary);
+  font-family: inherit;
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: var(--ui-shadow-xs);
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.calc-chip:hover,
+.calc-chip.is-preset-active {
+  background: var(--ui-accent-soft);
+  border-color: rgba(36, 87, 167, 0.32);
+  color: var(--ui-accent);
+}
+
+.calc-preview-box {
+  padding: 8px 12px;
+  border-radius: var(--ui-radius-sm);
+  border: 1px solid var(--ui-border-default);
+  background: var(--ui-bg-surface);
+  font-size: 12px;
+  color: var(--ui-fg-primary);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+table.attr-grid tbody input[type="text"],
+table.attr-grid tbody input[type="number"],
+table.attr-grid tbody input[type="date"],
+table.attr-grid tbody select {
+  min-width: 110px;
+  padding: 5px 8px;
+  border-radius: var(--ui-radius-xs);
+  border: 1px solid transparent;
+  background-color: transparent;
+}
+
+table.attr-grid tbody input[type="date"] {
+  min-width: 136px;
+}
+
+table.attr-grid tbody input[type="text"]:hover,
+table.attr-grid tbody input[type="number"]:hover,
+table.attr-grid tbody input[type="date"]:hover,
+table.attr-grid tbody select:hover {
+  border-color: var(--ui-border-default);
+  background-color: var(--ui-bg-surface);
+}
+
+table.attr-grid tbody input[type="text"]:focus,
+table.attr-grid tbody input[type="number"]:focus,
+table.attr-grid tbody input[type="date"]:focus,
+table.attr-grid tbody select:focus {
+  border-color: var(--ui-accent);
+  background-color: var(--ui-bg-surface);
+}
+
+/* --- Attribute Field Type Pills --- */
+.field-type-pill {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-bg-muted);
+  border: 1px solid var(--ui-border-subtle);
+  color: var(--ui-fg-muted);
+  font-size: 9.5px;
+  font-weight: 700;
+  vertical-align: middle;
+  letter-spacing: 0.03em;
+}
+.field-type-pill.is-dropdown {
+  background: var(--ui-warning-soft);
+  border-color: rgba(180, 83, 9, 0.2);
+  color: var(--ui-warning);
+}
+.field-type-pill.is-date {
+  background: var(--ui-info-soft);
+  border-color: rgba(3, 105, 161, 0.2);
+  color: var(--ui-info);
+}
+.field-type-pill.is-num {
+  background: var(--ui-success-soft);
+  border-color: rgba(14, 138, 109, 0.2);
+  color: var(--ui-success);
+}

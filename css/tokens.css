@@ -4,21 +4,21 @@
    ============================================================================ */
 
 :root {
-  /* --- Legacy v1 Aliases (100% backward-compatible with v1.2.1 until Phase 2) --- */
-  --bg-app: #edf3f7;
+  /* --- Unified Core Aliases (Grid Atlas x TGIS Navy-Blue Clean Pro Light) --- */
+  --bg-app: #f7f8fa;
   --bg-panel: #ffffff;
-  --bg-subtle: #f7f9fb;
-  --bg-low: #eef4f8;
-  --fg-main: #182536;
-  --fg-secondary: #475569;
-  --fg-muted: #8290a0;
-  --bd-hairline: #e2e8f0;
+  --bg-subtle: #fafbfc;
+  --bg-low: #f2f4f7;
+  --fg-main: #111827;
+  --fg-secondary: #4b5563;
+  --fg-muted: #6b7280;
+  --bd-hairline: #e6e8ec;
   --accent: #2457a7;
-  --accent-deep: #003f8a;
-  --accent-soft: #edf3fc;
+  --accent-deep: #15366b;
+  --accent-soft: #eef4fc;
   --danger: #c2414b;
-  --success: #16805d;
-  --topbar-h: 52px;
+  --success: #0e8a6d;
+  --topbar-h: 50px;
   --nav-h: 56px;
 
   /* --- v2 Semantic Surface Palette (Grid Atlas Ultra-Quiet Light) --- */

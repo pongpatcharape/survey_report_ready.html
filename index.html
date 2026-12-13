@@ -13,6 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png">
   <link rel="stylesheet" href="./vendor/fonts/fonts.css" onerror="(function(){var d=document,h=d.head;['https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700;800&display=swap','https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200'].forEach(function(u){var l=d.createElement('link');l.rel='stylesheet';l.href=u;h.appendChild(l);});})()">
+  <link rel="stylesheet" href="./vendor/fonts/ui-v2-fonts.css">
   <link rel="stylesheet" href="./css/tokens.css">
   <link rel="stylesheet" href="./css/base.css">
   <link rel="stylesheet" href="./css/components.css">
@@ -22,23 +23,12 @@
   <style id="dynamic-print-page-style"></style>
 </head>
 <body>
-  <!-- Global Top Navigation Bar -->
+  <!-- Global Top Navigation Bar (Grid Atlas x TGIS Clean Pro) -->
   <header class="topbar">
     <div class="topbar-group">
-      <a href="#top" class="brand-link" title="TGIS - GEOWORKSPACE">
-        <img src="./logo.png" alt="TGIS Logo" style="height:24px;width:auto;display:block;object-fit:contain;" onerror="this.style.display='none';this.nextElementSibling.style.display='block';">
-        <svg style="display:none;height:22px;width:auto;flex-shrink:0;" viewBox="0 0 220 56" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="TGIS Logo">
-          <rect x="4" y="6" width="44" height="10" fill="#061b4b"/>
-          <rect x="21" y="16" width="10" height="34" fill="#061b4b"/>
-          <rect x="11" y="20" width="10" height="12" fill="#00a8e8"/>
-          <polygon points="11,50 38,16 47,16 20,50" fill="#00a8e8"/>
-          <path d="M58 6H98V16H68V40H88V31H76V22H98V50H58V6Z" fill="#061b4b"/>
-          <polygon points="78,50 103,18 109,23 86,50" fill="#00a8e8"/>
-          <rect x="113" y="6" width="10" height="44" fill="#061b4b"/>
-          <polygon points="108,45 129,18 135,23 115,48" fill="#00a8e8"/>
-          <path d="M142 6H182V16H152V23H182V50H142V40H172V33H142V6Z" fill="#061b4b"/>
-          <polygon points="148,40 176,10 182,16 154,46" fill="#00a8e8"/>
-        </svg>
+      <a href="#top" class="brand-link ui-brand-lockup" title="TGIS - GEOWORKSPACE">
+        <img src="./icons/tgis-mark.svg" alt="TGIS Logo" class="ui-brand-mark">
+        <span class="ui-brand-wordmark">TGIS</span>
       </a>
 
       <div class="mode-switcher">
@@ -58,41 +48,71 @@
       </button>
 
       <div class="topbar-divider">
-        <select id="project-select" aria-label="Select Project" style="width:auto;min-width:130px;max-width:190px;min-height:32px;padding:4px 8px;font-weight:600;"></select>
-        <button id="btn-new-project" type="button" class="touch-btn sm icon-btn" title="New Project" aria-label="New Project"><span class="ms-icon" style="font-size:16px;">add</span></button>
-        <button id="btn-manage-project" type="button" class="touch-btn sm icon-btn" title="Manage Project (Rename, Clone, Delete)" aria-label="Manage Project"><span class="ms-icon" style="font-size:16px;">more_horiz</span></button>
+        <div class="project-cluster">
+          <select id="project-select" aria-label="Select Project"></select>
+          <button id="btn-new-project" type="button" class="touch-btn sm icon-btn" title="New Project" aria-label="New Project"><span class="ms-icon" style="font-size:16px;">add</span></button>
+          <button id="btn-manage-project" type="button" class="touch-btn sm icon-btn" title="Manage Project (Rename, Clone, Delete)" aria-label="Manage Project"><span class="ms-icon" style="font-size:16px;">more_horiz</span></button>
+        </div>
       </div>
 
       <div class="crs-pill">
         <span class="k">CRS</span>
         <select id="utm-zone-select" aria-label="UTM Zone for Import" title="UTM Zone for GeoJSON/JSON Import">
-          <option value="47">WGS84 / UTM 47N</option>
-          <option value="48">WGS84 / UTM 48N</option>
+          <option value="47">UTM 47N</option>
+          <option value="48">UTM 48N</option>
         </select>
       </div>
     </div>
 
     <div class="topbar-group">
-      <button id="btn-upload-json" type="button" class="touch-btn sm soft-active" title="Import GeoJSON, GeoPackage (.gpkg), KML/KMZ, Shapefile (.zip/.shp), CSV, or GPX">
+      <label class="ui-search-pill" title="Quick Search &amp; Go-To (Sheet / Attribute / Coords)">
+        <span class="ms-icon">search</span>
+        <input id="topbar-search-input" type="text" placeholder="ค้นหาแปลง, ระวาง, หรือพิกัด..." autocomplete="off" aria-label="Quick Search">
+      </label>
+
+      <button id="btn-gdrive-import" type="button" class="touch-btn sm ghost" title="Cloud Hub (Google Drive Sync), Shared Link &amp; Repo Presets">
+        <span class="ms-icon" style="font-size:17px;">cloud_sync</span>
+        <span class="lbl-long">Cloud</span><span class="lbl-short">Cloud</span>
+      </button>
+
+      <button id="btn-upload-json" type="button" class="touch-btn sm" title="Import GeoJSON, GeoPackage (.gpkg), KML/KMZ, Shapefile (.zip/.shp), CSV, or GPX">
         <span class="ms-icon" style="font-size:15px;">upload_file</span>
         <span>Add Layer</span>
       </button>
-      <button id="btn-gdrive-import" type="button" class="touch-btn sm" title="Cloud Hub (Google Drive Sync), Shared Link & Repo Presets">
-        <span class="ms-icon" style="font-size:15px;">cloud_sync</span>
-        <span class="lbl-long">Cloud Hub</span><span class="lbl-short">Cloud</span>
-      </button>
-      <button id="btn-open-export-modal" type="button" class="touch-btn sm" title="Export GPKG, Shapefile (.zip), KML/KMZ, GeoJSON, GPX, JSON, or JPG">
-        <span class="ms-icon" style="font-size:15px;">download</span>
-        <span class="lbl-long">Export</span><span class="lbl-short">Export</span>
-      </button>
-      <button id="btn-export-png" type="button" class="touch-btn sm active" title="Quick Export High-Res Layout JPG">
-        <span class="ms-icon" style="font-size:15px;">image</span>
-        <span class="lbl-long">Export JPG</span><span class="lbl-short">JPG</span>
-      </button>
-      <button id="btn-export-pdf" type="button" class="touch-btn sm soft-active" title="Export Crisp Print Layout PDF (A4 / A3 / Custom)">
-        <span class="ms-icon" style="font-size:15px;">picture_as_pdf</span>
-        <span class="lbl-long">PDF</span><span class="lbl-short">PDF</span>
-      </button>
+
+      <!-- Single Solid Primary CTA + Unified Export Popover (Preserves all 3 Export DOM IDs) -->
+      <div class="ui-menu-wrap" id="topbar-export-wrap">
+        <button id="btn-topbar-export-menu" type="button" class="touch-btn sm active" aria-expanded="false" aria-haspopup="menu" title="Export Data, Layout JPG or Print PDF">
+          <span class="ms-icon" style="font-size:15px;">ios_share</span>
+          <span>Export</span>
+          <span class="ms-icon" style="font-size:15px;margin-left:-2px;">expand_more</span>
+        </button>
+        <div id="topbar-export-menu" class="ui-menu-popover hidden" role="menu">
+          <button id="btn-open-export-modal" type="button" class="ui-menu-item" role="menuitem" title="Export GPKG, Shapefile (.zip), KML/KMZ, GeoJSON, GPX, JSON, or JPG">
+            <span style="display:inline-flex;align-items:center;gap:8px;">
+              <span class="ms-icon" style="font-size:17px;color:var(--ui-accent);">database</span>
+              <span>Export Data Studio</span>
+            </span>
+            <span class="ui-menu-item-meta">GPKG / SHP</span>
+          </button>
+          <div class="ui-menu-sep"></div>
+          <button id="btn-export-png" type="button" class="ui-menu-item" role="menuitem" title="Quick Export High-Res Layout JPG">
+            <span style="display:inline-flex;align-items:center;gap:8px;">
+              <span class="ms-icon" style="font-size:17px;color:var(--ui-fg-muted);">image</span>
+              <span>Quick Export JPG</span>
+            </span>
+            <span class="ui-menu-item-meta">High-Res</span>
+          </button>
+          <button id="btn-export-pdf" type="button" class="ui-menu-item" role="menuitem" title="Export Crisp Print Layout PDF (A4 / A3 / Custom)">
+            <span style="display:inline-flex;align-items:center;gap:8px;">
+              <span class="ms-icon" style="font-size:17px;color:var(--ui-fg-muted);">picture_as_pdf</span>
+              <span>Export Print PDF</span>
+            </span>
+            <span class="ui-menu-item-meta">A4 / A3</span>
+          </button>
+        </div>
+      </div>
+
       <!-- Omit accept filter so iPadOS Safari never grays out .gpkg, .geojson, .kml, .kmz, .shp, .gpx in Files -->
       <input id="file-json-input" type="file" multiple class="hidden">
     </div>
@@ -110,34 +130,33 @@
        PAGE 1: MAP VIEW (Layers, Floating Tools, Map Canvas, Inspector)
        ===================================================================== -->
   <main id="page-map" class="app split-dock-layout">
-    <!-- Left Dock: Layers & Basemap -->
+    <!-- Left Dock: Layers & Basemap (Soft-Framed White Card) -->
     <aside class="left-dock">
       <div class="sheet-mobile-bar hidden"><span class="card-title">Layers &amp; Basemap</span><button type="button" class="touch-btn sm" data-close-sheet>Close</button></div>
-      <div class="panel-card">
+      <div class="panel-card left-layers-section">
         <div class="card-header" style="gap:4px;">
-          <h2 class="card-title" style="white-space:nowrap;font-size:13.5px;">Layers (<span id="layers-total-count">0</span>)</h2>
+          <h2 class="card-title" style="white-space:nowrap;">Layers <span class="ui-pill tabular-stat" id="layers-total-count" style="margin-left:3px;">0</span></h2>
           <div style="display:flex;gap:3px;flex-wrap:nowrap;flex-shrink:0;">
-            <button id="btn-open-attr-active" type="button" class="touch-btn sm" title="Open Active Layer Attribute Table" style="min-height:26px;padding:2px 6px;font-size:11.5px;">Table</button>
-            <button id="btn-new-layer-group" type="button" class="touch-btn sm" title="Create Layer Group" aria-label="Create Layer Group" style="min-height:26px;min-width:26px;padding:2px 4px;"><span class="ms-icon" style="font-size:15px;">create_new_folder</span></button>
-            <button id="btn-new-empty-layer" type="button" class="touch-btn soft-active sm" style="min-height:26px;padding:2px 6px;font-size:11.5px;">+ Layer</button>
+            <button id="btn-open-attr-active" type="button" class="touch-btn sm ghost" title="Open Active Layer Attribute Table" style="min-height:26px;padding:2px 6px;font-size:11.5px;">Table</button>
+            <button id="btn-new-layer-group" type="button" class="touch-btn sm ghost" title="Create Layer Group" aria-label="Create Layer Group" style="min-height:26px;min-width:26px;padding:2px 4px;"><span class="ms-icon" style="font-size:16px;">create_new_folder</span></button>
+            <button id="btn-new-empty-layer" type="button" class="touch-btn soft-active sm" style="min-height:26px;padding:2px 7px;font-size:11.5px;">+ Layer</button>
           </div>
         </div>
-        <p class="muted-hint" style="margin-top:0;margin-bottom:7px;font-size:11.5px;">
+        <p class="muted-hint" style="margin-top:0;margin-bottom:8px;font-size:11px;">
           Hold &amp; drag to reorder or group · Tap <b>⋯</b> for options
         </p>
-        <div id="layers-panel-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+        <div id="layers-panel-list" style="display:flex;flex-direction:column;gap:3px;"></div>
       </div>
 
-      <div class="panel-card" style="margin-top:auto;">
+      <div class="panel-card left-basemap-section">
         <div class="card-header">
           <h2 class="card-title">Basemap</h2>
-          <label class="touch-btn sm" style="min-height:28px;padding:2px 7px;">
-            <input id="map-basemap-enabled" type="checkbox" style="width:15px;height:15px;accent-color:var(--accent);">
-            <span>Enable</span>
+          <label class="ui-switch" title="Enable / Disable Basemap">
+            <input id="map-basemap-enabled" type="checkbox">
           </label>
         </div>
-        <div id="map-basemap-controls" style="display:flex;flex-direction:column;gap:6px;">
-          <select id="map-basemap-style" aria-label="Basemap Style" style="font-size:12.5px;padding:5px 7px;">
+        <div id="map-basemap-controls" style="display:flex;flex-direction:column;gap:7px;">
+          <select id="map-basemap-style" aria-label="Basemap Style" style="font-size:12.5px;padding:5px 8px;">
             <option value="esri_sat">Esri Satellite (ดาวเทียม)</option>
             <option value="esri_hybrid">Satellite + Labels (ดาวเทียม+ชื่อ)</option>
             <option value="osm_street">OpenStreetMap (แผนที่ถนน)</option>
@@ -149,14 +168,14 @@
           </div>
           <input id="map-basemap-opacity" type="range" min="0" max="1" step="0.05" value="0.65">
         </div>
-        <p class="muted-hint">Turn off basemap for a clean white cartographic canvas.</p>
+        <p class="muted-hint" style="font-size:11px;">Turn off basemap for a clean white cartographic canvas.</p>
       </div>
     </aside>
 
-    <!-- Center: Map Canvas + Floating Toolbars + HUD Overlays -->
+    <!-- Center: Map Canvas + Single-Row Floating Toolbar + Vertical Right HUD -->
     <div class="stage-col">
       <div class="map-floating-top">
-        <!-- Row 1: Primary 4-Group Map Toolbar (Select · Create · Edit · Toolbox) -->
+        <!-- Row 1: Unified Single-Row Map Toolbar (Select/Create/Edit · Multi-Select · Clear/Snap/Toolbox · Undo) -->
         <div class="toolbar-card">
           <div class="toolbar-seg" role="group" aria-label="Map Tool Mode">
             <button type="button" class="touch-btn sm active" data-map-mode="select" title="Select features (safe view/inspect)">
@@ -175,42 +194,33 @@
 
           <div class="toolbar-sep"></div>
 
-          <button id="btn-clear-selection" type="button" class="touch-btn sm" title="Clear / Unselect All" disabled>
+          <button id="btn-multi-select" type="button" class="touch-btn sm ghost" title="Tap multiple features to select together">
+            <span class="ms-icon" style="font-size:15px;">checklist</span>
+            <span>Multi</span>
+          </button>
+          <span id="sel-count-pill" class="badge hidden" style="background:#fef3c7;color:#92400e;">0 selected</span>
+
+          <button id="btn-clear-selection" type="button" class="touch-btn sm ghost" title="Clear / Unselect All" disabled>
             <span class="ms-icon" style="font-size:15px;">deselect</span>
             <span class="lbl-long">Clear</span>
           </button>
-          <button id="btn-snap" type="button" class="touch-btn sm active" title="Vertex & Edge Snap">
+          <button id="btn-snap" type="button" class="touch-btn sm active" title="Vertex &amp; Edge Snap">
             <span>Snap</span>
           </button>
-          <button id="btn-open-toolbox" type="button" class="touch-btn sm soft-active" title="Open Geoprocessing & NOTAM Toolbox">
+          <button id="btn-open-toolbox" type="button" class="touch-btn sm ghost" title="Open Geoprocessing &amp; NOTAM Toolbox">
             <span class="ms-icon" style="font-size:15px;">handyman</span>
             <span>Toolbox</span>
           </button>
 
           <div class="toolbar-sep"></div>
 
-          <button id="btn-undo" type="button" class="touch-btn sm" title="Undo">
-            <span class="ms-icon" style="font-size:15px;">undo</span>
+          <button id="btn-undo" type="button" class="touch-btn sm ghost" title="Undo">
+            <span class="ms-icon" style="font-size:16px;">undo</span>
             <span class="lbl-long">Undo</span>
           </button>
-          <button id="btn-zoom-in" type="button" class="touch-btn sm icon-btn" title="Zoom In">+</button>
-          <button id="btn-zoom-out" type="button" class="touch-btn sm icon-btn" title="Zoom Out">-</button>
-          <button id="btn-zoom-fit" type="button" class="touch-btn sm" title="Fit All Layers">Fit</button>
         </div>
 
-        <!-- Row 2: Contextual Mode Sub-bar (Select / Create / Edit) -->
-        <div id="select-submodes" class="toolbar-card" style="padding:4px 8px;">
-          <button id="btn-multi-select" type="button" class="touch-btn sm" title="Tap multiple features to select together">
-            <span class="ms-icon" style="font-size:14px;">checklist</span>
-            <span>Multi-Select</span>
-          </button>
-          <span id="sel-count-pill" class="badge hidden" style="background:#fef3c7;color:#92400e;">0 selected</span>
-          <span class="toolbar-sep"></span>
-          <span style="font-size:11.5px;font-weight:700;color:var(--fg-muted);">Active:</span>
-          <span id="active-layer-pill" class="badge">No Active Layer</span>
-          <div id="active-category-chips" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;"></div>
-        </div>
-
+        <!-- Contextual Sub-bars (Shown ONLY in Create or Edit mode!) -->
         <div id="draw-submodes" class="toolbar-card hidden" style="padding:4px 8px;">
           <span style="font-size:11.5px;font-weight:700;color:var(--accent);">Create:</span>
           <button type="button" class="touch-btn soft-active sm" data-draw-shape="poly">Polygon</button>
@@ -240,28 +250,43 @@
         </div>
       </div>
 
-      <!-- North Arrow HUD -->
-      <div class="hud-north-arrow" aria-hidden="true">
-        <svg width="24" height="28" viewBox="0 0 32 38">
-          <polygon fill="#2457a7" points="16,2 24,22 16,17"/>
-          <polygon fill="#cbd5e1" points="16,2 8,22 16,17"/>
-          <polygon fill="#8290a0" points="16,35 24,22 16,25"/>
-        </svg>
-        <span style="font-size:10px;font-weight:700;letter-spacing:0.08em;">N</span>
-      </div>
+      <!-- Vertical Right-Edge HUD Rail (North Arrow + Zoom Stack + Field Tools — Grid Atlas Image 2) -->
+      <div class="hud-right-rail">
+        <div class="hud-north-arrow" aria-hidden="true">
+          <svg width="18" height="22" viewBox="0 0 32 38">
+            <polygon fill="#2457a7" points="16,2 24,22 16,17"/>
+            <polygon fill="#cbd5e1" points="16,2 8,22 16,17"/>
+            <polygon fill="#94a3b8" points="16,35 24,22 16,25"/>
+          </svg>
+          <span style="font-size:9.5px;font-weight:800;letter-spacing:0.06em;">N</span>
+        </div>
 
-      <!-- Floating Field Tools: Quick Search & Measure -->
-      <div class="hud-field-tools">
-        <button id="btn-toggle-search" type="button" class="hud-tool-btn" title="Quick Search & Go-To (Sheet / Attribute / Coords)" aria-label="Search Map">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        </button>
-        <button id="btn-toggle-measure" type="button" class="hud-tool-btn" title="Measure Distance, Azimuth & Area" aria-label="Measure Tool">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg>
-        </button>
+        <div class="ui-hud-stack" role="group" aria-label="Zoom Controls">
+          <button id="btn-zoom-fit" type="button" class="hud-tool-btn" title="Fit All Layers" aria-label="Fit All Layers">
+            <span class="ms-icon" style="font-size:17px;">fullscreen</span>
+          </button>
+          <button id="btn-zoom-in" type="button" class="hud-tool-btn" title="Zoom In" aria-label="Zoom In">
+            <span class="ms-icon" style="font-size:18px;">add</span>
+          </button>
+          <button id="btn-zoom-out" type="button" class="hud-tool-btn" title="Zoom Out" aria-label="Zoom Out">
+            <span class="ms-icon" style="font-size:18px;">remove</span>
+          </button>
+        </div>
+
+        <div class="hud-field-tools">
+          <div class="ui-hud-stack" role="group" aria-label="Field Tools">
+            <button id="btn-toggle-search" type="button" class="hud-tool-btn" title="Quick Search &amp; Go-To (Sheet / Attribute / Coords)" aria-label="Search Map">
+              <span class="ms-icon" style="font-size:17px;">search</span>
+            </button>
+            <button id="btn-toggle-measure" type="button" class="hud-tool-btn" title="Measure Distance, Azimuth &amp; Area" aria-label="Measure Tool">
+              <span class="ms-icon" style="font-size:17px;">straighten</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- Floating Quick Search & Coordinate Go-To Panel -->
-      <div id="map-search-panel" class="map-search-panel hidden" role="dialog" aria-label="Quick Search & Go-To">
+      <div id="map-search-panel" class="map-search-panel hidden" role="dialog" aria-label="Quick Search &amp; Go-To">
         <div style="display:flex;align-items:center;gap:5px;">
           <input id="map-search-input" type="text" placeholder="ระวาง (52441), ชื่อ, หรือพิกัด (DD/DMS/UTM)..." style="flex:1;padding:6px 9px;font-size:13px;">
           <button id="btn-map-search-clear" type="button" class="touch-btn sm" style="min-height:30px;padding:2px 8px;" title="Clear">Clear</button>
@@ -289,10 +314,17 @@
         </div>
       </div>
 
-      <!-- Scale Bar HUD -->
-      <div class="hud-scale-bar" aria-hidden="true">
-        <div class="scale-ticks"></div>
-        <span>Scale</span>
+      <!-- Bottom-Left Quiet HUD: Scale Bar + Active Layer Pill & Categorized Quick-Chips -->
+      <div class="hud-bottom-left">
+        <div class="hud-scale-bar" aria-hidden="true">
+          <div class="scale-ticks"></div>
+          <span>Scale</span>
+        </div>
+        <div id="select-submodes" class="active-layer-hud-pill">
+          <span style="font-size:10.5px;font-weight:700;color:var(--ui-fg-subtle);text-transform:uppercase;letter-spacing:0.04em;">Active</span>
+          <span id="active-layer-pill" class="badge">No Active Layer</span>
+          <div id="active-category-chips" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;"></div>
+        </div>
       </div>
 
       <!-- Landscape Collapsible Sidebar Handles -->
@@ -325,103 +357,128 @@
       </div>
     </div>
 
-    <!-- Right Dock: Symbology, Labels, Feature Inspector, Area Stats & Project -->
-    <aside class="sidebar">
+    <!-- Right Dock: 5 Independent Collapsible Sections + localStorage (Symbology, Labels, Inspector, Area, Project) -->
+    <aside class="sidebar" id="map-right-dock">
       <div class="sheet-mobile-bar hidden"><span class="card-title">Inspector &amp; Symbology</span><button type="button" class="touch-btn sm" data-close-sheet>Close</button></div>
-      <!-- 1. Per-Layer Symbology & Labels Editor -->
-      <div id="layer-style-card" class="panel-card hidden">
-        <div class="card-header">
-          <h2 class="card-title" style="white-space:nowrap;">Symbology &amp; Labels</h2>
-          <span id="style-target-layer-badge" class="badge" style="max-width:130px;overflow:hidden;text-overflow:ellipsis;">-</span>
-        </div>
 
-        <div style="margin-bottom:8px;">
-          <label class="field-label" for="layer-sym-mode">Symbology Mode</label>
-          <select id="layer-sym-mode">
-            <option value="single">Single Symbol</option>
-            <option value="categorized">Categorized</option>
-          </select>
-        </div>
-
-        <div id="sym-single-panel" style="display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:9px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);margin-bottom:8px;">
-          <div class="grid-3">
-            <div id="sym-fill-color-wrap">
-              <label class="field-label" for="single-fill-color">Fill Color</label>
-              <input id="single-fill-color" type="color" value="#2457a7">
-            </div>
-            <div id="sym-fill-opacity-wrap">
-              <label class="field-label" for="single-fill-opacity">Fill Opacity</label>
-              <input id="single-fill-opacity" type="number" step="0.05" min="0" max="1" value="0.35">
-            </div>
+      <!-- Wrapper #layer-style-card controls visibility of BOTH Symbology and Labels sections together -->
+      <div id="layer-style-card" class="ui-collapse-group hidden">
+        <!-- 1. Symbology Section -->
+        <div class="ui-collapse" data-collapse-key="symbology">
+          <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+            <span class="ui-collapse-title-wrap">
+              <span class="ui-collapse-title">Symbology</span>
+            </span>
+            <span class="ui-collapse-right">
+              <span id="style-target-layer-badge" class="badge" style="max-width:120px;overflow:hidden;text-overflow:ellipsis;">-</span>
+              <span class="ms-icon ui-collapse-chev">expand_more</span>
+            </span>
+          </button>
+          <div class="ui-collapse-body">
             <div>
-              <label class="field-label" for="single-stroke-color">Stroke Color</label>
-              <input id="single-stroke-color" type="color" value="#003f8a">
-            </div>
-          </div>
-          <div class="grid-2">
-            <div>
-              <label class="field-label" for="single-stroke-width">Stroke Width</label>
-              <input id="single-stroke-width" type="number" step="0.2" min="0" max="10" value="1.8">
-            </div>
-            <div>
-              <label class="field-label" for="single-stroke-dash">Line Style</label>
-              <select id="single-stroke-dash">
-                <option value="solid">Solid</option>
-                <option value="dashed">Dashed</option>
-                <option value="dotted">Dotted</option>
+              <label class="field-label" for="layer-sym-mode">Symbology Mode</label>
+              <select id="layer-sym-mode">
+                <option value="single">Single Symbol</option>
+                <option value="categorized">Categorized</option>
               </select>
             </div>
-          </div>
-          <div id="sym-point-row" class="grid-2 hidden">
-            <div>
-              <label class="field-label" for="single-point-shape">Point Shape</label>
-              <select id="single-point-shape">
-                <option value="circle">Circle</option>
-                <option value="square">Square</option>
-                <option value="triangle">Triangle</option>
-                <option value="diamond">Diamond</option>
-              </select>
+
+            <div id="sym-single-panel" class="sym-subbox">
+              <div class="grid-3">
+                <div id="sym-fill-color-wrap">
+                  <label class="field-label" for="single-fill-color">Fill Color</label>
+                  <input id="single-fill-color" type="color" value="#2457a7">
+                </div>
+                <div id="sym-fill-opacity-wrap">
+                  <label class="field-label" for="single-fill-opacity">Fill Opacity</label>
+                  <input id="single-fill-opacity" type="number" step="0.05" min="0" max="1" value="0.35">
+                </div>
+                <div>
+                  <label class="field-label" for="single-stroke-color">Stroke Color</label>
+                  <input id="single-stroke-color" type="color" value="#003f8a">
+                </div>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="field-label" for="single-stroke-width">Stroke Width</label>
+                  <input id="single-stroke-width" type="number" step="0.2" min="0" max="10" value="1.8">
+                </div>
+                <div>
+                  <label class="field-label" for="single-stroke-dash">Line Style</label>
+                  <select id="single-stroke-dash">
+                    <option value="solid">Solid</option>
+                    <option value="dashed">Dashed</option>
+                    <option value="dotted">Dotted</option>
+                  </select>
+                </div>
+              </div>
+              <div id="sym-point-row" class="grid-2 hidden">
+                <div>
+                  <label class="field-label" for="single-point-shape">Point Shape</label>
+                  <select id="single-point-shape">
+                    <option value="circle">Circle</option>
+                    <option value="square">Square</option>
+                    <option value="triangle">Triangle</option>
+                    <option value="diamond">Diamond</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label" for="single-point-size">Point Size (px)</label>
+                  <input id="single-point-size" type="number" step="1" min="3" max="24" value="7">
+                </div>
+              </div>
             </div>
-            <div>
-              <label class="field-label" for="single-point-size">Point Size (px)</label>
-              <input id="single-point-size" type="number" step="1" min="3" max="24" value="7">
+
+            <div id="sym-cat-panel" class="sym-subbox hidden">
+              <div>
+                <label class="field-label" for="cat-field-select">Category Field</label>
+                <select id="cat-field-select"></select>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="field-label" for="cat-stroke-width">Stroke Width</label>
+                  <input id="cat-stroke-width" type="number" step="0.2" min="0" max="8" value="1.5">
+                </div>
+                <div>
+                  <label class="field-label" for="cat-stroke-dash">Line Style</label>
+                  <select id="cat-stroke-dash">
+                    <option value="solid">Solid</option>
+                    <option value="dashed">Dashed</option>
+                    <option value="dotted">Dotted</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid-2">
+                <button id="btn-classify-values" type="button" class="touch-btn soft-active sm">Classify Values</button>
+                <button id="btn-add-category" type="button" class="touch-btn sm">+ Add Category</button>
+              </div>
+              <div id="cat-list-container" style="display:flex;flex-direction:column;gap:6px;"></div>
             </div>
+
+            <details class="nested-details">
+              <summary>Attribute Schema</summary>
+              <div id="layer-attr-schema" style="margin-top:6px;overflow-x:auto;font-size:12px;"></div>
+            </details>
           </div>
         </div>
 
-        <div id="sym-cat-panel" class="hidden" style="display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:9px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);margin-bottom:8px;">
-          <div>
-            <label class="field-label" for="cat-field-select">Category Field</label>
-            <select id="cat-field-select"></select>
-          </div>
-          <div class="grid-2">
-            <div>
-              <label class="field-label" for="cat-stroke-width">Stroke Width</label>
-              <input id="cat-stroke-width" type="number" step="0.2" min="0" max="8" value="1.5">
+        <!-- 2. Labels Section (Split cleanly into its own collapsible section!) -->
+        <div class="ui-collapse" data-collapse-key="labels">
+          <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+            <span class="ui-collapse-title-wrap">
+              <span class="ui-collapse-title">Labels</span>
+            </span>
+            <span class="ui-collapse-right">
+              <span class="ms-icon ui-collapse-chev">expand_more</span>
+            </span>
+          </button>
+          <div class="ui-collapse-body">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 0;">
+              <span style="font-size:12.5px;font-weight:600;color:var(--ui-fg-secondary);">Enable Labels</span>
+              <label class="ui-switch">
+                <input id="lbl-enabled-chk" type="checkbox">
+              </label>
             </div>
-            <div>
-              <label class="field-label" for="cat-stroke-dash">Line Style</label>
-              <select id="cat-stroke-dash">
-                <option value="solid">Solid</option>
-                <option value="dashed">Dashed</option>
-                <option value="dotted">Dotted</option>
-              </select>
-            </div>
-          </div>
-          <div class="grid-2">
-            <button id="btn-classify-values" type="button" class="touch-btn soft-active sm">Classify Values</button>
-            <button id="btn-add-category" type="button" class="touch-btn sm">+ Add Category</button>
-          </div>
-          <div id="cat-list-container" style="display:flex;flex-direction:column;gap:6px;"></div>
-        </div>
-
-        <details open style="border-top:1px solid var(--bd-hairline);padding-top:8px;margin-bottom:8px;">
-          <summary style="font-weight:700;font-size:13px;cursor:pointer;padding:2px 0;">Label Properties</summary>
-          <div style="display:flex;flex-direction:column;gap:7px;padding-top:6px;">
-            <label class="touch-btn sm" style="justify-content:flex-start;">
-              <input id="lbl-enabled-chk" type="checkbox" style="width:16px;height:16px;accent-color:var(--accent);">
-              <span>Enable Labels</span>
-            </label>
 
             <div>
               <label class="field-label" for="lbl-field-select">Label Field</label>
@@ -492,13 +549,13 @@
               </label>
             </div>
 
-            <details style="border:1px solid var(--bd-hairline);border-radius:8px;padding:6px 8px;background:var(--bg-subtle);">
-              <summary style="font-weight:600;font-size:12px;cursor:pointer;">Background Pill / Box</summary>
-              <div style="display:flex;flex-direction:column;gap:6px;padding-top:6px;">
-                <label class="touch-btn sm" style="justify-content:flex-start;">
-                  <input id="lbl-bg-enabled-chk" type="checkbox" style="width:15px;height:15px;accent-color:var(--accent);">
-                  <span>Show Background Box</span>
-                </label>
+            <details class="nested-details">
+              <summary>Background Pill / Box</summary>
+              <div style="display:flex;flex-direction:column;gap:6px;padding-top:8px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <span style="font-size:12px;font-weight:600;color:var(--ui-fg-secondary);">Show Background Box</span>
+                  <label class="ui-switch"><input id="lbl-bg-enabled-chk" type="checkbox"></label>
+                </div>
                 <div class="grid-3">
                   <div>
                     <label class="field-label" for="lbl-bg-color">Fill</label>
@@ -526,9 +583,9 @@
               </div>
             </details>
 
-            <details style="border:1px solid var(--bd-hairline);border-radius:8px;padding:6px 8px;background:var(--bg-subtle);">
-              <summary style="font-weight:600;font-size:12px;cursor:pointer;">Placement, Rotation &amp; Visibility</summary>
-              <div style="display:flex;flex-direction:column;gap:6px;padding-top:6px;">
+            <details class="nested-details">
+              <summary>Placement, Rotation &amp; Visibility</summary>
+              <div style="display:flex;flex-direction:column;gap:6px;padding-top:8px;">
                 <div class="grid-2">
                   <div>
                     <label class="field-label" for="lbl-offset-x">Offset X (px)</label>
@@ -568,7 +625,7 @@
               </div>
             </details>
 
-            <div class="grid-2" style="margin-top:2px;">
+            <div class="grid-2">
               <button id="btn-reset-label-pos" type="button" class="touch-btn sm" title="Reset all moved labels to center">
                 <span class="ms-icon" style="font-size:15px;">restart_alt</span> Reset Pos
               </button>
@@ -577,68 +634,85 @@
               </button>
             </div>
           </div>
-        </details>
-
-        <details style="border-top:1px solid var(--bd-hairline);padding-top:8px;">
-          <summary style="font-weight:700;font-size:12.5px;cursor:pointer;padding:2px 0;">Attribute Schema</summary>
-          <div id="layer-attr-schema" style="margin-top:6px;overflow-x:auto;font-size:12px;"></div>
-        </details>
+        </div>
       </div>
 
-      <!-- 2. Selected Feature Inspector -->
-      <div id="selected-feature-card" class="panel-card hidden">
-        <div class="card-header">
-          <h2 class="card-title">Feature Inspector</h2>
-          <span id="sel-feat-area-badge" class="badge tabular-stat">0.00 km²</span>
-        </div>
-        <div id="sel-feat-layer-info" style="font-size:12px;color:var(--fg-muted);margin-bottom:8px;"></div>
+      <!-- 3. Selected Feature Inspector -->
+      <div id="selected-feature-card" class="ui-collapse hidden" data-collapse-key="inspector">
+        <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+          <span class="ui-collapse-title-wrap">
+            <span class="ui-collapse-title">Feature Inspector</span>
+          </span>
+          <span class="ui-collapse-right">
+            <span id="sel-feat-area-badge" class="badge tabular-stat">0.00 km²</span>
+            <span class="ms-icon ui-collapse-chev">expand_more</span>
+          </span>
+        </button>
+        <div class="ui-collapse-body">
+          <div id="sel-feat-layer-info" style="font-size:12px;color:var(--fg-muted);"></div>
 
-        <div id="sel-feat-props-list" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;"></div>
+          <div id="sel-feat-props-list" style="display:flex;flex-direction:column;gap:6px;"></div>
 
-        <div style="display:grid;grid-template-columns:5fr 5fr 2fr;gap:5px;margin-bottom:8px;">
-          <input id="new-prop-key" type="text" placeholder="New field">
-          <input id="new-prop-val" type="text" placeholder="Value">
-          <button id="btn-add-prop" type="button" class="touch-btn sm">+</button>
-        </div>
-
-        <div class="grid-2">
-          <button id="btn-del-vertex" type="button" class="touch-btn sm">Delete Vertex</button>
-          <button id="btn-del-feature" type="button" class="touch-btn danger sm">Delete Feature</button>
-        </div>
-        <p class="muted-hint">
-          Drag red nodes to move · Tap white midpoints to insert · Select red node &amp; click Delete Vertex to remove
-        </p>
-      </div>
-
-      <!-- 3. Dynamic Geodetic Area Summary -->
-      <div class="panel-card">
-        <div class="card-header">
-          <h2 class="card-title">Geodetic Area Summary</h2>
-          <span class="badge">km² / Rai</span>
-        </div>
-
-        <div class="grid-2" style="margin-bottom:8px;">
-          <div>
-            <label class="field-label" for="stats-target-layer">Target Layer</label>
-            <select id="stats-target-layer"></select>
+          <div style="display:grid;grid-template-columns:5fr 5fr 2fr;gap:5px;">
+            <input id="new-prop-key" type="text" placeholder="New field">
+            <input id="new-prop-val" type="text" placeholder="Value">
+            <button id="btn-add-prop" type="button" class="touch-btn sm">+</button>
           </div>
-          <div>
-            <label class="field-label" for="stats-ref-layer">Reference Layer (%)</label>
-            <select id="stats-ref-layer"></select>
-          </div>
-        </div>
 
-        <div id="area-summary-output" class="tabular-stat" style="display:flex;flex-direction:column;gap:4px;font-size:13px;"></div>
+          <div class="grid-2">
+            <button id="btn-del-vertex" type="button" class="touch-btn sm">Delete Vertex</button>
+            <button id="btn-del-feature" type="button" class="touch-btn danger sm">Delete Feature</button>
+          </div>
+          <p class="muted-hint" style="margin-top:0;font-size:11px;">
+            Drag red nodes to move · Tap white midpoints to insert · Select red node &amp; click Delete Vertex to remove
+          </p>
+        </div>
       </div>
 
-      <!-- 4. Project & Features List -->
-      <div class="panel-card">
-        <div class="card-header">
-          <h2 class="card-title">Project &amp; Features</h2>
+      <!-- 4. Dynamic Geodetic Area Summary (Grid Atlas KPI Metric Strip) -->
+      <div class="ui-collapse" data-collapse-key="area">
+        <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+          <span class="ui-collapse-title-wrap">
+            <span class="ui-collapse-title">Geodetic Area Summary</span>
+          </span>
+          <span class="ui-collapse-right">
+            <span class="badge">km² / Rai</span>
+            <span class="ms-icon ui-collapse-chev">expand_more</span>
+          </span>
+        </button>
+        <div class="ui-collapse-body">
+          <div class="grid-2">
+            <div>
+              <label class="field-label" for="stats-target-layer">Target Layer</label>
+              <select id="stats-target-layer"></select>
+            </div>
+            <div>
+              <label class="field-label" for="stats-ref-layer">Reference Layer (%)</label>
+              <select id="stats-ref-layer"></select>
+            </div>
+          </div>
+
+          <div id="area-summary-output" class="tabular-stat" style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;"></div>
         </div>
-        <label class="field-label" for="project-name-input">Project Name</label>
-        <input id="project-name-input" type="text" placeholder="Project title..." style="margin-bottom:8px;">
-        <div id="active-layer-feature-list" style="max-height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
+      </div>
+
+      <!-- 5. Project & Features List -->
+      <div class="ui-collapse" data-collapse-key="project">
+        <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+          <span class="ui-collapse-title-wrap">
+            <span class="ui-collapse-title">Project &amp; Features</span>
+          </span>
+          <span class="ui-collapse-right">
+            <span class="ms-icon ui-collapse-chev">expand_more</span>
+          </span>
+        </button>
+        <div class="ui-collapse-body">
+          <div>
+            <label class="field-label" for="project-name-input">Project Name</label>
+            <input id="project-name-input" type="text" placeholder="Project title...">
+          </div>
+          <div id="active-layer-feature-list" style="max-height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
+        </div>
       </div>
     </aside>
   </main>
@@ -5686,7 +5760,7 @@
               });
             });
           } else {
-            chipsEl.innerHTML = `<span style="font-size:12.5px;color:var(--fg-muted);">Single Symbol</span>`;
+            chipsEl.innerHTML = `<span class="single-sym-muted" style="font-size:11.5px;color:var(--fg-muted);">Single Symbol</span>`;
           }
         }
 
@@ -6297,31 +6371,32 @@
         const outEl = document.getElementById('area-summary-output');
 
         let html = `
-          <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--bd-hairline);">
-            <span style="color:var(--fg-muted);">Total Area (${escapeXml(st.targetLyr ? st.targetLyr.name : '-')})</span>
-            <span style="font-weight:700;">${formatNum(st.targetTotal)} km² <small style="color:var(--fg-muted);">(${formatNum(st.targetTotalRai, 0)} Rai)</small></span>
+          <div class="ui-kpi-strip">
+            <div class="ui-kpi-cell ${st.refLyr ? '' : 'is-full'}">
+              <span class="ui-kpi-label">Total Area (${escapeXml(st.targetLyr ? st.targetLyr.name : '-')})</span>
+              <span class="ui-kpi-value" style="color:var(--ui-accent);">${formatNum(st.targetTotal)} km²</span>
+              <span class="ui-kpi-sub">${formatNum(st.targetTotalRai, 0)} ไร่ (Rai)</span>
+            </div>
+            ${st.refLyr ? `
+              <div class="ui-kpi-cell">
+                <span class="ui-kpi-label">vs ${escapeXml(st.refLyr.name)}</span>
+                <span class="ui-kpi-value">${st.overallPct.toFixed(2)}%</span>
+                <span class="ui-kpi-sub">Ref: ${formatNum(st.refTotal)} km²</span>
+              </div>
+            ` : ''}
           </div>
         `;
 
-        if (st.refLyr) {
-          html += `
-            <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--bd-hairline);">
-              <span style="color:var(--fg-muted);">Reference Layer (${escapeXml(st.refLyr.name)})</span>
-              <span style="font-weight:700;">${formatNum(st.refTotal)} km² (${st.overallPct.toFixed(2)}%)</span>
-            </div>
-          `;
-        }
-
         if (st.breakdown.length) {
-          html += st.breakdown.map((b) => `
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;">
+          html += `<div style="display:flex;flex-direction:column;margin-top:4px;">` + st.breakdown.map((b) => `
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--ui-border-subtle);font-size:12px;">
               <span style="display:inline-flex;align-items:center;gap:7px;min-width:0;">
-                <span style="width:11px;height:11px;border-radius:3px;border:1px solid #0004;background:${b.color};flex-shrink:0;"></span>
-                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeXml(b.label)}</span>
+                <span style="width:8px;height:8px;border-radius:50%;background:${b.color};flex-shrink:0;"></span>
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ui-fg-secondary);">${escapeXml(b.label)}</span>
               </span>
-              <span style="font-weight:600;flex-shrink:0;">${formatNum(b.sqkm)} km² (${b.pct.toFixed(2)}%)</span>
+              <span style="font-weight:600;color:var(--ui-fg-primary);flex-shrink:0;">${formatNum(b.sqkm)} km² <small style="color:var(--ui-fg-muted);">(${b.pct.toFixed(1)}%)</small></span>
             </div>
-          `).join('');
+          `).join('') + `</div>`;
         }
 
         outEl.innerHTML = html;
@@ -14522,11 +14597,116 @@
           menu.setAttribute('aria-expanded', String(o));
         });
         topbar.addEventListener('click', (e) => {
+          if (e.target.closest('#btn-topbar-export-menu')) return;
           if (e.target.closest('.topbar-group:last-child button, #btn-new-project, #btn-manage-project')) {
             setTimeout(() => topbar.classList.remove('open'), 0);
           }
         });
         syncNav();
+      })();
+
+      // =====================================================================
+      // UI v2 Controller: Export Popover, Topbar Search Pill & Collapsible Right Dock
+      // =====================================================================
+      (function initUiV2Shell() {
+        // 1. Unified Export Popover
+        const expWrap = document.getElementById('topbar-export-wrap');
+        const expTrigger = document.getElementById('btn-topbar-export-menu');
+        const expMenu = document.getElementById('topbar-export-menu');
+        const closeExportMenu = () => {
+          if (!expMenu || !expTrigger) return;
+          expMenu.classList.add('hidden');
+          expTrigger.setAttribute('aria-expanded', 'false');
+        };
+        if (expTrigger && expMenu) {
+          expTrigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const willOpen = expMenu.classList.contains('hidden');
+            expMenu.classList.toggle('hidden', !willOpen);
+            expTrigger.setAttribute('aria-expanded', String(willOpen));
+          });
+          expMenu.addEventListener('click', (e) => {
+            if (e.target.closest('button')) setTimeout(closeExportMenu, 0);
+          });
+          document.addEventListener('click', (e) => {
+            if (expWrap && !expWrap.contains(e.target)) closeExportMenu();
+          });
+          document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeExportMenu();
+          });
+        }
+
+        // 2. Topbar Search Pill <-> Map Quick Search Panel Bridge
+        const topSearch = document.getElementById('topbar-search-input');
+        const mapSearchPanel = document.getElementById('map-search-panel');
+        const mapSearchInput = document.getElementById('map-search-input');
+        const mapSearchBtn = document.getElementById('btn-toggle-search');
+        const mapSearchClear = document.getElementById('btn-map-search-clear');
+        if (topSearch && mapSearchPanel && mapSearchInput) {
+          const openMapSearchFromTopbar = () => {
+            // Ensure Map tab is visible when searching
+            const pageMap = document.getElementById('page-map');
+            const tabMap = document.getElementById('tab-map');
+            if (pageMap && pageMap.classList.contains('hidden') && tabMap) {
+              tabMap.click();
+            }
+            mapSearchPanel.classList.remove('hidden');
+            if (mapSearchBtn) mapSearchBtn.classList.add('active');
+          };
+          topSearch.addEventListener('focus', () => {
+            openMapSearchFromTopbar();
+            if (topSearch.value !== mapSearchInput.value) {
+              mapSearchInput.value = topSearch.value;
+              mapSearchInput.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+          });
+          topSearch.addEventListener('input', () => {
+            openMapSearchFromTopbar();
+            mapSearchInput.value = topSearch.value;
+            mapSearchInput.dispatchEvent(new Event('input', { bubbles: true }));
+          });
+          topSearch.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+              mapSearchPanel.classList.add('hidden');
+              if (mapSearchBtn) mapSearchBtn.classList.remove('active');
+              topSearch.blur();
+            } else if (e.key === 'Enter') {
+              const firstHit = mapSearchPanel.querySelector('.search-hit-item');
+              if (firstHit) firstHit.click();
+            }
+          });
+          mapSearchInput.addEventListener('input', () => {
+            if (topSearch.value !== mapSearchInput.value) topSearch.value = mapSearchInput.value;
+          });
+          if (mapSearchClear) {
+            mapSearchClear.addEventListener('click', () => { topSearch.value = ''; });
+          }
+        }
+
+        // 3. Right Sidebar 5 Independent Collapsible Sections (Multi-Open + localStorage)
+        const COLLAPSE_KEY = 'tgis_right_dock_collapse_v2';
+        let savedState = {};
+        try {
+          savedState = JSON.parse(localStorage.getItem(COLLAPSE_KEY) || '{}') || {};
+        } catch (_) {}
+
+        document.querySelectorAll('#map-right-dock .ui-collapse[data-collapse-key]').forEach((sec) => {
+          const key = sec.dataset.collapseKey;
+          const trigger = sec.querySelector('.ui-collapse-trigger');
+          if (!trigger) return;
+
+          if (savedState[key] === true) {
+            sec.classList.add('is-collapsed');
+            trigger.setAttribute('aria-expanded', 'false');
+          }
+
+          trigger.addEventListener('click', () => {
+            const collapsed = sec.classList.toggle('is-collapsed');
+            trigger.setAttribute('aria-expanded', String(!collapsed));
+            savedState[key] = collapsed;
+            try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify(savedState)); } catch (_) {}
+          });
+        });
       })();
     </script>
 </body>

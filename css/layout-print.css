@@ -33,8 +33,18 @@
 
 #page-layout aside.sidebar {
   background: transparent;
-  border-left: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
   padding: 0 2px 24px 0;
+  gap: 10px;
+}
+#page-layout aside.sidebar .panel-card {
+  background: var(--ui-bg-surface);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-lg);
+  box-shadow: var(--ui-shadow-xs);
+  padding: 13px;
 }
 
 @media (min-width: 981px) {

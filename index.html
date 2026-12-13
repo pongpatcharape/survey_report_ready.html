@@ -3309,8 +3309,9 @@
       }
 
       function getReportProjection(projData) {
-        const visibleLayers = projData.layers.filter((l) => l.visible !== false);
-        const b = computeBoundsForLayers(visibleLayers.length ? visibleLayers : projData.layers);
+        // Must share the EXACT same locked base bounds as getReportBaseProjection()
+        // so DMS grid ticks, Layout basemap, and geodesic scale bar stay 100% aligned with vector layers!
+        const b = getLockedProjectBaseBounds(projData);
         const fr = getReportFrame(projData);
         const view = projData.reportMapView || { zoom: 1, panX: 0, panY: 0 };
         const zoom = Math.max(0.2, Math.min(25, Number(view.zoom) || 1));

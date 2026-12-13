@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png">
   <link rel="manifest" href="./manifest.json">
   <link rel="stylesheet" href="./vendor/fonts/fonts.css" onerror="(function(){var d=document,h=d.head;['https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700;800&display=swap'].forEach(function(u){var l=d.createElement('link');l.rel='stylesheet';l.href=u;h.appendChild(l);});})()">
-  <link rel="stylesheet" href="./vendor/fonts/ui-v2-fonts.css">
+  <link rel="stylesheet" href="./vendor/fonts/ui-v2-fonts.css" onerror="(function(){var d=document,h=d.head,l=d.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap';h.appendChild(l);})()">
   <link rel="stylesheet" href="./css/tokens.css">
   <link rel="stylesheet" href="./css/flight-index.css">
 </head>
@@ -5580,12 +5580,14 @@
 
       // Flush auto-save before navigating back to TGIS or leaving page
       let fiNavigatingAway = false;
-      document.getElementById('link-home-tgis').addEventListener('click', async (ev) => {
-        ev.preventDefault();
-        fiNavigatingAway = true;
-        clearTimeout(saveTimer);
-        await flushAutoSaveNow();
-        window.location.href = './index.html';
+      document.querySelectorAll('#link-home-tgis, .topbar .brand-link').forEach((linkEl) => {
+        linkEl.addEventListener('click', async (ev) => {
+          ev.preventDefault();
+          fiNavigatingAway = true;
+          clearTimeout(saveTimer);
+          await flushAutoSaveNow();
+          window.location.href = './index.html';
+        });
       });
       window.addEventListener('pagehide', () => { if (!fiNavigatingAway) flushAutoSaveNow(); });
       document.addEventListener('visibilitychange', () => { if (!fiNavigatingAway && document.visibilityState === 'hidden') flushAutoSaveNow(); });

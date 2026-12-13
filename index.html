@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png">
   <link rel="stylesheet" href="./vendor/fonts/fonts.css" onerror="(function(){var d=document,h=d.head;['https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700;800&display=swap','https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200'].forEach(function(u){var l=d.createElement('link');l.rel='stylesheet';l.href=u;h.appendChild(l);});})()">
-  <link rel="stylesheet" href="./vendor/fonts/ui-v2-fonts.css">
+  <link rel="stylesheet" href="./vendor/fonts/ui-v2-fonts.css" onerror="(function(){var d=document,h=d.head,l=d.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap';h.appendChild(l);})()">
   <link rel="stylesheet" href="./css/tokens.css">
   <link rel="stylesheet" href="./css/base.css">
   <link rel="stylesheet" href="./css/components.css">
@@ -497,7 +497,8 @@
             <div>
               <label class="field-label" for="lbl-font-select">Font Family</label>
               <select id="lbl-font-select">
-                <option value="'Inter', 'IBM Plex Sans Thai', sans-serif">Inter + IBM Plex Sans Thai (Default)</option>
+                <option value="'Inter', 'Sarabun', sans-serif">Inter + Sarabun (Default)</option>
+                <option value="'Inter', 'IBM Plex Sans Thai', sans-serif">Inter + IBM Plex Sans Thai</option>
                 <option value="'Sarabun', sans-serif">Sarabun (สารบรรณ / ราชการ)</option>
                 <option value="'IBM Plex Sans Thai', sans-serif">IBM Plex Sans Thai (UI คมชัด)</option>
                 <option value="'Inter', sans-serif">Inter (Modern Sans)</option>
@@ -13138,7 +13139,7 @@
           const isTextEditing = tag === 'textarea' || (el && el.isContentEditable) ||
             (tag === 'input' && /^(text|search|number|email|url|password|tel)$/.test(inpType));
           if (isTextEditing) return;
-          const openModal = document.querySelector('.modal-backdrop:not(.hidden)');
+          const openModal = document.querySelector('.attr-modal-backdrop:not(.hidden), .modal-backdrop:not(.hidden)');
           if (openModal) return;
           e.preventDefault();
           const undoBtn = document.getElementById('btn-undo');

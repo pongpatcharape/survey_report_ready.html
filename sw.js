@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tgis-geostudio-pwa-v30';
+const CACHE_NAME = 'tgis-geostudio-pwa-v31';
 const APP_SHELL = [
   './',
   './index.html',
@@ -148,7 +148,7 @@ self.addEventListener('fetch', (event) => {
             cache.put(req, resp.clone());
           }
           return resp;
-        }).catch(() => cached || cache.match('./index.html'));
+        }).catch(() => cached || (req.mode === 'navigate' ? cache.match('./index.html') : Response.error()));
 
         if (cached) {
           event.waitUntil(netPromise);

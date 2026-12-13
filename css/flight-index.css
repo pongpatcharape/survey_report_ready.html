@@ -488,9 +488,11 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   font-weight: 600;
   font-family: var(--font-mono);
 }
-.flight-card-ctrls { display: flex; align-items: center; gap: 4px; }
-.mini-select { width: auto !important; min-height: 24px !important; padding: 1px 5px !important; font-size: 11px !important; }
-.bs-in { width: 58px !important; min-height: 24px !important; padding: 2px 5px !important; font-size: 11px !important; font-family: var(--font-mono); }
+.flight-card-ctrls { display: flex; align-items: center; gap: 3px; min-width: 0; }
+.flight-card-ctrls .btn.xs { padding: 2px 5px; flex-shrink: 0; }
+.flight-card-ctrls .btn.icon-only { min-width: 22px; padding: 2px; flex-shrink: 0; }
+.mini-select { width: auto !important; min-width: 0; max-width: 72px; min-height: 24px !important; padding: 1px 4px !important; font-size: 11px !important; flex-shrink: 0; }
+.bs-in { flex: 1 1 36px; width: auto !important; min-width: 32px; max-width: 58px; min-height: 24px !important; padding: 2px 4px !important; font-size: 11px !important; font-family: var(--font-mono); }
 
 /* Status Badges */
 .badge {

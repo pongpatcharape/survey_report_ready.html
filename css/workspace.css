@@ -942,16 +942,17 @@ aside.sidebar .panel-card {
     gap: 5px;
   }
   .map-floating-top .toolbar-card:first-child {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-  .map-floating-top .toolbar-card:first-child::-webkit-scrollbar {
-    display: none;
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 3px;
+    padding: 3px 5px;
   }
   .map-floating-top .toolbar-card:first-child > * {
     flex-shrink: 0;
+  }
+  .map-floating-top .toolbar-card .touch-btn.sm {
+    padding: 3px 7px;
+    font-size: 11.5px;
   }
   .map-floating-top .toolbar-card .lbl-long {
     display: none;
@@ -968,6 +969,9 @@ aside.sidebar .panel-card {
 
 /* Tablet Portrait & Mobile Bottom Sheets (<= 980px) */
 @media (max-width: 980px) {
+  .status-banner {
+    bottom: calc(var(--nav-h) + 12px + env(safe-area-inset-bottom, 0px));
+  }
   .dock-toggle-btn {
     display: none !important;
   }

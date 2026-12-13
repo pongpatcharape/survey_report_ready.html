@@ -673,12 +673,16 @@ input[data-lyr-name]:focus {
   background: var(--ui-bg-surface);
   box-shadow: 0 0 0 3px var(--ui-accent-ring);
 }
-.ui-search-pill > .ms-icon {
+.ui-search-pill > .ms-icon,
+.ui-search-pill > svg {
   position: absolute;
-  left: 9px;
+  left: 10px;
+  width: 15px;
+  height: 15px;
   font-size: 16px;
   color: var(--ui-fg-subtle);
   pointer-events: none;
+  flex-shrink: 0;
 }
 .ui-search-pill input {
   width: 100%;
@@ -950,8 +954,11 @@ table.ui-table tbody tr.is-selected {
   flex-shrink: 0;
 }
 .ui-collapse-chev {
+  width: 16px;
+  height: 16px;
   font-size: 18px;
   color: var(--ui-fg-subtle);
+  flex-shrink: 0;
   transition: transform var(--ui-dur-base) var(--ui-ease), color var(--ui-dur-fast);
 }
 .ui-collapse-trigger:hover .ui-collapse-chev {

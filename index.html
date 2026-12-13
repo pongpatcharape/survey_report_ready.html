@@ -66,7 +66,7 @@
 
     <div class="topbar-group">
       <label class="ui-search-pill" title="Quick Search &amp; Go-To (Sheet / Attribute / Coords)">
-        <span class="ms-icon">search</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="topbar-search-input" type="text" placeholder="ค้นหาแปลง, ระวาง, หรือพิกัด..." autocomplete="off" aria-label="Quick Search">
       </label>
 
@@ -83,14 +83,14 @@
       <!-- Single Solid Primary CTA + Unified Export Popover (Preserves all 3 Export DOM IDs) -->
       <div class="ui-menu-wrap" id="topbar-export-wrap">
         <button id="btn-topbar-export-menu" type="button" class="touch-btn sm active" aria-expanded="false" aria-haspopup="menu" title="Export Data, Layout JPG or Print PDF">
-          <span class="ms-icon" style="font-size:15px;">ios_share</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           <span>Export</span>
-          <span class="ms-icon" style="font-size:15px;margin-left:-2px;">expand_more</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left:-1px;"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <div id="topbar-export-menu" class="ui-menu-popover hidden" role="menu">
           <button id="btn-open-export-modal" type="button" class="ui-menu-item" role="menuitem" title="Export GPKG, Shapefile (.zip), KML/KMZ, GeoJSON, GPX, JSON, or JPG">
             <span style="display:inline-flex;align-items:center;gap:8px;">
-              <span class="ms-icon" style="font-size:17px;color:var(--ui-accent);">database</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ui-accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
               <span>Export Data Studio</span>
             </span>
             <span class="ui-menu-item-meta">GPKG / SHP</span>
@@ -142,9 +142,6 @@
             <button id="btn-new-empty-layer" type="button" class="touch-btn soft-active sm" style="min-height:26px;padding:2px 7px;font-size:11.5px;">+ Layer</button>
           </div>
         </div>
-        <p class="muted-hint" style="margin-top:0;margin-bottom:8px;font-size:11px;">
-          Hold &amp; drag to reorder or group · Tap <b>⋯</b> for options
-        </p>
         <div id="layers-panel-list" style="display:flex;flex-direction:column;gap:3px;"></div>
       </div>
 
@@ -168,7 +165,6 @@
           </div>
           <input id="map-basemap-opacity" type="range" min="0" max="1" step="0.05" value="0.65">
         </div>
-        <p class="muted-hint" style="font-size:11px;">Turn off basemap for a clean white cartographic canvas.</p>
       </div>
     </aside>
 
@@ -263,23 +259,23 @@
 
         <div class="ui-hud-stack" role="group" aria-label="Zoom Controls">
           <button id="btn-zoom-fit" type="button" class="hud-tool-btn" title="Fit All Layers" aria-label="Fit All Layers">
-            <span class="ms-icon" style="font-size:17px;">fullscreen</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
           </button>
           <button id="btn-zoom-in" type="button" class="hud-tool-btn" title="Zoom In" aria-label="Zoom In">
-            <span class="ms-icon" style="font-size:18px;">add</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
           </button>
           <button id="btn-zoom-out" type="button" class="hud-tool-btn" title="Zoom Out" aria-label="Zoom Out">
-            <span class="ms-icon" style="font-size:18px;">remove</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>
           </button>
         </div>
 
         <div class="hud-field-tools">
           <div class="ui-hud-stack" role="group" aria-label="Field Tools">
             <button id="btn-toggle-search" type="button" class="hud-tool-btn" title="Quick Search &amp; Go-To (Sheet / Attribute / Coords)" aria-label="Search Map">
-              <span class="ms-icon" style="font-size:17px;">search</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             </button>
             <button id="btn-toggle-measure" type="button" class="hud-tool-btn" title="Measure Distance, Azimuth &amp; Area" aria-label="Measure Tool">
-              <span class="ms-icon" style="font-size:17px;">straighten</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg>
             </button>
           </div>
         </div>
@@ -322,7 +318,7 @@
         </div>
         <div id="select-submodes" class="active-layer-hud-pill">
           <span style="font-size:10.5px;font-weight:700;color:var(--ui-fg-subtle);text-transform:uppercase;letter-spacing:0.04em;">Active</span>
-          <span id="active-layer-pill" class="badge">No Active Layer</span>
+          <span id="active-layer-pill" class="badge">No layer</span>
           <div id="active-category-chips" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;"></div>
         </div>
       </div>
@@ -348,8 +344,8 @@
             <g id="map-reticle" pointer-events="none"></g>
           </g>
           <g id="map-hud" transform="translate(14, 686)">
-            <rect x="0" y="0" width="440" height="24" rx="6" fill="#182536" fill-opacity="0.88"/>
-            <text id="map-coord-readout" x="10" y="16" fill="#ffffff" font-size="11.5" font-family="Inter, sans-serif">
+            <rect x="0" y="0" width="308" height="24" rx="7" fill="#111827" fill-opacity="0.86"/>
+            <text id="map-coord-readout" x="10" y="16" fill="#ffffff" font-size="11.5" font-family="Plus Jakarta Sans, Inter, sans-serif">
               Coords: Move or tap on map
             </text>
           </g>
@@ -371,7 +367,7 @@
             </span>
             <span class="ui-collapse-right">
               <span id="style-target-layer-badge" class="badge" style="max-width:120px;overflow:hidden;text-overflow:ellipsis;">-</span>
-              <span class="ms-icon ui-collapse-chev">expand_more</span>
+              <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
             </span>
           </button>
           <div class="ui-collapse-body">
@@ -469,7 +465,7 @@
               <span class="ui-collapse-title">Labels</span>
             </span>
             <span class="ui-collapse-right">
-              <span class="ms-icon ui-collapse-chev">expand_more</span>
+              <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
             </span>
           </button>
           <div class="ui-collapse-body">
@@ -645,7 +641,7 @@
           </span>
           <span class="ui-collapse-right">
             <span id="sel-feat-area-badge" class="badge tabular-stat">0.00 km²</span>
-            <span class="ms-icon ui-collapse-chev">expand_more</span>
+            <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </span>
         </button>
         <div class="ui-collapse-body">
@@ -677,7 +673,7 @@
           </span>
           <span class="ui-collapse-right">
             <span class="badge">km² / Rai</span>
-            <span class="ms-icon ui-collapse-chev">expand_more</span>
+            <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </span>
         </button>
         <div class="ui-collapse-body">
@@ -703,7 +699,7 @@
             <span class="ui-collapse-title">Project &amp; Features</span>
           </span>
           <span class="ui-collapse-right">
-            <span class="ms-icon ui-collapse-chev">expand_more</span>
+            <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </span>
         </button>
         <div class="ui-collapse-body">
@@ -5734,7 +5730,7 @@
         const pillEl = document.getElementById('active-layer-pill');
         const chipsEl = document.getElementById('active-category-chips');
         if (!actLyr) {
-          pillEl.textContent = 'No active layer — click Add Layer or + Layer';
+          pillEl.textContent = 'No layer';
           chipsEl.innerHTML = '';
         } else {
           pillEl.textContent = actLyr.name;
@@ -5771,8 +5767,8 @@
 
         if (!projData.layers.length && !emptyGroups.length) {
           layersListEl.innerHTML = `
-            <div style="padding:14px 8px;text-align:center;border:1px dashed var(--bd-hairline);border-radius:10px;color:var(--fg-muted);font-size:13px;">
-              No layers in this project.<br>Click <b>"Add Layer"</b> above or <b>"+ Layer"</b>.
+            <div style="padding:14px 8px;text-align:center;color:var(--ui-fg-subtle);font-size:12px;">
+              No layers
             </div>
           `;
         } else {
@@ -7386,7 +7382,7 @@
         const [sx, sy] = svgPoint(mapSvg, e.clientX, e.clientY);
         const ll = mapScreenToLonLat(projData, sx, sy);
         document.getElementById('map-coord-readout').textContent =
-          `Coords: ${formatDms(ll[1], 'lat')} · ${formatDms(ll[0], 'lon')} · Zoom ${mapView.k.toFixed(1)}x`;
+          `Coords: ${formatDms(ll[1], 'lat')} · ${formatDms(ll[0], 'lon')}`;
 
         const isDrawingSketch = (mapMode === 'create' && drawShape !== 'copy') || (mapMode === 'edit' && editTool === 'reshape');
         const p = mapPointers.get(e.pointerId);

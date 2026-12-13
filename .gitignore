@@ -1,0 +1,12 @@
+# Dependencies & Electron build artifacts
+desktop/node_modules/
+desktop/dist/
+
+# Side-by-side Git worktrees (e.g., v1-stable reference)
+.worktrees/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log

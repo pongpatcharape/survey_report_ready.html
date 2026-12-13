@@ -1,0 +1,81 @@
+{
+  "name": "tgis-studio-desktop",
+  "productName": "TGIS - GEOWORKSPACE",
+  "version": "1.2.1",
+  "tgisWebSyncUrl": "",
+  "description": "TGIS - GEOWORKSPACE & Flight Index — Offline-First Windows Desktop Application",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "dev": "electron .",
+    "build:portable": "electron-builder --win portable",
+    "build:installer": "electron-builder --win nsis",
+    "build:all": "electron-builder --win portable nsis"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "th.tgis.geostudio",
+    "productName": "TGIS Studio",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../",
+        "to": "web",
+        "filter": [
+          "index.html",
+          "flight-index.html",
+          "manifest.json",
+          "sw.js",
+          "logo.png",
+          "province.json",
+          "index_l7018.json",
+          "js/**/*",
+          "vendor/**/*",
+          "icons/**/*",
+          "cloud/**/*"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "../icons/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        },
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "TGIS-Studio-Portable-${version}.exe"
+    },
+    "nsis": {
+      "artifactName": "TGIS-Studio-Setup-${version}.exe",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "fileAssociations": [
+      { "ext": "geojson", "name": "GeoJSON Geographic Data", "role": "Editor" },
+      { "ext": "kml", "name": "Keyhole Markup Language", "role": "Editor" },
+      { "ext": "kmz", "name": "Compressed KML Archive", "role": "Editor" },
+      { "ext": "gpx", "name": "GPS Exchange Format", "role": "Editor" },
+      { "ext": "gpkg", "name": "OGC GeoPackage", "role": "Editor" }
+    ]
+  }
+}

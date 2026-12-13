@@ -40,14 +40,14 @@
   flex-shrink: 0;
 }
 
-/* Soft-Framed White Rounded Layout Right Dock (Matches Map Right Dock!) */
+/* Stacked Crisp White Cards in Layout Right Dock (Matches Map Right Dock!) */
 #page-layout aside.sidebar {
-  background: var(--ui-bg-surface);
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-lg);
-  box-shadow: var(--ui-shadow-xs);
-  padding: 0 0 20px 0;
-  gap: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0 2px 24px 0;
+  gap: 10px;
 }
 
 #page-layout aside.sidebar .panel-card {

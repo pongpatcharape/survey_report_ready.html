@@ -263,6 +263,7 @@ input[data-lyr-name]:focus {
 .ui-collapse-group {
   display: flex;
   flex-direction: column;
+  gap: 10px;
 }
 .ui-collapse-group.hidden {
   display: none !important;
@@ -911,18 +912,25 @@ table.ui-table tbody tr.is-selected {
   color: var(--ui-fg-primary);
 }
 
-/* Collapsible Inspector Disclosure Section (Multi-Open + localStorage Friendly) */
+/* Collapsible Inspector Card (Distinct Floating White Card per Section — Grid Atlas Style) */
 .ui-collapse {
-  border-bottom: 1px solid var(--ui-border-subtle);
+  background: var(--ui-bg-surface);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-lg);
+  box-shadow: var(--ui-shadow-xs);
+  overflow: hidden;
+  flex-shrink: 0;
+  transition: border-color var(--ui-dur-fast) var(--ui-ease), box-shadow var(--ui-dur-fast) var(--ui-ease);
 }
-.ui-collapse:last-child {
-  border-bottom: 0;
+.ui-collapse:hover {
+  border-color: var(--ui-border-strong);
 }
 .ui-collapse-trigger {
   width: 100%;
-  padding: 12px 14px;
+  padding: 10px 12px;
   border: 0;
-  background: transparent;
+  border-bottom: 1px solid var(--ui-border-subtle);
+  background: var(--ui-bg-subtle);
   color: var(--ui-fg-primary);
   font-family: var(--ui-font-sans);
   display: flex;
@@ -934,14 +942,33 @@ table.ui-table tbody tr.is-selected {
   user-select: none;
   transition: background var(--ui-dur-fast) var(--ui-ease);
 }
+.ui-collapse.is-collapsed .ui-collapse-trigger {
+  border-bottom-color: transparent;
+  background: var(--ui-bg-surface);
+}
 .ui-collapse-trigger:hover {
-  background: var(--ui-bg-subtle);
+  background: var(--ui-bg-muted);
 }
 .ui-collapse-title-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
+}
+.ui-collapse-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.ui-collapse-icon svg {
+  width: 14px;
+  height: 14px;
 }
 .ui-collapse-title {
   font-size: 13px;
@@ -970,10 +997,11 @@ table.ui-table tbody tr.is-selected {
   transform: rotate(-90deg);
 }
 .ui-collapse-body {
-  padding: 0 14px 14px;
+  padding: 12px 13px 13px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  background: var(--ui-bg-surface);
 }
 .ui-collapse.is-collapsed .ui-collapse-body {
   display: none;

@@ -638,7 +638,7 @@ aside.left-dock .left-basemap-section {
   box-shadow: 0 1px 2px rgba(36, 87, 167, 0.24);
 }
 
-/* --- Right Dock — Rounded White Pro Card (5 Independent Collapsible Sections) --- */
+/* --- Right Dock — Stacked Crisp White Cards over Soft Canvas (Grid Atlas Style) --- */
 aside.sidebar {
   min-width: 0;
   min-height: 0;
@@ -646,14 +646,14 @@ aside.sidebar {
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
-  background: var(--ui-bg-surface);
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-lg);
-  box-shadow: var(--ui-shadow-xs);
-  padding: 0 0 20px 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0 2px 24px 0;
   display: flex;
   flex-direction: column;
-  gap: 0;
+  gap: 10px;
   z-index: 20;
 }
 
@@ -1029,8 +1029,8 @@ aside.sidebar .panel-card {
     bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
     height: auto;
     max-height: 70dvh;
-    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
-    background: var(--ui-bg-surface);
+    padding: 0 10px calc(24px + env(safe-area-inset-bottom, 0px));
+    background: var(--ui-bg-canvas);
     border: 1px solid var(--ui-border-default);
     border-bottom: 0;
     border-radius: 16px 16px 0 0;

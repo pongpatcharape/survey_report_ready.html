@@ -358,7 +358,7 @@ async function checkWebUpdate(options = {}) {
     const defaultCore = [
       'index.html', 'flight-index.html', 'manifest.json', 'sw.js',
       'css/tokens.css', 'css/base.css', 'css/components.css',
-      'css/workspace.css', 'css/modals.css', 'css/layout-print.css',
+      'css/workspace.css', 'css/modals.css', 'css/layout-print.css', 'css/flight-index.css',
       'js/platform-bridge.js', 'js/geometry-core.js', 'js/geoprocessing.js',
       'js/notam.js', 'js/io-formats.js', 'js/cloud-hub.js', 'js/tgis-bridge.js',
       'js/field-tools.js', 'js/flight-index.js', 'js/layout-union.js',

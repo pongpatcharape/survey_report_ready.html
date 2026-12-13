@@ -9,6 +9,7 @@ const APP_SHELL = [
   './css/workspace.css',
   './css/modals.css',
   './css/layout-print.css',
+  './css/flight-index.css',
   './js/platform-bridge.js',
   './js/geometry-core.js',
   './js/geoprocessing.js',

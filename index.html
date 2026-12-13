@@ -688,6 +688,17 @@
             </div>
           </div>
 
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <label class="field-label" for="stats-area-decimals" style="margin:0;white-space:nowrap;">Decimal Places (ทศนิยม)</label>
+            <select id="stats-area-decimals" style="width:auto;min-width:138px;padding:4px 8px;font-size:12px;">
+              <option value="0">0 (จำนวนเต็ม)</option>
+              <option value="1">1 ตำแหน่ง (0.0)</option>
+              <option value="2" selected>2 ตำแหน่ง (0.00)</option>
+              <option value="3">3 ตำแหน่ง (0.000)</option>
+              <option value="4">4 ตำแหน่ง (0.0000)</option>
+            </select>
+          </div>
+
           <div id="area-summary-output" class="tabular-stat" style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;"></div>
         </div>
       </div>
@@ -2796,6 +2807,12 @@
         const monthName = MONTHS_TH[(m - 1 + 12) % 12] || '';
         const beShort = String(y + 543).slice(-2);
         return `${d} ${monthName} ${beShort}`;
+      }
+
+      function getAreaDecimals(projData) {
+        const p = projData || (typeof currentProject === 'function' ? currentProject() : null);
+        const raw = p && p.areaDecimals !== undefined ? Number(p.areaDecimals) : 2;
+        return Number.isFinite(raw) ? Math.max(0, Math.min(4, Math.round(raw))) : 2;
       }
 
       function formatNum(val, decimals) {
@@ -6245,7 +6262,8 @@
             badgeEl.textContent = km >= 1 ? `${formatNum(km)} km` : `${formatNum(km * 1000, 1)} m`;
           } else {
             const sqkm = featureAreaSqKm(selFeat);
-            badgeEl.textContent = `${formatNum(sqkm)} km² (${formatNum(sqKmToRai(sqkm), 1)} Rai)`;
+            const dec = getAreaDecimals(projData);
+            badgeEl.textContent = `${formatNum(sqkm, dec)} km² (${formatNum(sqKmToRai(sqkm), dec)} Rai)`;
           }
           document.getElementById('sel-feat-layer-info').textContent = `Layer: ${selLyr.name} (${selKind})`;
 
@@ -6331,7 +6349,7 @@
                     <span style="width:11px;height:11px;border-radius:3px;border:1px solid #0004;background:${st.fillColor};flex-shrink:0;"></span>
                     <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600;">${escapeXml(titleText)}</span>
                   </span>
-                  <span class="tabular-stat" style="font-size:12.5px;font-weight:700;flex-shrink:0;">${formatNum(sqkm)} km²</span>
+                  <span class="tabular-stat" style="font-size:12.5px;font-weight:700;flex-shrink:0;">${formatNum(sqkm, getAreaDecimals(projData))} km²</span>
                 </button>
               `;
             }).join('') + (feats.length > 120 ? `<div style="font-size:12px;color:var(--fg-muted);text-align:center;padding:4px;">Showing 120 of ${feats.length} features</div>` : '');
@@ -6394,6 +6412,9 @@
       function renderAreaSummaryPanel(projData, actLyr) {
         const targetSel = document.getElementById('stats-target-layer');
         const refSel = document.getElementById('stats-ref-layer');
+        const decSel = document.getElementById('stats-area-decimals');
+        const dec = getAreaDecimals(projData);
+        if (decSel && decSel.value !== String(dec)) decSel.value = String(dec);
 
         if (!projData.layers.length) {
           targetSel.innerHTML = `<option value="">(None)</option>`;
@@ -6422,14 +6443,14 @@
           <div class="ui-kpi-strip">
             <div class="ui-kpi-cell ${st.refLyr ? '' : 'is-full'}">
               <span class="ui-kpi-label">Total Area (${escapeXml(st.targetLyr ? st.targetLyr.name : '-')})</span>
-              <span class="ui-kpi-value" style="color:var(--ui-accent);">${formatNum(st.targetTotal)} km²</span>
-              <span class="ui-kpi-sub">${formatNum(st.targetTotalRai, 0)} ไร่ (Rai)</span>
+              <span class="ui-kpi-value" style="color:var(--ui-accent);">${formatNum(st.targetTotal, dec)} km²</span>
+              <span class="ui-kpi-sub">${formatNum(st.targetTotalRai, dec)} ไร่ (Rai)</span>
             </div>
             ${st.refLyr ? `
               <div class="ui-kpi-cell">
                 <span class="ui-kpi-label">vs ${escapeXml(st.refLyr.name)}</span>
-                <span class="ui-kpi-value">${st.overallPct.toFixed(2)}%</span>
-                <span class="ui-kpi-sub">Ref: ${formatNum(st.refTotal)} km²</span>
+                <span class="ui-kpi-value">${st.overallPct.toFixed(dec)}%</span>
+                <span class="ui-kpi-sub">Ref: ${formatNum(st.refTotal, dec)} km²</span>
               </div>
             ` : ''}
           </div>
@@ -6442,7 +6463,7 @@
                 <span style="width:8px;height:8px;border-radius:50%;background:${b.color};flex-shrink:0;"></span>
                 <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ui-fg-secondary);">${escapeXml(b.label)}</span>
               </span>
-              <span style="font-weight:600;color:var(--ui-fg-primary);flex-shrink:0;">${formatNum(b.sqkm)} km² <small style="color:var(--ui-fg-muted);">(${b.pct.toFixed(1)}%)</small></span>
+              <span style="font-weight:600;color:var(--ui-fg-primary);flex-shrink:0;">${formatNum(b.sqkm, dec)} km² <small style="color:var(--ui-fg-muted);">(${b.pct.toFixed(dec)}%)</small></span>
             </div>
           `).join('') + `</div>`;
         }
@@ -6455,18 +6476,19 @@
       // =====================================================================
       function buildPlaceholderMap(projData) {
         const st = computeDynamicStats(projData);
+        const dec = getAreaDecimals(projData);
         const map = {
           date: formatThaiDate(projData.reportDate),
-          total: formatNum(st.refLyr ? st.refTotal : st.targetTotal),
-          layer_total: formatNum(st.targetTotal),
-          layer_rai: formatNum(st.targetTotalRai, 0),
-          ref_total: formatNum(st.refTotal),
-          pct: st.overallPct.toFixed(2)
+          total: formatNum(st.refLyr ? st.refTotal : st.targetTotal, dec),
+          layer_total: formatNum(st.targetTotal, dec),
+          layer_rai: formatNum(st.targetTotalRai, dec),
+          ref_total: formatNum(st.refTotal, dec),
+          pct: st.overallPct.toFixed(dec)
         };
         st.breakdown.forEach((b) => {
-          map[b.value] = formatNum(b.sqkm);
-          map[b.value + '_rai'] = formatNum(b.rai, 0);
-          map[b.value + '_pct'] = b.pct.toFixed(2);
+          map[b.value] = formatNum(b.sqkm, dec);
+          map[b.value + '_rai'] = formatNum(b.rai, dec);
+          map[b.value + '_pct'] = b.pct.toFixed(dec);
         });
         return map;
       }
@@ -8686,6 +8708,7 @@
               projectName: projData.name,
               reportDate: projData.reportDate,
               dmsStepDeg: projData.dmsStepDeg,
+              areaDecimals: getAreaDecimals(projData),
               pageConfig: projData.pageConfig,
               reportMapView: projData.reportMapView,
               basemap: projData.basemap,
@@ -8995,6 +9018,7 @@
             const newProj = createProject(tgisMeta.projectName || filename.replace(/\.gpkg$/i, ''));
             newProj.reportDate = tgisMeta.reportDate || newProj.reportDate;
             newProj.dmsStepDeg = tgisMeta.dmsStepDeg || newProj.dmsStepDeg;
+            if (tgisMeta.areaDecimals !== undefined) newProj.areaDecimals = Number(tgisMeta.areaDecimals);
             if (tgisMeta.pageConfig) newProj.pageConfig = { ...newProj.pageConfig, ...tgisMeta.pageConfig };
             if (tgisMeta.reportMapView) newProj.reportMapView = { ...newProj.reportMapView, ...tgisMeta.reportMapView };
             if (tgisMeta.basemap) newProj.basemap = { ...newProj.basemap, ...tgisMeta.basemap };
@@ -10407,15 +10431,17 @@
           return 0;
         }
         pushUndo({ kind: 'layer-edit', layer });
-        setFieldSchema(layer, 'Area_SqKm', 'float');
-        setFieldSchema(layer, 'Area_Rai', 'float');
+        const dec = getAreaDecimals(currentProject());
+        const numType = dec === 0 ? 'integer' : 'float';
+        setFieldSchema(layer, 'Area_SqKm', numType);
+        setFieldSchema(layer, 'Area_Rai', numType);
         let count = 0;
         feats.forEach((f) => {
           const sqkm = featureAreaSqKm(f);
           const rai = sqKmToRai(sqkm);
           if (!f.properties) f.properties = {};
-          f.properties.Area_SqKm = +sqkm.toFixed(4);
-          f.properties.Area_Rai = +rai.toFixed(2);
+          f.properties.Area_SqKm = +sqkm.toFixed(dec);
+          f.properties.Area_Rai = +rai.toFixed(dec);
           f.properties.updated = new Date().toISOString();
           count += 1;
         });
@@ -13576,6 +13602,15 @@
         document.getElementById('stats-ref-layer').addEventListener('change', (e) => {
           const proj = currentProject();
           proj.statsRefLayerId = e.target.value;
+          saveStore();
+          renderMapPage();
+          markLayoutDirty();
+        });
+
+        document.getElementById('stats-area-decimals').addEventListener('change', (e) => {
+          const proj = currentProject();
+          proj.areaDecimals = Math.max(0, Math.min(4, Math.round(Number(e.target.value) || 0)));
+          cachedLayoutVars = null;
           saveStore();
           renderMapPage();
           markLayoutDirty();

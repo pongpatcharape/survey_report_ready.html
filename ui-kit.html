@@ -7,6 +7,7 @@
   <title>TGIS Studio UI v2 — Grid Atlas × TGIS Prototype</title>
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="stylesheet" href="./vendor/fonts/fonts.css">
+  <link rel="stylesheet" href="./vendor/fonts/ui-v2-fonts.css">
   <link rel="stylesheet" href="./css/tokens.css">
   <link rel="stylesheet" href="./css/base.css">
   <link rel="stylesheet" href="./css/components.css">
@@ -543,10 +544,14 @@
   <!-- Dev Sandbox Control Bar -->
   <header class="kit-topbar">
     <div class="kit-brand">
-      <img src="./logo.png" alt="TGIS" onerror="this.style.display='none'">
+      <div class="ui-brand-lockup">
+        <img src="./icons/tgis-mark.svg" alt="TGIS" class="ui-brand-mark" style="height:26px;">
+        <span class="ui-brand-wordmark" style="font-size:15.5px;">TGIS</span>
+      </div>
+      <div class="proto-sep"></div>
       <div>
-        <div class="kit-brand-title">Grid Atlas × TGIS Studio UI v2 — Prototype</div>
-        <div style="font-size:11px;color:var(--ui-fg-muted);">Branch <code>ui-v2</code> · ตรวจรับก่อนเริ่มแก้หน้าจริง <code>index.html</code></div>
+        <div class="kit-brand-title">UI v2 Prototype · Grid Atlas Direction</div>
+        <div style="font-size:11px;color:var(--ui-fg-muted);">Branch <code>ui-v2</code> · Plus Jakarta Sans + Anuphan (Offline)</div>
       </div>
     </div>
 
@@ -590,7 +595,10 @@
         <div class="proto-topbar">
           <!-- Left: Brand + Map/Layout + Project Breadcrumb + CRS -->
           <div class="proto-bar-group">
-            <img src="./logo.png" alt="TGIS" style="height:20px;width:auto;flex-shrink:0;" onerror="this.style.display='none'">
+            <a href="#top" class="ui-brand-lockup" title="TGIS - GEOWORKSPACE">
+              <img src="./icons/tgis-mark.svg" alt="TGIS Logo" class="ui-brand-mark">
+              <span class="ui-brand-wordmark">TGIS</span>
+            </a>
             <div class="proto-sep"></div>
             <div class="ui-seg" id="proto-mode-seg">
               <button type="button" class="ui-seg-item is-active" data-proto-mode="map">
@@ -855,88 +863,150 @@
             </div>
           </section>
 
-          <!-- Right Rounded White Dock (EXACT Existing Card Order Preserved!) -->
+          <!-- Right Rounded White Dock (5 Independent Collapsible Sections + localStorage!) -->
           <aside class="proto-dock proto-dock-right">
 
-            <!-- 1. Symbology & Labels (Top Card — Preserved Order) -->
-            <div class="dock-sec">
-              <div class="dock-sec-head">
-                <h3 class="dock-sec-title">Symbology &amp; Labels</h3>
-                <div class="ui-seg">
-                  <button type="button" class="ui-seg-item is-active" style="height:24px;padding:0 8px;">Single</button>
-                  <button type="button" class="ui-seg-item" style="height:24px;padding:0 8px;">Cat.</button>
+            <!-- 1. Symbology (Split cleanly from Labels) -->
+            <div class="ui-collapse" data-collapse-key="symbology">
+              <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+                <span class="ui-collapse-title-wrap">
+                  <span class="ui-collapse-title">Symbology</span>
+                </span>
+                <span class="ui-collapse-right">
+                  <span class="ui-pill">Single</span>
+                  <span class="ms-icon ui-collapse-chev">expand_more</span>
+                </span>
+              </button>
+              <div class="ui-collapse-body">
+                <div class="ui-seg" style="width:100%;">
+                  <button type="button" class="ui-seg-item is-active" style="flex:1;justify-content:center;">Single Symbol</button>
+                  <button type="button" class="ui-seg-item" style="flex:1;justify-content:center;">Categorized</button>
                 </div>
-              </div>
-              <div class="grid-2">
+                <div class="grid-2">
+                  <div>
+                    <div class="ui-section-label">Fill Color</div>
+                    <input type="color" value="#2457a7" style="height:30px;">
+                  </div>
+                  <div>
+                    <div class="ui-section-label">Stroke Color</div>
+                    <input type="color" value="#15366b" style="height:30px;">
+                  </div>
+                </div>
                 <div>
-                  <div class="ui-section-label">Fill Color</div>
-                  <input type="color" value="#2457a7" style="height:30px;">
+                  <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--ui-fg-muted);margin-bottom:2px;">
+                    <span>Fill Opacity</span>
+                    <strong class="tabular-stat" style="color:var(--ui-fg-primary);">18%</strong>
+                  </div>
+                  <input type="range" min="0" max="100" value="18" style="height:18px;accent-color:var(--ui-accent);">
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Labels (Independent Collapsible Section!) -->
+            <div class="ui-collapse" data-collapse-key="labels">
+              <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+                <span class="ui-collapse-title-wrap">
+                  <span class="ui-collapse-title">Labels</span>
+                </span>
+                <span class="ui-collapse-right">
+                  <span class="ui-pill is-accent">On</span>
+                  <span class="ms-icon ui-collapse-chev">expand_more</span>
+                </span>
+              </button>
+              <div class="ui-collapse-body">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <span style="font-size:12px;font-weight:600;color:var(--ui-fg-secondary);">แสดงชื่อกำกับ (Show Labels)</span>
+                  <label class="ui-switch">
+                    <input type="checkbox" checked>
+                  </label>
                 </div>
                 <div>
-                  <div class="ui-section-label">Stroke Color</div>
-                  <input type="color" value="#15366b" style="height:30px;">
+                  <div class="ui-section-label">ฟิลด์ที่แสดง (Label Field)</div>
+                  <select class="ui-input">
+                    <option>ชื่อแปลง (PLOT_NAME)</option>
+                    <option>รหัสระวาง (SHEET_NO)</option>
+                    <option>เนื้อที่ (AREA_RAI)</option>
+                  </select>
                 </div>
-              </div>
-              <div>
-                <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--ui-fg-muted);margin-bottom:2px;">
-                  <span>Fill Opacity</span>
-                  <strong class="tabular-stat" style="color:var(--ui-fg-primary);">18%</strong>
-                </div>
-                <input type="range" min="0" max="100" value="18" style="height:18px;accent-color:var(--ui-accent);">
-              </div>
-              <div style="display:flex;align-items:center;justify-content:space-between;padding-top:4px;border-top:1px solid var(--ui-border-subtle);">
-                <span style="font-size:12px;font-weight:600;color:var(--ui-fg-secondary);">แสดงชื่อกำกับ (Labels)</span>
-                <label class="ui-switch">
-                  <input type="checkbox" checked>
-                </label>
-              </div>
-            </div>
-
-            <!-- 2. Feature Inspector -->
-            <div class="dock-sec">
-              <div class="dock-sec-head">
-                <h3 class="dock-sec-title">Feature Inspector</h3>
-                <span class="ui-pill is-accent">A-01</span>
-              </div>
-              <div class="ga-kv-list">
-                <div class="ga-kv-row"><span class="ga-kv-k">ชื่อแปลง</span><span class="ga-kv-v">แปลงสำรวจพื้นที่หลัก A-01</span></div>
-                <div class="ga-kv-row"><span class="ga-kv-k">จังหวัด / ระวาง</span><span class="ga-kv-v">อยุธยา · 5137 IV</span></div>
-                <div class="ga-kv-row"><span class="ga-kv-k">จำนวนจุดยอด</span><span class="ga-kv-v">5 Vertices</span></div>
-              </div>
-            </div>
-
-            <!-- 3. Geodetic Area Summary (Grid Atlas KPI Metric Strip!) -->
-            <div class="dock-sec">
-              <div class="dock-sec-head">
-                <h3 class="dock-sec-title">Geodetic Area Summary</h3>
-                <span class="ui-pill is-success">WGS84</span>
-              </div>
-              <div class="ui-kpi-strip">
-                <div class="ui-kpi-cell is-full">
-                  <span class="ui-kpi-label">เนื้อที่ (ไร่ - งาน - ตร.วา)</span>
-                  <span class="ui-kpi-value" style="font-size:17px;color:var(--ui-accent);">125 - 2 - 48.5</span>
-                  <span class="ui-kpi-sub">200,994.00 ตร.ม. · 20.10 ha</span>
-                </div>
-                <div class="ui-kpi-cell">
-                  <span class="ui-kpi-label">รอบรูป (Perimeter)</span>
-                  <span class="ui-kpi-value">2,845.2 m</span>
-                </div>
-                <div class="ui-kpi-cell">
-                  <span class="ui-kpi-label">จำนวนแปลง</span>
-                  <span class="ui-kpi-value">12 แปลง</span>
+                <div class="grid-2">
+                  <div>
+                    <div class="ui-section-label">ขนาดตัวอักษร</div>
+                    <input type="number" class="ui-input" value="12">
+                  </div>
+                  <div>
+                    <div class="ui-section-label">สีข้อความ</div>
+                    <input type="color" value="#111827" style="height:34px;">
+                  </div>
                 </div>
               </div>
             </div>
 
-            <!-- 4. Project & Features -->
-            <div class="dock-sec">
-              <div class="dock-sec-head">
-                <h3 class="dock-sec-title">Project &amp; Features</h3>
-                <span style="font-size:11px;color:var(--ui-fg-subtle);">Saved</span>
+            <!-- 3. Feature Inspector -->
+            <div class="ui-collapse" data-collapse-key="inspector">
+              <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+                <span class="ui-collapse-title-wrap">
+                  <span class="ui-collapse-title">Feature Inspector</span>
+                </span>
+                <span class="ui-collapse-right">
+                  <span class="ui-pill is-accent">A-01</span>
+                  <span class="ms-icon ui-collapse-chev">expand_more</span>
+                </span>
+              </button>
+              <div class="ui-collapse-body">
+                <div class="ga-kv-list">
+                  <div class="ga-kv-row"><span class="ga-kv-k">ชื่อแปลง</span><span class="ga-kv-v">แปลงสำรวจพื้นที่หลัก A-01</span></div>
+                  <div class="ga-kv-row"><span class="ga-kv-k">จังหวัด / ระวาง</span><span class="ga-kv-v">อยุธยา · 5137 IV</span></div>
+                  <div class="ga-kv-row"><span class="ga-kv-k">จำนวนจุดยอด</span><span class="ga-kv-v">5 Vertices</span></div>
+                </div>
               </div>
-              <div style="display:flex;gap:6px;">
-                <button type="button" class="ui-btn is-sm" style="flex:1;">Attribute Table</button>
-                <button type="button" class="ui-btn is-sm is-ghost">Zoom All</button>
+            </div>
+
+            <!-- 4. Geodetic Area Summary (Grid Atlas KPI Metric Strip!) -->
+            <div class="ui-collapse" data-collapse-key="area">
+              <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+                <span class="ui-collapse-title-wrap">
+                  <span class="ui-collapse-title">Geodetic Area Summary</span>
+                </span>
+                <span class="ui-collapse-right">
+                  <span class="ui-pill is-success">WGS84</span>
+                  <span class="ms-icon ui-collapse-chev">expand_more</span>
+                </span>
+              </button>
+              <div class="ui-collapse-body">
+                <div class="ui-kpi-strip">
+                  <div class="ui-kpi-cell is-full">
+                    <span class="ui-kpi-label">เนื้อที่ (ไร่ - งาน - ตร.วา)</span>
+                    <span class="ui-kpi-value" style="font-size:17px;color:var(--ui-accent);">125 - 2 - 48.5</span>
+                    <span class="ui-kpi-sub">200,994.00 ตร.ม. · 20.10 ha</span>
+                  </div>
+                  <div class="ui-kpi-cell">
+                    <span class="ui-kpi-label">รอบรูป (Perimeter)</span>
+                    <span class="ui-kpi-value">2,845.2 m</span>
+                  </div>
+                  <div class="ui-kpi-cell">
+                    <span class="ui-kpi-label">จำนวนแปลง</span>
+                    <span class="ui-kpi-value">12 แปลง</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 5. Project & Features -->
+            <div class="ui-collapse" data-collapse-key="project">
+              <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+                <span class="ui-collapse-title-wrap">
+                  <span class="ui-collapse-title">Project &amp; Features</span>
+                </span>
+                <span class="ui-collapse-right">
+                  <span style="font-size:11px;color:var(--ui-fg-subtle);">Saved</span>
+                  <span class="ms-icon ui-collapse-chev">expand_more</span>
+                </span>
+              </button>
+              <div class="ui-collapse-body">
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="ui-btn is-sm" style="flex:1;">Attribute Table</button>
+                  <button type="button" class="ui-btn is-sm is-ghost">Zoom All</button>
+                </div>
               </div>
             </div>
 
@@ -1023,8 +1093,8 @@
         </div>
 
         <div style="border-top:1px solid var(--ui-border-subtle);padding-top:12px;">
-          <div class="ui-section-label">Typography · Inter + IBM Plex Sans Thai (Offline)</div>
-          <div style="font-size:16px;font-weight:700;letter-spacing:-0.02em;color:var(--ui-fg-primary);">เปรียบเทียบพื้นที่สำรวจและคำนวณเนื้อที่จีออเดติก</div>
+          <div class="ui-section-label">Typography · Plus Jakarta Sans + Anuphan (Offline UI · Report คง Sarabun เดิม)</div>
+          <div style="font-size:16px;font-weight:700;letter-spacing:-0.025em;color:var(--ui-fg-primary);">TGIS GeoWorkspace — เปรียบเทียบพื้นที่สำรวจและคำนวณเนื้อที่จีออเดติก</div>
           <div style="font-size:12.5px;color:var(--ui-fg-muted);margin-top:3px;">พิกัดอ้างอิง WGS84 / UTM Zone 47N · ความละเอียดระดับเซนติเมตรสำหรับงาน Desktop &amp; iPad</div>
         </div>
       </div>
@@ -1100,6 +1170,31 @@
       const protoBody = document.getElementById('proto-body');
       document.getElementById('btn-proto-left').addEventListener('click', () => protoBody.classList.toggle('hide-left'));
       document.getElementById('btn-proto-right').addEventListener('click', () => protoBody.classList.toggle('hide-right'));
+
+      // Right Sidebar Independent Collapsible Sections (Multi-Open + localStorage)
+      const COLLAPSE_STORE_KEY = 'tgis_uikit_right_dock_v1';
+      let savedCollapse = {};
+      try {
+        savedCollapse = JSON.parse(localStorage.getItem(COLLAPSE_STORE_KEY) || '{}') || {};
+      } catch (_) {}
+
+      document.querySelectorAll('.ui-collapse[data-collapse-key]').forEach((sec) => {
+        const key = sec.dataset.collapseKey;
+        const trigger = sec.querySelector('.ui-collapse-trigger');
+        if (!trigger) return;
+
+        if (savedCollapse[key] === true) {
+          sec.classList.add('is-collapsed');
+          trigger.setAttribute('aria-expanded', 'false');
+        }
+
+        trigger.addEventListener('click', () => {
+          const isNowCollapsed = sec.classList.toggle('is-collapsed');
+          trigger.setAttribute('aria-expanded', String(!isNowCollapsed));
+          savedCollapse[key] = isNowCollapsed;
+          try { localStorage.setItem(COLLAPSE_STORE_KEY, JSON.stringify(savedCollapse)); } catch (_) {}
+        });
+      });
 
       // Segmented mode & tool switches
       document.querySelectorAll('#proto-mode-seg .ui-seg-item').forEach((btn) => {

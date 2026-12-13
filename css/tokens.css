@@ -59,8 +59,8 @@
   --ui-info: #0369a1;
   --ui-info-soft: #f0f9ff;
 
-  /* --- Typography Scale (Offline Inter + IBM Plex Sans Thai) --- */
-  --ui-font-sans: 'Inter', 'IBM Plex Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  /* --- Typography Scale (Offline Plus Jakarta Sans + Anuphan for UI; Sarabun stays untouched for Print Layout) --- */
+  --ui-font-sans: 'Plus Jakarta Sans', 'Anuphan', 'Inter', 'IBM Plex Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --ui-font-mono: ui-monospace, 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
 
   --ui-text-2xs: 10.5px;

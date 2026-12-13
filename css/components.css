@@ -830,3 +830,97 @@ table.ui-table tbody tr:hover {
 table.ui-table tbody tr.is-selected {
   background: var(--ui-accent-soft);
 }
+
+
+/* ============================================================================
+   TGIS Brand Lockup (Frameless 3D Isometric T + Wordmark) & Collapsible Inspector
+   ============================================================================ */
+
+.ui-brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  color: var(--ui-fg-primary);
+  flex-shrink: 0;
+  user-select: none;
+}
+.ui-brand-mark {
+  height: 28px;
+  width: auto;
+  display: block;
+  flex-shrink: 0;
+}
+.ui-brand-wordmark {
+  font-family: var(--ui-font-sans);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--ui-fg-primary);
+}
+
+/* Collapsible Inspector Disclosure Section (Multi-Open + localStorage Friendly) */
+.ui-collapse {
+  border-bottom: 1px solid var(--ui-border-subtle);
+}
+.ui-collapse:last-child {
+  border-bottom: 0;
+}
+.ui-collapse-trigger {
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--ui-fg-primary);
+  font-family: var(--ui-font-sans);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+  user-select: none;
+  transition: background var(--ui-dur-fast) var(--ui-ease);
+}
+.ui-collapse-trigger:hover {
+  background: var(--ui-bg-subtle);
+}
+.ui-collapse-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.ui-collapse-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ui-fg-primary);
+}
+.ui-collapse-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.ui-collapse-chev {
+  font-size: 18px;
+  color: var(--ui-fg-subtle);
+  transition: transform var(--ui-dur-base) var(--ui-ease), color var(--ui-dur-fast);
+}
+.ui-collapse-trigger:hover .ui-collapse-chev {
+  color: var(--ui-fg-primary);
+}
+.ui-collapse.is-collapsed .ui-collapse-chev {
+  transform: rotate(-90deg);
+}
+.ui-collapse-body {
+  padding: 0 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ui-collapse.is-collapsed .ui-collapse-body {
+  display: none;
+}

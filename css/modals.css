@@ -1,0 +1,201 @@
+/* ============================================================================
+   TGIS Studio — Unified Modals & Attribute Table Pro
+   ============================================================================ */
+
+.attr-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background-color: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+
+.attr-modal-card {
+  width: min(1120px, 98vw);
+  height: min(86dvh, 840px);
+  background-color: var(--bg-panel);
+  border: 1px solid var(--bd-hairline);
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.2);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.attr-modal-header {
+  flex: 0 0 auto;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--bd-hairline);
+  background-color: var(--bg-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.attr-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  background-color: var(--bg-panel);
+}
+
+/* --- Attribute Table Grid --- */
+table.attr-grid {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+table.attr-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background-color: var(--bg-subtle);
+  color: var(--fg-main);
+  font-weight: 700;
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--bd-hairline);
+  border-right: 1px solid var(--bd-hairline);
+  white-space: nowrap;
+}
+
+table.attr-grid tbody td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--bd-hairline);
+  border-right: 1px solid var(--bd-hairline);
+  vertical-align: middle;
+}
+
+table.attr-grid tbody tr.is-row-selected {
+  background-color: var(--accent-soft);
+}
+
+table.attr-grid tbody tr.is-row-checked {
+  background-color: #f0f7ff;
+}
+
+table.attr-grid thead th.sortable {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color 0.12s ease;
+}
+
+table.attr-grid thead th.sortable:hover {
+  background-color: var(--bg-low);
+}
+
+/* --- Field Calculator Subpanel & Chips --- */
+.attr-subpanel {
+  flex: 0 0 auto;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--bd-hairline);
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.calc-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.calc-chip {
+  min-height: 26px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--bd-hairline);
+  background: var(--bg-panel);
+  color: var(--fg-main);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.calc-chip:hover,
+.calc-chip.is-preset-active {
+  background: var(--accent-soft);
+  border-color: rgba(36, 87, 167, 0.35);
+  color: var(--accent);
+}
+
+.calc-preview-box {
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--bd-hairline);
+  background: var(--bg-panel);
+  font-size: 12px;
+  color: var(--fg-main);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+table.attr-grid tbody input[type="text"],
+table.attr-grid tbody input[type="number"],
+table.attr-grid tbody input[type="date"],
+table.attr-grid tbody select {
+  min-width: 110px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background-color: transparent;
+}
+
+table.attr-grid tbody input[type="date"] {
+  min-width: 136px;
+}
+
+table.attr-grid tbody input[type="text"]:focus,
+table.attr-grid tbody input[type="number"]:focus,
+table.attr-grid tbody input[type="date"]:focus,
+table.attr-grid tbody select:focus {
+  border-color: var(--accent);
+  background-color: var(--bg-panel);
+}
+
+/* --- Attribute Field Type Pills --- */
+.field-type-pill {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-low);
+  border: 1px solid var(--bd-hairline);
+  color: var(--fg-muted);
+  font-size: 9.5px;
+  font-weight: 700;
+  vertical-align: middle;
+  letter-spacing: 0.02em;
+}
+.field-type-pill.is-dropdown {
+  background: #fef3c7;
+  border-color: rgba(180, 83, 9, 0.25);
+  color: #92400e;
+}
+.field-type-pill.is-date {
+  background: #e0f2fe;
+  border-color: rgba(3, 105, 161, 0.22);
+  color: #0369a1;
+}
+.field-type-pill.is-num {
+  background: #ecfdf5;
+  border-color: rgba(22, 128, 93, 0.22);
+  color: #16805d;
+}

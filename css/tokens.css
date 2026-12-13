@@ -1,0 +1,198 @@
+/* ============================================================================
+   TGIS Studio — Design Tokens (Clean Pro Light Mode · Adaptive Dual-Mode)
+   Zero-build CSS Custom Properties shared across index.html & flight-index.html
+   ============================================================================ */
+
+:root {
+  /* --- Legacy v1 Aliases (100% backward-compatible with v1.2.1 styles) --- */
+  --bg-app: #edf3f7;
+  --bg-panel: #ffffff;
+  --bg-subtle: #f7f9fb;
+  --bg-low: #eef4f8;
+  --fg-main: #182536;
+  --fg-secondary: #475569;
+  --fg-muted: #8290a0;
+  --bd-hairline: #e2e8f0;
+  --accent: #2457a7;
+  --accent-deep: #003f8a;
+  --accent-soft: #edf3fc;
+  --danger: #c2414b;
+  --success: #16805d;
+  --topbar-h: 52px;
+  --nav-h: 56px;
+
+  /* --- v2 Semantic Surface Palette (Clean Pro Light) --- */
+  --ui-bg-canvas: #eef2f6;
+  --ui-bg-surface: #ffffff;
+  --ui-bg-subtle: #f8fafc;
+  --ui-bg-muted: #f1f5f9;
+  --ui-bg-glass: rgba(255, 255, 255, 0.90);
+  --ui-bg-glass-strong: rgba(255, 255, 255, 0.96);
+
+  /* --- v2 Semantic Typography Colors --- */
+  --ui-fg-primary: #0f172a;
+  --ui-fg-secondary: #475569;
+  --ui-fg-muted: #64748b;
+  --ui-fg-subtle: #94a3b8;
+  --ui-fg-on-accent: #ffffff;
+
+  /* --- v2 Semantic Borders --- */
+  --ui-border-subtle: rgba(15, 23, 42, 0.08);
+  --ui-border-default: #e2e8f0;
+  --ui-border-strong: #cbd5e1;
+  --ui-border-focus: rgba(36, 87, 167, 0.45);
+
+  /* --- v2 Brand & Semantic Accents (TGIS Navy-Blue) --- */
+  --ui-accent: #2457a7;
+  --ui-accent-hover: #1d4a91;
+  --ui-accent-deep: #0f3675;
+  --ui-accent-soft: #eff5ff;
+  --ui-accent-soft-hover: #e0ecff;
+  --ui-accent-ring: rgba(36, 87, 167, 0.16);
+
+  --ui-success: #15803d;
+  --ui-success-soft: #ecfdf5;
+  --ui-warning: #b45309;
+  --ui-warning-soft: #fffbeb;
+  --ui-danger: #c2414b;
+  --ui-danger-soft: #fef2f2;
+  --ui-info: #0369a1;
+  --ui-info-soft: #f0f9ff;
+
+  /* --- Typography Scale (Offline Inter + IBM Plex Sans Thai) --- */
+  --ui-font-sans: 'Inter', 'IBM Plex Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --ui-font-mono: ui-monospace, 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
+
+  --ui-text-2xs: 10.5px;
+  --ui-text-xs: 11.5px;
+  --ui-text-sm: 12.5px;
+  --ui-text-base: 13.5px;
+  --ui-text-md: 15px;
+  --ui-text-lg: 17px;
+
+  /* --- Spacing Scale (4px grid) --- */
+  --ui-space-1: 4px;
+  --ui-space-2: 8px;
+  --ui-space-3: 12px;
+  --ui-space-4: 16px;
+  --ui-space-5: 20px;
+  --ui-space-6: 24px;
+
+  /* --- Radii --- */
+  --ui-radius-xs: 6px;
+  --ui-radius-sm: 8px;
+  --ui-radius-md: 10px;
+  --ui-radius-lg: 12px;
+  --ui-radius-xl: 16px;
+  --ui-radius-pill: 999px;
+
+  /* --- Elevation Shadows (Crisp, layered neutral shadows) --- */
+  --ui-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --ui-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --ui-shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --ui-shadow-lg: 0 16px 40px rgba(15, 23, 42, 0.14), 0 4px 12px rgba(15, 23, 42, 0.06);
+  --ui-shadow-modal: 0 24px 64px rgba(15, 23, 42, 0.22), 0 4px 16px rgba(15, 23, 42, 0.08);
+
+  /* --- Adaptive Density (Desktop Precision Default) --- */
+  --ui-topbar-h: 48px;
+  --ui-control-h-sm: 28px;
+  --ui-control-h-md: 32px;
+  --ui-control-h-lg: 38px;
+  --ui-dock-left-w: 264px;
+  --ui-dock-right-w: 308px;
+  --ui-icon-sm: 15px;
+  --ui-icon-md: 18px;
+
+  /* --- Motion --- */
+  --ui-ease: cubic-bezier(0.2, 0, 0, 1);
+  --ui-dur-fast: 120ms;
+  --ui-dur-base: 180ms;
+
+  /* --- Z-Index Scale --- */
+  --ui-z-hud: 15;
+  --ui-z-toolbar: 18;
+  --ui-z-dock: 20;
+  --ui-z-handle: 22;
+  --ui-z-panel: 24;
+  --ui-z-sheet: 30;
+  --ui-z-topbar: 40;
+  --ui-z-toast: 55;
+  --ui-z-modal: 60;
+  --ui-z-popover: 9500;
+  --ui-z-drag: 9999;
+}
+
+/* Adaptive Dual-Mode: Automatic Touch Ergonomics on iPad / Touchscreens */
+@media (pointer: coarse) {
+  :root {
+    --ui-topbar-h: 52px;
+    --ui-control-h-sm: 36px;
+    --ui-control-h-md: 40px;
+    --ui-control-h-lg: 44px;
+    --ui-icon-sm: 17px;
+    --ui-icon-md: 20px;
+  }
+}
+
+/* --- Prototype / Reference Exploration Presets (used in ui-kit.html) --- */
+[data-ui-preset="tgis-pro"] {
+  /* Default: Refined TGIS Navy-Blue + Crisp Neutral Slate */
+  --ui-bg-canvas: #eef2f6;
+  --ui-bg-surface: #ffffff;
+  --ui-bg-subtle: #f8fafc;
+  --ui-bg-muted: #f1f5f9;
+  --ui-accent: #2457a7;
+  --ui-accent-hover: #1d4a91;
+  --ui-accent-soft: #eff5ff;
+  --ui-accent-ring: rgba(36, 87, 167, 0.16);
+  --ui-radius-md: 10px;
+  --ui-radius-lg: 12px;
+}
+
+[data-ui-preset="slate-minimal"] {
+  /* Ultra-Minimal Monochrome Slate (Linear / Figma inspired — map gets 100% color focus) */
+  --ui-bg-canvas: #f3f4f6;
+  --ui-bg-surface: #ffffff;
+  --ui-bg-subtle: #fafafa;
+  --ui-bg-muted: #f4f4f5;
+  --ui-border-default: #e4e4e7;
+  --ui-border-strong: #d4d4d8;
+  --ui-fg-primary: #18181b;
+  --ui-fg-secondary: #52525b;
+  --ui-fg-muted: #71717a;
+  --ui-accent: #1e40af;
+  --ui-accent-hover: #1e3a8a;
+  --ui-accent-soft: #eff6ff;
+  --ui-accent-ring: rgba(30, 64, 175, 0.14);
+  --ui-radius-sm: 6px;
+  --ui-radius-md: 8px;
+  --ui-radius-lg: 10px;
+  --ui-shadow-md: 0 4px 14px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+[data-ui-preset="carto-glass"] {
+  /* Soft Cartographic Air & Floating Glass (Apple Maps / Felt inspired) */
+  --ui-bg-canvas: #e9eff5;
+  --ui-bg-surface: #ffffff;
+  --ui-bg-subtle: #f6f9fc;
+  --ui-bg-muted: #ebf1f7;
+  --ui-bg-glass: rgba(255, 255, 255, 0.84);
+  --ui-accent: #0b63ce;
+  --ui-accent-hover: #0852ad;
+  --ui-accent-soft: #eaf3ff;
+  --ui-accent-ring: rgba(11, 99, 206, 0.18);
+  --ui-radius-sm: 10px;
+  --ui-radius-md: 12px;
+  --ui-radius-lg: 16px;
+  --ui-shadow-md: 0 10px 30px rgba(15, 23, 42, 0.10), 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+/* Simulated Touch Density Toggle (for Desktop previewing iPad ergonomics in ui-kit.html) */
+[data-ui-density="touch"] {
+  --ui-topbar-h: 52px;
+  --ui-control-h-sm: 36px;
+  --ui-control-h-md: 40px;
+  --ui-control-h-lg: 44px;
+  --ui-icon-sm: 17px;
+  --ui-icon-md: 20px;
+}

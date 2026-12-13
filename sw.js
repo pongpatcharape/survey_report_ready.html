@@ -1,8 +1,14 @@
-const CACHE_NAME = 'tgis-geostudio-pwa-v29';
+const CACHE_NAME = 'tgis-geostudio-pwa-v30-ui2';
 const APP_SHELL = [
   './',
   './index.html',
   './flight-index.html',
+  './css/tokens.css',
+  './css/base.css',
+  './css/components.css',
+  './css/workspace.css',
+  './css/modals.css',
+  './css/layout-print.css',
   './js/platform-bridge.js',
   './js/geometry-core.js',
   './js/geoprocessing.js',

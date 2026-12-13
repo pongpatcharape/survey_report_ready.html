@@ -39,6 +39,7 @@
           "logo.png",
           "province.json",
           "index_l7018.json",
+          "css/**/*",
           "js/**/*",
           "vendor/**/*",
           "icons/**/*",

@@ -4313,11 +4313,11 @@
               const rawVal = (minZ <= 0 || mapView.k >= minZ) && f.properties ? f.properties[lbl.field] : '';
               const textStr = formatLayerLabelText(rawVal, lbl);
               if (textStr !== '') {
-                const fontSize = (Number(lbl.fontSize) || 13) * invK;
+                const rawFontSize = Number(lbl.fontSize) || 13;
                 let skip = false;
                 if (lbl.autoHide) {
                   const screenW = cache.screenW * mapView.k;
-                  const estTextW = textStr.length * (Number(lbl.fontSize) || 13) * 0.52;
+                  const estTextW = textStr.length * rawFontSize * 0.52;
                   if (screenW < Math.max(26, estTextW * 0.7)) skip = true;
                 }
                 if (!skip) {
@@ -4327,16 +4327,20 @@
                     lx = proj.px(f.properties._lbl_lon);
                     ly = proj.py(f.properties._lbl_lat);
                   }
+                  // Convert to unscaled screen CSS pixels so Chromium/DirectWrite never quantizes tiny scaled fonts
+                  const sx = offX + (mapView.tx + lx * mapView.k) * fitScale;
+                  const sy = offY + (mapView.ty + ly * mapView.k) * fitScale;
+                  const screenFs = rawFontSize * fitScale;
                   const isDraggingLabel = mapDrag && mapDrag.kind === 'move_label' && mapDrag.feat && mapDrag.feat.properties.uid === f.properties.uid;
                   labelQueue.push({
                     text: textStr,
-                    x: lx,
-                    y: ly,
+                    x: sx,
+                    y: sy,
                     fontFamily: lbl.fontFamily || "'Inter', 'Sarabun', sans-serif",
-                    fontSize: isDraggingLabel ? fontSize * 1.15 : fontSize,
+                    fontSize: isDraggingLabel ? screenFs * 1.15 : screenFs,
                     color: isDraggingLabel ? '#2563eb' : (lbl.color || '#0f172a'),
                     haloColor: isDraggingLabel ? '#ffffff' : (lbl.haloColor || '#ffffff'),
-                    haloWidth: (isDraggingLabel ? 4 : (lbl.haloWidth !== undefined ? Number(lbl.haloWidth) : 2.5)) * invK,
+                    haloWidth: (isDraggingLabel ? 4 : (lbl.haloWidth !== undefined ? Number(lbl.haloWidth) : 2.5)) * fitScale,
                     bold: lbl.bold !== false,
                     italic: Boolean(lbl.italic),
                     opacity: lbl.opacity !== undefined ? Number(lbl.opacity) : 1,
@@ -4344,11 +4348,11 @@
                     bgColor: lbl.bgColor || '#ffffff',
                     bgBorderColor: lbl.bgBorderColor || '#cbd5e1',
                     bgOpacity: lbl.bgOpacity !== undefined ? Number(lbl.bgOpacity) : 0.88,
-                    bgPadding: (Number(lbl.bgPadding ?? 4)) * invK,
-                    bgRadius: (Number(lbl.bgRadius ?? 4)) * invK,
+                    bgPadding: (Number(lbl.bgPadding ?? 4)) * fitScale,
+                    bgRadius: (Number(lbl.bgRadius ?? 4)) * fitScale,
                     rotation: Number(lbl.rotation) || 0,
-                    offsetX: (Number(lbl.offsetX) || 0) * invK,
-                    offsetY: (Number(lbl.offsetY) || 0) * invK,
+                    offsetX: (Number(lbl.offsetX) || 0) * fitScale,
+                    offsetY: (Number(lbl.offsetY) || 0) * fitScale,
                     align: lbl.align || 'center',
                     avoidOverlap: Boolean(lbl.avoidOverlap) && !isDraggingLabel
                   });
@@ -4358,14 +4362,18 @@
           }
         });
 
+        ctx.restore();
+
+        // Draw labels crisply in unscaled screen pixel space (matching Layout canvas precision!)
         if (labelQueue.length) {
+          ctx.save();
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           const placedBoxes = [];
           for (let i = 0; i < labelQueue.length; i++) {
             drawStyledCanvasLabel(ctx, labelQueue[i], placedBoxes);
           }
+          ctx.restore();
         }
-
-        ctx.restore();
       }
 
       function renderMapVisualsOnly() {

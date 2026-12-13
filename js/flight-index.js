@@ -590,6 +590,7 @@
       } else {
         corridors.push({
           key: '',
+          plannedId: pl.id || '',
           source: 'shp',
           lineId: pl.lineId,
           axis,
@@ -704,10 +705,18 @@
       return axis === 'EW' ? (b.crossVal - a.crossVal) : (a.crossVal - b.crossVal);
     });
 
-    // Assign stable corridor keys (based on rounded crossVal so keys survive sort & flight reordering!)
+    // Assign stable, guaranteed-unique corridor keys (survive sort & flight reordering without collisions)
+    const usedCorridorKeys = new Set();
     corridors.forEach((c, idx) => {
       c.index = idx + 1;
-      c.key = `L_${axis}_${Math.round(c.crossVal * 10000)}`;
+      const baseKey = `L_${axis}_${Math.round(c.crossVal * 10000)}`;
+      let uniqueKey = baseKey;
+      let suffix = 2;
+      while (usedCorridorKeys.has(uniqueKey)) {
+        uniqueKey = `${baseKey}_${suffix++}`;
+      }
+      usedCorridorKeys.add(uniqueKey);
+      c.key = uniqueKey;
       if (!c.lineId) c.lineId = `L${String(idx + 1).padStart(2, '0')}`;
     });
 
@@ -729,22 +738,44 @@
       };
 
       const candById = new Map(c.candidates.map((cd) => [cd.candId, cd]));
+      const pickBestCandForFlight = (flightId) => {
+        let best = null;
+        for (const cd of c.candidates) {
+          if (cd.flightId !== flightId) continue;
+          if (!best || cd.ptsOrdered.length > best.ptsOrdered.length) best = cd;
+        }
+        return best;
+      };
 
       let rawSegments = [];
 
       if (ov && Array.isArray(ov.manualSegments)) {
         // Use user's manual segments directly (preserving every nudge/split/delete/manual-draw!)
+        const usedSegKeys = new Set();
         for (const ms of ov.manualSegments) {
+          if (!ms) continue;
+          if (!ms.segKey || usedSegKeys.has(ms.segKey)) {
+            ms.segKey = makeId(ms.isManual ? 'mseg' : 'eseg');
+          }
+          usedSegKeys.add(ms.segKey);
+
           if (ms.isManual) {
             if (!ms.startCoord || !ms.endCoord) continue;
-            // Normalize ordering along primary axis
+            // Normalize ordering along primary axis AND keep ms endpoints synced so Move/Rename never invert
             const aPt = { lon: Number(ms.startCoord[0]), lat: Number(ms.startCoord[1]), name: String(ms.startName || '').trim() };
             const bPt = { lon: Number(ms.endCoord[0]), lat: Number(ms.endCoord[1]), name: String(ms.endName || '').trim() };
+            if (!isFinite(aPt.lon) || !isFinite(aPt.lat) || !isFinite(bPt.lon) || !isFinite(bPt.lat)) continue;
             const swap = getAxisVal(aPt) > getAxisVal(bPt);
             const sPt = swap ? bPt : aPt;
             const ePt = swap ? aPt : bPt;
+            if (swap) {
+              ms.startCoord = [sPt.lon, sPt.lat];
+              ms.endCoord = [ePt.lon, ePt.lat];
+              ms.startName = sPt.name;
+              ms.endName = ePt.name;
+            }
             rawSegments.push({
-              segKey: ms.segKey || makeId('mseg'),
+              segKey: ms.segKey,
               isManual: true,
               candId: 'manual',
               flightId: ms.flightId,
@@ -758,15 +789,20 @@
             });
             continue;
           }
-          const cand = candById.get(ms.candId) || c.candidates.find((cd) => cd.flightId === ms.flightId);
+          const cand = candById.get(ms.candId) || pickBestCandForFlight(ms.flightId);
           if (!cand || !flightMap.has(ms.flightId)) continue;
+          if (ms.candId !== cand.candId) ms.candId = cand.candId;
           const pts = cand.ptsOrdered;
-          const sIdx = Math.max(0, Math.min(pts.length - 1, Number(ms.startIdx) || 0));
-          const eIdx = Math.max(sIdx, Math.min(pts.length - 1, Number(ms.endIdx) ?? (pts.length - 1)));
+          const rawS = (ms.startIdx === null || ms.startIdx === undefined || ms.startIdx === '') ? 0 : Number(ms.startIdx);
+          const rawE = (ms.endIdx === null || ms.endIdx === undefined || ms.endIdx === '') ? (pts.length - 1) : Number(ms.endIdx);
+          const sIdx = Math.max(0, Math.min(pts.length - 1, Number.isFinite(rawS) ? Math.round(rawS) : 0));
+          const eIdx = Math.max(sIdx, Math.min(pts.length - 1, Number.isFinite(rawE) ? Math.round(rawE) : (pts.length - 1)));
+          ms.startIdx = sIdx;
+          ms.endIdx = eIdx;
           const sPt = ms.customStartName !== undefined ? { ...pts[sIdx], name: ms.customStartName } : pts[sIdx];
           const ePt = ms.customEndName !== undefined ? { ...pts[eIdx], name: ms.customEndName } : pts[eIdx];
           rawSegments.push({
-            segKey: ms.segKey || `${c.key}_${cand.candId}_${sIdx}_${eIdx}`,
+            segKey: ms.segKey,
             isManual: false,
             candId: cand.candId,
             flightId: ms.flightId,
@@ -890,8 +926,10 @@
           startCoord: coords[0],
           endCoord: coords[coords.length - 1],
           photoCount: seg.isManual ? 2 : (seg.endIdx - seg.startIdx + 1),
-          startLabelKey: `${c.key}::${seg.segKey || seg.candId}::start::${sIdx}`,
-          endLabelKey: `${c.key}::${seg.segKey || seg.candId}::end::${sIdx}`
+          startLabelKey: `${c.key}::${seg.segKey || seg.candId}::start`,
+          endLabelKey: `${c.key}::${seg.segKey || seg.candId}::end`,
+          legacyStartLabelKey: `${c.key}::${seg.segKey || seg.candId}::start::${sIdx}`,
+          legacyEndLabelKey: `${c.key}::${seg.segKey || seg.candId}::end::${sIdx}`
         };
       });
 
@@ -934,7 +972,7 @@
 
           if (seg.startPt.name) {
             lineLabels.push({
-              key: seg.startLabelKey, corridorKey: c.key, segIndex: i, side: 'start',
+              key: seg.startLabelKey, legacyKey: seg.legacyStartLabelKey, corridorKey: c.key, segIndex: i, side: 'start',
               text: seg.startPt.name, lon: seg.startCoord[0], lat: seg.startCoord[1],
               px: pStart[0], py: pStart[1], color: seg.color, isVertical: false,
               defaultDir: isOuterStart ? 'up' : 'down',
@@ -943,7 +981,7 @@
           }
           if (seg.endPt.name && (seg.endPt.name !== seg.startPt.name || seg.photoCount > 1)) {
             lineLabels.push({
-              key: seg.endLabelKey, corridorKey: c.key, segIndex: i, side: 'end',
+              key: seg.endLabelKey, legacyKey: seg.legacyEndLabelKey, corridorKey: c.key, segIndex: i, side: 'end',
               text: seg.endPt.name, lon: seg.endCoord[0], lat: seg.endCoord[1],
               px: pEnd[0], py: pEnd[1], color: seg.color, isVertical: false,
               defaultDir: 'up',
@@ -963,7 +1001,7 @@
         const collides = (box, arr) => arr.some((b) => !(box.x1 < b.x0 - 2 || box.x0 > b.x1 + 2));
 
         for (const lbl of lineLabels) {
-          const ov = overrides[lbl.key] || null;
+          const ov = overrides[lbl.key] || (lbl.legacyKey && overrides[lbl.legacyKey]) || null;
           const displayText = (ov && typeof ov.text === 'string' && ov.text.trim() !== '') ? ov.text : lbl.text;
           const lblWithText = displayText !== lbl.text ? { ...lbl, text: displayText } : lbl;
           let dir = (ov && ov.dir) ? ov.dir : lbl.defaultDir;
@@ -1008,7 +1046,7 @@
             const isTop = isOuterStart && pStart[1] <= pLast[1];
             const isBot = isOuterStart && pStart[1] > pLast[1];
             lineLabels.push({
-              key: seg.startLabelKey, corridorKey: c.key, segIndex: i, side: 'start',
+              key: seg.startLabelKey, legacyKey: seg.legacyStartLabelKey, corridorKey: c.key, segIndex: i, side: 'start',
               text: seg.startPt.name, lon: seg.startCoord[0], lat: seg.startCoord[1],
               px: pStart[0], py: pStart[1], color: seg.color, isVertical: true,
               defaultDir: isTop ? 'up' : (isBot ? 'down' : 'right'),
@@ -1019,7 +1057,7 @@
             const isTop = isOuterEnd && pEnd[1] < pFirst[1];
             const isBot = isOuterEnd && pEnd[1] >= pFirst[1];
             lineLabels.push({
-              key: seg.endLabelKey, corridorKey: c.key, segIndex: i, side: 'end',
+              key: seg.endLabelKey, legacyKey: seg.legacyEndLabelKey, corridorKey: c.key, segIndex: i, side: 'end',
               text: seg.endPt.name, lon: seg.endCoord[0], lat: seg.endCoord[1],
               px: pEnd[0], py: pEnd[1], color: seg.color, isVertical: true,
               defaultDir: isTop ? 'up' : (isBot ? 'down' : 'left'),
@@ -1029,7 +1067,7 @@
         }
 
         for (const lbl of lineLabels) {
-          const ov = overrides[lbl.key] || null;
+          const ov = overrides[lbl.key] || (lbl.legacyKey && overrides[lbl.legacyKey]) || null;
           const displayText = (ov && typeof ov.text === 'string' && ov.text.trim() !== '') ? ov.text : lbl.text;
           const dir = (ov && ov.dir) ? ov.dir : lbl.defaultDir;
           const align = dir === 'left' ? 'end' : (dir === 'right' ? 'start' : ((ov && ov.align) ? ov.align : lbl.defaultAlign));

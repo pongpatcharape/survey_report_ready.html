@@ -1690,6 +1690,7 @@
 
     function performUndo() {
       if (!undoStack.length) return;
+      cancelInteractiveModes(false);
       const entry = undoStack.pop();
       updateUndoBtn();
       try {
@@ -2494,6 +2495,74 @@
       requestAnimationFrame(() => { mapTileRedrawPending = false; renderMapCanvas(); });
     }
 
+    function pointToSegDistPx(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1, dy = y2 - y1;
+      const len2 = dx * dx + dy * dy;
+      if (len2 < 1e-6) return Math.hypot(px - x1, py - y1);
+      const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2));
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+
+    function computeSafeHitWidth(corridors, tf) {
+      if (!corridors || corridors.length < 2) return 14;
+      const coords = [];
+      for (const c of corridors) {
+        const a = (c.segments && c.segments.length) ? c.segments[0].startCoord : c.p0;
+        const b = (c.segments && c.segments.length) ? c.segments[c.segments.length - 1].endCoord : c.p1;
+        if (!a || !b) continue;
+        const p0 = tf.project(a[0], a[1]), p1 = tf.project(b[0], b[1]);
+        coords.push(state.axis === 'NS' ? (p0[0] + p1[0]) / 2 : (p0[1] + p1[1]) / 2);
+      }
+      if (coords.length < 2) return 14;
+      coords.sort((a, b) => a - b);
+      let minGap = Infinity;
+      for (let i = 1; i < coords.length; i++) {
+        const d = coords[i] - coords[i - 1];
+        if (d > 1.5 && d < minGap) minGap = d;
+      }
+      if (!isFinite(minGap)) return 14;
+      return Math.max(5, Math.min(14, Math.floor(minGap * 0.72)));
+    }
+
+    function findClosestCorridorAtClient(clientX, clientY, tf, fallbackKey) {
+      const vp = document.getElementById('map-viewport');
+      const rect = vp.getBoundingClientRect();
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+      let bestKey = fallbackKey || '';
+      let bestDist = Infinity;
+      for (const c of state.corridors) {
+        let d = Infinity;
+        if (c.segments && c.segments.length) {
+          for (const seg of c.segments) {
+            if (!seg.coords || seg.coords.length < 2) continue;
+            for (let i = 1; i < seg.coords.length; i++) {
+              const p0 = tf.project(seg.coords[i - 1][0], seg.coords[i - 1][1]);
+              const p1 = tf.project(seg.coords[i][0], seg.coords[i][1]);
+              const sd = pointToSegDistPx(px, py, p0[0], p0[1], p1[0], p1[1]);
+              if (sd < d) d = sd;
+            }
+          }
+        }
+        if (state.showUnflown && c.source === 'shp' && c.p0 && c.p1) {
+          const p0 = tf.project(c.p0[0], c.p0[1]);
+          const p1 = tf.project(c.p1[0], c.p1[1]);
+          const sd = pointToSegDistPx(px, py, p0[0], p0[1], p1[0], p1[1]);
+          if (sd < d) d = sd;
+        }
+        if (state.showGapsOverlay && !state.soloFlightId && !state.checkedCorridors[c.key] && c.gaps && c.gaps.length) {
+          for (const g of c.gaps) {
+            const p0 = tf.project(g.startCoord[0], g.startCoord[1]);
+            const p1 = tf.project(g.endCoord[0], g.endCoord[1]);
+            const sd = pointToSegDistPx(px, py, p0[0], p0[1], p1[0], p1[1]);
+            if (sd < d) d = sd;
+          }
+        }
+        if (d < bestDist) { bestDist = d; bestKey = c.key; }
+      }
+      return bestDist <= 22 ? bestKey : (fallbackKey || '');
+    }
+
     function renderMapCanvas() {
       const vp = document.getElementById('map-viewport');
       const w = vp.clientWidth || 800, h = vp.clientHeight || 600;
@@ -2511,6 +2580,13 @@
       svg.innerHTML = '';
 
       const soloId = state.soloFlightId;
+      const hitW = computeSafeHitWidth(state.corridors, tf);
+      const handleCorridorHitClick = (ev, fallbackKey) => {
+        if (mapJustPanned || state.drawMode || state.pickMode) return;
+        ev.stopPropagation();
+        const exactKey = findClosestCorridorAtClient(ev.clientX, ev.clientY, tf, fallbackKey);
+        if (exactKey) selectCorridor(exactKey, true, true);
+      };
 
       // 1) Unflown SHP Lines
       if (state.showUnflown && state.corridors.length) {
@@ -2522,9 +2598,11 @@
             g.appendChild(svgEl('line', { x1: a[0].toFixed(1), y1: a[1].toFixed(1), x2: b[0].toFixed(1), y2: b[1].toFixed(1), stroke: 'rgba(29,78,216,0.28)', 'stroke-width': 8, 'stroke-linecap': 'round' }));
           }
           g.appendChild(svgEl('line', { x1: a[0].toFixed(1), y1: a[1].toFixed(1), x2: b[0].toFixed(1), y2: b[1].toFixed(1), stroke: '#cbd5e1', 'stroke-width': 1.1, 'stroke-dasharray': '5 4', opacity: c.segments.length ? 0.4 : 0.85 }));
-          const hit = svgEl('line', { x1: a[0].toFixed(1), y1: a[1].toFixed(1), x2: b[0].toFixed(1), y2: b[1].toFixed(1), class: 'seg-hit' });
-          hit.addEventListener('click', (ev) => { if (state.drawMode || state.pickMode) return; ev.stopPropagation(); selectCorridor(c.key, true, true); });
-          g.appendChild(hit);
+          if (!c.segments.length) {
+            const hit = svgEl('line', { x1: a[0].toFixed(1), y1: a[1].toFixed(1), x2: b[0].toFixed(1), y2: b[1].toFixed(1), class: 'seg-hit', 'stroke-width': hitW });
+            hit.addEventListener('click', (ev) => handleCorridorHitClick(ev, c.key));
+            g.appendChild(hit);
+          }
         }
         svg.appendChild(g);
       }
@@ -2548,11 +2626,17 @@
           const ptsStr = seg.coords.map((pt) => { const p = tf.project(pt[0], pt[1]); return `${p[0].toFixed(1)},${p[1].toFixed(1)}`; }).join(' ');
           const dimmed = soloId && seg.flightId !== soloId;
           if (isSel) {
-            gLines.appendChild(svgEl('polyline', { points: ptsStr, fill: 'none', stroke: 'rgba(29,78,216,0.24)', 'stroke-width': (state.lineWidth + 7).toFixed(1), 'stroke-linecap': 'round' }));
+            const isPickingSeg = !!(state.pickMode && state.pickMode.corridorKey === c.key && state.pickMode.segKey === seg.segKey);
+            gLines.appendChild(svgEl('polyline', {
+              points: ptsStr, fill: 'none',
+              stroke: isPickingSeg ? 'rgba(245,158,11,0.38)' : 'rgba(29,78,216,0.24)',
+              'stroke-width': (state.lineWidth + (isPickingSeg ? 9 : 7)).toFixed(1),
+              'stroke-linecap': 'round'
+            }));
           }
           gLines.appendChild(svgEl('polyline', { points: ptsStr, fill: 'none', stroke: seg.color, 'stroke-width': (dimmed ? state.lineWidth * 0.75 : state.lineWidth).toFixed(1), 'stroke-linecap': 'round', opacity: dimmed ? 0.14 : 1 }));
-          const hit = svgEl('polyline', { points: ptsStr, class: 'seg-hit' });
-          hit.addEventListener('click', (ev) => { if (state.drawMode || state.pickMode) return; ev.stopPropagation(); selectCorridor(c.key, true, true); });
+          const hit = svgEl('polyline', { points: ptsStr, class: 'seg-hit', 'stroke-width': hitW });
+          hit.addEventListener('click', (ev) => handleCorridorHitClick(ev, c.key));
           gLines.appendChild(hit);
         }
       }
@@ -2566,48 +2650,13 @@
           for (const g of (c.gaps || [])) {
             const a = tf.project(g.startCoord[0], g.startCoord[1]), b = tf.project(g.endCoord[0], g.endCoord[1]);
             gGaps.appendChild(svgEl('line', { x1: a[0].toFixed(1), y1: a[1].toFixed(1), x2: b[0].toFixed(1), y2: b[1].toFixed(1), stroke: '#dc2626', 'stroke-width': 2.8, 'stroke-dasharray': '7 5', opacity: 0.76 }));
-            const hit = svgEl('line', { x1: a[0].toFixed(1), y1: a[1].toFixed(1), x2: b[0].toFixed(1), y2: b[1].toFixed(1), class: 'gap-hit' });
+            const hit = svgEl('line', { x1: a[0].toFixed(1), y1: a[1].toFixed(1), x2: b[0].toFixed(1), y2: b[1].toFixed(1), class: 'gap-hit', 'stroke-width': hitW });
             const t = svgEl('title'); t.textContent = g.label; hit.appendChild(t);
-            hit.addEventListener('click', (ev) => { if (state.drawMode || state.pickMode) return; ev.stopPropagation(); selectCorridor(c.key, true, true); });
+            hit.addEventListener('click', (ev) => handleCorridorHitClick(ev, c.key));
             gGaps.appendChild(hit);
           }
         }
         svg.appendChild(gGaps);
-      }
-
-      // 5) Raw EO Dots for selected corridor / Pick EO mode
-      if (state.selectedCorridorKey && (state.showEoDotsOnSelected || (state.pickMode && !state.pickMode.isManual))) {
-        const selCor = state.corridors.find((c) => c.key === state.selectedCorridorKey);
-        if (selCor) {
-          const gEo = svgEl('g');
-          const targetCandId = (state.pickMode && !state.pickMode.isManual) ? state.pickMode.candId : null;
-          const flMap = new Map(state.flights.map((f) => [f.id, f]));
-          for (const cand of selCor.candidates) {
-            if (targetCandId && cand.candId !== targetCandId) continue;
-            if (soloId && cand.flightId !== soloId) continue;
-            const fl = flMap.get(cand.flightId);
-            const col = fl ? fl.color : '#1d4ed8';
-            for (let idx = 0; idx < cand.ptsOrdered.length; idx++) {
-              const pt = cand.ptsOrdered[idx];
-              const xy = (state.snapToPlanned && selCor.p0 && selCor.p1)
-                ? (() => { const pr = FI.pointToLineProjection(pt.lon, pt.lat, selCor.p0, selCor.p1); return tf.project(pr.lon, pr.lat); })()
-                : tf.project(pt.lon, pt.lat);
-              const dot = svgEl('circle', {
-                cx: xy[0].toFixed(1), cy: xy[1].toFixed(1),
-                r: state.pickMode ? 4.5 : 2.6,
-                fill: state.pickMode ? '#ffffff' : col, stroke: state.pickMode ? col : '#ffffff',
-                'stroke-width': state.pickMode ? 1.8 : 0.8, opacity: state.pickMode ? 1 : 0.78,
-                class: state.pickMode ? 'eo-pick-dot' : ''
-              });
-              const tEl = svgEl('title'); tEl.textContent = `${pt.name} (${fl ? fl.legendName : ''})`; dot.appendChild(tEl);
-              if (state.pickMode && !state.pickMode.isManual) {
-                dot.addEventListener('click', (ev) => { ev.stopPropagation(); applyPickedEoPoint(idx); });
-              }
-              gEo.appendChild(dot);
-            }
-          }
-          svg.appendChild(gEo);
-        }
       }
 
       // 6) Draw mode first point marker
@@ -2720,6 +2769,55 @@
           gNum.appendChild(grp);
         }
         svg.appendChild(gNum);
+      }
+
+      // 11) Raw EO Dots for selected corridor / Pick EO mode (ALWAYS topmost in #map-svg!)
+      const isEoPicking = !!(state.pickMode && !state.pickMode.isManual);
+      const eoCorKey = isEoPicking ? state.pickMode.corridorKey : state.selectedCorridorKey;
+      if (eoCorKey && (state.showEoDotsOnSelected || isEoPicking)) {
+        const selCor = state.corridors.find((c) => c.key === eoCorKey);
+        if (selCor) {
+          const gEo = svgEl('g', isEoPicking ? {} : { 'pointer-events': 'none' });
+          const targetCandId = isEoPicking ? state.pickMode.candId : null;
+          const activeSeg = isEoPicking ? selCor.segments.find((s) => s.segKey === state.pickMode.segKey) : null;
+          const flMap = new Map(state.flights.map((f) => [f.id, f]));
+          for (const cand of selCor.candidates) {
+            if (targetCandId && cand.candId !== targetCandId) continue;
+            if (!isEoPicking && soloId && cand.flightId !== soloId) continue;
+            const fl = flMap.get(cand.flightId);
+            const col = fl ? fl.color : '#1d4ed8';
+            for (let idx = 0; idx < cand.ptsOrdered.length; idx++) {
+              const pt = cand.ptsOrdered[idx];
+              const xy = (state.snapToPlanned && selCor.p0 && selCor.p1)
+                ? (() => { const pr = FI.pointToLineProjection(pt.lon, pt.lat, selCor.p0, selCor.p1); return tf.project(pr.lon, pr.lat); })()
+                : tf.project(pt.lon, pt.lat);
+              const isCurStart = !!(activeSeg && !activeSeg.isManual && idx === activeSeg.startIdx);
+              const isCurEnd = !!(activeSeg && !activeSeg.isManual && idx === activeSeg.endIdx);
+              const isActiveTarget = (state.pickMode && state.pickMode.end === 'start' && isCurStart) || (state.pickMode && state.pickMode.end === 'end' && isCurEnd);
+              const dot = svgEl('circle', {
+                cx: xy[0].toFixed(1), cy: xy[1].toFixed(1),
+                r: isEoPicking ? (isActiveTarget ? 6.2 : ((isCurStart || isCurEnd) ? 5.2 : 4.4)) : 2.6,
+                fill: isEoPicking ? (isActiveTarget ? '#f59e0b' : '#ffffff') : col,
+                stroke: isEoPicking ? (isActiveTarget ? '#0f172a' : col) : '#ffffff',
+                'stroke-width': isEoPicking ? (isActiveTarget ? 2.2 : 1.8) : 0.8,
+                opacity: isEoPicking ? 1 : 0.78,
+                class: isEoPicking ? 'eo-pick-dot' : ''
+              });
+              const tEl = svgEl('title');
+              tEl.textContent = `${pt.name} (#${idx + 1}/${cand.ptsOrdered.length} · ${fl ? fl.legendName : ''})`;
+              dot.appendChild(tEl);
+              if (isEoPicking) {
+                dot.addEventListener('click', (ev) => {
+                  if (mapJustPanned) return;
+                  ev.stopPropagation();
+                  pickNearestEoPointAtClient(ev.clientX, ev.clientY);
+                });
+              }
+              gEo.appendChild(dot);
+            }
+          }
+          svg.appendChild(gEo);
+        }
       }
     }
 
@@ -3854,7 +3952,9 @@
       let flId = document.getElementById('sel-draw-flight').value;
       if (!flId) flId = addManualFlight(true).id;
       const ms = ensureManualSegmentsForCorridor(c);
-      ms.push({ segKey: FI.makeId('mseg'), isManual: true, flightId: flId, startCoord: [...gap.startCoord], endCoord: [...gap.endCoord], startName: 'LS_START', endName: 'LS_END' });
+      const item = { segKey: FI.makeId('mseg'), isManual: true, flightId: flId, startCoord: [...gap.startCoord], endCoord: [...gap.endCoord], startName: 'LS_START', endName: 'LS_END' };
+      normalizeManualSegmentEndpoints(item, state.axis);
+      ms.push(item);
       setMapSidebarTab('inspector');
       recomputeAndRender();
       showToast('Gap filled — edit photo names in Inspector');
@@ -3974,21 +4074,44 @@
       }
     }
 
+    function normalizeManualSegmentEndpoints(item, axis) {
+      if (!item || !item.isManual || !item.startCoord || !item.endCoord) return item;
+      const aVal = axis === 'NS' ? Number(item.startCoord[1]) : Number(item.startCoord[0]);
+      const bVal = axis === 'NS' ? Number(item.endCoord[1]) : Number(item.endCoord[0]);
+      if (isFinite(aVal) && isFinite(bVal) && aVal > bVal) {
+        const tmpC = item.startCoord; item.startCoord = item.endCoord; item.endCoord = tmpC;
+        const tmpN = item.startName; item.startName = item.endName; item.endName = tmpN;
+      }
+      return item;
+    }
+
     function ensureManualSegmentsForCorridor(c) {
       if (!state.lineOverrides[c.key]) state.lineOverrides[c.key] = {};
       const ov = state.lineOverrides[c.key];
       if (!Array.isArray(ov.manualSegments)) {
         ov.manualSegments = (c.segments || []).map((s) => (s.isManual ? {
-          segKey: s.segKey, isManual: true, flightId: s.flightId,
+          segKey: s.segKey || FI.makeId('mseg'), isManual: true, flightId: s.flightId,
           startCoord: [...s.startCoord], endCoord: [...s.endCoord],
           startName: s.startPt.name, endName: s.endPt.name
         } : {
-          segKey: s.segKey, isManual: false, candId: s.candId, flightId: s.flightId,
+          segKey: s.segKey || FI.makeId('eseg'), isManual: false, candId: s.candId, flightId: s.flightId,
           startIdx: s.startIdx, endIdx: s.endIdx,
           customStartName: s.customStartName, customEndName: s.customEndName
         }));
       }
+      const seen = new Set();
+      for (const m of ov.manualSegments) {
+        if (!m) continue;
+        if (!m.segKey || seen.has(m.segKey)) m.segKey = FI.makeId(m.isManual ? 'mseg' : 'eseg');
+        seen.add(m.segKey);
+      }
       return ov.manualSegments;
+    }
+
+    function findManualSegByKey(c, segKey) {
+      const ms = ensureManualSegmentsForCorridor(c);
+      const idx = ms.findIndex((m) => m && m.segKey === segKey);
+      return { ms, idx, item: idx >= 0 ? ms[idx] : null };
     }
 
     function renderLineInspector() {
@@ -4024,6 +4147,7 @@
         const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !disabledSet.has(fid);
         cb.addEventListener('change', () => {
           pushUndoSnapshot();
+          cancelInteractiveModes(false);
           const curOv = state.lineOverrides[c.key] || {};
           const nextDis = new Set(curOv.disabledFlights || []);
           if (cb.checked) nextDis.delete(fid); else nextDis.add(fid);
@@ -4043,8 +4167,17 @@
         return;
       }
 
-      c.segments.forEach((seg, sIdx) => {
-        const card = document.createElement('div'); card.className = 'seg-card';
+      // Count how many strips each flight has on this corridor so multi-strip flights are disambiguated clearly
+      const stripCountByFlight = new Map();
+      for (const cd of c.candidates) stripCountByFlight.set(cd.flightId, (stripCountByFlight.get(cd.flightId) || 0) + 1);
+
+      c.segments.forEach((seg) => {
+        const segKey = seg.segKey;
+        const isPickingThisSeg = !!(state.pickMode && state.pickMode.corridorKey === c.key && state.pickMode.segKey === segKey);
+        const card = document.createElement('div');
+        card.className = 'seg-card';
+        card.dataset.segKey = segKey;
+        if (isPickingThisSeg) card.style.borderColor = 'var(--accent)';
         const hd = document.createElement('div'); hd.className = 'seg-card-hd';
         const sw = document.createElement('span'); sw.style.cssText = `width:11px;height:11px;border-radius:3px;background:${seg.color};flex-shrink:0;`;
         const flSel = document.createElement('select'); flSel.style.cssText = 'flex:1;min-height:24px;padding:2px 5px;font-size:11px;font-weight:600;';
@@ -4053,25 +4186,52 @@
             const o = document.createElement('option'); o.value = fl.id; o.textContent = `[Manual] ${fl.legendName}`;
             if (fl.id === seg.flightId) o.selected = true; flSel.appendChild(o);
           }
-          flSel.addEventListener('change', () => { pushUndoSnapshot(); ensureManualSegmentsForCorridor(c)[sIdx].flightId = flSel.value; recomputeAndRender(); });
+          flSel.addEventListener('change', () => {
+            pushUndoSnapshot();
+            const { item } = findManualSegByKey(c, segKey);
+            if (!item) return;
+            item.flightId = flSel.value;
+            recomputeAndRender();
+          });
         } else {
           for (const cand of c.candidates) {
             const fl = flMap.get(cand.flightId); if (!fl) continue;
-            const o = document.createElement('option'); o.value = cand.candId; o.textContent = fl.legendName;
-            if (cand.candId === seg.candId) o.selected = true; flSel.appendChild(o);
+            const o = document.createElement('option');
+            o.value = cand.candId;
+            if ((stripCountByFlight.get(cand.flightId) || 0) > 1 && cand.ptsOrdered.length) {
+              const firstNm = cand.ptsOrdered[0].name || '';
+              const lastNm = cand.ptsOrdered[cand.ptsOrdered.length - 1].name || '';
+              o.textContent = `${fl.legendName} (${cand.ptsOrdered.length} pts: ${firstNm}–${lastNm})`;
+            } else {
+              o.textContent = fl.legendName;
+            }
+            if (cand.candId === seg.candId) o.selected = true;
+            flSel.appendChild(o);
           }
           flSel.addEventListener('change', () => {
             pushUndoSnapshot();
-            const ms = ensureManualSegmentsForCorridor(c);
-            const tc = c.candidates.find((cd) => cd.candId === flSel.value); if (!tc) return;
-            ms[sIdx].candId = tc.candId; ms[sIdx].flightId = tc.flightId;
-            ms[sIdx].startIdx = 0; ms[sIdx].endIdx = tc.ptsOrdered.length - 1;
-            delete ms[sIdx].customStartName; delete ms[sIdx].customEndName;
+            cancelInteractiveModes(false);
+            const { item } = findManualSegByKey(c, segKey);
+            const tc = c.candidates.find((cd) => cd.candId === flSel.value);
+            if (!item || !tc) return;
+            item.candId = tc.candId;
+            item.flightId = tc.flightId;
+            item.startIdx = 0;
+            item.endIdx = tc.ptsOrdered.length - 1;
+            delete item.customStartName;
+            delete item.customEndName;
             recomputeAndRender();
           });
         }
         const bDel = document.createElement('button'); bDel.type = 'button'; bDel.className = 'btn xs danger icon-only'; bDel.textContent = '×';
-        bDel.addEventListener('click', () => { pushUndoSnapshot(); ensureManualSegmentsForCorridor(c).splice(sIdx, 1); recomputeAndRender(); });
+        bDel.title = 'Remove segment';
+        bDel.addEventListener('click', () => {
+          pushUndoSnapshot();
+          cancelInteractiveModes(false);
+          const { ms, idx } = findManualSegByKey(c, segKey);
+          if (idx >= 0) ms.splice(idx, 1);
+          recomputeAndRender();
+        });
         hd.append(sw, flSel, bDel); card.appendChild(hd);
 
         const makeEndRow = (tagTxt, endKey, ptObj, idxVal, maxIdx) => {
@@ -4080,46 +4240,92 @@
           const nIn = document.createElement('input'); nIn.type = 'text'; nIn.className = 'end-name-in'; nIn.value = ptObj.name;
           nIn.addEventListener('change', () => {
             pushUndoSnapshot();
-            const ms = ensureManualSegmentsForCorridor(c);
-            if (ms[sIdx].isManual) { if (endKey === 'start') ms[sIdx].startName = nIn.value.trim(); else ms[sIdx].endName = nIn.value.trim(); }
-            else { if (endKey === 'start') ms[sIdx].customStartName = nIn.value.trim(); else ms[sIdx].customEndName = nIn.value.trim(); }
+            const { item } = findManualSegByKey(c, segKey);
+            if (!item) return;
+            if (item.isManual) { if (endKey === 'start') item.startName = nIn.value.trim(); else item.endName = nIn.value.trim(); }
+            else { if (endKey === 'start') item.customStartName = nIn.value.trim(); else item.customEndName = nIn.value.trim(); }
             recomputeAndRender();
           });
           if (seg.isManual) {
-            const bMove = document.createElement('button'); bMove.type = 'button'; bMove.className = 'btn xs'; bMove.textContent = 'Move';
+            const bMove = document.createElement('button');
+            bMove.type = 'button';
+            const isActiveMove = isPickingThisSeg && state.pickMode.isManual && state.pickMode.end === endKey;
+            bMove.className = 'btn xs' + (isActiveMove ? ' active-toggle' : '');
+            bMove.textContent = 'Move';
             bMove.addEventListener('click', () => {
               cancelInteractiveModes(false);
-              state.pickMode = { corridorKey: c.key, segIndex: sIdx, end: endKey, isManual: true };
+              state.pickMode = { corridorKey: c.key, segKey, end: endKey, isManual: true };
               document.getElementById('map-viewport').classList.add('draw-cursor');
-              document.getElementById('stage-banner-text').textContent = `Click new ${endKey} point on map`;
+              document.getElementById('stage-banner-text').textContent = `Line ${c.index}: Click new ${endKey} point on map (drag to pan)`;
               document.getElementById('stage-banner').classList.remove('hidden');
+              renderLineInspector();
+              renderMapCanvas();
             });
             r.append(tag, nIn, document.createElement('span'), document.createElement('span'), bMove);
           } else {
+            const pts = seg.ptsOrdered || [];
+            const prevTargetIdx = idxVal - 1;
+            const nextTargetIdx = idxVal + 1;
             const bP = document.createElement('button'); bP.type = 'button'; bP.className = 'btn xs icon-only'; bP.textContent = '‹';
+            bP.dataset.stepDir = 'prev';
+            bP.dataset.endKey = endKey;
             bP.disabled = (endKey === 'start' ? idxVal <= 0 : idxVal <= seg.startIdx);
+            bP.title = bP.disabled
+              ? (endKey === 'start' ? 'At first EO point of this strip' : 'Matches Start point')
+              : `Step to ${pts[prevTargetIdx] ? pts[prevTargetIdx].name : ('#' + (prevTargetIdx + 1))}`;
             bP.addEventListener('click', () => {
               pushUndoSnapshot();
-              const ms = ensureManualSegmentsForCorridor(c);
-              if (endKey === 'start') { ms[sIdx].startIdx = Math.max(0, ms[sIdx].startIdx - 1); delete ms[sIdx].customStartName; }
-              else { ms[sIdx].endIdx = Math.max(ms[sIdx].startIdx, ms[sIdx].endIdx - 1); delete ms[sIdx].customEndName; }
+              const { item } = findManualSegByKey(c, segKey);
+              if (!item || item.isManual) return;
+              const curS = Number.isFinite(Number(item.startIdx)) ? Math.round(Number(item.startIdx)) : seg.startIdx;
+              const curE = Number.isFinite(Number(item.endIdx)) ? Math.round(Number(item.endIdx)) : seg.endIdx;
+              if (endKey === 'start') {
+                item.startIdx = Math.max(0, curS - 1);
+                item.endIdx = Math.max(item.startIdx, curE);
+                delete item.customStartName;
+              } else {
+                item.startIdx = curS;
+                item.endIdx = Math.max(curS, curE - 1);
+                delete item.customEndName;
+              }
               recomputeAndRender();
             });
             const bN = document.createElement('button'); bN.type = 'button'; bN.className = 'btn xs icon-only'; bN.textContent = '›';
+            bN.dataset.stepDir = 'next';
+            bN.dataset.endKey = endKey;
             bN.disabled = (endKey === 'start' ? idxVal >= seg.endIdx : idxVal >= maxIdx);
+            bN.title = bN.disabled
+              ? (endKey === 'start' ? 'Matches End point' : 'At last EO point of this strip')
+              : `Step to ${pts[nextTargetIdx] ? pts[nextTargetIdx].name : ('#' + (nextTargetIdx + 1))}`;
             bN.addEventListener('click', () => {
               pushUndoSnapshot();
-              const ms = ensureManualSegmentsForCorridor(c);
-              if (endKey === 'start') { ms[sIdx].startIdx = Math.min(ms[sIdx].endIdx, ms[sIdx].startIdx + 1); delete ms[sIdx].customStartName; }
-              else { ms[sIdx].endIdx = Math.min(maxIdx, ms[sIdx].endIdx + 1); delete ms[sIdx].customEndName; }
+              const { item } = findManualSegByKey(c, segKey);
+              if (!item || item.isManual) return;
+              const curS = Number.isFinite(Number(item.startIdx)) ? Math.round(Number(item.startIdx)) : seg.startIdx;
+              const curE = Number.isFinite(Number(item.endIdx)) ? Math.round(Number(item.endIdx)) : seg.endIdx;
+              if (endKey === 'start') {
+                item.startIdx = Math.min(curE, curS + 1);
+                item.endIdx = curE;
+                delete item.customStartName;
+              } else {
+                item.startIdx = curS;
+                item.endIdx = Math.min(maxIdx, curE + 1);
+                delete item.customEndName;
+              }
               recomputeAndRender();
             });
-            const bPk = document.createElement('button'); bPk.type = 'button'; bPk.className = 'btn xs soft'; bPk.textContent = 'Pick';
+            const bPk = document.createElement('button');
+            bPk.type = 'button';
+            const isActivePick = isPickingThisSeg && !state.pickMode.isManual && state.pickMode.end === endKey;
+            bPk.className = 'btn xs ' + (isActivePick ? 'active-toggle' : 'soft');
+            bPk.textContent = 'Pick';
+            bPk.dataset.endKey = endKey;
             bPk.addEventListener('click', () => {
               cancelInteractiveModes(false);
-              state.pickMode = { corridorKey: c.key, segIndex: sIdx, end: endKey, candId: seg.candId, isManual: false };
-              document.getElementById('stage-banner-text').textContent = `Click EO point on line for ${endKey}`;
+              state.pickMode = { corridorKey: c.key, segKey, end: endKey, candId: seg.candId, isManual: false };
+              document.getElementById('stage-banner-text').textContent = `Line ${c.index}: Click EO point for ${endKey} (drag to pan)`;
               document.getElementById('stage-banner').classList.remove('hidden');
+              renderLineInspector();
               renderMapCanvas();
             });
             r.append(tag, nIn, bP, bN, bPk);
@@ -4156,9 +4362,10 @@
       let flId = document.getElementById('sel-draw-flight').value;
       if (!flId) flId = addManualFlight().id;
       cancelInteractiveModes(false);
-      state.drawMode = { flightId: flId, corridorKey: state.selectedCorridorKey || '', startCoord: null };
+      // Do NOT pre-lock to previously selected corridor: first click picks the line the user actually clicks!
+      state.drawMode = { flightId: flId, corridorKey: '', startCoord: null };
       document.getElementById('map-viewport').classList.add('draw-cursor');
-      document.getElementById('stage-banner-text').textContent = 'Draw mode: Click start point on line';
+      document.getElementById('stage-banner-text').textContent = 'Draw mode: Click start point on target line (drag to pan)';
       document.getElementById('stage-banner').classList.remove('hidden');
       renderMapCanvas();
     }
@@ -4166,18 +4373,38 @@
     function handleMapDrawClick(ev) {
       const ll = clientToMainMapCoord(ev.clientX, ev.clientY);
       const dm = state.drawMode;
-      let targetCor = dm.corridorKey ? state.corridors.find((c) => c.key === dm.corridorKey) : findNearestCorridor(ll[0], ll[1]);
+      let targetCor = null;
       let snapped = [ll[0], ll[1]];
-      if (targetCor && targetCor.p0 && targetCor.p1) {
-        const pr = FI.pointToLineProjection(ll[0], ll[1], targetCor.p0, targetCor.p1);
-        if (pr.perpM < 900 || dm.corridorKey) { snapped = [pr.lon, pr.lat]; dm.corridorKey = targetCor.key; }
-      }
+
       if (!dm.startCoord) {
+        // First click: pick the corridor closest to where the user actually clicked
+        targetCor = findNearestCorridor(ll[0], ll[1]);
+        if (targetCor && targetCor.p0 && targetCor.p1) {
+          const pr = FI.pointToLineProjection(ll[0], ll[1], targetCor.p0, targetCor.p1);
+          if (pr.perpM < 650) {
+            snapped = [pr.lon, pr.lat];
+            dm.corridorKey = targetCor.key;
+          } else {
+            targetCor = null;
+          }
+        }
         dm.startCoord = snapped;
-        document.getElementById('stage-banner-text').textContent = 'Draw mode: Click end point';
+        document.getElementById('stage-banner-text').textContent = targetCor
+          ? `Draw on Line ${targetCor.index}: Click end point`
+          : 'Draw new line: Click end point';
         renderMapCanvas();
         return;
       }
+
+      // Second click: snap to the corridor locked by click 1 (if any)
+      if (dm.corridorKey) {
+        targetCor = state.corridors.find((c) => c.key === dm.corridorKey) || null;
+        if (targetCor && targetCor.p0 && targetCor.p1) {
+          const pr = FI.pointToLineProjection(ll[0], ll[1], targetCor.p0, targetCor.p1);
+          snapped = [pr.lon, pr.lat];
+        }
+      }
+
       const startCoord = dm.startCoord, endCoord = snapped, flId = dm.flightId;
       pushUndoSnapshot();
       if (!targetCor) {
@@ -4185,20 +4412,22 @@
         const axis = Math.abs(endCoord[0] - startCoord[0]) * Math.cos(meanLat * Math.PI / 180) >= Math.abs(endCoord[1] - startCoord[1]) ? 'EW' : 'NS';
         const p0 = (axis === 'EW' ? (startCoord[0] <= endCoord[0] ? startCoord : endCoord) : (startCoord[1] <= endCoord[1] ? startCoord : endCoord));
         const p1 = p0 === startCoord ? endCoord : startCoord;
-        state.plannedLines.push({ id: FI.makeId('pl_man'), lineId: `M${state.plannedLines.length + 1}`, axis, p0: [...p0], p1: [...p1], meanLat, meanLon, lengthM: FI.haversineMeters(p0[0], p0[1], p1[0], p1[1]) });
-        dm.corridorKey = `L_${axis}_${Math.round((axis === 'EW' ? meanLat : meanLon) * 10000)}`;
+        const newPlId = FI.makeId('pl_man');
+        state.plannedLines.push({ id: newPlId, lineId: `M${state.plannedLines.length + 1}`, axis, p0: [...p0], p1: [...p1], meanLat, meanLon, lengthM: FI.haversineMeters(p0[0], p0[1], p1[0], p1[1]) });
         recomputeAndRender(true);
-        targetCor = state.corridors.find((c) => c.key === dm.corridorKey) || state.corridors[0];
+        targetCor = state.corridors.find((c) => c.plannedId === newPlId) || findNearestCorridor(meanLon, meanLat);
       }
       if (targetCor) {
-        ensureManualSegmentsForCorridor(targetCor).push({ segKey: FI.makeId('mseg'), isManual: true, flightId: flId, startCoord, endCoord, startName: 'LS_START', endName: 'LS_END' });
+        const newSeg = { segKey: FI.makeId('mseg'), isManual: true, flightId: flId, startCoord: [...startCoord], endCoord: [...endCoord], startName: 'LS_START', endName: 'LS_END' };
+        normalizeManualSegmentEndpoints(newSeg, state.axis);
+        ensureManualSegmentsForCorridor(targetCor).push(newSeg);
         state.selectedCorridorKey = targetCor.key;
         state.timelineOpen = true;
       }
       cancelInteractiveModes(false);
       setMapSidebarTab('inspector');
       recomputeAndRender();
-      showToast('Segment added');
+      showToast(targetCor ? `Segment added to Line ${targetCor.index}` : 'Segment added');
     }
 
     function handleManualRepickClick(ev) {
@@ -4209,32 +4438,77 @@
       let snapped = [ll[0], ll[1]];
       if (state.snapToPlanned && c.p0 && c.p1) { const pr = FI.pointToLineProjection(ll[0], ll[1], c.p0, c.p1); snapped = [pr.lon, pr.lat]; }
       pushUndoSnapshot();
-      const ms = ensureManualSegmentsForCorridor(c);
-      if (ms[pm.segIndex] && ms[pm.segIndex].isManual) { if (pm.end === 'start') ms[pm.segIndex].startCoord = snapped; else ms[pm.segIndex].endCoord = snapped; }
+      const { item } = findManualSegByKey(c, pm.segKey);
+      if (item && item.isManual) {
+        if (pm.end === 'start') item.startCoord = snapped;
+        else item.endCoord = snapped;
+        normalizeManualSegmentEndpoints(item, state.axis);
+      }
       cancelInteractiveModes(false);
       recomputeAndRender();
     }
 
+    function pickNearestEoPointAtClient(clientX, clientY) {
+      const pm = state.pickMode;
+      if (!pm || pm.isManual) return false;
+      const c = state.corridors.find((x) => x.key === pm.corridorKey);
+      if (!c) { cancelInteractiveModes(); return false; }
+      const cand = c.candidates.find((cd) => cd.candId === pm.candId);
+      if (!cand || !cand.ptsOrdered.length) return false;
+      const vp = document.getElementById('map-viewport');
+      const rect = vp.getBoundingClientRect();
+      const px = clientX - rect.left, py = clientY - rect.top;
+      const tf = createMapTransform(state.extent, vp.clientWidth || 800, vp.clientHeight || 600, state.mapCam);
+      let bestIdx = -1, bestDist = Infinity;
+      for (let i = 0; i < cand.ptsOrdered.length; i++) {
+        const pt = cand.ptsOrdered[i];
+        const xy = (state.snapToPlanned && c.p0 && c.p1)
+          ? (() => { const pr = FI.pointToLineProjection(pt.lon, pt.lat, c.p0, c.p1); return tf.project(pr.lon, pr.lat); })()
+          : tf.project(pt.lon, pt.lat);
+        const d = Math.hypot(xy[0] - px, xy[1] - py);
+        if (d < bestDist) { bestDist = d; bestIdx = i; }
+      }
+      if (bestIdx >= 0 && bestDist <= 26) {
+        applyPickedEoPoint(bestIdx);
+        return true;
+      }
+      showToast('Click closer to an EO point on the highlighted line (or drag to pan)', 2000);
+      return false;
+    }
+
     function applyPickedEoPoint(ptIdx) {
       const pm = state.pickMode;
+      if (!pm) return;
       const c = state.corridors.find((x) => x.key === pm.corridorKey);
       if (!c) return cancelInteractiveModes();
       pushUndoSnapshot();
-      const ms = ensureManualSegmentsForCorridor(c);
-      const seg = ms[pm.segIndex];
-      if (seg) {
-        if (pm.end === 'start') { seg.startIdx = ptIdx; delete seg.customStartName; if (seg.endIdx < seg.startIdx) seg.endIdx = seg.startIdx; }
-        else { seg.endIdx = ptIdx; delete seg.customEndName; if (seg.startIdx > seg.endIdx) seg.startIdx = seg.endIdx; }
+      const { item } = findManualSegByKey(c, pm.segKey);
+      if (item && !item.isManual) {
+        const curS = Number.isFinite(Number(item.startIdx)) ? Math.round(Number(item.startIdx)) : 0;
+        const curE = Number.isFinite(Number(item.endIdx)) ? Math.round(Number(item.endIdx)) : ptIdx;
+        if (pm.end === 'start') {
+          item.startIdx = ptIdx;
+          delete item.customStartName;
+          item.endIdx = Math.max(ptIdx, curE);
+        } else {
+          item.endIdx = ptIdx;
+          delete item.customEndName;
+          item.startIdx = Math.min(ptIdx, curS);
+        }
       }
       cancelInteractiveModes(false);
       recomputeAndRender();
     }
 
     function cancelInteractiveModes(redraw = true) {
+      const hadPick = !!state.pickMode;
       state.drawMode = null; state.pickMode = null;
       document.getElementById('map-viewport').classList.remove('draw-cursor');
       document.getElementById('stage-banner').classList.add('hidden');
-      if (redraw && state.mode === 'map') renderMapCanvas();
+      if (redraw) {
+        if (hadPick) renderLineInspector();
+        if (state.mode === 'map') renderMapCanvas();
+      }
     }
 
     function fillSelectedPlannedLine() {
@@ -4243,7 +4517,9 @@
       pushUndoSnapshot();
       let flId = document.getElementById('sel-draw-flight').value;
       if (!flId) flId = addManualFlight(true).id;
-      ensureManualSegmentsForCorridor(c).push({ segKey: FI.makeId('mseg'), isManual: true, flightId: flId, startCoord: [...c.p0], endCoord: [...c.p1], startName: 'LS_START', endName: 'LS_END' });
+      const item = { segKey: FI.makeId('mseg'), isManual: true, flightId: flId, startCoord: [...c.p0], endCoord: [...c.p1], startName: 'LS_START', endName: 'LS_END' };
+      normalizeManualSegmentEndpoints(item, state.axis);
+      ensureManualSegmentsForCorridor(c).push(item);
       recomputeAndRender();
       showToast('Line filled');
     }
@@ -4403,8 +4679,9 @@
     // ------------------------------------------------------------------------
     // Viewport Interactions (Map Pan/Zoom/Unselect + Layout Pan/Zoom)
     // ------------------------------------------------------------------------
+    let mapJustPanned = false;
     function initViewports() {
-      // 1) Map Viewport: Wheel zoom, click-drag pan (deferred pointer capture >4px so line clicks NEVER get swallowed!), empty-click UNSELECT!
+      // 1) Map Viewport: Wheel zoom, click-drag pan (deferred pointer capture >4px so line & pick clicks NEVER get swallowed!), empty-click UNSELECT!
       const mv = document.getElementById('map-viewport');
       mv.addEventListener('wheel', (ev) => {
         ev.preventDefault();
@@ -4413,8 +4690,8 @@
 
       let mPan = null;
       mv.addEventListener('pointerdown', (ev) => {
+        if (ev.button !== undefined && ev.button !== 0) return;
         if (ev.target.closest('button, input, select, .hud-tl, .hud-br, .mode-banner')) return;
-        if (state.drawMode || state.pickMode) return;
         mPan = {
           pointerId: ev.pointerId, captured: false,
           x: ev.clientX, y: ev.clientY, px: state.mapCam.panX, py: state.mapCam.panY,
@@ -4439,16 +4716,23 @@
       const finishMapPan = (ev, isCancel) => {
         if (!mPan || (ev && ev.pointerId !== mPan.pointerId)) return;
         if (mPan.captured) { try { mv.releasePointerCapture(mPan.pointerId); } catch (_) {} }
-        const wasClickOnEmpty = !isCancel && !mPan.moved && mPan.onEmpty;
+        const didPan = mPan.moved;
+        const wasClickOnEmpty = !isCancel && !didPan && mPan.onEmpty && !state.drawMode && !state.pickMode;
         mPan = null; mv.classList.remove('panning');
+        if (didPan) {
+          mapJustPanned = true;
+          setTimeout(() => { mapJustPanned = false; }, 60);
+        }
         if (wasClickOnEmpty) deselectCorridor();
       };
       mv.addEventListener('pointerup', (ev) => finishMapPan(ev, false));
       mv.addEventListener('pointercancel', (ev) => finishMapPan(ev, true));
       mv.addEventListener('click', (ev) => {
+        if (mapJustPanned) return;
         if (ev.target.closest('button, .hud-tl, .hud-br, .mode-banner')) return;
         if (state.drawMode) { ev.stopPropagation(); handleMapDrawClick(ev); return; }
-        if (state.pickMode && state.pickMode.isManual) { ev.stopPropagation(); handleManualRepickClick(ev); }
+        if (state.pickMode && state.pickMode.isManual) { ev.stopPropagation(); handleManualRepickClick(ev); return; }
+        if (state.pickMode && !state.pickMode.isManual) { ev.stopPropagation(); pickNearestEoPointAtClient(ev.clientX, ev.clientY); }
       });
 
       // 2) Layout Viewport: Wheel zoom & pan (deferred capture >4px)
@@ -5774,7 +6058,12 @@
         const c = state.corridors.find((x) => x.key === state.selectedCorridorKey);
         if (!c || !c.candidates.length) return;
         pushUndoSnapshot();
-        const ms = ensureManualSegmentsForCorridor(c), lc = c.candidates[c.candidates.length - 1], mid = Math.floor(lc.ptsOrdered.length / 2);
+        const ms = ensureManualSegmentsForCorridor(c);
+        const usedCands = new Set(ms.filter((m) => m && !m.isManual).map((m) => m.candId));
+        const unused = c.candidates.filter((cd) => !usedCands.has(cd.candId));
+        const pool = unused.length ? unused : c.candidates;
+        const lc = [...pool].sort((a, b) => b.ptsOrdered.length - a.ptsOrdered.length)[0];
+        const mid = Math.floor(lc.ptsOrdered.length / 2);
         ms.push({ segKey: FI.makeId('eseg'), isManual: false, candId: lc.candId, flightId: lc.flightId, startIdx: Math.max(0, mid - 3), endIdx: Math.min(lc.ptsOrdered.length - 1, mid + 3) });
         recomputeAndRender();
       });

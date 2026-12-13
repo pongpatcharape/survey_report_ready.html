@@ -243,8 +243,9 @@ function doPost(e) {
           const parentIt = existing.getParents();
           const parentFolder = parentIt.hasNext() ? parentIt.next() : root;
           const keepName = req.fileName ? String(req.fileName).trim() : existing.getName();
-          existing.setTrashed(true);
+          // Create new binary file FIRST so data is never lost if Drive quota fails
           const created = parentFolder.createFile(Utilities.newBlob(rawBytes, mimeType, keepName));
+          try { existing.setTrashed(true); } catch (_) {}
           return jsonOut({
             ok: true,
             file: {
@@ -285,8 +286,8 @@ function doPost(e) {
           if (sameFile.isTrashed()) continue;
           if (encoding === 'base64') {
             const rawBytes = Utilities.base64Decode(content);
-            sameFile.setTrashed(true);
             const replaced = targetFolder.createFile(Utilities.newBlob(rawBytes, mimeType, cleanName));
+            try { sameFile.setTrashed(true); } catch (_) {}
             return jsonOut({
               ok: true,
               overwritten: true,

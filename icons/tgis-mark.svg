@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 45" fill="none" aria-label="TGIS Logo Mark">
+  <!-- Right extruded side of vertical stem -->
+  <polygon points="17,24.35 24,20.25 24,36.9 17,41" fill="#0d2654"/>
+  <!-- Underside overhang of top bar -->
+  <polygon points="17,24.35 22.5,27.5 29.5,23.4 24,20.25" fill="#091b3d"/>
+  <!-- Right end-cap of top bar -->
+  <polygon points="22.5,21.5 29.5,17.4 29.5,23.4 22.5,27.5" fill="#102d63"/>
+  <!-- Top extruded facet of bar -->
+  <polygon points="5,11.5 12,7.4 29.5,17.4 22.5,21.5" fill="#173e82"/>
+  <!-- Crisp white isometric front face with fine deep-navy outline for light surfaces -->
+  <polygon points="5,11.5 22.5,21.5 22.5,27.5 17,24.35 17,41 10.5,37.3 10.5,20.65 5,17.5" fill="#ffffff" stroke="#0f2a5c" stroke-width="1.65" stroke-linejoin="round"/>
+</svg>

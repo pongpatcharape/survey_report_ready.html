@@ -357,6 +357,8 @@ async function checkWebUpdate(options = {}) {
     // 2) Decide which files to download (always sync code/HTML/JS/manifest; skip heavy immutable vendor/data if already local)
     const defaultCore = [
       'index.html', 'flight-index.html', 'manifest.json', 'sw.js',
+      'css/tokens.css', 'css/base.css', 'css/components.css',
+      'css/workspace.css', 'css/modals.css', 'css/layout-print.css', 'css/flight-index.css',
       'js/platform-bridge.js', 'js/geometry-core.js', 'js/geoprocessing.js',
       'js/notam.js', 'js/io-formats.js', 'js/cloud-hub.js', 'js/tgis-bridge.js',
       'js/field-tools.js', 'js/flight-index.js', 'js/layout-union.js',
@@ -402,6 +404,10 @@ async function checkWebUpdate(options = {}) {
       } else if (rel.endsWith('.js')) {
         if (headSample.startsWith('<!doctype html') || headSample.startsWith('<html')) {
           throw new Error(`ไฟล์สคริปต์ ${rel} จากเว็บเสียหาย (ได้รับหน้า HTML 404)`);
+        }
+      } else if (rel.endsWith('.css')) {
+        if (headSample.startsWith('<!doctype html') || headSample.startsWith('<html')) {
+          throw new Error(`ไฟล์สไตล์ ${rel} จากเว็บเสียหาย (ได้รับหน้า HTML 404)`);
         }
       }
 

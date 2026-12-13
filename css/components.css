@@ -1,0 +1,1008 @@
+/* ============================================================================
+   TGIS Studio — Core UI Components (Buttons, Inputs, Cards, Badges, Popovers)
+   ============================================================================ */
+
+/* --- Status Banner / Non-Intrusive Bottom Toast --- */
+.status-banner {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 55;
+  max-width: min(560px, 92vw);
+  width: auto;
+  pointer-events: none;
+}
+
+.status-banner-inner {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-radius: var(--ui-radius-md);
+  border: 1px solid var(--ui-border-default);
+  background: var(--ui-bg-glass-strong);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  padding: 7px 12px;
+  font-size: 12.5px;
+  box-shadow: var(--ui-shadow-md);
+}
+
+/* --- Inputs & Form Controls (16px min on mobile to prevent iOS Safari auto-zoom) --- */
+input[type="text"],
+input[type="password"],
+input[type="url"],
+input[type="number"],
+input[type="date"],
+select,
+textarea {
+  font-size: 16px;
+  line-height: 1.35;
+  font-family: inherit;
+  background-color: var(--bg-subtle);
+  color: var(--fg-main);
+  border: 1px solid var(--bd-hairline);
+  border-radius: 8px;
+  padding: 6px 9px;
+  width: 100%;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+@media (min-width: 981px) {
+  input[type="text"],
+  input[type="password"],
+  input[type="url"],
+  input[type="number"],
+  input[type="date"],
+  select,
+  textarea {
+    font-size: 13px;
+  }
+  input[type="date"] {
+    font-size: 12px;
+    padding: 5px 6px;
+  }
+}
+
+input[type="date"] {
+  min-width: 0;
+  max-width: 100%;
+}
+
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+  height: 24px;
+  cursor: pointer;
+}
+
+input[type="text"]:focus,
+input[type="password"]:focus,
+input[type="url"]:focus,
+input[type="number"]:focus,
+input[type="date"]:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(36, 87, 167, 0.12);
+}
+
+input[type="color"] {
+  width: 100%;
+  height: 34px;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: var(--bg-subtle);
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+  cursor: pointer;
+}
+
+input[data-lyr-name]:hover,
+input[data-lyr-name]:focus {
+  background-color: var(--bg-panel) !important;
+  border-color: var(--bd-hairline) !important;
+}
+
+/* --- Touch Buttons (Refined Grid Atlas Quiet Aesthetic) --- */
+.touch-btn {
+  min-height: var(--ui-control-h-md);
+  padding: 5px 11px;
+  border-radius: var(--ui-radius-sm);
+  border: 1px solid var(--ui-border-default);
+  background-color: var(--ui-bg-surface);
+  color: var(--ui-fg-primary);
+  font-family: inherit;
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  box-shadow: var(--ui-shadow-xs);
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease, transform 0.08s ease;
+}
+
+.touch-btn:hover:not(:disabled) {
+  background-color: var(--ui-bg-subtle);
+  border-color: var(--ui-border-strong);
+}
+
+.touch-btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.touch-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.touch-btn.ghost {
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--ui-fg-secondary);
+  box-shadow: none;
+}
+
+.touch-btn.ghost:hover:not(:disabled) {
+  background-color: var(--ui-bg-muted);
+  border-color: transparent;
+  color: var(--ui-fg-primary);
+}
+
+.touch-btn.active {
+  background-color: var(--ui-accent);
+  border-color: var(--ui-accent);
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12);
+}
+
+.touch-btn.active:hover:not(:disabled) {
+  background-color: var(--ui-accent-hover);
+  border-color: var(--ui-accent-hover);
+}
+
+.touch-btn.soft-active {
+  background-color: var(--ui-accent-soft);
+  border-color: rgba(36, 87, 167, 0.22);
+  color: var(--ui-accent);
+  box-shadow: none;
+}
+
+.touch-btn.soft-active:hover:not(:disabled) {
+  background-color: var(--ui-accent-soft-hover);
+  border-color: rgba(36, 87, 167, 0.32);
+}
+
+.touch-btn.danger {
+  color: var(--ui-danger);
+  border-color: rgba(194, 65, 75, 0.26);
+  background-color: var(--ui-bg-surface);
+}
+
+.touch-btn.danger:hover:not(:disabled) {
+  background-color: var(--ui-danger-soft);
+  border-color: rgba(194, 65, 75, 0.42);
+}
+
+.touch-btn.sm {
+  min-height: var(--ui-control-h-sm);
+  padding: 4px 9px;
+  font-size: var(--ui-text-xs);
+  border-radius: var(--ui-radius-sm);
+}
+
+.icon-btn {
+  min-width: var(--ui-control-h-sm);
+  padding: 4px 6px !important;
+}
+
+@media (pointer: coarse) {
+  .touch-btn.sm {
+    min-height: 34px;
+  }
+  input[type="color"] {
+    height: 36px;
+  }
+}
+
+/* --- Cards, Headers, Labels & Badges --- */
+.panel-card {
+  background-color: var(--ui-bg-surface);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-lg);
+  padding: 13px;
+  box-shadow: var(--ui-shadow-xs);
+  flex-shrink: 0;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.card-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ui-fg-primary);
+}
+
+.field-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ui-fg-muted);
+  margin-bottom: 4px;
+}
+
+.badge {
+  font-size: 10.5px;
+  padding: 2px 8px;
+  border-radius: var(--ui-radius-pill);
+  background-color: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ui-collapse-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ui-collapse-group.hidden {
+  display: none !important;
+}
+
+.muted-hint {
+  margin: 5px 0 0 0;
+  font-size: 11.5px;
+  color: var(--fg-muted);
+  line-height: 1.45;
+}
+
+/* --- Popovers & Cloud Item Rows --- */
+.cloud-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--bd-hairline);
+  border-radius: 9px;
+  background: var(--bg-panel);
+}
+.cloud-item-row:hover {
+  border-color: #cbd5e1;
+  background: #f8fafc;
+}
+.cloud-crumb-btn {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  padding: 2px 5px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.cloud-crumb-btn:hover {
+  background: var(--accent-soft);
+}
+
+.layer-popover {
+  position: fixed;
+  z-index: 9500;
+  min-width: 192px;
+  max-height: 70dvh;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid var(--bd-hairline);
+  border-radius: 11px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.layer-popover.hidden {
+  display: none !important;
+}
+.layer-popover-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--fg-main);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+}
+.layer-popover-item:hover,
+.layer-popover-item:active {
+  background: var(--bg-subtle);
+}
+.layer-popover-item.danger {
+  color: var(--danger);
+}
+.layer-popover-item.danger:hover {
+  background: #fef2f2;
+}
+.layer-popover-sep {
+  height: 1px;
+  background: var(--bd-hairline);
+  margin: 3px 4px;
+}
+.layer-popover-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--fg-muted);
+  padding: 4px 9px 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* ============================================================================
+   v2 Design System Primitives (.ui-*) — Ready for ui-kit.html & Phase 2-4
+   ============================================================================ */
+
+.ui-btn {
+  height: var(--ui-control-h-md);
+  padding: 0 11px;
+  border-radius: var(--ui-radius-sm);
+  border: 1px solid var(--ui-border-default);
+  background: var(--ui-bg-surface);
+  color: var(--ui-fg-primary);
+  font-family: var(--ui-font-sans);
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  box-shadow: var(--ui-shadow-xs);
+  transition: background var(--ui-dur-fast) var(--ui-ease),
+              border-color var(--ui-dur-fast) var(--ui-ease),
+              color var(--ui-dur-fast) var(--ui-ease),
+              box-shadow var(--ui-dur-fast) var(--ui-ease),
+              transform 80ms ease;
+}
+.ui-btn:hover:not(:disabled) {
+  background: var(--ui-bg-subtle);
+  border-color: var(--ui-border-strong);
+}
+.ui-btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+.ui-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.ui-btn.is-sm {
+  height: var(--ui-control-h-sm);
+  padding: 0 9px;
+  font-size: var(--ui-text-xs);
+  border-radius: var(--ui-radius-xs);
+  gap: 5px;
+}
+.ui-btn.is-icon {
+  width: var(--ui-control-h-md);
+  padding: 0;
+}
+.ui-btn.is-icon.is-sm {
+  width: var(--ui-control-h-sm);
+}
+
+.ui-btn.is-primary {
+  background: var(--ui-accent);
+  border-color: var(--ui-accent);
+  color: var(--ui-fg-on-accent);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.ui-btn.is-primary:hover:not(:disabled) {
+  background: var(--ui-accent-hover);
+  border-color: var(--ui-accent-hover);
+}
+
+.ui-btn.is-soft {
+  background: var(--ui-accent-soft);
+  border-color: rgba(36, 87, 167, 0.18);
+  color: var(--ui-accent);
+  box-shadow: none;
+}
+.ui-btn.is-soft:hover:not(:disabled) {
+  background: var(--ui-accent-soft-hover);
+  border-color: rgba(36, 87, 167, 0.28);
+}
+
+.ui-btn.is-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ui-fg-secondary);
+  box-shadow: none;
+}
+.ui-btn.is-ghost:hover:not(:disabled) {
+  background: var(--ui-bg-muted);
+  color: var(--ui-fg-primary);
+}
+
+.ui-btn.is-danger {
+  background: var(--ui-bg-surface);
+  border-color: rgba(194, 65, 75, 0.28);
+  color: var(--ui-danger);
+}
+.ui-btn.is-danger:hover:not(:disabled) {
+  background: var(--ui-danger-soft);
+  border-color: rgba(194, 65, 75, 0.45);
+}
+
+/* Segmented Control */
+.ui-seg {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  gap: 2px;
+  background: var(--ui-bg-muted);
+  border: 1px solid var(--ui-border-subtle);
+  border-radius: var(--ui-radius-sm);
+}
+.ui-seg-item {
+  height: calc(var(--ui-control-h-sm) - 2px);
+  padding: 0 10px;
+  border: 0;
+  border-radius: calc(var(--ui-radius-sm) - 2px);
+  background: transparent;
+  color: var(--ui-fg-secondary);
+  font-family: var(--ui-font-sans);
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--ui-dur-fast) var(--ui-ease),
+              color var(--ui-dur-fast) var(--ui-ease),
+              box-shadow var(--ui-dur-fast) var(--ui-ease);
+}
+.ui-seg-item:hover {
+  color: var(--ui-fg-primary);
+}
+.ui-seg-item.is-active {
+  background: var(--ui-bg-surface);
+  color: var(--ui-fg-primary);
+  box-shadow: var(--ui-shadow-xs);
+}
+.ui-seg.is-accent .ui-seg-item.is-active {
+  background: var(--ui-accent);
+  color: var(--ui-fg-on-accent);
+  box-shadow: 0 1px 3px rgba(36, 87, 167, 0.28);
+}
+
+/* v2 Badge / Pill */
+.ui-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--ui-radius-pill);
+  font-size: var(--ui-text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  background: var(--ui-bg-muted);
+  color: var(--ui-fg-secondary);
+  border: 1px solid var(--ui-border-subtle);
+  white-space: nowrap;
+}
+.ui-pill.is-accent {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  border-color: rgba(36, 87, 167, 0.16);
+}
+.ui-pill.is-success {
+  background: var(--ui-success-soft);
+  color: var(--ui-success);
+  border-color: rgba(21, 128, 61, 0.18);
+}
+.ui-pill.is-warning {
+  background: var(--ui-warning-soft);
+  color: var(--ui-warning);
+  border-color: rgba(180, 83, 9, 0.22);
+}
+.ui-pill.is-danger {
+  background: var(--ui-danger-soft);
+  color: var(--ui-danger);
+  border-color: rgba(194, 65, 75, 0.22);
+}
+
+/* v2 Input Wrapper */
+.ui-input {
+  height: var(--ui-control-h-md);
+  padding: 0 10px;
+  border-radius: var(--ui-radius-sm);
+  border: 1px solid var(--ui-border-default);
+  background: var(--ui-bg-surface);
+  color: var(--ui-fg-primary);
+  font-family: var(--ui-font-sans);
+  font-size: var(--ui-text-sm);
+  width: 100%;
+  outline: none;
+  transition: border-color var(--ui-dur-fast) var(--ui-ease),
+              box-shadow var(--ui-dur-fast) var(--ui-ease);
+}
+.ui-input:hover {
+  border-color: var(--ui-border-strong);
+}
+.ui-input:focus {
+  border-color: var(--ui-accent);
+  box-shadow: 0 0 0 3px var(--ui-accent-ring);
+}
+
+/* v2 Clean Surface Card */
+.ui-card {
+  background: var(--ui-bg-surface);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-lg);
+  padding: var(--ui-space-3);
+  box-shadow: var(--ui-shadow-xs);
+}
+.ui-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+  margin-bottom: var(--ui-space-2);
+}
+.ui-card-title {
+  margin: 0;
+  font-size: var(--ui-text-sm);
+  font-weight: 700;
+  color: var(--ui-fg-primary);
+  letter-spacing: -0.01em;
+}
+.ui-section-label {
+  font-size: var(--ui-text-2xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ui-fg-muted);
+  margin: 0 0 6px 0;
+}
+
+
+/* ============================================================================
+   Grid Atlas Inspired Micro-Components (Switch, Search Pill, KPI Strip, HUD Stack, Hairline Table)
+   ============================================================================ */
+
+/* Pure CSS Toggle Switch (works on native <input type="checkbox">) */
+.ui-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  font-size: var(--ui-text-xs);
+  font-weight: 600;
+  color: var(--ui-fg-secondary);
+}
+.ui-switch input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  border-radius: var(--ui-radius-pill);
+  background: var(--ui-border-strong);
+  border: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--ui-dur-fast) var(--ui-ease);
+}
+.ui-switch input[type="checkbox"]::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.22);
+  transition: transform var(--ui-dur-fast) var(--ui-ease);
+}
+.ui-switch input[type="checkbox"]:checked {
+  background: var(--ui-accent);
+}
+.ui-switch input[type="checkbox"]:checked::after {
+  transform: translateX(14px);
+}
+.ui-switch input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+/* Global Search Pill (Grid Atlas Topbar Search) */
+.ui-search-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: var(--ui-control-h-sm);
+  min-width: 210px;
+  max-width: 280px;
+  padding: 0 10px 0 32px;
+  border-radius: var(--ui-radius-sm);
+  border: 1px solid var(--ui-border-default);
+  background: var(--ui-bg-subtle);
+  color: var(--ui-fg-muted);
+  transition: background var(--ui-dur-fast) var(--ui-ease),
+              border-color var(--ui-dur-fast) var(--ui-ease),
+              box-shadow var(--ui-dur-fast) var(--ui-ease);
+}
+.ui-search-pill:hover {
+  border-color: var(--ui-border-strong);
+  background: var(--ui-bg-surface);
+}
+.ui-search-pill:focus-within {
+  border-color: var(--ui-accent);
+  background: var(--ui-bg-surface);
+  box-shadow: 0 0 0 3px var(--ui-accent-ring);
+}
+.ui-search-pill > .ms-icon,
+.ui-search-pill > svg {
+  position: absolute;
+  left: 10px;
+  width: 15px;
+  height: 15px;
+  font-size: 16px;
+  color: var(--ui-fg-subtle);
+  pointer-events: none;
+  flex-shrink: 0;
+}
+.ui-search-pill input {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ui-fg-primary);
+  font-size: var(--ui-text-xs);
+  font-family: var(--ui-font-sans);
+  outline: none;
+  box-shadow: none;
+}
+.ui-search-pill input:focus {
+  border: 0;
+  box-shadow: none;
+}
+.ui-search-pill input::placeholder {
+  color: var(--ui-fg-subtle);
+}
+
+/* Editorial KPI Metric Strip (Grid Atlas Geodetic Area / Stats) */
+.ui-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-bg-subtle);
+  overflow: hidden;
+}
+.ui-kpi-cell {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-right: 1px solid var(--ui-border-subtle);
+  border-bottom: 1px solid var(--ui-border-subtle);
+}
+.ui-kpi-cell:nth-child(2n) {
+  border-right: 0;
+}
+.ui-kpi-cell:nth-last-child(-n+2) {
+  border-bottom: 0;
+}
+.ui-kpi-cell.is-full {
+  grid-column: 1 / -1;
+  border-right: 0;
+}
+.ui-kpi-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ui-fg-muted);
+}
+.ui-kpi-value {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ui-fg-primary);
+  font-variant-numeric: tabular-nums;
+}
+.ui-kpi-sub {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ui-fg-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Vertical Map HUD Pill Stack (Grid Atlas Image 2 Right Map Controls) */
+.ui-hud-stack {
+  display: flex;
+  flex-direction: column;
+  background: var(--ui-bg-glass-strong);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-md);
+  box-shadow: var(--ui-shadow-sm);
+  overflow: hidden;
+}
+.ui-hud-stack-btn {
+  width: var(--ui-control-h-md);
+  height: var(--ui-control-h-md);
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--ui-border-subtle);
+  background: transparent;
+  color: var(--ui-fg-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--ui-dur-fast) var(--ui-ease),
+              color var(--ui-dur-fast) var(--ui-ease);
+}
+.ui-hud-stack-btn:last-child {
+  border-bottom: 0;
+}
+.ui-hud-stack-btn:hover {
+  background: var(--ui-bg-subtle);
+  color: var(--ui-fg-primary);
+}
+.ui-hud-stack-btn.is-active {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+
+/* Unified Export Dropdown Popover */
+.ui-menu-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.ui-menu-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: var(--ui-z-popover);
+  min-width: 230px;
+  padding: 6px;
+  background: var(--ui-bg-surface);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-lg);
+  box-shadow: var(--ui-shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ui-menu-popover.hidden {
+  display: none !important;
+}
+.ui-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--ui-radius-sm);
+  background: transparent;
+  color: var(--ui-fg-primary);
+  font-family: var(--ui-font-sans);
+  font-size: var(--ui-text-sm);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--ui-dur-fast) var(--ui-ease);
+}
+.ui-menu-item:hover {
+  background: var(--ui-bg-muted);
+}
+.ui-menu-item-meta {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ui-fg-subtle);
+}
+.ui-menu-sep {
+  height: 1px;
+  background: var(--ui-border-subtle);
+  margin: 4px 6px;
+}
+
+/* Grid Atlas Hairline Data Table (Horizontal dividers only, generous row padding) */
+table.ui-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ui-text-sm);
+}
+table.ui-table thead th {
+  text-align: left;
+  padding: 10px 14px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ui-fg-muted);
+  background: var(--ui-bg-subtle);
+  border-bottom: 1px solid var(--ui-border-default);
+  white-space: nowrap;
+}
+table.ui-table tbody td {
+  padding: 10px 14px;
+  color: var(--ui-fg-primary);
+  border-bottom: 1px solid var(--ui-border-subtle);
+  vertical-align: middle;
+}
+table.ui-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+table.ui-table tbody tr:hover {
+  background: var(--ui-bg-subtle);
+}
+table.ui-table tbody tr.is-selected {
+  background: var(--ui-accent-soft);
+}
+
+
+/* ============================================================================
+   TGIS Brand Lockup (Frameless 3D Isometric T + Wordmark) & Collapsible Inspector
+   ============================================================================ */
+
+.ui-brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  color: var(--ui-fg-primary);
+  flex-shrink: 0;
+  user-select: none;
+}
+.ui-brand-mark {
+  height: 28px;
+  width: auto;
+  display: block;
+  flex-shrink: 0;
+}
+.ui-brand-wordmark {
+  font-family: var(--ui-font-sans);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  color: var(--ui-fg-primary);
+}
+
+/* Collapsible Inspector Card (Distinct Floating White Card per Section — Grid Atlas Style) */
+.ui-collapse {
+  background: var(--ui-bg-surface);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-lg);
+  box-shadow: var(--ui-shadow-xs);
+  overflow: hidden;
+  flex-shrink: 0;
+  transition: border-color var(--ui-dur-fast) var(--ui-ease), box-shadow var(--ui-dur-fast) var(--ui-ease);
+}
+.ui-collapse:hover {
+  border-color: var(--ui-border-strong);
+}
+.ui-collapse-trigger {
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--ui-border-subtle);
+  background: var(--ui-bg-subtle);
+  color: var(--ui-fg-primary);
+  font-family: var(--ui-font-sans);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+  user-select: none;
+  transition: background var(--ui-dur-fast) var(--ui-ease);
+}
+.ui-collapse.is-collapsed .ui-collapse-trigger {
+  border-bottom-color: transparent;
+  background: var(--ui-bg-surface);
+}
+.ui-collapse-trigger:hover {
+  background: var(--ui-bg-muted);
+}
+.ui-collapse-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ui-collapse-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.ui-collapse-icon svg {
+  width: 14px;
+  height: 14px;
+}
+.ui-collapse-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ui-fg-primary);
+}
+.ui-collapse-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.ui-collapse-chev {
+  width: 16px;
+  height: 16px;
+  font-size: 18px;
+  color: var(--ui-fg-subtle);
+  flex-shrink: 0;
+  transition: transform var(--ui-dur-base) var(--ui-ease), color var(--ui-dur-fast);
+}
+.ui-collapse-trigger:hover .ui-collapse-chev {
+  color: var(--ui-fg-primary);
+}
+.ui-collapse.is-collapsed .ui-collapse-chev {
+  transform: rotate(-90deg);
+}
+.ui-collapse-body {
+  padding: 12px 13px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--ui-bg-surface);
+}
+.ui-collapse.is-collapsed .ui-collapse-body {
+  display: none;
+}

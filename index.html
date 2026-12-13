@@ -13,1757 +13,22 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png">
   <link rel="stylesheet" href="./vendor/fonts/fonts.css" onerror="(function(){var d=document,h=d.head;['https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700;800&display=swap','https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200'].forEach(function(u){var l=d.createElement('link');l.rel='stylesheet';l.href=u;h.appendChild(l);});})()">
-  <style>
-    :root {
-      --bg-app: #edf3f7;
-      --bg-panel: #ffffff;
-      --bg-subtle: #f7f9fb;
-      --bg-low: #eef4f8;
-      --fg-main: #182536;
-      --fg-muted: #8290a0;
-      --bd-hairline: #e2e8f0;
-      --accent: #2457a7;
-      --accent-deep: #003f8a;
-      --accent-soft: #edf3fc;
-      --danger: #c2414b;
-      --success: #16805d;
-      --topbar-h: 52px;
-      --nav-h: 56px;
-    }
-
-    *, *::before, *::after {
-      box-sizing: border-box;
-    }
-
-    html, body {
-      height: 100dvh;
-      max-height: 100dvh;
-      width: 100%;
-      margin: 0;
-      padding: 0;
-      background-color: var(--bg-app);
-      color: var(--fg-main);
-      font-family: 'Inter', 'IBM Plex Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      font-feature-settings: "tnum" 1;
-      text-rendering: optimizeLegibility;
-      overflow: hidden;
-      overscroll-behavior: none;
-      -webkit-font-smoothing: auto;
-    }
-
-    /* Use antialiased smoothing on Apple Retina (iPad/iOS), keep crisp ClearType on Windows PC */
-    @supports (-webkit-touch-callout: none) {
-      html, body {
-        -webkit-font-smoothing: antialiased;
-      }
-    }
-
-    /* Sleek thin scrollbars on Windows PC matching iPadOS feel */
-    * {
-      scrollbar-width: thin;
-      scrollbar-color: rgba(148, 163, 184, 0.55) transparent;
-    }
-    *::-webkit-scrollbar { width: 6px; height: 6px; }
-    *::-webkit-scrollbar-track { background: transparent; }
-    *::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.5); border-radius: 999px; }
-    *::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.75); }
-
-    body {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .ms-icon {
-      font-family: 'Material Symbols Outlined';
-      font-weight: normal;
-      font-style: normal;
-      font-size: 18px;
-      line-height: 1;
-      width: 1em;
-      height: 1em;
-      overflow: hidden;
-      flex-shrink: 0;
-      letter-spacing: normal;
-      text-transform: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      white-space: nowrap;
-      font-feature-settings: 'liga';
-      -webkit-font-feature-settings: 'liga';
-      -webkit-font-smoothing: antialiased;
-    }
-
-    /* Top Bar — GeoStudio Minimal Glass */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      flex: 0 0 auto;
-      min-height: var(--topbar-h);
-      height: var(--topbar-h);
-      background: rgba(255, 255, 255, 0.94);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--bd-hairline);
-      box-shadow: 0 1px 8px rgba(24, 37, 54, 0.04);
-      padding: 6px max(12px, env(safe-area-inset-right, 0px)) 6px max(12px, env(safe-area-inset-left, 0px));
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      flex-wrap: nowrap;
-      overflow: hidden;
-    }
-
-    .topbar-group {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      min-width: 0;
-    }
-
-    .topbar-divider {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding-left: 8px;
-      border-left: 1px solid var(--bd-hairline);
-    }
-
-    .brand-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      text-decoration: none;
-      padding-right: 8px;
-      border-right: 1px solid var(--bd-hairline);
-      flex-shrink: 0;
-    }
-
-    .crs-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 4px 9px;
-      border-radius: 8px;
-      background: var(--bg-low);
-      font-size: 11.5px;
-      font-weight: 600;
-      color: var(--fg-main);
-      white-space: nowrap;
-    }
-    .crs-pill span.k {
-      color: var(--fg-muted);
-      font-size: 10.5px;
-      letter-spacing: 0.03em;
-    }
-
-    .crs-pill select {
-      border: 0;
-      background: transparent;
-      color: var(--fg-main);
-      font-size: 11.5px;
-      font-weight: 600;
-      padding: 0 2px;
-      width: auto;
-      cursor: pointer;
-      outline: none;
-      box-shadow: none;
-    }
-    .crs-pill select:focus {
-      box-shadow: none;
-      border-color: transparent;
-    }
-
-    .mode-switcher {
-      display: inline-flex;
-      align-items: center;
-      background: var(--bg-low);
-      padding: 2px;
-      border-radius: 8px;
-      border: 1px solid var(--bd-hairline);
-      gap: 2px;
-    }
-
-    /* TGIS Office Suite Switcher (Top-Left beside brand logo) */
-    .tgis-office-switcher {
-      display: inline-flex;
-      align-items: center;
-      background: #e6eef7;
-      padding: 2px;
-      border-radius: 9px;
-      border: 1px solid #d5e2f2;
-      gap: 2px;
-      flex-shrink: 0;
-    }
-    .office-room-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      height: 28px;
-      padding: 0 10px;
-      border-radius: 7px;
-      font-size: 12px;
-      font-weight: 600;
-      color: #475569;
-      text-decoration: none;
-      white-space: nowrap;
-      transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
-    }
-    .office-room-btn:hover { color: #0f172a; background: rgba(255, 255, 255, 0.55); }
-    .office-room-btn.active {
-      background: var(--accent);
-      color: #ffffff;
-      box-shadow: 0 1px 4px rgba(36, 87, 167, 0.28);
-    }
-    .office-room-btn .orb-short { display: none; }
-    @media (max-width: 1100px) {
-      .office-room-btn { padding: 0 8px; font-size: 11.5px; }
-      .office-room-btn .orb-long { display: none; }
-      .office-room-btn .orb-short { display: inline; }
-    }
-
-    /* Status Banner */
-    .status-banner {
-      position: fixed;
-      top: calc(var(--topbar-h) + 8px);
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 55;
-      max-width: min(680px, 92vw);
-      width: auto;
-    }
-    .status-banner-inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      border-radius: 10px;
-      border: 1px solid var(--bd-hairline);
-      background: rgba(255, 255, 255, 0.96);
-      backdrop-filter: blur(12px);
-      padding: 7px 12px;
-      font-size: 13px;
-      box-shadow: 0 6px 20px rgba(24, 37, 54, 0.12);
-    }
-
-    /* Main Workspaces */
-    .app {
-      position: relative;
-      flex: 1 1 auto;
-      min-height: 0;
-      height: calc(100dvh - var(--topbar-h));
-      width: 100%;
-      overflow: hidden;
-      background: var(--bg-app);
-    }
-
-    #page-map.split-dock-layout {
-      display: grid;
-      grid-template-columns: 268px minmax(0, 1fr) 316px;
-      gap: 0;
-    }
-
-    #page-layout.app {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 332px;
-      gap: 12px;
-      padding: 12px;
-    }
-
-    .app.hidden {
-      display: none !important;
-    }
-
-    /* Landscape / Desktop Collapsible Sidebar Edge Handles */
-    .dock-toggle-btn {
-      position: absolute;
-      top: 50%;
-      transform: translateY(-50%);
-      z-index: 22;
-      width: 22px;
-      height: 54px;
-      padding: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      background: rgba(255, 255, 255, 0.92);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      border: 1px solid var(--bd-hairline);
-      color: var(--fg-secondary);
-      cursor: pointer;
-      box-shadow: 0 2px 10px rgba(24, 37, 54, 0.12);
-      transition: background 0.15s ease, color 0.15s ease, width 0.15s ease;
-    }
-    .dock-toggle-btn:hover,
-    .dock-toggle-btn:active {
-      background: var(--bg-panel);
-      color: var(--accent);
-      width: 26px;
-    }
-    .dock-toggle-btn.left-edge {
-      left: 0;
-      border-left: 0;
-      border-radius: 0 10px 10px 0;
-    }
-    .dock-toggle-btn.right-edge {
-      right: 0;
-      border-right: 0;
-      border-radius: 10px 0 0 10px;
-    }
-    .dock-toggle-btn svg {
-      width: 14px;
-      height: 14px;
-      transition: transform 0.18s ease;
-    }
-    .dock-toggle-btn.is-collapsed svg {
-      transform: rotate(180deg);
-    }
-
-    @media (min-width: 981px) {
-      #page-map.split-dock-layout.hide-left {
-        grid-template-columns: minmax(0, 1fr) 316px;
-      }
-      #page-map.split-dock-layout.hide-right {
-        grid-template-columns: 268px minmax(0, 1fr);
-      }
-      #page-map.split-dock-layout.hide-left.hide-right {
-        grid-template-columns: minmax(0, 1fr);
-      }
-      #page-map.split-dock-layout.hide-left > aside.left-dock,
-      #page-map.split-dock-layout.hide-right > aside.sidebar {
-        display: none;
-      }
-      #page-layout.app.hide-right {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 0;
-      }
-      #page-layout.app.hide-right > aside.sidebar {
-        display: none;
-      }
-    }
-    @media (min-width: 981px) and (max-width: 1220px) {
-      #page-map.split-dock-layout.hide-left {
-        grid-template-columns: minmax(0, 1fr) 284px;
-      }
-      #page-map.split-dock-layout.hide-right {
-        grid-template-columns: 238px minmax(0, 1fr);
-      }
-      #page-map.split-dock-layout.hide-left.hide-right {
-        grid-template-columns: minmax(0, 1fr);
-      }
-    }
-    @media (max-width: 980px) {
-      .dock-toggle-btn {
-        display: none !important;
-      }
-    }
-
-    /* Left Dock — Layers & Basemap */
-    aside.left-dock {
-      min-width: 0;
-      min-height: 0;
-      height: 100%;
-      overflow-y: auto;
-      overflow-x: hidden;
-      -webkit-overflow-scrolling: touch;
-      background: var(--bg-panel);
-      border-right: 1px solid var(--bd-hairline);
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      z-index: 20;
-    }
-
-    /* Center Stage */
-    .stage-col {
-      position: relative;
-      min-width: 0;
-      min-height: 0;
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      overflow: hidden;
-    }
-
-    #page-map.split-dock-layout .stage-col {
-      gap: 0;
-    }
-
-    .canvas-stage {
-      flex: 1 1 auto;
-      min-height: 0;
-      height: 100%;
-      width: 100%;
-      background-color: #e8edf2;
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      touch-action: none;
-    }
-
-    .canvas-stage.has-basemap {
-      background-color: #ffffff;
-    }
-
-    #page-layout .canvas-stage {
-      border-radius: 12px;
-      border: 1px solid var(--bd-hairline);
-      background-color: #e3e9ed;
-      padding: 12px;
-    }
-
-    /* Floating Glass Toolbar over Map */
-    .map-floating-top {
-      position: absolute;
-      top: 12px;
-      left: 12px;
-      right: 64px;
-      z-index: 18;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 6px;
-      pointer-events: none;
-    }
-
-    .map-floating-top .toolbar-card {
-      pointer-events: auto;
-      max-width: 100%;
-    }
-
-    .toolbar-card {
-      background: rgba(255, 255, 255, 0.94);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid var(--bd-hairline);
-      border-radius: 10px;
-      padding: 5px 8px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 5px;
-      box-shadow: 0 2px 12px rgba(32, 55, 76, 0.08);
-    }
-
-    #page-layout .toolbar-card {
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      scrollbar-width: none;
-      gap: 6px;
-      padding: 5px 8px;
-    }
-    #page-layout .toolbar-card::-webkit-scrollbar {
-      display: none;
-    }
-    #page-layout .toolbar-card > * {
-      flex-shrink: 0;
-    }
-    .toolbar-sep {
-      width: 1px;
-      height: 20px;
-      background: var(--bd-hairline);
-      flex-shrink: 0;
-      margin: 0 1px;
-    }
-    .toolbar-seg {
-      display: inline-flex;
-      align-items: center;
-      background: var(--bg-low);
-      padding: 2px;
-      border-radius: 8px;
-      border: 1px solid var(--bd-hairline);
-      gap: 2px;
-      flex-shrink: 0;
-    }
-    .toolbar-seg .touch-btn.sm {
-      border-color: transparent;
-      background: transparent;
-      min-height: 28px;
-      padding: 3px 9px;
-    }
-    .toolbar-seg .touch-btn.sm.active {
-      background-color: var(--accent);
-      border-color: var(--accent);
-      color: #ffffff;
-    }
-    .icon-btn {
-      min-width: 31px;
-      padding: 4px 6px !important;
-    }
-
-    /* Right Dock — Inspector & Stats */
-    aside.sidebar {
-      min-width: 0;
-      min-height: 0;
-      height: 100%;
-      overflow-y: auto;
-      overflow-x: hidden;
-      -webkit-overflow-scrolling: touch;
-      background: var(--bg-subtle);
-      border-left: 1px solid var(--bd-hairline);
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      padding-bottom: 28px;
-      z-index: 20;
-    }
-
-    #page-layout aside.sidebar {
-      background: transparent;
-      border-left: none;
-      padding: 0 2px 24px 0;
-    }
-
-    /* Cartographic HUD Overlays (North Arrow & Scale Bar) */
-    .hud-north-arrow {
-      position: absolute;
-      top: 12px;
-      right: 12px;
-      z-index: 15;
-      background: rgba(255, 255, 255, 0.92);
-      backdrop-filter: blur(8px);
-      border: 1px solid var(--bd-hairline);
-      border-radius: 10px;
-      padding: 6px 8px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
-      box-shadow: 0 2px 10px rgba(24, 37, 54, 0.08);
-      pointer-events: none;
-    }
-
-    /* Floating Field Tools (Search & Measure under North Arrow) */
-    .hud-field-tools {
-      position: absolute;
-      top: 72px;
-      right: 12px;
-      z-index: 20;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .hud-tool-btn {
-      width: 38px;
-      height: 38px;
-      padding: 0;
-      border-radius: 10px;
-      border: 1px solid var(--bd-hairline);
-      background: rgba(255, 255, 255, 0.94);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      color: var(--fg-main);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      box-shadow: 0 2px 10px rgba(24, 37, 54, 0.1);
-      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
-    }
-    .hud-tool-btn:hover {
-      background: var(--bg-panel);
-      color: var(--accent);
-      border-color: rgba(36, 87, 167, 0.35);
-    }
-    .hud-tool-btn.active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #ffffff;
-    }
-
-    .map-search-panel {
-      position: absolute;
-      top: 72px;
-      right: 58px;
-      z-index: 24;
-      width: min(328px, calc(100% - 76px));
-      background: rgba(255, 255, 255, 0.97);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid var(--bd-hairline);
-      border-radius: 12px;
-      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
-      padding: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-    }
-    .map-search-panel.hidden {
-      display: none !important;
-    }
-    .search-hit-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      width: 100%;
-      padding: 7px 8px;
-      border: 1px solid transparent;
-      border-radius: 8px;
-      background: transparent;
-      text-align: left;
-      font: inherit;
-      cursor: pointer;
-    }
-    .search-hit-item:hover,
-    .search-hit-item:active {
-      background: var(--bg-subtle);
-      border-color: var(--bd-hairline);
-    }
-    .search-hit-item.coord-hit {
-      background: var(--accent-soft);
-      border-color: rgba(36, 87, 167, 0.25);
-    }
-
-    .map-measure-bar {
-      position: absolute;
-      bottom: 84px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 23;
-      max-width: calc(100% - 24px);
-      background: rgba(255, 255, 255, 0.96);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(234, 88, 12, 0.35);
-      border-radius: 12px;
-      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
-      padding: 6px 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px 8px;
-      flex-wrap: wrap;
-    }
-    .map-measure-bar.hidden {
-      display: none !important;
-    }
-
-    .hud-scale-bar {
-      position: absolute;
-      bottom: 44px;
-      left: 14px;
-      z-index: 15;
-      background: rgba(255, 255, 255, 0.92);
-      backdrop-filter: blur(8px);
-      border: 1px solid var(--bd-hairline);
-      border-radius: 8px;
-      padding: 5px 10px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--fg-main);
-      box-shadow: 0 2px 10px rgba(24, 37, 54, 0.07);
-      pointer-events: none;
-    }
-
-    .scale-ticks {
-      width: 68px;
-      height: 6px;
-      border-radius: 2px;
-      border: 1px solid var(--fg-main);
-      background: linear-gradient(90deg, var(--fg-main) 0 50%, #ffffff 50% 100%);
-    }
-
-    /* Inputs & Controls (16px minimum on mobile to prevent iOS zoom) */
-    input[type="text"],
-    input[type="password"],
-    input[type="url"],
-    input[type="number"],
-    input[type="date"],
-    select,
-    textarea {
-      font-size: 16px;
-      line-height: 1.35;
-      font-family: inherit;
-      background-color: var(--bg-subtle);
-      color: var(--fg-main);
-      border: 1px solid var(--bd-hairline);
-      border-radius: 8px;
-      padding: 6px 9px;
-      width: 100%;
-      outline: none;
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
-    }
-
-    @media (min-width: 981px) {
-      input[type="text"],
-      input[type="password"],
-      input[type="url"],
-      input[type="number"],
-      input[type="date"],
-      select,
-      textarea {
-        font-size: 13px;
-      }
-      input[type="date"] {
-        font-size: 12px;
-        padding: 5px 6px;
-      }
-    }
-
-    @media (pointer: coarse) {
-      .touch-btn.sm {
-        min-height: 32px;
-      }
-      input[type="color"] {
-        height: 35px;
-      }
-    }
-
-    input[data-lyr-name]:hover,
-    input[data-lyr-name]:focus {
-      background-color: var(--bg-panel) !important;
-      border-color: var(--bd-hairline) !important;
-    }
-
-    /* iPad 810x1080 px (@2x) Landscape (981px - 1220px) & Compact Desktop */
-    @media (min-width: 981px) and (max-width: 1220px) {
-      :root {
-        --topbar-h: 48px;
-      }
-      .topbar {
-        padding: 4px 10px;
-        gap: 4px;
-      }
-      .topbar .crs-pill {
-        display: none;
-      }
-      .topbar .lbl-long {
-        display: none;
-      }
-      .topbar .lbl-short {
-        display: inline;
-      }
-      .topbar-group {
-        gap: 4px;
-      }
-      .topbar-divider {
-        gap: 4px;
-        padding-left: 6px;
-      }
-      .brand-link {
-        padding-right: 6px;
-      }
-      #project-select {
-        min-width: 112px !important;
-        max-width: 144px !important;
-        min-height: 30px !important;
-        padding: 3px 6px !important;
-        font-size: 12px !important;
-      }
-      .topbar .touch-btn.sm {
-        min-height: 30px;
-        padding: 3px 7px;
-        font-size: 11.5px;
-        gap: 4px;
-      }
-
-      /* Balanced 3-dock & 2-dock widths for 1024-1080px iPad landscape viewport */
-      #page-map.split-dock-layout {
-        grid-template-columns: 238px minmax(0, 1fr) 284px;
-      }
-      #page-layout.app {
-        grid-template-columns: minmax(0, 1fr) 298px;
-        gap: 8px;
-        padding: 8px;
-      }
-      aside.left-dock,
-      aside.sidebar {
-        padding: 8px;
-        gap: 8px;
-      }
-      aside.left-dock .panel-card,
-      aside.sidebar .panel-card {
-        padding: 10px;
-      }
-      aside.left-dock .layer-item {
-        padding: 7px;
-      }
-      aside.left-dock input[data-lyr-name] {
-        font-size: 13px;
-        padding: 3px 4px;
-      }
-
-      /* Single-row toolbars on 1024-1220px iPad landscape */
-      .map-floating-top {
-        top: 8px;
-        left: 8px;
-        right: 52px;
-        gap: 5px;
-      }
-      .map-floating-top .toolbar-card:first-child {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        scrollbar-width: none;
-      }
-      .map-floating-top .toolbar-card:first-child::-webkit-scrollbar {
-        display: none;
-      }
-      .map-floating-top .toolbar-card:first-child > * {
-        flex-shrink: 0;
-      }
-      .map-floating-top .toolbar-card,
-      #page-layout .toolbar-card {
-        padding: 4px 6px;
-        gap: 4px;
-      }
-      .map-floating-top .toolbar-card .touch-btn.sm,
-      #page-layout .toolbar-card .touch-btn.sm {
-        min-height: 29px;
-        padding: 3px 6px;
-        font-size: 11.5px;
-        gap: 3px;
-      }
-      .map-floating-top .toolbar-card .lbl-long,
-      #page-layout .toolbar-card .lbl-long {
-        display: none;
-      }
-      .map-floating-top .toolbar-card .icon-btn,
-      #page-layout .toolbar-card .icon-btn {
-        min-width: 28px;
-        padding: 3px 5px !important;
-      }
-      .hud-north-arrow {
-        top: 8px;
-        right: 8px;
-        padding: 5px 7px;
-      }
-      .hud-scale-bar {
-        bottom: 38px;
-        left: 10px;
-      }
-    }
-
-    input[type="range"] {
-      width: 100%;
-      accent-color: var(--accent);
-      height: 24px;
-      cursor: pointer;
-    }
-
-    input[type="text"]:focus,
-    input[type="password"]:focus,
-    input[type="url"]:focus,
-    input[type="number"]:focus,
-    input[type="date"]:focus,
-    select:focus,
-    textarea:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(36, 87, 167, 0.12);
-    }
-
-    input[type="color"] {
-      width: 100%;
-      height: 34px;
-      padding: 3px;
-      border-radius: 8px;
-      border: 1px solid #cbd5e1;
-      background: var(--bg-subtle);
-      box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
-      cursor: pointer;
-    }
-
-    .touch-btn {
-      min-height: 36px;
-      padding: 5px 10px;
-      border-radius: 8px;
-      border: 1px solid var(--bd-hairline);
-      background-color: var(--bg-panel);
-      color: var(--fg-main);
-      font-family: inherit;
-      font-size: 12.5px;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      white-space: nowrap;
-      cursor: pointer;
-      touch-action: manipulation;
-      user-select: none;
-      -webkit-user-select: none;
-      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
-    }
-
-    .touch-btn:active {
-      transform: scale(0.98);
-    }
-
-    .touch-btn:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-
-    .touch-btn.active {
-      background-color: var(--accent);
-      border-color: var(--accent);
-      color: #ffffff;
-    }
-
-    .touch-btn.soft-active {
-      background-color: var(--accent-soft);
-      border-color: rgba(36, 87, 167, 0.22);
-      color: var(--accent);
-    }
-
-    .touch-btn.danger {
-      color: var(--danger);
-      border-color: rgba(194, 65, 75, 0.28);
-      background-color: #ffffff;
-    }
-
-    .touch-btn.sm {
-      min-height: 31px;
-      padding: 4px 8px;
-      font-size: 11.5px;
-      border-radius: 7px;
-    }
-
-    .panel-card {
-      background-color: var(--bg-panel);
-      border: 1px solid var(--bd-hairline);
-      border-radius: 12px;
-      padding: 12px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
-      flex-shrink: 0;
-    }
-
-    .interactive-svg {
-      display: block;
-      width: 100%;
-      height: 100%;
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-
-    .card-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-
-    .card-title {
-      margin: 0;
-      font-size: 13.5px;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-      color: var(--fg-main);
-    }
-
-    .field-label {
-      display: block;
-      font-size: 11.5px;
-      font-weight: 600;
-      color: var(--fg-muted);
-      margin-bottom: 3px;
-    }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-    }
-
-    .grid-3 {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-    }
-
-    .grid-2 > *,
-    .grid-3 > * {
-      min-width: 0;
-    }
-
-    input[type="date"] {
-      min-width: 0;
-      max-width: 100%;
-    }
-
-    .hidden {
-      display: none !important;
-    }
-
-    .tabular-stat {
-      font-variant-numeric: tabular-nums;
-    }
-
-    .badge {
-      font-size: 11px;
-      padding: 2px 7px;
-      border-radius: 6px;
-      background-color: var(--accent-soft);
-      color: var(--accent);
-      font-weight: 700;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    .muted-hint {
-      margin: 5px 0 0 0;
-      font-size: 11.5px;
-      color: var(--fg-muted);
-      line-height: 1.45;
-    }
-
-    .layer-item {
-      border: 1px solid var(--bd-hairline);
-      border-radius: 9px;
-      padding: 8px;
-      background-color: var(--bg-subtle);
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      transition: border-color 0.15s ease, background-color 0.15s ease;
-    }
-
-    .layer-item.is-active {
-      border-color: rgba(36, 87, 167, 0.25);
-      background-color: var(--accent-soft);
-      box-shadow: inset 3px 0 0 var(--accent);
-    }
-
-    code {
-      background-color: var(--bg-subtle);
-      border: 1px solid var(--bd-hairline);
-      padding: 1px 5px;
-      border-radius: 5px;
-      font-size: 11px;
-      color: var(--accent);
-    }
-
-    /* Modals */
-    .attr-modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 60;
-      background-color: rgba(15, 23, 42, 0.5);
-      backdrop-filter: blur(4px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 12px;
-    }
-
-    .attr-modal-card {
-      width: min(1120px, 98vw);
-      height: min(86dvh, 840px);
-      background-color: var(--bg-panel);
-      border: 1px solid var(--bd-hairline);
-      border-radius: 14px;
-      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.2);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-
-    .attr-modal-header {
-      flex: 0 0 auto;
-      padding: 10px 14px;
-      border-bottom: 1px solid var(--bd-hairline);
-      background-color: var(--bg-subtle);
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .attr-modal-body {
-      flex: 1 1 auto;
-      min-height: 0;
-      overflow: auto;
-      -webkit-overflow-scrolling: touch;
-      background-color: var(--bg-panel);
-    }
-
-    table.attr-grid {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-
-    table.attr-grid thead th {
-      position: sticky;
-      top: 0;
-      z-index: 5;
-      background-color: var(--bg-subtle);
-      color: var(--fg-main);
-      font-weight: 700;
-      text-align: left;
-      padding: 8px 10px;
-      border-bottom: 1px solid var(--bd-hairline);
-      border-right: 1px solid var(--bd-hairline);
-      white-space: nowrap;
-    }
-
-    table.attr-grid tbody td {
-      padding: 4px 6px;
-      border-bottom: 1px solid var(--bd-hairline);
-      border-right: 1px solid var(--bd-hairline);
-      vertical-align: middle;
-    }
-
-    table.attr-grid tbody tr.is-row-selected {
-      background-color: var(--accent-soft);
-    }
-
-    table.attr-grid tbody tr.is-row-checked {
-      background-color: #f0f7ff;
-    }
-
-    table.attr-grid thead th.sortable {
-      cursor: pointer;
-      user-select: none;
-      -webkit-user-select: none;
-      transition: background-color 0.12s ease;
-    }
-
-    table.attr-grid thead th.sortable:hover {
-      background-color: var(--bg-low);
-    }
-
-    .attr-subpanel {
-      flex: 0 0 auto;
-      padding: 10px 14px;
-      border-bottom: 1px solid var(--bd-hairline);
-      background: #f8fafc;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .calc-chip-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 5px;
-    }
-
-    .calc-chip {
-      min-height: 26px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      border: 1px solid var(--bd-hairline);
-      background: var(--bg-panel);
-      color: var(--fg-main);
-      font-family: inherit;
-      font-size: 11.5px;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
-    }
-
-    .calc-chip:hover,
-    .calc-chip.is-preset-active {
-      background: var(--accent-soft);
-      border-color: rgba(36, 87, 167, 0.35);
-      color: var(--accent);
-    }
-
-    .calc-preview-box {
-      padding: 7px 10px;
-      border-radius: 8px;
-      border: 1px solid var(--bd-hairline);
-      background: var(--bg-panel);
-      font-size: 12px;
-      color: var(--fg-main);
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
-
-    table.attr-grid tbody input[type="text"],
-    table.attr-grid tbody input[type="number"],
-    table.attr-grid tbody input[type="date"],
-    table.attr-grid tbody select {
-      min-width: 110px;
-      padding: 5px 8px;
-      border-radius: 7px;
-      border: 1px solid transparent;
-      background-color: transparent;
-    }
-
-    table.attr-grid tbody input[type="date"] {
-      min-width: 136px;
-    }
-
-    table.attr-grid tbody input[type="text"]:focus,
-    table.attr-grid tbody input[type="number"]:focus,
-    table.attr-grid tbody input[type="date"]:focus,
-    table.attr-grid tbody select:focus {
-      border-color: var(--accent);
-      background-color: var(--bg-panel);
-    }
-
-    .field-type-pill {
-      display: inline-block;
-      margin-left: 4px;
-      padding: 1px 5px;
-      border-radius: 4px;
-      background: var(--bg-low);
-      border: 1px solid var(--bd-hairline);
-      color: var(--fg-muted);
-      font-size: 9.5px;
-      font-weight: 700;
-      vertical-align: middle;
-      letter-spacing: 0.02em;
-    }
-    .field-type-pill.is-dropdown {
-      background: #fef3c7;
-      border-color: rgba(180, 83, 9, 0.25);
-      color: #92400e;
-    }
-    .field-type-pill.is-date {
-      background: #e0f2fe;
-      border-color: rgba(3, 105, 161, 0.22);
-      color: #0369a1;
-    }
-    .field-type-pill.is-num {
-      background: #ecfdf5;
-      border-color: rgba(22, 128, 93, 0.22);
-      color: #16805d;
-    }
-
-    /* Tablet / Mobile Responsive Bottom Sheets */
-    .lbl-short { display: none; }
-    #btn-menu { display: none; }
-    #mobile-nav { display: none; }
-    .nav-hide { display: none !important; }
-    .hidden-lg-only { display: inline-flex; }
-
-    @media (max-width: 980px) {
-      .topbar {
-        min-height: 48px;
-        height: auto;
-        padding: 5px max(8px, env(safe-area-inset-right, 0px)) 5px max(8px, env(safe-area-inset-left, 0px));
-      }
-      .topbar .lbl-long { display: none; }
-      .topbar .lbl-short { display: inline; }
-      .crs-pill { display: none; }
-      #btn-menu { display: inline-flex; }
-      .topbar-divider,
-      .topbar > .topbar-group:last-child { display: none; }
-      .topbar.open {
-        flex-wrap: wrap;
-        overflow: visible;
-      }
-      .topbar.open .topbar-divider,
-      .topbar.open > .topbar-group:last-child {
-        display: flex;
-        flex-wrap: wrap;
-        width: 100%;
-        border-left: 0;
-        padding-left: 0;
-      }
-
-      .app,
-      #page-map.split-dock-layout,
-      #page-layout.app {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: minmax(0, 1fr);
-        padding: 0;
-        gap: 0;
-        flex: 1 1 0;
-        height: auto;
-      }
-
-      #page-layout.app {
-        padding: 8px;
-      }
-
-      .sheet-mobile-bar {
-        display: flex !important;
-        align-items: center;
-        justify-content: space-between;
-        padding-bottom: 6px;
-        border-bottom: 1px solid var(--bd-hairline);
-        margin-bottom: 2px;
-        flex-shrink: 0;
-      }
-
-      aside.left-dock,
-      aside.sidebar {
-        position: fixed;
-        left: 0;
-        right: 0;
-        bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
-        height: auto;
-        max-height: 68dvh;
-        padding: 10px max(12px, env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
-        background: var(--bg-subtle);
-        border: 1px solid var(--bd-hairline);
-        border-bottom: 0;
-        border-radius: 16px 16px 0 0;
-        box-shadow: 0 -10px 28px rgba(15, 23, 42, 0.14);
-        z-index: 30;
-        transform: translateY(115%);
-        visibility: hidden;
-        transition: transform 0.22s ease, visibility 0s linear 0.22s;
-      }
-
-      aside.left-dock::before,
-      aside.sidebar::before {
-        content: '';
-        flex: 0 0 auto;
-        align-self: center;
-        width: 44px;
-        height: 5px;
-        border-radius: 999px;
-        background: #cbd5e1;
-        margin-bottom: 4px;
-      }
-
-      body.sheet-left #page-map aside.left-dock,
-      body.sheet-right aside.sidebar {
-        transform: none;
-        visibility: visible;
-        transition: transform 0.22s ease;
-      }
-
-      @media (min-width: 600px) and (max-width: 980px) {
-        aside.left-dock,
-        aside.sidebar {
-          left: 50%;
-          right: auto;
-          width: min(680px, 94vw);
-          transform: translate(-50%, 115%);
-        }
-        body.sheet-left #page-map aside.left-dock,
-        body.sheet-right aside.sidebar {
-          transform: translate(-50%, 0);
-        }
-      }
-
-      #mobile-nav {
-        display: flex;
-        flex: 0 0 auto;
-        z-index: 40;
-        height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
-        padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
-        background: rgba(255, 255, 255, 0.96);
-        backdrop-filter: blur(12px);
-        border-top: 1px solid var(--bd-hairline);
-      }
-
-      #mobile-nav button {
-        flex: 1;
-        border: 0;
-        background: none;
-        color: var(--fg-muted);
-        font: inherit;
-        font-size: 11.5px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 2px;
-        min-height: var(--nav-h);
-        cursor: pointer;
-      }
-
-      #mobile-nav button.on {
-        color: var(--accent);
-        font-weight: 700;
-        box-shadow: inset 0 2.5px 0 var(--accent);
-      }
-    }
-  
-    /* Left Dock Reference Polish */
-    aside.left-dock {
-      background: var(--bg-subtle);
-      border-right: 1px solid var(--bd-hairline);
-      padding: 12px;
-      gap: 10px;
-    }
-    aside.left-dock .panel-card {
-      background: var(--bg-panel);
-      border: 1px solid var(--bd-hairline);
-      border-radius: 12px;
-      padding: 12px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
-    }
-    aside.left-dock .layer-item {
-      background: var(--bg-panel);
-      border: 1px solid var(--bd-hairline);
-      border-radius: 9px;
-      padding: 8px 9px;
-    }
-    aside.left-dock .layer-item.is-active {
-      background: var(--accent-soft);
-      border-color: rgba(36, 87, 167, 0.28);
-      box-shadow: inset 3px 0 0 var(--accent);
-    }
-
-  
-    /* GeoStudio Minimal Left Dock Harmony */
-    aside.left-dock {
-      background: #eef4f8;
-      border-right: 1px solid #e2e8f0;
-      padding: 12px;
-      gap: 10px;
-    }
-    aside.left-dock .panel-card {
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 12px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
-    }
-    aside.left-dock .layer-item {
-      background: #f7f9fb;
-      border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      padding: 8px;
-      gap: 6px;
-    }
-    aside.left-dock .layer-item.is-active {
-      background: #edf3fc;
-      border-color: rgba(36, 87, 167, 0.25);
-      box-shadow: inset 3px 0 0 #2457a7;
-    }
-
-    /* Ultra-clean 1-Row Layer Tree, 1-Level Groups, Drag & Popover */
-    .layer-row {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 7px;
-      min-height: 36px;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 9px;
-      cursor: pointer;
-      user-select: none;
-      -webkit-user-select: none;
-      touch-action: pan-y;
-      position: relative;
-      transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
-    }
-    .layer-row:hover {
-      background: #f1f5f9;
-      border-color: #cbd5e1;
-    }
-    .layer-row.is-active {
-      background: var(--accent-soft);
-      border-color: rgba(36, 87, 167, 0.35);
-      box-shadow: inset 3px 0 0 var(--accent);
-    }
-    .layer-row.in-group {
-      margin-left: 14px;
-      background: #ffffff;
-    }
-    .layer-row.in-group.is-active {
-      background: var(--accent-soft);
-    }
-    .layer-row.is-dragging {
-      opacity: 0.35;
-      border-style: dashed;
-    }
-    .layer-row.drop-before::before {
-      content: '';
-      position: absolute;
-      left: 4px;
-      right: 4px;
-      top: -4px;
-      height: 3px;
-      border-radius: 999px;
-      background: var(--accent);
-      pointer-events: none;
-    }
-    .layer-row.drop-after::after {
-      content: '';
-      position: absolute;
-      left: 4px;
-      right: 4px;
-      bottom: -4px;
-      height: 3px;
-      border-radius: 999px;
-      background: var(--accent);
-      pointer-events: none;
-    }
-    .layer-row-name {
-      flex: 1;
-      min-width: 0;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--fg-main);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .layer-row-cnt {
-      font-size: 11px;
-      font-weight: 650;
-      color: var(--fg-muted);
-      background: rgba(15, 23, 42, 0.06);
-      border-radius: 999px;
-      padding: 1px 6px;
-      flex-shrink: 0;
-    }
-    .layer-more-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 26px;
-      height: 26px;
-      border: 0;
-      border-radius: 6px;
-      background: transparent;
-      color: var(--fg-muted);
-      cursor: pointer;
-      flex-shrink: 0;
-      padding: 0;
-    }
-    .layer-more-btn:hover,
-    .layer-more-btn:active {
-      background: rgba(15, 23, 42, 0.08);
-      color: var(--fg-main);
-    }
-    .layer-cloud-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-      width: 24px;
-      height: 24px;
-      border: 0;
-      border-radius: 6px;
-      background: transparent;
-      color: var(--accent);
-      cursor: pointer;
-      flex-shrink: 0;
-      padding: 0;
-    }
-    .layer-cloud-btn:hover {
-      background: rgba(36, 87, 167, 0.1);
-    }
-    .layer-cloud-btn.is-dirty {
-      color: #d97706;
-    }
-    .layer-cloud-btn.is-dirty::after {
-      content: '';
-      position: absolute;
-      top: 3px;
-      right: 2px;
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #f59e0b;
-      border: 1.5px solid #ffffff;
-    }
-    .cloud-item-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 7px 9px;
-      border: 1px solid var(--bd-hairline);
-      border-radius: 9px;
-      background: var(--bg-panel);
-    }
-    .cloud-item-row:hover {
-      border-color: #cbd5e1;
-      background: #f8fafc;
-    }
-    .cloud-crumb-btn {
-      border: 0;
-      background: transparent;
-      color: var(--accent);
-      font: inherit;
-      font-size: 12.5px;
-      font-weight: 650;
-      padding: 2px 5px;
-      border-radius: 5px;
-      cursor: pointer;
-    }
-    .cloud-crumb-btn:hover {
-      background: var(--accent-soft);
-    }
-
-    .layer-group-hdr {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      padding: 5px 7px;
-      min-height: 34px;
-      background: #eef4fa;
-      border: 1px solid #d5e2f0;
-      border-radius: 9px;
-      user-select: none;
-      -webkit-user-select: none;
-      transition: background 0.12s ease, border-color 0.12s ease;
-    }
-    .layer-group-hdr.drop-into {
-      background: #dbeafe;
-      border-color: var(--accent);
-      box-shadow: 0 0 0 2px rgba(36, 87, 167, 0.22);
-    }
-    .layer-group-toggle {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 22px;
-      height: 22px;
-      border: 0;
-      background: transparent;
-      color: var(--fg-secondary);
-      cursor: pointer;
-      padding: 0;
-      border-radius: 5px;
-      flex-shrink: 0;
-    }
-    .layer-group-toggle:hover {
-      background: rgba(15, 23, 42, 0.07);
-    }
-    .layer-group-title {
-      flex: 1;
-      min-width: 0;
-      font-size: 12.5px;
-      font-weight: 700;
-      color: var(--accent);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      cursor: pointer;
-    }
-
-    .layer-drag-ghost {
-      position: fixed;
-      z-index: 9999;
-      pointer-events: none;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 7px 12px;
-      background: rgba(255, 255, 255, 0.96);
-      border: 1.5px solid var(--accent);
-      border-radius: 10px;
-      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.22);
-      font-size: 13px;
-      font-weight: 650;
-      color: var(--fg-main);
-      max-width: 240px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .layer-popover {
-      position: fixed;
-      z-index: 9500;
-      min-width: 192px;
-      max-height: 70dvh;
-      overflow-y: auto;
-      background: #ffffff;
-      border: 1px solid var(--bd-hairline);
-      border-radius: 11px;
-      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
-      padding: 5px;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .layer-popover.hidden {
-      display: none !important;
-    }
-    .layer-popover-item {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      width: 100%;
-      padding: 7px 9px;
-      border: 0;
-      border-radius: 7px;
-      background: transparent;
-      color: var(--fg-main);
-      font: inherit;
-      font-size: 13px;
-      font-weight: 550;
-      text-align: left;
-      cursor: pointer;
-    }
-    .layer-popover-item:hover,
-    .layer-popover-item:active {
-      background: var(--bg-subtle);
-    }
-    .layer-popover-item.danger {
-      color: var(--danger);
-    }
-    .layer-popover-item.danger:hover {
-      background: #fef2f2;
-    }
-    .layer-popover-sep {
-      height: 1px;
-      background: var(--bd-hairline);
-      margin: 3px 4px;
-    }
-    .layer-popover-lbl {
-      font-size: 10.5px;
-      font-weight: 700;
-      color: var(--fg-muted);
-      padding: 4px 9px 2px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-
-    #print-sheet-container { display: none; }
-    @media print {
-      @page { size: A4 portrait; margin: 0; }
-      body > *:not(#print-sheet-container) { display: none !important; }
-      #print-sheet-container {
-        display: flex !important;
-        width: 100vw;
-        height: 100vh;
-        align-items: center;
-        justify-content: center;
-        background: #ffffff;
-      }
-      #print-sheet-container img {
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
-      }
-    }
-  </style>
+  <link rel="stylesheet" href="./vendor/fonts/ui-v2-fonts.css">
+  <link rel="stylesheet" href="./css/tokens.css">
+  <link rel="stylesheet" href="./css/base.css">
+  <link rel="stylesheet" href="./css/components.css">
+  <link rel="stylesheet" href="./css/workspace.css">
+  <link rel="stylesheet" href="./css/modals.css">
+  <link rel="stylesheet" href="./css/layout-print.css">
   <style id="dynamic-print-page-style"></style>
 </head>
 <body>
-  <!-- Global Top Navigation Bar -->
+  <!-- Global Top Navigation Bar (Grid Atlas x TGIS Clean Pro) -->
   <header class="topbar">
     <div class="topbar-group">
-      <a href="#top" class="brand-link" title="TGIS - GEOWORKSPACE">
-        <img src="./logo.png" alt="TGIS Logo" style="height:24px;width:auto;display:block;object-fit:contain;" onerror="this.style.display='none';this.nextElementSibling.style.display='block';">
-        <svg style="display:none;height:22px;width:auto;flex-shrink:0;" viewBox="0 0 220 56" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="TGIS Logo">
-          <rect x="4" y="6" width="44" height="10" fill="#061b4b"/>
-          <rect x="21" y="16" width="10" height="34" fill="#061b4b"/>
-          <rect x="11" y="20" width="10" height="12" fill="#00a8e8"/>
-          <polygon points="11,50 38,16 47,16 20,50" fill="#00a8e8"/>
-          <path d="M58 6H98V16H68V40H88V31H76V22H98V50H58V6Z" fill="#061b4b"/>
-          <polygon points="78,50 103,18 109,23 86,50" fill="#00a8e8"/>
-          <rect x="113" y="6" width="10" height="44" fill="#061b4b"/>
-          <polygon points="108,45 129,18 135,23 115,48" fill="#00a8e8"/>
-          <path d="M142 6H182V16H152V23H182V50H142V40H172V33H142V6Z" fill="#061b4b"/>
-          <polygon points="148,40 176,10 182,16 154,46" fill="#00a8e8"/>
-        </svg>
+      <a href="#top" class="brand-link ui-brand-lockup" title="TGIS - GEOWORKSPACE">
+        <img src="./icons/tgis-mark.svg" alt="TGIS Logo" class="ui-brand-mark">
+        <span class="ui-brand-wordmark">TGIS</span>
       </a>
 
       <div class="mode-switcher">
@@ -1783,41 +48,71 @@
       </button>
 
       <div class="topbar-divider">
-        <select id="project-select" aria-label="Select Project" style="width:auto;min-width:130px;max-width:190px;min-height:32px;padding:4px 8px;font-weight:600;"></select>
-        <button id="btn-new-project" type="button" class="touch-btn sm icon-btn" title="New Project" aria-label="New Project"><span class="ms-icon" style="font-size:16px;">add</span></button>
-        <button id="btn-manage-project" type="button" class="touch-btn sm icon-btn" title="Manage Project (Rename, Clone, Delete)" aria-label="Manage Project"><span class="ms-icon" style="font-size:16px;">more_horiz</span></button>
+        <div class="project-cluster">
+          <select id="project-select" aria-label="Select Project"></select>
+          <button id="btn-new-project" type="button" class="touch-btn sm icon-btn" title="New Project" aria-label="New Project"><span class="ms-icon" style="font-size:16px;">add</span></button>
+          <button id="btn-manage-project" type="button" class="touch-btn sm icon-btn" title="Manage Project (Rename, Clone, Delete)" aria-label="Manage Project"><span class="ms-icon" style="font-size:16px;">more_horiz</span></button>
+        </div>
       </div>
 
       <div class="crs-pill">
         <span class="k">CRS</span>
         <select id="utm-zone-select" aria-label="UTM Zone for Import" title="UTM Zone for GeoJSON/JSON Import">
-          <option value="47">WGS84 / UTM 47N</option>
-          <option value="48">WGS84 / UTM 48N</option>
+          <option value="47">UTM 47N</option>
+          <option value="48">UTM 48N</option>
         </select>
       </div>
     </div>
 
     <div class="topbar-group">
-      <button id="btn-upload-json" type="button" class="touch-btn sm soft-active" title="Import GeoJSON, GeoPackage (.gpkg), KML/KMZ, Shapefile (.zip/.shp), CSV, or GPX">
+      <label class="ui-search-pill" title="Quick Search &amp; Go-To (Sheet / Attribute / Coords)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="topbar-search-input" type="text" placeholder="ค้นหาแปลง, ระวาง, หรือพิกัด..." autocomplete="off" aria-label="Quick Search">
+      </label>
+
+      <button id="btn-gdrive-import" type="button" class="touch-btn sm ghost" title="Cloud Hub (Google Drive Sync), Shared Link &amp; Repo Presets">
+        <span class="ms-icon" style="font-size:17px;">cloud_sync</span>
+        <span class="lbl-long">Cloud</span><span class="lbl-short">Cloud</span>
+      </button>
+
+      <button id="btn-upload-json" type="button" class="touch-btn sm" title="Import GeoJSON, GeoPackage (.gpkg), KML/KMZ, Shapefile (.zip/.shp), CSV, or GPX">
         <span class="ms-icon" style="font-size:15px;">upload_file</span>
         <span>Add Layer</span>
       </button>
-      <button id="btn-gdrive-import" type="button" class="touch-btn sm" title="Cloud Hub (Google Drive Sync), Shared Link & Repo Presets">
-        <span class="ms-icon" style="font-size:15px;">cloud_sync</span>
-        <span class="lbl-long">Cloud Hub</span><span class="lbl-short">Cloud</span>
-      </button>
-      <button id="btn-open-export-modal" type="button" class="touch-btn sm" title="Export GPKG, Shapefile (.zip), KML/KMZ, GeoJSON, GPX, JSON, or JPG">
-        <span class="ms-icon" style="font-size:15px;">download</span>
-        <span class="lbl-long">Export</span><span class="lbl-short">Export</span>
-      </button>
-      <button id="btn-export-png" type="button" class="touch-btn sm active" title="Quick Export High-Res Layout JPG">
-        <span class="ms-icon" style="font-size:15px;">image</span>
-        <span class="lbl-long">Export JPG</span><span class="lbl-short">JPG</span>
-      </button>
-      <button id="btn-export-pdf" type="button" class="touch-btn sm soft-active" title="Export Crisp Print Layout PDF (A4 / A3 / Custom)">
-        <span class="ms-icon" style="font-size:15px;">picture_as_pdf</span>
-        <span class="lbl-long">PDF</span><span class="lbl-short">PDF</span>
-      </button>
+
+      <!-- Single Solid Primary CTA + Unified Export Popover (Preserves all 3 Export DOM IDs) -->
+      <div class="ui-menu-wrap" id="topbar-export-wrap">
+        <button id="btn-topbar-export-menu" type="button" class="touch-btn sm active" aria-expanded="false" aria-haspopup="menu" title="Export Data, Layout JPG or Print PDF">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Export</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left:-1px;"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div id="topbar-export-menu" class="ui-menu-popover hidden" role="menu">
+          <button id="btn-open-export-modal" type="button" class="ui-menu-item" role="menuitem" title="Export GPKG, Shapefile (.zip), KML/KMZ, GeoJSON, GPX, JSON, or JPG">
+            <span style="display:inline-flex;align-items:center;gap:8px;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ui-accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+              <span>Export Data Studio</span>
+            </span>
+            <span class="ui-menu-item-meta">GPKG / SHP</span>
+          </button>
+          <div class="ui-menu-sep"></div>
+          <button id="btn-export-png" type="button" class="ui-menu-item" role="menuitem" title="Quick Export High-Res Layout JPG">
+            <span style="display:inline-flex;align-items:center;gap:8px;">
+              <span class="ms-icon" style="font-size:17px;color:var(--ui-fg-muted);">image</span>
+              <span>Quick Export JPG</span>
+            </span>
+            <span class="ui-menu-item-meta">High-Res</span>
+          </button>
+          <button id="btn-export-pdf" type="button" class="ui-menu-item" role="menuitem" title="Export Crisp Print Layout PDF (A4 / A3 / Custom)">
+            <span style="display:inline-flex;align-items:center;gap:8px;">
+              <span class="ms-icon" style="font-size:17px;color:var(--ui-fg-muted);">picture_as_pdf</span>
+              <span>Export Print PDF</span>
+            </span>
+            <span class="ui-menu-item-meta">A4 / A3</span>
+          </button>
+        </div>
+      </div>
+
       <!-- Omit accept filter so iPadOS Safari never grays out .gpkg, .geojson, .kml, .kmz, .shp, .gpx in Files -->
       <input id="file-json-input" type="file" multiple class="hidden">
     </div>
@@ -1835,34 +130,30 @@
        PAGE 1: MAP VIEW (Layers, Floating Tools, Map Canvas, Inspector)
        ===================================================================== -->
   <main id="page-map" class="app split-dock-layout">
-    <!-- Left Dock: Layers & Basemap -->
+    <!-- Left Dock: Layers & Basemap (Soft-Framed White Card) -->
     <aside class="left-dock">
       <div class="sheet-mobile-bar hidden"><span class="card-title">Layers &amp; Basemap</span><button type="button" class="touch-btn sm" data-close-sheet>Close</button></div>
-      <div class="panel-card">
+      <div class="panel-card left-layers-section">
         <div class="card-header" style="gap:4px;">
-          <h2 class="card-title" style="white-space:nowrap;font-size:13.5px;">Layers (<span id="layers-total-count">0</span>)</h2>
+          <h2 class="card-title" style="white-space:nowrap;">Layers <span class="ui-pill tabular-stat" id="layers-total-count" style="margin-left:3px;">0</span></h2>
           <div style="display:flex;gap:3px;flex-wrap:nowrap;flex-shrink:0;">
-            <button id="btn-open-attr-active" type="button" class="touch-btn sm" title="Open Active Layer Attribute Table" style="min-height:26px;padding:2px 6px;font-size:11.5px;">Table</button>
-            <button id="btn-new-layer-group" type="button" class="touch-btn sm" title="Create Layer Group" aria-label="Create Layer Group" style="min-height:26px;min-width:26px;padding:2px 4px;"><span class="ms-icon" style="font-size:15px;">create_new_folder</span></button>
-            <button id="btn-new-empty-layer" type="button" class="touch-btn soft-active sm" style="min-height:26px;padding:2px 6px;font-size:11.5px;">+ Layer</button>
+            <button id="btn-open-attr-active" type="button" class="touch-btn sm ghost" title="Open Active Layer Attribute Table" style="min-height:26px;padding:2px 6px;font-size:11.5px;">Table</button>
+            <button id="btn-new-layer-group" type="button" class="touch-btn sm ghost" title="Create Layer Group" aria-label="Create Layer Group" style="min-height:26px;min-width:26px;padding:2px 4px;"><span class="ms-icon" style="font-size:16px;">create_new_folder</span></button>
+            <button id="btn-new-empty-layer" type="button" class="touch-btn soft-active sm" style="min-height:26px;padding:2px 7px;font-size:11.5px;">+ Layer</button>
           </div>
         </div>
-        <p class="muted-hint" style="margin-top:0;margin-bottom:7px;font-size:11.5px;">
-          Hold &amp; drag to reorder or group · Tap <b>⋯</b> for options
-        </p>
-        <div id="layers-panel-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+        <div id="layers-panel-list" style="display:flex;flex-direction:column;gap:3px;"></div>
       </div>
 
-      <div class="panel-card" style="margin-top:auto;">
+      <div class="panel-card left-basemap-section">
         <div class="card-header">
           <h2 class="card-title">Basemap</h2>
-          <label class="touch-btn sm" style="min-height:28px;padding:2px 7px;">
-            <input id="map-basemap-enabled" type="checkbox" style="width:15px;height:15px;accent-color:var(--accent);">
-            <span>Enable</span>
+          <label class="ui-switch" title="Enable / Disable Basemap">
+            <input id="map-basemap-enabled" type="checkbox">
           </label>
         </div>
-        <div id="map-basemap-controls" style="display:flex;flex-direction:column;gap:6px;">
-          <select id="map-basemap-style" aria-label="Basemap Style" style="font-size:12.5px;padding:5px 7px;">
+        <div id="map-basemap-controls" style="display:flex;flex-direction:column;gap:7px;">
+          <select id="map-basemap-style" aria-label="Basemap Style" style="font-size:12.5px;padding:5px 8px;">
             <option value="esri_sat">Esri Satellite (ดาวเทียม)</option>
             <option value="esri_hybrid">Satellite + Labels (ดาวเทียม+ชื่อ)</option>
             <option value="osm_street">OpenStreetMap (แผนที่ถนน)</option>
@@ -1874,14 +165,13 @@
           </div>
           <input id="map-basemap-opacity" type="range" min="0" max="1" step="0.05" value="0.65">
         </div>
-        <p class="muted-hint">Turn off basemap for a clean white cartographic canvas.</p>
       </div>
     </aside>
 
-    <!-- Center: Map Canvas + Floating Toolbars + HUD Overlays -->
+    <!-- Center: Map Canvas + Single-Row Floating Toolbar + Vertical Right HUD -->
     <div class="stage-col">
       <div class="map-floating-top">
-        <!-- Row 1: Primary 4-Group Map Toolbar (Select · Create · Edit · Toolbox) -->
+        <!-- Row 1: Unified Single-Row Map Toolbar (Select/Create/Edit · Multi-Select · Clear/Snap/Toolbox · Undo) -->
         <div class="toolbar-card">
           <div class="toolbar-seg" role="group" aria-label="Map Tool Mode">
             <button type="button" class="touch-btn sm active" data-map-mode="select" title="Select features (safe view/inspect)">
@@ -1900,42 +190,33 @@
 
           <div class="toolbar-sep"></div>
 
-          <button id="btn-clear-selection" type="button" class="touch-btn sm" title="Clear / Unselect All" disabled>
+          <button id="btn-multi-select" type="button" class="touch-btn sm" title="Tap multiple features to select together">
+            <span class="ms-icon" style="font-size:15px;">checklist</span>
+            <span>Multi</span>
+          </button>
+          <span id="sel-count-pill" class="badge hidden" style="background:#fef3c7;color:#92400e;">0 selected</span>
+
+          <button id="btn-clear-selection" type="button" class="touch-btn sm ghost" title="Clear / Unselect All" disabled>
             <span class="ms-icon" style="font-size:15px;">deselect</span>
             <span class="lbl-long">Clear</span>
           </button>
-          <button id="btn-snap" type="button" class="touch-btn sm active" title="Vertex & Edge Snap">
+          <button id="btn-snap" type="button" class="touch-btn sm active" title="Vertex &amp; Edge Snap">
             <span>Snap</span>
           </button>
-          <button id="btn-open-toolbox" type="button" class="touch-btn sm soft-active" title="Open Geoprocessing & NOTAM Toolbox">
+          <button id="btn-open-toolbox" type="button" class="touch-btn sm ghost" title="Open Geoprocessing &amp; NOTAM Toolbox">
             <span class="ms-icon" style="font-size:15px;">handyman</span>
             <span>Toolbox</span>
           </button>
 
           <div class="toolbar-sep"></div>
 
-          <button id="btn-undo" type="button" class="touch-btn sm" title="Undo">
-            <span class="ms-icon" style="font-size:15px;">undo</span>
+          <button id="btn-undo" type="button" class="touch-btn sm ghost" title="Undo">
+            <span class="ms-icon" style="font-size:16px;">undo</span>
             <span class="lbl-long">Undo</span>
           </button>
-          <button id="btn-zoom-in" type="button" class="touch-btn sm icon-btn" title="Zoom In">+</button>
-          <button id="btn-zoom-out" type="button" class="touch-btn sm icon-btn" title="Zoom Out">-</button>
-          <button id="btn-zoom-fit" type="button" class="touch-btn sm" title="Fit All Layers">Fit</button>
         </div>
 
-        <!-- Row 2: Contextual Mode Sub-bar (Select / Create / Edit) -->
-        <div id="select-submodes" class="toolbar-card" style="padding:4px 8px;">
-          <button id="btn-multi-select" type="button" class="touch-btn sm" title="Tap multiple features to select together">
-            <span class="ms-icon" style="font-size:14px;">checklist</span>
-            <span>Multi-Select</span>
-          </button>
-          <span id="sel-count-pill" class="badge hidden" style="background:#fef3c7;color:#92400e;">0 selected</span>
-          <span class="toolbar-sep"></span>
-          <span style="font-size:11.5px;font-weight:700;color:var(--fg-muted);">Active:</span>
-          <span id="active-layer-pill" class="badge">No Active Layer</span>
-          <div id="active-category-chips" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;"></div>
-        </div>
-
+        <!-- Contextual Sub-bars (Shown ONLY in Create or Edit mode!) -->
         <div id="draw-submodes" class="toolbar-card hidden" style="padding:4px 8px;">
           <span style="font-size:11.5px;font-weight:700;color:var(--accent);">Create:</span>
           <button type="button" class="touch-btn soft-active sm" data-draw-shape="poly">Polygon</button>
@@ -1965,28 +246,43 @@
         </div>
       </div>
 
-      <!-- North Arrow HUD -->
-      <div class="hud-north-arrow" aria-hidden="true">
-        <svg width="24" height="28" viewBox="0 0 32 38">
-          <polygon fill="#2457a7" points="16,2 24,22 16,17"/>
-          <polygon fill="#cbd5e1" points="16,2 8,22 16,17"/>
-          <polygon fill="#8290a0" points="16,35 24,22 16,25"/>
-        </svg>
-        <span style="font-size:10px;font-weight:700;letter-spacing:0.08em;">N</span>
-      </div>
+      <!-- Vertical Right-Edge HUD Rail (North Arrow + Zoom Stack + Field Tools — Grid Atlas Image 2) -->
+      <div class="hud-right-rail">
+        <div class="hud-north-arrow" aria-hidden="true">
+          <svg width="18" height="22" viewBox="0 0 32 38">
+            <polygon fill="#2457a7" points="16,2 24,22 16,17"/>
+            <polygon fill="#cbd5e1" points="16,2 8,22 16,17"/>
+            <polygon fill="#94a3b8" points="16,35 24,22 16,25"/>
+          </svg>
+          <span style="font-size:9.5px;font-weight:800;letter-spacing:0.06em;">N</span>
+        </div>
 
-      <!-- Floating Field Tools: Quick Search & Measure -->
-      <div class="hud-field-tools">
-        <button id="btn-toggle-search" type="button" class="hud-tool-btn" title="Quick Search & Go-To (Sheet / Attribute / Coords)" aria-label="Search Map">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        </button>
-        <button id="btn-toggle-measure" type="button" class="hud-tool-btn" title="Measure Distance, Azimuth & Area" aria-label="Measure Tool">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg>
-        </button>
+        <div class="ui-hud-stack" role="group" aria-label="Zoom Controls">
+          <button id="btn-zoom-fit" type="button" class="hud-tool-btn" title="Fit All Layers" aria-label="Fit All Layers">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+          </button>
+          <button id="btn-zoom-in" type="button" class="hud-tool-btn" title="Zoom In" aria-label="Zoom In">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          </button>
+          <button id="btn-zoom-out" type="button" class="hud-tool-btn" title="Zoom Out" aria-label="Zoom Out">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+          </button>
+        </div>
+
+        <div class="hud-field-tools">
+          <div class="ui-hud-stack" role="group" aria-label="Field Tools">
+            <button id="btn-toggle-search" type="button" class="hud-tool-btn" title="Quick Search &amp; Go-To (Sheet / Attribute / Coords)" aria-label="Search Map">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            </button>
+            <button id="btn-toggle-measure" type="button" class="hud-tool-btn" title="Measure Distance, Azimuth &amp; Area" aria-label="Measure Tool">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg>
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- Floating Quick Search & Coordinate Go-To Panel -->
-      <div id="map-search-panel" class="map-search-panel hidden" role="dialog" aria-label="Quick Search & Go-To">
+      <div id="map-search-panel" class="map-search-panel hidden" role="dialog" aria-label="Quick Search &amp; Go-To">
         <div style="display:flex;align-items:center;gap:5px;">
           <input id="map-search-input" type="text" placeholder="ระวาง (52441), ชื่อ, หรือพิกัด (DD/DMS/UTM)..." style="flex:1;padding:6px 9px;font-size:13px;">
           <button id="btn-map-search-clear" type="button" class="touch-btn sm" style="min-height:30px;padding:2px 8px;" title="Clear">Clear</button>
@@ -2014,10 +310,17 @@
         </div>
       </div>
 
-      <!-- Scale Bar HUD -->
-      <div class="hud-scale-bar" aria-hidden="true">
-        <div class="scale-ticks"></div>
-        <span>Scale</span>
+      <!-- Bottom-Left Quiet HUD: Scale Bar + Active Layer Pill & Categorized Quick-Chips -->
+      <div class="hud-bottom-left">
+        <div class="hud-scale-bar" aria-hidden="true">
+          <div class="scale-ticks"></div>
+          <span>Scale</span>
+        </div>
+        <div id="select-submodes" class="active-layer-hud-pill">
+          <span style="font-size:10.5px;font-weight:700;color:var(--ui-fg-subtle);text-transform:uppercase;letter-spacing:0.04em;">Active</span>
+          <span id="active-layer-pill" class="badge">No layer</span>
+          <div id="active-category-chips" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;"></div>
+        </div>
       </div>
 
       <!-- Landscape Collapsible Sidebar Handles -->
@@ -2041,8 +344,8 @@
             <g id="map-reticle" pointer-events="none"></g>
           </g>
           <g id="map-hud" transform="translate(14, 686)">
-            <rect x="0" y="0" width="440" height="24" rx="6" fill="#182536" fill-opacity="0.88"/>
-            <text id="map-coord-readout" x="10" y="16" fill="#ffffff" font-size="11.5" font-family="Inter, sans-serif">
+            <rect x="0" y="0" width="308" height="24" rx="7" fill="#111827" fill-opacity="0.86"/>
+            <text id="map-coord-readout" x="10" y="16" fill="#ffffff" font-size="11.5" font-family="Plus Jakarta Sans, Inter, sans-serif">
               Coords: Move or tap on map
             </text>
           </g>
@@ -2050,103 +353,130 @@
       </div>
     </div>
 
-    <!-- Right Dock: Symbology, Labels, Feature Inspector, Area Stats & Project -->
-    <aside class="sidebar">
+    <!-- Right Dock: 5 Independent Collapsible Sections + localStorage (Symbology, Labels, Inspector, Area, Project) -->
+    <aside class="sidebar" id="map-right-dock">
       <div class="sheet-mobile-bar hidden"><span class="card-title">Inspector &amp; Symbology</span><button type="button" class="touch-btn sm" data-close-sheet>Close</button></div>
-      <!-- 1. Per-Layer Symbology & Labels Editor -->
-      <div id="layer-style-card" class="panel-card hidden">
-        <div class="card-header">
-          <h2 class="card-title" style="white-space:nowrap;">Symbology &amp; Labels</h2>
-          <span id="style-target-layer-badge" class="badge" style="max-width:130px;overflow:hidden;text-overflow:ellipsis;">-</span>
-        </div>
 
-        <div style="margin-bottom:8px;">
-          <label class="field-label" for="layer-sym-mode">Symbology Mode</label>
-          <select id="layer-sym-mode">
-            <option value="single">Single Symbol</option>
-            <option value="categorized">Categorized</option>
-          </select>
-        </div>
-
-        <div id="sym-single-panel" style="display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:9px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);margin-bottom:8px;">
-          <div class="grid-3">
-            <div id="sym-fill-color-wrap">
-              <label class="field-label" for="single-fill-color">Fill Color</label>
-              <input id="single-fill-color" type="color" value="#2457a7">
-            </div>
-            <div id="sym-fill-opacity-wrap">
-              <label class="field-label" for="single-fill-opacity">Fill Opacity</label>
-              <input id="single-fill-opacity" type="number" step="0.05" min="0" max="1" value="0.35">
-            </div>
+      <!-- Wrapper #layer-style-card controls visibility of BOTH Symbology and Labels sections together -->
+      <div id="layer-style-card" class="ui-collapse-group hidden">
+        <!-- 1. Symbology Section -->
+        <div class="ui-collapse" data-collapse-key="symbology">
+          <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+            <span class="ui-collapse-title-wrap">
+              <span class="ui-collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg></span>
+              <span class="ui-collapse-title">Symbology</span>
+            </span>
+            <span class="ui-collapse-right">
+              <span id="style-target-layer-badge" class="badge" style="max-width:120px;overflow:hidden;text-overflow:ellipsis;">-</span>
+              <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </span>
+          </button>
+          <div class="ui-collapse-body">
             <div>
-              <label class="field-label" for="single-stroke-color">Stroke Color</label>
-              <input id="single-stroke-color" type="color" value="#003f8a">
-            </div>
-          </div>
-          <div class="grid-2">
-            <div>
-              <label class="field-label" for="single-stroke-width">Stroke Width</label>
-              <input id="single-stroke-width" type="number" step="0.2" min="0" max="10" value="1.8">
-            </div>
-            <div>
-              <label class="field-label" for="single-stroke-dash">Line Style</label>
-              <select id="single-stroke-dash">
-                <option value="solid">Solid</option>
-                <option value="dashed">Dashed</option>
-                <option value="dotted">Dotted</option>
+              <label class="field-label" for="layer-sym-mode">Symbology Mode</label>
+              <select id="layer-sym-mode">
+                <option value="single">Single Symbol</option>
+                <option value="categorized">Categorized</option>
               </select>
             </div>
-          </div>
-          <div id="sym-point-row" class="grid-2 hidden">
-            <div>
-              <label class="field-label" for="single-point-shape">Point Shape</label>
-              <select id="single-point-shape">
-                <option value="circle">Circle</option>
-                <option value="square">Square</option>
-                <option value="triangle">Triangle</option>
-                <option value="diamond">Diamond</option>
-              </select>
+
+            <div id="sym-single-panel" class="sym-subbox">
+              <div class="grid-3">
+                <div id="sym-fill-color-wrap">
+                  <label class="field-label" for="single-fill-color">Fill Color</label>
+                  <input id="single-fill-color" type="color" value="#2457a7">
+                </div>
+                <div id="sym-fill-opacity-wrap">
+                  <label class="field-label" for="single-fill-opacity">Fill Opacity</label>
+                  <input id="single-fill-opacity" type="number" step="0.05" min="0" max="1" value="0.35">
+                </div>
+                <div>
+                  <label class="field-label" for="single-stroke-color">Stroke Color</label>
+                  <input id="single-stroke-color" type="color" value="#003f8a">
+                </div>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="field-label" for="single-stroke-width">Stroke Width</label>
+                  <input id="single-stroke-width" type="number" step="0.2" min="0" max="10" value="1.8">
+                </div>
+                <div>
+                  <label class="field-label" for="single-stroke-dash">Line Style</label>
+                  <select id="single-stroke-dash">
+                    <option value="solid">Solid</option>
+                    <option value="dashed">Dashed</option>
+                    <option value="dotted">Dotted</option>
+                  </select>
+                </div>
+              </div>
+              <div id="sym-point-row" class="grid-2 hidden">
+                <div>
+                  <label class="field-label" for="single-point-shape">Point Shape</label>
+                  <select id="single-point-shape">
+                    <option value="circle">Circle</option>
+                    <option value="square">Square</option>
+                    <option value="triangle">Triangle</option>
+                    <option value="diamond">Diamond</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label" for="single-point-size">Point Size (px)</label>
+                  <input id="single-point-size" type="number" step="1" min="3" max="24" value="7">
+                </div>
+              </div>
             </div>
-            <div>
-              <label class="field-label" for="single-point-size">Point Size (px)</label>
-              <input id="single-point-size" type="number" step="1" min="3" max="24" value="7">
+
+            <div id="sym-cat-panel" class="sym-subbox hidden">
+              <div>
+                <label class="field-label" for="cat-field-select">Category Field</label>
+                <select id="cat-field-select"></select>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="field-label" for="cat-stroke-width">Stroke Width</label>
+                  <input id="cat-stroke-width" type="number" step="0.2" min="0" max="8" value="1.5">
+                </div>
+                <div>
+                  <label class="field-label" for="cat-stroke-dash">Line Style</label>
+                  <select id="cat-stroke-dash">
+                    <option value="solid">Solid</option>
+                    <option value="dashed">Dashed</option>
+                    <option value="dotted">Dotted</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid-2">
+                <button id="btn-classify-values" type="button" class="touch-btn soft-active sm">Classify Values</button>
+                <button id="btn-add-category" type="button" class="touch-btn sm">+ Add Category</button>
+              </div>
+              <div id="cat-list-container" style="display:flex;flex-direction:column;gap:6px;"></div>
             </div>
+
+            <details class="nested-details">
+              <summary>Attribute Schema</summary>
+              <div id="layer-attr-schema" style="margin-top:6px;overflow-x:auto;font-size:12px;"></div>
+            </details>
           </div>
         </div>
 
-        <div id="sym-cat-panel" class="hidden" style="display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:9px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);margin-bottom:8px;">
-          <div>
-            <label class="field-label" for="cat-field-select">Category Field</label>
-            <select id="cat-field-select"></select>
-          </div>
-          <div class="grid-2">
-            <div>
-              <label class="field-label" for="cat-stroke-width">Stroke Width</label>
-              <input id="cat-stroke-width" type="number" step="0.2" min="0" max="8" value="1.5">
+        <!-- 2. Labels Section (Split cleanly into its own collapsible section!) -->
+        <div class="ui-collapse" data-collapse-key="labels">
+          <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+            <span class="ui-collapse-title-wrap">
+              <span class="ui-collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg></span>
+              <span class="ui-collapse-title">Labels</span>
+            </span>
+            <span class="ui-collapse-right">
+              <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </span>
+          </button>
+          <div class="ui-collapse-body">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 0;">
+              <span style="font-size:12.5px;font-weight:600;color:var(--ui-fg-secondary);">Enable Labels</span>
+              <label class="ui-switch">
+                <input id="lbl-enabled-chk" type="checkbox">
+              </label>
             </div>
-            <div>
-              <label class="field-label" for="cat-stroke-dash">Line Style</label>
-              <select id="cat-stroke-dash">
-                <option value="solid">Solid</option>
-                <option value="dashed">Dashed</option>
-                <option value="dotted">Dotted</option>
-              </select>
-            </div>
-          </div>
-          <div class="grid-2">
-            <button id="btn-classify-values" type="button" class="touch-btn soft-active sm">Classify Values</button>
-            <button id="btn-add-category" type="button" class="touch-btn sm">+ Add Category</button>
-          </div>
-          <div id="cat-list-container" style="display:flex;flex-direction:column;gap:6px;"></div>
-        </div>
-
-        <details open style="border-top:1px solid var(--bd-hairline);padding-top:8px;margin-bottom:8px;">
-          <summary style="font-weight:700;font-size:13px;cursor:pointer;padding:2px 0;">Label Properties</summary>
-          <div style="display:flex;flex-direction:column;gap:7px;padding-top:6px;">
-            <label class="touch-btn sm" style="justify-content:flex-start;">
-              <input id="lbl-enabled-chk" type="checkbox" style="width:16px;height:16px;accent-color:var(--accent);">
-              <span>Enable Labels</span>
-            </label>
 
             <div>
               <label class="field-label" for="lbl-field-select">Label Field</label>
@@ -2217,13 +547,13 @@
               </label>
             </div>
 
-            <details style="border:1px solid var(--bd-hairline);border-radius:8px;padding:6px 8px;background:var(--bg-subtle);">
-              <summary style="font-weight:600;font-size:12px;cursor:pointer;">Background Pill / Box</summary>
-              <div style="display:flex;flex-direction:column;gap:6px;padding-top:6px;">
-                <label class="touch-btn sm" style="justify-content:flex-start;">
-                  <input id="lbl-bg-enabled-chk" type="checkbox" style="width:15px;height:15px;accent-color:var(--accent);">
-                  <span>Show Background Box</span>
-                </label>
+            <details class="nested-details">
+              <summary>Background Pill / Box</summary>
+              <div style="display:flex;flex-direction:column;gap:6px;padding-top:8px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;">
+                  <span style="font-size:12px;font-weight:600;color:var(--ui-fg-secondary);">Show Background Box</span>
+                  <label class="ui-switch"><input id="lbl-bg-enabled-chk" type="checkbox"></label>
+                </div>
                 <div class="grid-3">
                   <div>
                     <label class="field-label" for="lbl-bg-color">Fill</label>
@@ -2251,9 +581,9 @@
               </div>
             </details>
 
-            <details style="border:1px solid var(--bd-hairline);border-radius:8px;padding:6px 8px;background:var(--bg-subtle);">
-              <summary style="font-weight:600;font-size:12px;cursor:pointer;">Placement, Rotation &amp; Visibility</summary>
-              <div style="display:flex;flex-direction:column;gap:6px;padding-top:6px;">
+            <details class="nested-details">
+              <summary>Placement, Rotation &amp; Visibility</summary>
+              <div style="display:flex;flex-direction:column;gap:6px;padding-top:8px;">
                 <div class="grid-2">
                   <div>
                     <label class="field-label" for="lbl-offset-x">Offset X (px)</label>
@@ -2293,7 +623,7 @@
               </div>
             </details>
 
-            <div class="grid-2" style="margin-top:2px;">
+            <div class="grid-2">
               <button id="btn-reset-label-pos" type="button" class="touch-btn sm" title="Reset all moved labels to center">
                 <span class="ms-icon" style="font-size:15px;">restart_alt</span> Reset Pos
               </button>
@@ -2302,68 +632,98 @@
               </button>
             </div>
           </div>
-        </details>
-
-        <details style="border-top:1px solid var(--bd-hairline);padding-top:8px;">
-          <summary style="font-weight:700;font-size:12.5px;cursor:pointer;padding:2px 0;">Attribute Schema</summary>
-          <div id="layer-attr-schema" style="margin-top:6px;overflow-x:auto;font-size:12px;"></div>
-        </details>
+        </div>
       </div>
 
-      <!-- 2. Selected Feature Inspector -->
-      <div id="selected-feature-card" class="panel-card hidden">
-        <div class="card-header">
-          <h2 class="card-title">Feature Inspector</h2>
-          <span id="sel-feat-area-badge" class="badge tabular-stat">0.00 km²</span>
-        </div>
-        <div id="sel-feat-layer-info" style="font-size:12px;color:var(--fg-muted);margin-bottom:8px;"></div>
+      <!-- 3. Selected Feature Attribute -->
+      <div id="selected-feature-card" class="ui-collapse hidden" data-collapse-key="inspector">
+        <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+          <span class="ui-collapse-title-wrap">
+            <span class="ui-collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span>
+            <span class="ui-collapse-title">Attribute</span>
+          </span>
+          <span class="ui-collapse-right">
+            <span id="sel-feat-area-badge" class="hidden">0.00 km²</span>
+            <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </span>
+        </button>
+        <div class="ui-collapse-body">
+          <div id="sel-feat-layer-info" style="font-size:12px;color:var(--fg-muted);"></div>
 
-        <div id="sel-feat-props-list" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;"></div>
+          <div id="sel-feat-props-list" style="display:flex;flex-direction:column;gap:6px;"></div>
 
-        <div style="display:grid;grid-template-columns:5fr 5fr 2fr;gap:5px;margin-bottom:8px;">
-          <input id="new-prop-key" type="text" placeholder="New field">
-          <input id="new-prop-val" type="text" placeholder="Value">
-          <button id="btn-add-prop" type="button" class="touch-btn sm">+</button>
-        </div>
-
-        <div class="grid-2">
-          <button id="btn-del-vertex" type="button" class="touch-btn sm">Delete Vertex</button>
-          <button id="btn-del-feature" type="button" class="touch-btn danger sm">Delete Feature</button>
-        </div>
-        <p class="muted-hint">
-          Drag red nodes to move · Tap white midpoints to insert · Select red node &amp; click Delete Vertex to remove
-        </p>
-      </div>
-
-      <!-- 3. Dynamic Geodetic Area Summary -->
-      <div class="panel-card">
-        <div class="card-header">
-          <h2 class="card-title">Geodetic Area Summary</h2>
-          <span class="badge">km² / Rai</span>
-        </div>
-
-        <div class="grid-2" style="margin-bottom:8px;">
-          <div>
-            <label class="field-label" for="stats-target-layer">Target Layer</label>
-            <select id="stats-target-layer"></select>
+          <div style="display:grid;grid-template-columns:5fr 5fr 2fr;gap:5px;">
+            <input id="new-prop-key" type="text" placeholder="New field">
+            <input id="new-prop-val" type="text" placeholder="Value">
+            <button id="btn-add-prop" type="button" class="touch-btn sm">+</button>
           </div>
-          <div>
-            <label class="field-label" for="stats-ref-layer">Reference Layer (%)</label>
-            <select id="stats-ref-layer"></select>
-          </div>
-        </div>
 
-        <div id="area-summary-output" class="tabular-stat" style="display:flex;flex-direction:column;gap:4px;font-size:13px;"></div>
+          <div class="grid-2">
+            <button id="btn-del-vertex" type="button" class="touch-btn sm">Delete Vertex</button>
+            <button id="btn-del-feature" type="button" class="touch-btn danger sm">Delete Feature</button>
+          </div>
+          <p class="muted-hint" style="margin-top:0;font-size:11px;">
+            Drag red nodes to move · Tap white midpoints to insert · Select red node &amp; click Delete Vertex to remove
+          </p>
+        </div>
       </div>
 
-      <!-- 4. Project & Features List -->
-      <div class="panel-card">
-        <div class="card-header">
-          <h2 class="card-title">Project &amp; Features</h2>
+      <!-- 4. Dynamic Area Summary (Grid Atlas KPI Metric Strip) -->
+      <div class="ui-collapse" data-collapse-key="area">
+        <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+          <span class="ui-collapse-title-wrap">
+            <span class="ui-collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg></span>
+            <span class="ui-collapse-title">Area Summary</span>
+          </span>
+          <span class="ui-collapse-right">
+            <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </span>
+        </button>
+        <div class="ui-collapse-body">
+          <div class="grid-2">
+            <div>
+              <label class="field-label" for="stats-target-layer">Target Layer</label>
+              <select id="stats-target-layer"></select>
+            </div>
+            <div>
+              <label class="field-label" for="stats-ref-layer">Reference Layer (%)</label>
+              <select id="stats-ref-layer"></select>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <label class="field-label" for="stats-area-decimals" style="margin:0;white-space:nowrap;">Decimal Places (ทศนิยม)</label>
+            <select id="stats-area-decimals" style="width:auto;min-width:138px;padding:4px 8px;font-size:12px;">
+              <option value="0">0 (จำนวนเต็ม)</option>
+              <option value="1">1 ตำแหน่ง (0.0)</option>
+              <option value="2" selected>2 ตำแหน่ง (0.00)</option>
+              <option value="3">3 ตำแหน่ง (0.000)</option>
+              <option value="4">4 ตำแหน่ง (0.0000)</option>
+            </select>
+          </div>
+
+          <div id="area-summary-output" class="tabular-stat" style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;"></div>
         </div>
-        <label class="field-label" for="project-name-input">Project Name</label>
-        <input id="project-name-input" type="text" placeholder="Project title..." style="margin-bottom:8px;">
-        <div id="active-layer-feature-list" style="max-height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
+      </div>
+
+      <!-- 5. Project & Features List -->
+      <div class="ui-collapse" data-collapse-key="project">
+        <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+          <span class="ui-collapse-title-wrap">
+            <span class="ui-collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg></span>
+            <span class="ui-collapse-title">Project &amp; Features</span>
+          </span>
+          <span class="ui-collapse-right">
+            <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </span>
+        </button>
+        <div class="ui-collapse-body">
+          <div>
+            <label class="field-label" for="project-name-input">Project Name</label>
+            <input id="project-name-input" type="text" placeholder="Project title...">
+          </div>
+          <div id="active-layer-feature-list" style="max-height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
+        </div>
       </div>
     </aside>
   </main>
@@ -2375,11 +735,11 @@
     <div class="stage-col">
       <div class="toolbar-card">
         <div class="toolbar-seg" role="group" aria-label="Layout Interaction Mode">
-          <button id="btn-rep-mode-map" type="button" class="touch-btn sm active" title="Pan & Zoom Map">
+          <button id="btn-rep-mode-map" type="button" class="touch-btn sm active" title="Pan &amp; Zoom Map">
             <span class="ms-icon" style="font-size:15px;">zoom_in_map</span>
             <span>Pan Map</span>
           </button>
-          <button id="btn-rep-mode-box" type="button" class="touch-btn sm" title="Move/Resize Title, Legend & Map Frame">
+          <button id="btn-rep-mode-box" type="button" class="touch-btn sm" title="Move/Resize Title, Legend &amp; Map Frame">
             <span class="ms-icon" style="font-size:15px;">pan_tool</span>
             <span>Edit Boxes</span>
           </button>
@@ -2387,25 +747,29 @@
 
         <div class="toolbar-sep"></div>
 
-        <div style="display:flex;align-items:center;gap:4px;">
-          <button id="btn-rep-zoom-in" type="button" class="touch-btn sm icon-btn" title="Zoom In">+</button>
-          <button id="btn-rep-zoom-out" type="button" class="touch-btn sm icon-btn" title="Zoom Out">-</button>
-          <button id="btn-rep-fit" type="button" class="touch-btn sm" title="Fit Map to Frame">Fit</button>
-          <button id="btn-rep-center" type="button" class="touch-btn sm" title="Center Map in Frame">Center</button>
-          <button id="btn-rep-guides" type="button" class="touch-btn sm soft-active" title="Show Center Guides & Snap">
+        <div style="display:flex;align-items:center;gap:3px;">
+          <button id="btn-rep-zoom-in" type="button" class="touch-btn sm icon-btn ghost" title="Zoom In">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          </button>
+          <button id="btn-rep-zoom-out" type="button" class="touch-btn sm icon-btn ghost" title="Zoom Out">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+          </button>
+          <button id="btn-rep-fit" type="button" class="touch-btn sm ghost" title="Fit Map to Frame">Fit</button>
+          <button id="btn-rep-center" type="button" class="touch-btn sm ghost" title="Center Map in Frame">Center</button>
+          <button id="btn-rep-guides" type="button" class="touch-btn sm soft-active" title="Show Center Guides &amp; Snap">
             <span class="ms-icon" style="font-size:15px;">align_horizontal_center</span>
             <span>Guides</span>
           </button>
         </div>
 
-        <div style="display:flex;align-items:center;gap:4px;margin-left:auto;padding-left:6px;border-left:1px solid var(--bd-hairline);flex-wrap:nowrap;">
-          <button id="btn-add-text-box" type="button" class="touch-btn sm" title="Add Text Box">+ Text</button>
-          <button id="btn-add-legend-box" type="button" class="touch-btn sm" title="Add Legend Box">+ Legend</button>
-          <button id="btn-add-north-box" type="button" class="touch-btn sm" title="Add North Arrow">+ North</button>
-          <button id="btn-add-grid-box" type="button" class="touch-btn sm" title="Add L7018 Adjoining Sheet Grid 3×3">+ Grid 3×3</button>
-          <button id="btn-add-scale-box" type="button" class="touch-btn sm" title="Add Auto Geodesic Scale Bar">+ Scale</button>
-          <button id="btn-add-image-box" type="button" class="touch-btn sm" title="Add Image / Agency Logo">+ Image</button>
-          <button id="btn-add-frame-box" type="button" class="touch-btn sm" title="Add Decorative Frame / Border">+ Frame</button>
+        <div style="display:flex;align-items:center;gap:3px;margin-left:auto;padding-left:8px;border-left:1px solid var(--ui-border-default);flex-wrap:nowrap;">
+          <button id="btn-add-text-box" type="button" class="touch-btn sm ghost" title="Add Text Box">+ Text</button>
+          <button id="btn-add-legend-box" type="button" class="touch-btn sm ghost" title="Add Legend Box">+ Legend</button>
+          <button id="btn-add-north-box" type="button" class="touch-btn sm ghost" title="Add North Arrow">+ North</button>
+          <button id="btn-add-grid-box" type="button" class="touch-btn sm ghost" title="Add L7018 Adjoining Sheet Grid 3×3">+ Grid 3×3</button>
+          <button id="btn-add-scale-box" type="button" class="touch-btn sm ghost" title="Add Auto Geodesic Scale Bar">+ Scale</button>
+          <button id="btn-add-image-box" type="button" class="touch-btn sm ghost" title="Add Image / Agency Logo">+ Image</button>
+          <button id="btn-add-frame-box" type="button" class="touch-btn sm ghost" title="Add Decorative Frame / Border">+ Frame</button>
           <button id="btn-open-layout-tpls" type="button" class="touch-btn soft-active sm" title="Layout Templates (Presets, Save, Export/Import)">
             <span class="ms-icon" style="font-size:15px;">view_quilt</span>
             <span>Templates</span>
@@ -2447,150 +811,178 @@
       </div>
     </div>
 
-    <aside class="sidebar">
+    <aside class="sidebar" id="layout-right-dock">
       <div class="sheet-mobile-bar hidden"><span class="card-title">Layout Settings</span><button type="button" class="touch-btn sm" data-close-sheet>Close</button></div>
-      <div class="panel-card">
-        <div class="card-header">
-          <h2 class="card-title">Layout Basemap</h2>
-          <label class="touch-btn sm" style="min-height:28px;padding:2px 7px;">
-            <input id="rep-basemap-enabled" type="checkbox" style="width:15px;height:15px;accent-color:var(--accent);">
-            <span>Enable</span>
-          </label>
-        </div>
-        <select id="rep-basemap-style" aria-label="Layout Basemap Style" style="font-size:12.5px;padding:5px 7px;margin-bottom:6px;">
-          <option value="esri_sat">Esri Satellite (ดาวเทียม)</option>
-          <option value="esri_hybrid">Satellite + Labels (ดาวเทียม+ชื่อ)</option>
-          <option value="osm_street">OpenStreetMap (แผนที่ถนน)</option>
-          <option value="esri_topo">Esri Topo (ภูมิประเทศ)</option>
-        </select>
-        <div style="display:flex;align-items:center;justify-content:space-between;">
-          <span class="field-label" style="margin:0;">Basemap Opacity</span>
-          <span id="rep-basemap-opacity-val" class="badge tabular-stat">65%</span>
-        </div>
-        <input id="rep-basemap-opacity" type="range" min="0" max="1" step="0.05" value="0.65">
-      </div>
 
-      <div class="panel-card">
-        <div class="card-header">
-          <h2 class="card-title">Map Frame Scale &amp; Pan</h2>
-          <span id="rep-zoom-badge" class="badge tabular-stat">1.00x</span>
-        </div>
-
-        <label class="field-label" for="rep-zoom-slider">Zoom Level</label>
-        <input id="rep-zoom-slider" type="range" min="0.2" max="15" step="0.05" value="1">
-
-        <div class="grid-2" style="margin-top:6px;margin-bottom:8px;">
-          <div>
-            <label class="field-label" for="rep-pan-x-input">Pan X (px)</label>
-            <input id="rep-pan-x-input" type="number" step="5" value="0">
+      <!-- 1. Layout Basemap -->
+      <div class="ui-collapse" data-collapse-key="layout_basemap">
+        <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+          <span class="ui-collapse-title-wrap">
+            <span class="ui-collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg></span>
+            <span class="ui-collapse-title">Layout Basemap</span>
+          </span>
+          <span class="ui-collapse-right">
+            <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </span>
+        </button>
+        <div class="ui-collapse-body">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <span style="font-size:12.5px;font-weight:600;color:var(--ui-fg-secondary);">Enable Basemap</span>
+            <label class="ui-switch"><input id="rep-basemap-enabled" type="checkbox"></label>
           </div>
-          <div>
-            <label class="field-label" for="rep-pan-y-input">Pan Y (px)</label>
-            <input id="rep-pan-y-input" type="number" step="5" value="0">
-          </div>
-        </div>
-
-        <div class="grid-2" style="margin-bottom:8px;">
-          <button id="btn-side-rep-fit" type="button" class="touch-btn sm">Fit Frame</button>
-          <button id="btn-side-rep-center" type="button" class="touch-btn sm">Center Map</button>
-        </div>
-
-        <div style="margin-bottom:8px;">
-          <label class="field-label" for="rep-rotation-select">Map Rotation (North Arrow auto-rotates)</label>
-          <select id="rep-rotation-select">
-            <option value="0">0° (North Up)</option>
-            <option value="90">+90° CW (North → Right)</option>
-            <option value="-90">-90° CCW (North → Left)</option>
-            <option value="180">180° (North Down)</option>
+          <select id="rep-basemap-style" aria-label="Layout Basemap Style" style="font-size:12.5px;padding:5px 8px;">
+            <option value="esri_sat">Esri Satellite (ดาวเทียม)</option>
+            <option value="esri_hybrid">Satellite + Labels (ดาวเทียม+ชื่อ)</option>
+            <option value="osm_street">OpenStreetMap (แผนที่ถนน)</option>
+            <option value="esri_topo">Esri Topo (ภูมิประเทศ)</option>
           </select>
+          <div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2px;">
+              <span class="field-label" style="margin:0;">Basemap Opacity</span>
+              <span id="rep-basemap-opacity-val" class="badge tabular-stat">65%</span>
+            </div>
+            <input id="rep-basemap-opacity" type="range" min="0" max="1" step="0.05" value="0.65">
+          </div>
         </div>
-        
-        <details style="padding-top:4px;border-top:1px solid var(--bd-hairline);">
-          <summary style="font-weight:600;font-size:12px;color:var(--fg-muted);cursor:pointer;padding:2px 0;">Custom Map Frame Size</summary>
-          <div class="grid-2" style="margin-top:6px;">
-            <div>
-              <label class="field-label" for="rep-frame-w">Width (px)</label>
-              <input id="rep-frame-w" type="number" min="50" max="3000">
-            </div>
-            <div>
-              <label class="field-label" for="rep-frame-h">Height (px)</label>
-              <input id="rep-frame-h" type="number" min="50" max="3000">
-            </div>
-          </div>
-          <div class="grid-2" style="margin-top:8px;">
-            <div>
-              <label class="field-label" for="rep-frame-x">Margin Left</label>
-              <input id="rep-frame-x" type="number" min="0" max="1000">
-            </div>
-            <div>
-              <label class="field-label" for="rep-frame-y">Margin Top</label>
-              <input id="rep-frame-y" type="number" min="0" max="1000">
-            </div>
-          </div>
-          <button id="btn-reset-frame" type="button" class="touch-btn sm" style="width:100%;margin-top:8px;">Reset to Page Margins</button>
-        </details>
       </div>
 
-      <div class="panel-card">
-        <div class="card-header">
-          <h2 class="card-title">Page Setup &amp; DMS Grid</h2>
-        </div>
-
-        <div class="grid-2" style="margin-bottom:8px;">
+      <!-- 2. Map Frame Scale & Pan -->
+      <div class="ui-collapse" data-collapse-key="layout_frame">
+        <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+          <span class="ui-collapse-title-wrap">
+            <span class="ui-collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="12" cy="12" r="3"/></svg></span>
+            <span class="ui-collapse-title">Map Frame Scale &amp; Pan</span>
+          </span>
+          <span class="ui-collapse-right">
+            <span id="rep-zoom-badge" class="badge tabular-stat">1.00x</span>
+            <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </span>
+        </button>
+        <div class="ui-collapse-body">
           <div>
-            <label class="field-label" for="page-preset-select">Paper Size</label>
-            <select id="page-preset-select">
-              <option value="a4_portrait">A4 Portrait (830×1170)</option>
-              <option value="a4_landscape">A4 Landscape (1170×830)</option>
-              <option value="a3_portrait">A3 Portrait (1170×1654)</option>
-              <option value="a3_landscape">A3 Landscape (1654×1170)</option>
-              <option value="custom">Custom</option>
+            <label class="field-label" for="rep-zoom-slider">Zoom Level</label>
+            <input id="rep-zoom-slider" type="range" min="0.2" max="15" step="0.05" value="1">
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label class="field-label" for="rep-pan-x-input">Pan X (px)</label>
+              <input id="rep-pan-x-input" type="number" step="5" value="0">
+            </div>
+            <div>
+              <label class="field-label" for="rep-pan-y-input">Pan Y (px)</label>
+              <input id="rep-pan-y-input" type="number" step="5" value="0">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <button id="btn-side-rep-fit" type="button" class="touch-btn sm">Fit Frame</button>
+            <button id="btn-side-rep-center" type="button" class="touch-btn sm">Center Map</button>
+          </div>
+
+          <div>
+            <label class="field-label" for="rep-rotation-select">Map Rotation (North Arrow auto-rotates)</label>
+            <select id="rep-rotation-select">
+              <option value="0">0° (North Up)</option>
+              <option value="90">+90° CW (North → Right)</option>
+              <option value="-90">-90° CCW (North → Left)</option>
+              <option value="180">180° (North Down)</option>
             </select>
           </div>
-          <div>
-            <label class="field-label" for="dms-step-select">DMS Grid Step</label>
-            <select id="dms-step-select">
-              <option value="1">1°00'00" (Coarse)</option>
-              <option value="0.5">0°30'00" (Medium)</option>
-              <option value="0.25">0°15'00" (Fine)</option>
-              <option value="0.125">0°07'30" (Extra Fine)</option>
-              <option value="custom">Custom (Deg / Min / Sec)</option>
-            </select>
-          </div>
-        </div>
 
-        <div id="custom-dms-box" class="hidden" style="margin-bottom:8px;padding:8px;border-radius:9px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);">
-          <label class="field-label" for="dms-custom-input">Custom Grid Step (e.g. 0.1, 0°05'00", 10m)</label>
-          <input id="dms-custom-input" type="text" placeholder="e.g. 0.1 or 0°05'00&quot; or 10m">
+          <details class="nested-details">
+            <summary>Custom Map Frame Size</summary>
+            <div class="grid-2" style="margin-top:8px;">
+              <div>
+                <label class="field-label" for="rep-frame-w">Width (px)</label>
+                <input id="rep-frame-w" type="number" min="50" max="3000">
+              </div>
+              <div>
+                <label class="field-label" for="rep-frame-h">Height (px)</label>
+                <input id="rep-frame-h" type="number" min="50" max="3000">
+              </div>
+            </div>
+            <div class="grid-2" style="margin-top:8px;">
+              <div>
+                <label class="field-label" for="rep-frame-x">Margin Left</label>
+                <input id="rep-frame-x" type="number" min="0" max="1000">
+              </div>
+              <div>
+                <label class="field-label" for="rep-frame-y">Margin Top</label>
+                <input id="rep-frame-y" type="number" min="0" max="1000">
+              </div>
+            </div>
+            <button id="btn-reset-frame" type="button" class="touch-btn sm" style="width:100%;margin-top:8px;">Reset to Page Margins</button>
+          </details>
         </div>
+      </div>
 
-        <div id="custom-page-dims" class="grid-3 hidden" style="margin-bottom:8px;">
-          <div>
-            <label class="field-label" for="page-w-input">Width (px)</label>
-            <input id="page-w-input" type="number" min="300" max="3000" value="830">
+      <!-- 3. Page Setup & DMS Grid -->
+      <div class="ui-collapse" data-collapse-key="layout_page">
+        <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+          <span class="ui-collapse-title-wrap">
+            <span class="ui-collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg></span>
+            <span class="ui-collapse-title">Page Setup &amp; DMS Grid</span>
+          </span>
+          <span class="ui-collapse-right">
+            <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </span>
+        </button>
+        <div class="ui-collapse-body">
+          <div class="grid-2">
+            <div>
+              <label class="field-label" for="page-preset-select">Paper Size</label>
+              <select id="page-preset-select">
+                <option value="a4_portrait">A4 Portrait (830×1170)</option>
+                <option value="a4_landscape">A4 Landscape (1170×830)</option>
+                <option value="a3_portrait">A3 Portrait (1170×1654)</option>
+                <option value="a3_landscape">A3 Landscape (1654×1170)</option>
+                <option value="custom">Custom</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="dms-step-select">DMS Grid Step</label>
+              <select id="dms-step-select">
+                <option value="1">1°00'00" (Coarse)</option>
+                <option value="0.5">0°30'00" (Medium)</option>
+                <option value="0.25">0°15'00" (Fine)</option>
+                <option value="0.125">0°07'30" (Extra Fine)</option>
+                <option value="custom">Custom (Deg / Min / Sec)</option>
+              </select>
+            </div>
           </div>
-          <div>
-            <label class="field-label" for="page-h-input">Height (px)</label>
-            <input id="page-h-input" type="number" min="300" max="3000" value="1170">
-          </div>
-          <div>
-            <label class="field-label" for="page-margin-input">Margin (px)</label>
-            <input id="page-margin-input" type="number" min="20" max="240" value="48">
-          </div>
-        </div>
 
-        <div class="grid-2" style="margin-bottom:8px;">
-          <div>
-            <label class="field-label" for="report-date-input">Report Date</label>
-            <input id="report-date-input" type="date">
+          <div id="custom-dms-box" class="sym-subbox hidden">
+            <label class="field-label" for="dms-custom-input">Custom Grid Step (e.g. 0.1, 0°05'00", 10m)</label>
+            <input id="dms-custom-input" type="text" placeholder="e.g. 0.1 or 0°05'00&quot; or 10m">
           </div>
-          <div>
-            <label class="field-label" for="report-fscale-input">Font Scale (<span id="report-fscale-val">1.15</span>x)</label>
-            <input id="report-fscale-input" type="number" step="0.05" min="0.5" max="2.5" value="1.15">
-          </div>
-        </div>
 
-        <div class="grid-2">
+          <div id="custom-page-dims" class="grid-3 hidden">
+            <div>
+              <label class="field-label" for="page-w-input">Width (px)</label>
+              <input id="page-w-input" type="number" min="300" max="3000" value="830">
+            </div>
+            <div>
+              <label class="field-label" for="page-h-input">Height (px)</label>
+              <input id="page-h-input" type="number" min="300" max="3000" value="1170">
+            </div>
+            <div>
+              <label class="field-label" for="page-margin-input">Margin (px)</label>
+              <input id="page-margin-input" type="number" min="20" max="240" value="48">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label class="field-label" for="report-date-input">Report Date</label>
+              <input id="report-date-input" type="date">
+            </div>
+            <div>
+              <label class="field-label" for="report-fscale-input">Font Scale (<span id="report-fscale-val">1.15</span>x)</label>
+              <input id="report-fscale-input" type="number" step="0.05" min="0.5" max="2.5" value="1.15">
+            </div>
+          </div>
+
           <div>
             <label class="field-label" for="report-font-select">Report Font</label>
             <select id="report-font-select">
@@ -2600,91 +992,106 @@
               <option value="Tahoma, 'Inter', sans-serif">Tahoma</option>
             </select>
           </div>
-          <div style="display:flex;align-items:flex-end;">
-            <div style="display:flex;flex-direction:column;gap:4px;width:100%;">
-              <label class="touch-btn sm" style="width:100%;justify-content:flex-start;">
-                <input id="opt-show-dms" type="checkbox" checked style="width:15px;height:15px;accent-color:var(--accent);">
-                <span>Show DMS Grid</span>
-              </label>
-            </div>
-          </div>
-        </div>
-        
-        <div id="grid-edges-box" style="margin-top:8px;padding:8px;border-radius:9px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);">
-          <div class="field-label" style="margin-bottom:6px;">Grid Edges</div>
-          <div class="grid-2">
-            <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-l" type="checkbox" checked style="width:14px;height:14px;accent-color:var(--accent);"> Left</label>
-            <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-t" type="checkbox" style="width:14px;height:14px;accent-color:var(--accent);"> Top</label>
-            <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-b" type="checkbox" checked style="width:14px;height:14px;accent-color:var(--accent);"> Bottom</label>
-            <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-r" type="checkbox" style="width:14px;height:14px;accent-color:var(--accent);"> Right</label>
-          </div>
-          <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--bd-hairline);">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-              <label class="field-label" for="dms-offset-range" style="margin:0;">Coord Label Offset</label>
-              <span id="dms-offset-val" class="badge tabular-stat">18 px</span>
-            </div>
-            <div style="display:flex;align-items:center;gap:6px;">
-              <input id="dms-offset-range" type="range" min="-30" max="50" step="1" value="18" style="flex:1;">
-              <input id="dms-offset-num" type="number" min="-40" max="80" step="1" value="18" style="width:64px;padding:4px 6px;text-align:center;">
-            </div>
-          </div>
-        </div>
 
-        <details style="margin-top:8px;padding:8px;border-radius:9px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);">
-          <summary style="font-weight:700;font-size:12px;cursor:pointer;">Page Border (กรอบหน้ากระดาษ)</summary>
-          <div style="display:flex;flex-direction:column;gap:7px;padding-top:7px;">
-            <label class="touch-btn sm" style="justify-content:flex-start;">
-              <input id="pb-enabled-chk" type="checkbox" style="width:15px;height:15px;accent-color:var(--accent);">
-              <span>Enable Page Border</span>
-            </label>
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 0;">
+            <span style="font-size:12.5px;font-weight:600;color:var(--ui-fg-secondary);">Show DMS Grid</span>
+            <label class="ui-switch"><input id="opt-show-dms" type="checkbox" checked></label>
+          </div>
+
+          <div id="grid-edges-box" class="sym-subbox">
+            <div class="field-label" style="margin-bottom:2px;">Grid Edges</div>
             <div class="grid-2">
-              <div>
-                <label class="field-label" for="pb-style-select">Style</label>
-                <select id="pb-style-select">
-                  <option value="solid">Solid</option>
-                  <option value="double">Double</option>
-                  <option value="dashed">Dashed</option>
-                </select>
-              </div>
-              <div>
-                <label class="field-label" for="pb-color-input">Color</label>
-                <input id="pb-color-input" type="color" value="#0f172a">
-              </div>
+              <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-l" type="checkbox" checked style="width:14px;height:14px;accent-color:var(--accent);"> Left</label>
+              <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-t" type="checkbox" style="width:14px;height:14px;accent-color:var(--accent);"> Top</label>
+              <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-b" type="checkbox" checked style="width:14px;height:14px;accent-color:var(--accent);"> Bottom</label>
+              <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-r" type="checkbox" style="width:14px;height:14px;accent-color:var(--accent);"> Right</label>
             </div>
-            <div class="grid-2">
-              <div>
-                <label class="field-label" for="pb-width-input">Width (px)</label>
-                <input id="pb-width-input" type="number" step="0.5" min="0.5" max="8" value="1.5">
+            <div style="margin-top:4px;padding-top:8px;border-top:1px solid var(--ui-border-subtle);">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+                <label class="field-label" for="dms-offset-range" style="margin:0;">Coord Label Offset</label>
+                <span id="dms-offset-val" class="badge tabular-stat">18 px</span>
               </div>
-              <div>
-                <label class="field-label" for="pb-inset-input">Inset (px)</label>
-                <input id="pb-inset-input" type="number" step="2" min="4" max="60" value="14">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <input id="dms-offset-range" type="range" min="-30" max="50" step="1" value="18" style="flex:1;">
+                <input id="dms-offset-num" type="number" min="-40" max="80" step="1" value="18" style="width:64px;padding:4px 6px;text-align:center;">
               </div>
             </div>
           </div>
-        </details>
+
+          <details class="nested-details">
+            <summary>Page Border (กรอบหน้ากระดาษ)</summary>
+            <div style="display:flex;flex-direction:column;gap:8px;padding-top:8px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <span style="font-size:12px;font-weight:600;color:var(--ui-fg-secondary);">Enable Page Border</span>
+                <label class="ui-switch"><input id="pb-enabled-chk" type="checkbox"></label>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="field-label" for="pb-style-select">Style</label>
+                  <select id="pb-style-select">
+                    <option value="solid">Solid</option>
+                    <option value="double">Double</option>
+                    <option value="dashed">Dashed</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label" for="pb-color-input">Color</label>
+                  <input id="pb-color-input" type="color" value="#0f172a">
+                </div>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="field-label" for="pb-width-input">Width (px)</label>
+                  <input id="pb-width-input" type="number" step="0.5" min="0.5" max="8" value="1.5">
+                </div>
+                <div>
+                  <label class="field-label" for="pb-inset-input">Inset (px)</label>
+                  <input id="pb-inset-input" type="number" step="2" min="4" max="60" value="14">
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
       </div>
 
-      <div class="panel-card">
-        <div class="card-header" style="flex-wrap:wrap;gap:4px;">
-          <h2 class="card-title">Selected Box</h2>
-          <div style="display:flex;gap:3px;flex-wrap:wrap;">
-            <button id="btn-el-center-h" type="button" class="touch-btn sm" style="padding:3px 6px;font-size:11px;" title="Center Horizontally">Center</button>
-            <button id="btn-el-dup" type="button" class="touch-btn sm" style="padding:3px 6px;font-size:11px;" title="Duplicate Box">Dup</button>
-            <button id="btn-el-up" type="button" class="touch-btn sm" style="padding:3px 6px;font-size:11px;" title="Bring Forward">Up</button>
-            <button id="btn-el-dn" type="button" class="touch-btn sm" style="padding:3px 6px;font-size:11px;" title="Send Backward">Dn</button>
-            <button id="btn-delete-element" type="button" class="touch-btn danger sm" style="padding:3px 7px;font-size:11px;">Del</button>
+      <!-- 4. Selected Box -->
+      <div class="ui-collapse" data-collapse-key="layout_selected_box">
+        <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+          <span class="ui-collapse-title-wrap">
+            <span class="ui-collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
+            <span class="ui-collapse-title">Selected Box</span>
+          </span>
+          <span class="ui-collapse-right">
+            <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </span>
+        </button>
+        <div class="ui-collapse-body">
+          <div style="display:flex;gap:4px;flex-wrap:wrap;">
+            <button id="btn-el-center-h" type="button" class="touch-btn sm" style="padding:3px 7px;font-size:11px;" title="Center Horizontally">Center</button>
+            <button id="btn-el-dup" type="button" class="touch-btn sm" style="padding:3px 7px;font-size:11px;" title="Duplicate Box">Dup</button>
+            <button id="btn-el-up" type="button" class="touch-btn sm" style="padding:3px 7px;font-size:11px;" title="Bring Forward">Up</button>
+            <button id="btn-el-dn" type="button" class="touch-btn sm" style="padding:3px 7px;font-size:11px;" title="Send Backward">Dn</button>
+            <button id="btn-delete-element" type="button" class="touch-btn danger sm" style="padding:3px 8px;font-size:11px;margin-left:auto;">Del</button>
           </div>
+          <div id="layout-inspector-body" style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;"></div>
         </div>
-        <div id="layout-inspector-body" style="display:flex;flex-direction:column;gap:8px;font-size:13px;"></div>
       </div>
 
-      <div class="panel-card">
-        <div class="card-header">
-          <h2 class="card-title">Layout Stack Order</h2>
+      <!-- 5. Layout Stack Order -->
+      <div class="ui-collapse" data-collapse-key="layout_stack">
+        <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+          <span class="ui-collapse-title-wrap">
+            <span class="ui-collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span>
+            <span class="ui-collapse-title">Layout Stack Order</span>
+          </span>
+          <span class="ui-collapse-right">
+            <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </span>
+        </button>
+        <div class="ui-collapse-body">
+          <div id="layout-element-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+          <div id="placeholder-help-box" class="muted-hint" style="margin-top:4px;"></div>
         </div>
-        <div id="layout-element-list" style="display:flex;flex-direction:column;gap:6px;"></div>
-        <div id="placeholder-help-box" class="muted-hint" style="margin-top:8px;"></div>
       </div>
     </aside>
   </main>
@@ -4373,15 +2780,24 @@
         }
       }
 
+      let statusBannerTimer = null;
       function showStatus(text, isError) {
         const banner = document.getElementById('status-banner');
         const label = document.getElementById('status-text');
         label.textContent = text;
         label.style.color = isError ? 'var(--danger)' : 'var(--fg-main)';
         banner.classList.remove('hidden');
+        if (statusBannerTimer) clearTimeout(statusBannerTimer);
+        statusBannerTimer = setTimeout(() => {
+          banner.classList.add('hidden');
+        }, isError ? 5500 : 2800);
       }
 
       function hideStatus() {
+        if (statusBannerTimer) {
+          clearTimeout(statusBannerTimer);
+          statusBannerTimer = null;
+        }
         document.getElementById('status-banner').classList.add('hidden');
       }
 
@@ -4400,6 +2816,12 @@
         const monthName = MONTHS_TH[(m - 1 + 12) % 12] || '';
         const beShort = String(y + 543).slice(-2);
         return `${d} ${monthName} ${beShort}`;
+      }
+
+      function getAreaDecimals(projData) {
+        const p = projData || (typeof currentProject === 'function' ? currentProject() : null);
+        const raw = p && p.areaDecimals !== undefined ? Number(p.areaDecimals) : 2;
+        return Number.isFinite(raw) ? Math.max(0, Math.min(4, Math.round(raw))) : 2;
       }
 
       function formatNum(val, decimals) {
@@ -4913,8 +3335,9 @@
       }
 
       function getReportProjection(projData) {
-        const visibleLayers = projData.layers.filter((l) => l.visible !== false);
-        const b = computeBoundsForLayers(visibleLayers.length ? visibleLayers : projData.layers);
+        // Must share the EXACT same locked base bounds as getReportBaseProjection()
+        // so DMS grid ticks, Layout basemap, and geodesic scale bar stay 100% aligned with vector layers!
+        const b = getLockedProjectBaseBounds(projData);
         const fr = getReportFrame(projData);
         const view = projData.reportMapView || { zoom: 1, panX: 0, panY: 0 };
         const zoom = Math.max(0.2, Math.min(25, Number(view.zoom) || 1));
@@ -5890,11 +4313,11 @@
               const rawVal = (minZ <= 0 || mapView.k >= minZ) && f.properties ? f.properties[lbl.field] : '';
               const textStr = formatLayerLabelText(rawVal, lbl);
               if (textStr !== '') {
-                const fontSize = (Number(lbl.fontSize) || 13) * invK;
+                const rawFontSize = Number(lbl.fontSize) || 13;
                 let skip = false;
                 if (lbl.autoHide) {
                   const screenW = cache.screenW * mapView.k;
-                  const estTextW = textStr.length * (Number(lbl.fontSize) || 13) * 0.52;
+                  const estTextW = textStr.length * rawFontSize * 0.52;
                   if (screenW < Math.max(26, estTextW * 0.7)) skip = true;
                 }
                 if (!skip) {
@@ -5904,16 +4327,20 @@
                     lx = proj.px(f.properties._lbl_lon);
                     ly = proj.py(f.properties._lbl_lat);
                   }
+                  // Convert to unscaled screen CSS pixels so Chromium/DirectWrite never quantizes tiny scaled fonts
+                  const sx = offX + (mapView.tx + lx * mapView.k) * fitScale;
+                  const sy = offY + (mapView.ty + ly * mapView.k) * fitScale;
+                  const screenFs = rawFontSize * fitScale;
                   const isDraggingLabel = mapDrag && mapDrag.kind === 'move_label' && mapDrag.feat && mapDrag.feat.properties.uid === f.properties.uid;
                   labelQueue.push({
                     text: textStr,
-                    x: lx,
-                    y: ly,
+                    x: sx,
+                    y: sy,
                     fontFamily: lbl.fontFamily || "'Inter', 'Sarabun', sans-serif",
-                    fontSize: isDraggingLabel ? fontSize * 1.15 : fontSize,
+                    fontSize: isDraggingLabel ? screenFs * 1.15 : screenFs,
                     color: isDraggingLabel ? '#2563eb' : (lbl.color || '#0f172a'),
                     haloColor: isDraggingLabel ? '#ffffff' : (lbl.haloColor || '#ffffff'),
-                    haloWidth: (isDraggingLabel ? 4 : (lbl.haloWidth !== undefined ? Number(lbl.haloWidth) : 2.5)) * invK,
+                    haloWidth: (isDraggingLabel ? 4 : (lbl.haloWidth !== undefined ? Number(lbl.haloWidth) : 2.5)) * fitScale,
                     bold: lbl.bold !== false,
                     italic: Boolean(lbl.italic),
                     opacity: lbl.opacity !== undefined ? Number(lbl.opacity) : 1,
@@ -5921,11 +4348,11 @@
                     bgColor: lbl.bgColor || '#ffffff',
                     bgBorderColor: lbl.bgBorderColor || '#cbd5e1',
                     bgOpacity: lbl.bgOpacity !== undefined ? Number(lbl.bgOpacity) : 0.88,
-                    bgPadding: (Number(lbl.bgPadding ?? 4)) * invK,
-                    bgRadius: (Number(lbl.bgRadius ?? 4)) * invK,
+                    bgPadding: (Number(lbl.bgPadding ?? 4)) * fitScale,
+                    bgRadius: (Number(lbl.bgRadius ?? 4)) * fitScale,
                     rotation: Number(lbl.rotation) || 0,
-                    offsetX: (Number(lbl.offsetX) || 0) * invK,
-                    offsetY: (Number(lbl.offsetY) || 0) * invK,
+                    offsetX: (Number(lbl.offsetX) || 0) * fitScale,
+                    offsetY: (Number(lbl.offsetY) || 0) * fitScale,
                     align: lbl.align || 'center',
                     avoidOverlap: Boolean(lbl.avoidOverlap) && !isDraggingLabel
                   });
@@ -5935,14 +4362,18 @@
           }
         });
 
+        ctx.restore();
+
+        // Draw labels crisply in unscaled screen pixel space (matching Layout canvas precision!)
         if (labelQueue.length) {
+          ctx.save();
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           const placedBoxes = [];
           for (let i = 0; i < labelQueue.length; i++) {
             drawStyledCanvasLabel(ctx, labelQueue[i], placedBoxes);
           }
+          ctx.restore();
         }
-
-        ctx.restore();
       }
 
       function renderMapVisualsOnly() {
@@ -7385,7 +5816,7 @@
         const pillEl = document.getElementById('active-layer-pill');
         const chipsEl = document.getElementById('active-category-chips');
         if (!actLyr) {
-          pillEl.textContent = 'No active layer — click Add Layer or + Layer';
+          pillEl.textContent = 'No layer';
           chipsEl.innerHTML = '';
         } else {
           pillEl.textContent = actLyr.name;
@@ -7411,7 +5842,7 @@
               });
             });
           } else {
-            chipsEl.innerHTML = `<span style="font-size:12.5px;color:var(--fg-muted);">Single Symbol</span>`;
+            chipsEl.innerHTML = `<span class="single-sym-muted" style="font-size:11.5px;color:var(--fg-muted);">Single Symbol</span>`;
           }
         }
 
@@ -7422,8 +5853,8 @@
 
         if (!projData.layers.length && !emptyGroups.length) {
           layersListEl.innerHTML = `
-            <div style="padding:14px 8px;text-align:center;border:1px dashed var(--bd-hairline);border-radius:10px;color:var(--fg-muted);font-size:13px;">
-              No layers in this project.<br>Click <b>"Add Layer"</b> above or <b>"+ Layer"</b>.
+            <div style="padding:14px 8px;text-align:center;color:var(--ui-fg-subtle);font-size:12px;">
+              No layers
             </div>
           `;
         } else {
@@ -7848,7 +6279,8 @@
             badgeEl.textContent = km >= 1 ? `${formatNum(km)} km` : `${formatNum(km * 1000, 1)} m`;
           } else {
             const sqkm = featureAreaSqKm(selFeat);
-            badgeEl.textContent = `${formatNum(sqkm)} km² (${formatNum(sqKmToRai(sqkm), 1)} Rai)`;
+            const dec = getAreaDecimals(projData);
+            badgeEl.textContent = `${formatNum(sqkm, dec)} km² (${formatNum(sqKmToRai(sqkm), dec)} Rai)`;
           }
           document.getElementById('sel-feat-layer-info').textContent = `Layer: ${selLyr.name} (${selKind})`;
 
@@ -7934,7 +6366,7 @@
                     <span style="width:11px;height:11px;border-radius:3px;border:1px solid #0004;background:${st.fillColor};flex-shrink:0;"></span>
                     <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600;">${escapeXml(titleText)}</span>
                   </span>
-                  <span class="tabular-stat" style="font-size:12.5px;font-weight:700;flex-shrink:0;">${formatNum(sqkm)} km²</span>
+                  <span class="tabular-stat" style="font-size:12.5px;font-weight:700;flex-shrink:0;">${formatNum(sqkm, getAreaDecimals(projData))} km²</span>
                 </button>
               `;
             }).join('') + (feats.length > 120 ? `<div style="font-size:12px;color:var(--fg-muted);text-align:center;padding:4px;">Showing 120 of ${feats.length} features</div>` : '');
@@ -7997,6 +6429,9 @@
       function renderAreaSummaryPanel(projData, actLyr) {
         const targetSel = document.getElementById('stats-target-layer');
         const refSel = document.getElementById('stats-ref-layer');
+        const decSel = document.getElementById('stats-area-decimals');
+        const dec = getAreaDecimals(projData);
+        if (decSel && decSel.value !== String(dec)) decSel.value = String(dec);
 
         if (!projData.layers.length) {
           targetSel.innerHTML = `<option value="">(None)</option>`;
@@ -8022,31 +6457,32 @@
         const outEl = document.getElementById('area-summary-output');
 
         let html = `
-          <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--bd-hairline);">
-            <span style="color:var(--fg-muted);">Total Area (${escapeXml(st.targetLyr ? st.targetLyr.name : '-')})</span>
-            <span style="font-weight:700;">${formatNum(st.targetTotal)} km² <small style="color:var(--fg-muted);">(${formatNum(st.targetTotalRai, 0)} Rai)</small></span>
+          <div class="ui-kpi-strip">
+            <div class="ui-kpi-cell ${st.refLyr ? '' : 'is-full'}">
+              <span class="ui-kpi-label">Total Area (${escapeXml(st.targetLyr ? st.targetLyr.name : '-')})</span>
+              <span class="ui-kpi-value" style="color:var(--ui-accent);">${formatNum(st.targetTotal, dec)} km²</span>
+              <span class="ui-kpi-sub">${formatNum(st.targetTotalRai, dec)} ไร่ (Rai)</span>
+            </div>
+            ${st.refLyr ? `
+              <div class="ui-kpi-cell">
+                <span class="ui-kpi-label">vs ${escapeXml(st.refLyr.name)}</span>
+                <span class="ui-kpi-value">${st.overallPct.toFixed(dec)}%</span>
+                <span class="ui-kpi-sub">Ref: ${formatNum(st.refTotal, dec)} km²</span>
+              </div>
+            ` : ''}
           </div>
         `;
 
-        if (st.refLyr) {
-          html += `
-            <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--bd-hairline);">
-              <span style="color:var(--fg-muted);">Reference Layer (${escapeXml(st.refLyr.name)})</span>
-              <span style="font-weight:700;">${formatNum(st.refTotal)} km² (${st.overallPct.toFixed(2)}%)</span>
-            </div>
-          `;
-        }
-
         if (st.breakdown.length) {
-          html += st.breakdown.map((b) => `
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;">
+          html += `<div style="display:flex;flex-direction:column;margin-top:4px;">` + st.breakdown.map((b) => `
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--ui-border-subtle);font-size:12px;">
               <span style="display:inline-flex;align-items:center;gap:7px;min-width:0;">
-                <span style="width:11px;height:11px;border-radius:3px;border:1px solid #0004;background:${b.color};flex-shrink:0;"></span>
-                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeXml(b.label)}</span>
+                <span style="width:8px;height:8px;border-radius:50%;background:${b.color};flex-shrink:0;"></span>
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ui-fg-secondary);">${escapeXml(b.label)}</span>
               </span>
-              <span style="font-weight:600;flex-shrink:0;">${formatNum(b.sqkm)} km² (${b.pct.toFixed(2)}%)</span>
+              <span style="font-weight:600;color:var(--ui-fg-primary);flex-shrink:0;">${formatNum(b.sqkm, dec)} km² <small style="color:var(--ui-fg-muted);">(${b.pct.toFixed(dec)}%)</small></span>
             </div>
-          `).join('');
+          `).join('') + `</div>`;
         }
 
         outEl.innerHTML = html;
@@ -8057,18 +6493,19 @@
       // =====================================================================
       function buildPlaceholderMap(projData) {
         const st = computeDynamicStats(projData);
+        const dec = getAreaDecimals(projData);
         const map = {
           date: formatThaiDate(projData.reportDate),
-          total: formatNum(st.refLyr ? st.refTotal : st.targetTotal),
-          layer_total: formatNum(st.targetTotal),
-          layer_rai: formatNum(st.targetTotalRai, 0),
-          ref_total: formatNum(st.refTotal),
-          pct: st.overallPct.toFixed(2)
+          total: formatNum(st.refLyr ? st.refTotal : st.targetTotal, dec),
+          layer_total: formatNum(st.targetTotal, dec),
+          layer_rai: formatNum(st.targetTotalRai, dec),
+          ref_total: formatNum(st.refTotal, dec),
+          pct: st.overallPct.toFixed(dec)
         };
         st.breakdown.forEach((b) => {
-          map[b.value] = formatNum(b.sqkm);
-          map[b.value + '_rai'] = formatNum(b.rai, 0);
-          map[b.value + '_pct'] = b.pct.toFixed(2);
+          map[b.value] = formatNum(b.sqkm, dec);
+          map[b.value + '_rai'] = formatNum(b.rai, dec);
+          map[b.value + '_pct'] = b.pct.toFixed(dec);
         });
         return map;
       }
@@ -9036,7 +7473,7 @@
         const [sx, sy] = svgPoint(mapSvg, e.clientX, e.clientY);
         const ll = mapScreenToLonLat(projData, sx, sy);
         document.getElementById('map-coord-readout').textContent =
-          `Coords: ${formatDms(ll[1], 'lat')} · ${formatDms(ll[0], 'lon')} · Zoom ${mapView.k.toFixed(1)}x`;
+          `Coords: ${formatDms(ll[1], 'lat')} · ${formatDms(ll[0], 'lon')}`;
 
         const isDrawingSketch = (mapMode === 'create' && drawShape !== 'copy') || (mapMode === 'edit' && editTool === 'reshape');
         const p = mapPointers.get(e.pointerId);
@@ -10288,6 +8725,7 @@
               projectName: projData.name,
               reportDate: projData.reportDate,
               dmsStepDeg: projData.dmsStepDeg,
+              areaDecimals: getAreaDecimals(projData),
               pageConfig: projData.pageConfig,
               reportMapView: projData.reportMapView,
               basemap: projData.basemap,
@@ -10597,6 +9035,7 @@
             const newProj = createProject(tgisMeta.projectName || filename.replace(/\.gpkg$/i, ''));
             newProj.reportDate = tgisMeta.reportDate || newProj.reportDate;
             newProj.dmsStepDeg = tgisMeta.dmsStepDeg || newProj.dmsStepDeg;
+            if (tgisMeta.areaDecimals !== undefined) newProj.areaDecimals = Number(tgisMeta.areaDecimals);
             if (tgisMeta.pageConfig) newProj.pageConfig = { ...newProj.pageConfig, ...tgisMeta.pageConfig };
             if (tgisMeta.reportMapView) newProj.reportMapView = { ...newProj.reportMapView, ...tgisMeta.reportMapView };
             if (tgisMeta.basemap) newProj.basemap = { ...newProj.basemap, ...tgisMeta.basemap };
@@ -12009,15 +10448,17 @@
           return 0;
         }
         pushUndo({ kind: 'layer-edit', layer });
-        setFieldSchema(layer, 'Area_SqKm', 'float');
-        setFieldSchema(layer, 'Area_Rai', 'float');
+        const dec = getAreaDecimals(currentProject());
+        const numType = dec === 0 ? 'integer' : 'float';
+        setFieldSchema(layer, 'Area_SqKm', numType);
+        setFieldSchema(layer, 'Area_Rai', numType);
         let count = 0;
         feats.forEach((f) => {
           const sqkm = featureAreaSqKm(f);
           const rai = sqKmToRai(sqkm);
           if (!f.properties) f.properties = {};
-          f.properties.Area_SqKm = +sqkm.toFixed(4);
-          f.properties.Area_Rai = +rai.toFixed(2);
+          f.properties.Area_SqKm = +sqkm.toFixed(dec);
+          f.properties.Area_Rai = +rai.toFixed(dec);
           f.properties.updated = new Date().toISOString();
           count += 1;
         });
@@ -14413,7 +12854,6 @@
         document.getElementById('btn-multi-select').addEventListener('click', () => {
           multiSelectEnabled = !multiSelectEnabled;
           syncMapToolbarUI();
-          showStatus(multiSelectEnabled ? 'Multi-Select ON — tap multiple features to select together' : 'Multi-Select OFF', false);
         });
 
         document.getElementById('btn-edit-merge-sel').addEventListener('click', mergeSelectedFeaturesInActiveLayer);
@@ -15179,6 +13619,15 @@
         document.getElementById('stats-ref-layer').addEventListener('change', (e) => {
           const proj = currentProject();
           proj.statsRefLayerId = e.target.value;
+          saveStore();
+          renderMapPage();
+          markLayoutDirty();
+        });
+
+        document.getElementById('stats-area-decimals').addEventListener('change', (e) => {
+          const proj = currentProject();
+          proj.areaDecimals = Math.max(0, Math.min(4, Math.round(Number(e.target.value) || 0)));
+          cachedLayoutVars = null;
           saveStore();
           renderMapPage();
           markLayoutDirty();
@@ -16247,11 +14696,116 @@
           menu.setAttribute('aria-expanded', String(o));
         });
         topbar.addEventListener('click', (e) => {
+          if (e.target.closest('#btn-topbar-export-menu')) return;
           if (e.target.closest('.topbar-group:last-child button, #btn-new-project, #btn-manage-project')) {
             setTimeout(() => topbar.classList.remove('open'), 0);
           }
         });
         syncNav();
+      })();
+
+      // =====================================================================
+      // UI v2 Controller: Export Popover, Topbar Search Pill & Collapsible Right Dock
+      // =====================================================================
+      (function initUiV2Shell() {
+        // 1. Unified Export Popover
+        const expWrap = document.getElementById('topbar-export-wrap');
+        const expTrigger = document.getElementById('btn-topbar-export-menu');
+        const expMenu = document.getElementById('topbar-export-menu');
+        const closeExportMenu = () => {
+          if (!expMenu || !expTrigger) return;
+          expMenu.classList.add('hidden');
+          expTrigger.setAttribute('aria-expanded', 'false');
+        };
+        if (expTrigger && expMenu) {
+          expTrigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const willOpen = expMenu.classList.contains('hidden');
+            expMenu.classList.toggle('hidden', !willOpen);
+            expTrigger.setAttribute('aria-expanded', String(willOpen));
+          });
+          expMenu.addEventListener('click', (e) => {
+            if (e.target.closest('button')) setTimeout(closeExportMenu, 0);
+          });
+          document.addEventListener('click', (e) => {
+            if (expWrap && !expWrap.contains(e.target)) closeExportMenu();
+          });
+          document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeExportMenu();
+          });
+        }
+
+        // 2. Topbar Search Pill <-> Map Quick Search Panel Bridge
+        const topSearch = document.getElementById('topbar-search-input');
+        const mapSearchPanel = document.getElementById('map-search-panel');
+        const mapSearchInput = document.getElementById('map-search-input');
+        const mapSearchBtn = document.getElementById('btn-toggle-search');
+        const mapSearchClear = document.getElementById('btn-map-search-clear');
+        if (topSearch && mapSearchPanel && mapSearchInput) {
+          const openMapSearchFromTopbar = () => {
+            // Ensure Map tab is visible when searching
+            const pageMap = document.getElementById('page-map');
+            const tabMap = document.getElementById('tab-map');
+            if (pageMap && pageMap.classList.contains('hidden') && tabMap) {
+              tabMap.click();
+            }
+            mapSearchPanel.classList.remove('hidden');
+            if (mapSearchBtn) mapSearchBtn.classList.add('active');
+          };
+          topSearch.addEventListener('focus', () => {
+            openMapSearchFromTopbar();
+            if (topSearch.value !== mapSearchInput.value) {
+              mapSearchInput.value = topSearch.value;
+              mapSearchInput.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+          });
+          topSearch.addEventListener('input', () => {
+            openMapSearchFromTopbar();
+            mapSearchInput.value = topSearch.value;
+            mapSearchInput.dispatchEvent(new Event('input', { bubbles: true }));
+          });
+          topSearch.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+              mapSearchPanel.classList.add('hidden');
+              if (mapSearchBtn) mapSearchBtn.classList.remove('active');
+              topSearch.blur();
+            } else if (e.key === 'Enter') {
+              const firstHit = mapSearchPanel.querySelector('.search-hit-item');
+              if (firstHit) firstHit.click();
+            }
+          });
+          mapSearchInput.addEventListener('input', () => {
+            if (topSearch.value !== mapSearchInput.value) topSearch.value = mapSearchInput.value;
+          });
+          if (mapSearchClear) {
+            mapSearchClear.addEventListener('click', () => { topSearch.value = ''; });
+          }
+        }
+
+        // 3. Right Sidebar Collapsible Sections (Map Dock + Layout Dock, Multi-Open + localStorage)
+        const COLLAPSE_KEY = 'tgis_right_dock_collapse_v2';
+        let savedState = {};
+        try {
+          savedState = JSON.parse(localStorage.getItem(COLLAPSE_KEY) || '{}') || {};
+        } catch (_) {}
+
+        document.querySelectorAll('#map-right-dock .ui-collapse[data-collapse-key], #layout-right-dock .ui-collapse[data-collapse-key]').forEach((sec) => {
+          const key = sec.dataset.collapseKey;
+          const trigger = sec.querySelector('.ui-collapse-trigger');
+          if (!trigger) return;
+
+          if (savedState[key] === true) {
+            sec.classList.add('is-collapsed');
+            trigger.setAttribute('aria-expanded', 'false');
+          }
+
+          trigger.addEventListener('click', () => {
+            const collapsed = sec.classList.toggle('is-collapsed');
+            trigger.setAttribute('aria-expanded', String(!collapsed));
+            savedState[key] = collapsed;
+            try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify(savedState)); } catch (_) {}
+          });
+        });
       })();
     </script>
 </body>

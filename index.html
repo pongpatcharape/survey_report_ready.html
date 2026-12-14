@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png">
   <link rel="stylesheet" href="./vendor/fonts/fonts.css" onerror="(function(){var d=document,h=d.head;['https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700;800&display=swap','https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200'].forEach(function(u){var l=d.createElement('link');l.rel='stylesheet';l.href=u;h.appendChild(l);});})()">
-  <link rel="stylesheet" href="./vendor/fonts/ui-v2-fonts.css">
+  <link rel="stylesheet" href="./vendor/fonts/ui-v2-fonts.css" onerror="(function(){var d=document,h=d.head,l=d.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap';h.appendChild(l);})()">
   <link rel="stylesheet" href="./css/tokens.css">
   <link rel="stylesheet" href="./css/base.css">
   <link rel="stylesheet" href="./css/components.css">
@@ -130,40 +130,85 @@
        PAGE 1: MAP VIEW (Layers, Floating Tools, Map Canvas, Inspector)
        ===================================================================== -->
   <main id="page-map" class="app split-dock-layout">
-    <!-- Left Dock: Layers & Basemap (Soft-Framed White Card) -->
+    <!-- Left Dock: Starline Clean Sidebar (256px Expanded <-> 52px Icon Rail) -->
     <aside class="left-dock">
       <div class="sheet-mobile-bar hidden"><span class="card-title">Layers &amp; Basemap</span><button type="button" class="touch-btn sm" data-close-sheet>Close</button></div>
-      <div class="panel-card left-layers-section">
-        <div class="card-header" style="gap:4px;">
-          <h2 class="card-title" style="white-space:nowrap;">Layers <span class="ui-pill tabular-stat" id="layers-total-count" style="margin-left:3px;">0</span></h2>
-          <div style="display:flex;gap:3px;flex-wrap:nowrap;flex-shrink:0;">
-            <button id="btn-open-attr-active" type="button" class="touch-btn sm ghost" title="Open Active Layer Attribute Table" style="min-height:26px;padding:2px 6px;font-size:11.5px;">Table</button>
-            <button id="btn-new-layer-group" type="button" class="touch-btn sm ghost" title="Create Layer Group" aria-label="Create Layer Group" style="min-height:26px;min-width:26px;padding:2px 4px;"><span class="ms-icon" style="font-size:16px;">create_new_folder</span></button>
-            <button id="btn-new-empty-layer" type="button" class="touch-btn soft-active sm" style="min-height:26px;padding:2px 7px;font-size:11.5px;">+ Layer</button>
+
+      <!-- Expanded Starline Panel -->
+      <div class="left-dock-expanded">
+        <div class="dock-head">
+          <div class="dock-head-title">
+            <span>Layers</span>
+            <span class="dock-count-subtle tabular-stat" id="layers-total-count">0</span>
+          </div>
+          <button id="btn-toggle-left-dock" type="button" class="dock-collapse-btn" title="Collapse Layers Sidebar" aria-label="Toggle Layers Sidebar" aria-expanded="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+          </button>
+        </div>
+
+        <div class="panel-card left-layers-section">
+          <div class="left-sec-bar">
+            <span class="left-sec-label">Workspace</span>
+            <div class="left-sec-actions">
+              <button id="btn-open-attr-active" type="button" class="left-sec-icon-btn" title="Attribute Table" aria-label="Open Active Layer Attribute Table">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
+              </button>
+              <button id="btn-new-layer-group" type="button" class="left-sec-icon-btn" title="New Group" aria-label="Create Layer Group">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+              </button>
+              <button id="btn-new-empty-layer" type="button" class="left-sec-icon-btn is-accent" title="New Empty Layer" aria-label="New Layer">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                <span>Layer</span>
+              </button>
+            </div>
+          </div>
+          <div id="layers-panel-list" style="display:flex;flex-direction:column;gap:2px;"></div>
+        </div>
+
+        <div class="panel-card left-basemap-section">
+          <div class="card-header">
+            <h2 class="card-title">Basemap</h2>
+            <label class="ui-switch" title="Enable / Disable Basemap">
+              <input id="map-basemap-enabled" type="checkbox">
+            </label>
+          </div>
+          <div id="map-basemap-controls" style="display:flex;flex-direction:column;gap:6px;">
+            <select id="map-basemap-style" aria-label="Basemap Style">
+              <option value="esri_sat">Esri Satellite</option>
+              <option value="esri_hybrid">Satellite + Labels</option>
+              <option value="osm_street">OpenStreetMap</option>
+              <option value="esri_topo">Esri Topo</option>
+            </select>
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span class="field-label" style="margin:0;">Opacity</span>
+              <span id="map-basemap-opacity-val" class="tabular-stat" style="font-size:11px;font-weight:600;color:var(--ui-fg-muted);">65%</span>
+            </div>
+            <input id="map-basemap-opacity" type="range" min="0" max="1" step="0.05" value="0.65">
           </div>
         </div>
-        <div id="layers-panel-list" style="display:flex;flex-direction:column;gap:3px;"></div>
       </div>
 
-      <div class="panel-card left-basemap-section">
-        <div class="card-header">
-          <h2 class="card-title">Basemap</h2>
-          <label class="ui-switch" title="Enable / Disable Basemap">
-            <input id="map-basemap-enabled" type="checkbox">
-          </label>
-        </div>
-        <div id="map-basemap-controls" style="display:flex;flex-direction:column;gap:7px;">
-          <select id="map-basemap-style" aria-label="Basemap Style" style="font-size:12.5px;padding:5px 8px;">
-            <option value="esri_sat">Esri Satellite (ดาวเทียม)</option>
-            <option value="esri_hybrid">Satellite + Labels (ดาวเทียม+ชื่อ)</option>
-            <option value="osm_street">OpenStreetMap (แผนที่ถนน)</option>
-            <option value="esri_topo">Esri Topo (ภูมิประเทศ)</option>
-          </select>
-          <div style="display:flex;align-items:center;justify-content:space-between;">
-            <span class="field-label" style="margin:0;">Basemap Opacity</span>
-            <span id="map-basemap-opacity-val" class="badge tabular-stat">65%</span>
-          </div>
-          <input id="map-basemap-opacity" type="range" min="0" max="1" step="0.05" value="0.65">
+      <!-- Collapsed 52px Starline Icon Rail -->
+      <div id="left-rail-strip" class="icon-rail-strip" aria-label="Collapsed Layers Rail">
+        <button type="button" class="rail-icon-btn" data-dock-toggle="left" title="Expand Layers Sidebar" aria-label="Expand Layers Sidebar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </button>
+        <div class="rail-sep"></div>
+        <button type="button" class="rail-icon-btn" data-rail-proxy="btn-open-attr-active" title="Attribute Table" aria-label="Attribute Table">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
+        </button>
+        <button type="button" class="rail-icon-btn" data-rail-proxy="btn-new-layer-group" title="New Layer Group" aria-label="New Layer Group">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+        </button>
+        <button type="button" class="rail-icon-btn" data-rail-proxy="btn-new-empty-layer" title="New Layer" aria-label="New Layer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        </button>
+        <div class="rail-sep"></div>
+        <div id="left-rail-layers" class="rail-layers-scroll" aria-label="Layers Quick Switch"></div>
+        <div class="rail-bottom">
+          <button id="btn-rail-basemap" type="button" class="rail-icon-btn" title="Toggle Basemap" aria-label="Toggle Basemap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M11.5 3a17 17 0 0 0 0 18"/><path d="M12.5 3a17 17 0 0 1 0 18"/></svg>
+          </button>
         </div>
       </div>
     </aside>
@@ -323,15 +368,7 @@
         </div>
       </div>
 
-      <!-- Landscape Collapsible Sidebar Handles -->
-      <button id="btn-toggle-left-dock" type="button" class="dock-toggle-btn left-edge" title="Hide Layers Sidebar" aria-label="Toggle Layers Sidebar" aria-expanded="true">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg>
-      </button>
-      <button id="btn-toggle-right-dock" type="button" class="dock-toggle-btn right-edge" title="Hide Inspector Sidebar" aria-label="Toggle Inspector Sidebar" aria-expanded="true">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>
-      </button>
-
-      <!-- Locked Full-Bleed Map Stage -->
+      <!-- Locked Full-Bleed Map Stage (Collapse controls moved into Starline Sidebar Headers) -->
       <div id="mapStage" class="canvas-stage">
         <canvas id="map-canvas" style="position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;"></canvas>
         <svg id="map-svg" class="interactive-svg" style="position:relative;z-index:2;background:transparent;" viewBox="0 0 900 720" preserveAspectRatio="xMidYMid meet">
@@ -353,10 +390,20 @@
       </div>
     </div>
 
-    <!-- Right Dock: 5 Independent Collapsible Sections + localStorage (Symbology, Labels, Inspector, Area, Project) -->
+    <!-- Right Dock: 5 Harmonized Collapsible Cards (304px Expanded <-> 48px Icon Rail) -->
     <aside class="sidebar" id="map-right-dock">
       <div class="sheet-mobile-bar hidden"><span class="card-title">Inspector &amp; Symbology</span><button type="button" class="touch-btn sm" data-close-sheet>Close</button></div>
 
+      <!-- Expanded 5-Card Right Dock -->
+      <div class="right-dock-expanded">
+        <div class="right-dock-head">
+          <span class="left-sec-label">Inspector</span>
+          <button id="btn-toggle-right-dock" type="button" class="dock-collapse-btn" title="Collapse Inspector Sidebar" aria-label="Toggle Inspector Sidebar" aria-expanded="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+          </button>
+        </div>
+
+        <div class="right-dock-cards">
       <!-- Wrapper #layer-style-card controls visibility of BOTH Symbology and Labels sections together -->
       <div id="layer-style-card" class="ui-collapse-group hidden">
         <!-- 1. Symbology Section -->
@@ -497,7 +544,8 @@
             <div>
               <label class="field-label" for="lbl-font-select">Font Family</label>
               <select id="lbl-font-select">
-                <option value="'Inter', 'IBM Plex Sans Thai', sans-serif">Inter + IBM Plex Sans Thai (Default)</option>
+                <option value="'Inter', 'Sarabun', sans-serif">Inter + Sarabun (Default)</option>
+                <option value="'Inter', 'IBM Plex Sans Thai', sans-serif">Inter + IBM Plex Sans Thai</option>
                 <option value="'Sarabun', sans-serif">Sarabun (สารบรรณ / ราชการ)</option>
                 <option value="'IBM Plex Sans Thai', sans-serif">IBM Plex Sans Thai (UI คมชัด)</option>
                 <option value="'Inter', sans-serif">Inter (Modern Sans)</option>
@@ -662,9 +710,6 @@
             <button id="btn-del-vertex" type="button" class="touch-btn sm">Delete Vertex</button>
             <button id="btn-del-feature" type="button" class="touch-btn danger sm">Delete Feature</button>
           </div>
-          <p class="muted-hint" style="margin-top:0;font-size:11px;">
-            Drag red nodes to move · Tap white midpoints to insert · Select red node &amp; click Delete Vertex to remove
-          </p>
         </div>
       </div>
 
@@ -686,23 +731,23 @@
               <select id="stats-target-layer"></select>
             </div>
             <div>
-              <label class="field-label" for="stats-ref-layer">Reference Layer (%)</label>
+              <label class="field-label" for="stats-ref-layer">Reference (%)</label>
               <select id="stats-ref-layer"></select>
             </div>
           </div>
 
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <label class="field-label" for="stats-area-decimals" style="margin:0;white-space:nowrap;">Decimal Places (ทศนิยม)</label>
-            <select id="stats-area-decimals" style="width:auto;min-width:138px;padding:4px 8px;font-size:12px;">
-              <option value="0">0 (จำนวนเต็ม)</option>
-              <option value="1">1 ตำแหน่ง (0.0)</option>
-              <option value="2" selected>2 ตำแหน่ง (0.00)</option>
-              <option value="3">3 ตำแหน่ง (0.000)</option>
-              <option value="4">4 ตำแหน่ง (0.0000)</option>
+            <label class="field-label" for="stats-area-decimals" style="margin:0;white-space:nowrap;">Decimals</label>
+            <select id="stats-area-decimals" style="width:auto;min-width:118px;">
+              <option value="0">0 (Integer)</option>
+              <option value="1">1 (0.0)</option>
+              <option value="2" selected>2 (0.00)</option>
+              <option value="3">3 (0.000)</option>
+              <option value="4">4 (0.0000)</option>
             </select>
           </div>
 
-          <div id="area-summary-output" class="tabular-stat" style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;"></div>
+          <div id="area-summary-output" class="tabular-stat" style="display:flex;flex-direction:column;gap:6px;font-size:12px;"></div>
         </div>
       </div>
 
@@ -722,8 +767,33 @@
             <label class="field-label" for="project-name-input">Project Name</label>
             <input id="project-name-input" type="text" placeholder="Project title...">
           </div>
-          <div id="active-layer-feature-list" style="max-height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
+          <div id="active-layer-feature-list" style="max-height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;"></div>
         </div>
+      </div>
+        </div>
+      </div>
+
+      <!-- Collapsed 48px Right Icon Rail -->
+      <div id="right-rail-strip" class="icon-rail-strip" aria-label="Collapsed Inspector Rail">
+        <button type="button" class="rail-icon-btn" data-dock-toggle="right" title="Expand Inspector Sidebar" aria-label="Expand Inspector Sidebar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+        </button>
+        <div class="rail-sep"></div>
+        <button type="button" class="rail-icon-btn" data-rail-section="symbology" title="Symbology" aria-label="Symbology">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+        </button>
+        <button type="button" class="rail-icon-btn" data-rail-section="labels" title="Labels" aria-label="Labels">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
+        </button>
+        <button type="button" class="rail-icon-btn" data-rail-section="inspector" title="Attribute" aria-label="Attribute">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        </button>
+        <button type="button" class="rail-icon-btn" data-rail-section="area" title="Area Summary" aria-label="Area Summary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+        </button>
+        <button type="button" class="rail-icon-btn" data-rail-section="project" title="Project &amp; Features" aria-label="Project &amp; Features">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+        </button>
       </div>
     </aside>
   </main>
@@ -3889,6 +3959,13 @@
         if (rStyle) rStyle.value = styleId;
         if (rRange && document.activeElement !== rRange) rRange.value = String(opVal);
         if (rVal) rVal.textContent = pctText;
+
+        const railBm = document.getElementById('btn-rail-basemap');
+        if (railBm) {
+          railBm.classList.toggle('is-active', enabled);
+          railBm.setAttribute('aria-pressed', String(enabled));
+          railBm.title = enabled ? 'Basemap: ON (click to disable)' : 'Basemap: OFF (click to enable)';
+        }
       }
 
       // Safari/WebKit-safe aligned Canvas text renderer:
@@ -5878,8 +5955,8 @@
 
             return `
               <div class="layer-row ${isAct ? 'is-active' : ''} ${inGroup ? 'in-group' : ''}" data-lyr-row="${escapeXml(lyr.id)}" data-lyr-group="${escapeXml(lyr.group || '')}">
-                <input type="checkbox" data-lyr-vis="${escapeXml(lyr.id)}" ${lyr.visible !== false ? 'checked' : ''} title="Toggle Visibility" style="width:15px;height:15px;accent-color:var(--accent);flex-shrink:0;">
-                <span class="ms-icon" title="${gKind} layer" style="font-size:16px;color:${swatchColor};flex-shrink:0;">${gIcon}</span>
+                <input type="checkbox" data-lyr-vis="${escapeXml(lyr.id)}" ${lyr.visible !== false ? 'checked' : ''} title="Toggle Visibility" style="width:14px;height:14px;accent-color:var(--accent);flex-shrink:0;">
+                <span class="layer-swatch-badge" title="${gKind} layer" style="background:${swatchColor};"><span class="ms-icon">${gIcon}</span></span>
                 <span class="layer-row-name" title="${escapeXml(lyr.name)}">${escapeXml(lyr.name)}</span>
                 ${hasCloud ? `<button type="button" class="layer-cloud-btn ${cloudDirty ? 'is-dirty' : ''}" data-lyr-cloud-save="${escapeXml(lyr.id)}" title="${escapeXml(cloudTitle)}" aria-label="Save Layer"><span class="ms-icon" style="font-size:15px;">${cloudIcon}</span></button>` : ''}
                 <span class="layer-row-cnt tabular-stat">${count}</span>
@@ -5900,8 +5977,8 @@
                 <button type="button" class="layer-group-toggle" data-grp-toggle="${escapeXml(grpName)}" title="${collapsed ? 'Expand Group' : 'Collapse Group'}">
                   <span class="ms-icon" style="font-size:17px;">${collapsed ? 'chevron_right' : 'expand_more'}</span>
                 </button>
-                <input type="checkbox" data-grp-vis="${escapeXml(grpName)}" ${allVis ? 'checked' : ''} data-indeterminate="${someVis ? '1' : '0'}" title="Toggle Group Visibility" style="width:15px;height:15px;accent-color:var(--accent);flex-shrink:0;">
-                <span class="ms-icon" style="font-size:16px;color:var(--accent);flex-shrink:0;">${collapsed ? 'folder' : 'folder_open'}</span>
+                <input type="checkbox" data-grp-vis="${escapeXml(grpName)}" ${allVis ? 'checked' : ''} data-indeterminate="${someVis ? '1' : '0'}" title="Toggle Group Visibility" style="width:14px;height:14px;accent-color:var(--accent);flex-shrink:0;">
+                <span class="ms-icon" style="font-size:16px;color:var(--ui-fg-muted);flex-shrink:0;">${collapsed ? 'folder' : 'folder_open'}</span>
                 <span class="layer-group-title" data-grp-toggle="${escapeXml(grpName)}" title="${escapeXml(grpName)}">${escapeXml(grpName)}</span>
                 <span class="layer-row-cnt tabular-stat">${members.length}</span>
                 <button type="button" class="layer-more-btn" data-grp-menu="${escapeXml(grpName)}" title="Group Options" aria-label="Group Options">
@@ -5911,7 +5988,7 @@
             `;
             if (collapsed) return header;
             if (!members.length) {
-              return header + `<div style="margin-left:14px;padding:6px 8px;border:1px dashed var(--bd-hairline);border-radius:8px;font-size:11.5px;color:var(--fg-muted);">Drag a layer onto this group</div>`;
+              return header + `<div style="margin-left:16px;padding:5px 8px;border:1px dashed var(--bd-hairline);border-radius:7px;font-size:11px;color:var(--ui-fg-subtle);">Empty group</div>`;
             }
             return header + members.map((m) => buildLayerRowHtml(m, true)).join('');
           };
@@ -6352,7 +6429,7 @@
           const feats = liveFeatures(actLyr);
           const lblKey = actLyr.labels.field || getLayerPropertyKeys(actLyr)[0] || '';
           if (!feats.length) {
-            featListEl.innerHTML = `<div style="font-size:12.5px;color:var(--fg-muted);text-align:center;padding:8px;">No features in "${escapeXml(actLyr.name)}"</div>`;
+            featListEl.innerHTML = `<div style="font-size:11.5px;color:var(--ui-fg-subtle);text-align:center;padding:8px;">No features</div>`;
           } else {
             featListEl.innerHTML = feats.slice(0, 120).map((f, idx) => {
               const uid = f.properties.uid;
@@ -6361,15 +6438,15 @@
               const st = getFeatureRenderStyle(actLyr, f);
               const sqkm = featureAreaSqKm(f);
               return `
-                <button type="button" data-pick-feat="${escapeXml(uid)}" style="width:100%;text-align:left;padding:7px 8px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-radius:8px;border:1px solid ${isSel ? 'var(--accent)' : 'transparent'};background:${isSel ? 'var(--accent-soft)' : 'transparent'};color:var(--fg-main);font-family:inherit;cursor:pointer;touch-action:manipulation;">
+                <button type="button" class="feat-list-btn ${isSel ? 'is-selected' : ''}" data-pick-feat="${escapeXml(uid)}">
                   <span style="display:flex;align-items:center;gap:7px;min-width:0;">
-                    <span style="width:11px;height:11px;border-radius:3px;border:1px solid #0004;background:${st.fillColor};flex-shrink:0;"></span>
-                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600;">${escapeXml(titleText)}</span>
+                    <span style="width:10px;height:10px;border-radius:3px;border:1px solid rgba(15,23,42,0.16);background:${st.fillColor};flex-shrink:0;"></span>
+                    <span class="feat-list-title">${escapeXml(titleText)}</span>
                   </span>
-                  <span class="tabular-stat" style="font-size:12.5px;font-weight:700;flex-shrink:0;">${formatNum(sqkm, getAreaDecimals(projData))} km²</span>
+                  <span class="feat-list-area tabular-stat">${formatNum(sqkm, getAreaDecimals(projData))} km²</span>
                 </button>
               `;
-            }).join('') + (feats.length > 120 ? `<div style="font-size:12px;color:var(--fg-muted);text-align:center;padding:4px;">Showing 120 of ${feats.length} features</div>` : '');
+            }).join('') + (feats.length > 120 ? `<div style="font-size:11px;color:var(--ui-fg-subtle);text-align:center;padding:4px;">Showing 120 of ${feats.length}</div>` : '');
 
             featListEl.querySelectorAll('[data-pick-feat]').forEach((btn) => {
               btn.addEventListener('click', () => {
@@ -6381,6 +6458,50 @@
               });
             });
           }
+        }
+
+        // 6. Sync Starline Collapsed Left & Right Icon Rails
+        const leftRailLayers = document.getElementById('left-rail-layers');
+        if (leftRailLayers) {
+          leftRailLayers.innerHTML = projData.layers.map((lyr) => {
+            const isAct = actLyr && lyr.id === actLyr.id;
+            const gKind = layerGeomType(lyr);
+            const gIcon = gKind === 'point' ? 'location_on' : (gKind === 'line' ? 'polyline' : 'pentagon');
+            const swatchColor = lyr.symbology.mode === 'categorized'
+              ? ((lyr.symbology.categorized.categories[0] && lyr.symbology.categorized.categories[0].fillColor) || '#2563eb')
+              : (gKind === 'line' ? (lyr.symbology.single.strokeColor || '#2563eb') : (lyr.symbology.single.fillOpacity > 0 ? lyr.symbology.single.fillColor : lyr.symbology.single.strokeColor));
+            const count = liveFeatures(lyr).length;
+            const hiddenCls = lyr.visible === false ? 'is-hidden-lyr' : '';
+            return `
+              <button type="button" class="rail-layer-btn ${isAct ? 'is-active' : ''} ${hiddenCls}" data-rail-lyr="${escapeXml(lyr.id)}" title="${escapeXml(lyr.name)} (${count})${lyr.visible === false ? ' · Hidden' : ''}" aria-label="${escapeXml(lyr.name)}">
+                <span class="rail-layer-swatch" style="background:${swatchColor};"><span class="ms-icon">${gIcon}</span></span>
+              </button>
+            `;
+          }).join('');
+          leftRailLayers.querySelectorAll('[data-rail-lyr]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const id = btn.getAttribute('data-rail-lyr');
+              if (!id || projData.activeLayerId === id) return;
+              projData.activeLayerId = id;
+              saveStore();
+              renderMapPage();
+            });
+          });
+        }
+
+        const rightRailStrip = document.getElementById('right-rail-strip');
+        if (rightRailStrip) {
+          const hasLyr = Boolean(actLyr);
+          const hasSel = Boolean(selectedFeatureRef && !document.getElementById('selected-feature-card').classList.contains('hidden'));
+          rightRailStrip.querySelectorAll('[data-rail-section]').forEach((btn) => {
+            const sec = btn.getAttribute('data-rail-section');
+            if (sec === 'symbology' || sec === 'labels') {
+              btn.classList.toggle('is-dimmed', !hasLyr);
+            } else if (sec === 'inspector') {
+              btn.classList.toggle('is-dimmed', !hasSel);
+              btn.classList.toggle('has-dot', hasSel);
+            }
+          });
         }
       }
 
@@ -6434,9 +6555,9 @@
         if (decSel && decSel.value !== String(dec)) decSel.value = String(dec);
 
         if (!projData.layers.length) {
-          targetSel.innerHTML = `<option value="">(None)</option>`;
-          refSel.innerHTML = `<option value="">(None (100% Target))</option>`;
-          document.getElementById('area-summary-output').innerHTML = `<div style="color:var(--fg-muted);font-size:13px;">Add a layer to compute geodetic area.</div>`;
+          targetSel.innerHTML = `<option value="">None</option>`;
+          refSel.innerHTML = `<option value="">None (100%)</option>`;
+          document.getElementById('area-summary-output').innerHTML = `<div style="color:var(--ui-fg-subtle);font-size:11.5px;text-align:center;padding:6px 0;">No layers</div>`;
           return;
         }
 
@@ -6448,7 +6569,7 @@
           `<option value="${escapeXml(l.id)}" ${l.id === projData.statsTargetLayerId ? 'selected' : ''}>${escapeXml(l.name)}</option>`
         ).join('');
 
-        refSel.innerHTML = `<option value="">(Use target layer total as 100%)</option>` +
+        refSel.innerHTML = `<option value="">None (100%)</option>` +
           projData.layers.map((l) =>
             `<option value="${escapeXml(l.id)}" ${l.id === projData.statsRefLayerId ? 'selected' : ''}>${escapeXml(l.name)}</option>`
           ).join('');
@@ -6459,9 +6580,9 @@
         let html = `
           <div class="ui-kpi-strip">
             <div class="ui-kpi-cell ${st.refLyr ? '' : 'is-full'}">
-              <span class="ui-kpi-label">Total Area (${escapeXml(st.targetLyr ? st.targetLyr.name : '-')})</span>
+              <span class="ui-kpi-label">Total Area</span>
               <span class="ui-kpi-value" style="color:var(--ui-accent);">${formatNum(st.targetTotal, dec)} km²</span>
-              <span class="ui-kpi-sub">${formatNum(st.targetTotalRai, dec)} ไร่ (Rai)</span>
+              <span class="ui-kpi-sub">${formatNum(st.targetTotalRai, dec)} ไร่</span>
             </div>
             ${st.refLyr ? `
               <div class="ui-kpi-cell">
@@ -13138,7 +13259,7 @@
           const isTextEditing = tag === 'textarea' || (el && el.isContentEditable) ||
             (tag === 'input' && /^(text|search|number|email|url|password|tel)$/.test(inpType));
           if (isTextEditing) return;
-          const openModal = document.querySelector('.modal-backdrop:not(.hidden)');
+          const openModal = document.querySelector('.attr-modal-backdrop:not(.hidden), .modal-backdrop:not(.hidden)');
           if (openModal) return;
           e.preventDefault();
           const undoBtn = document.getElementById('btn-undo');
@@ -14613,20 +14734,29 @@
           try { localStorage.setItem(DOCK_KEY, JSON.stringify(dockState)); } catch (_) {}
         }
 
-        if (btnLeft) {
-          btnLeft.addEventListener('click', () => {
-            dockState.mapLeft = !dockState.mapLeft;
-            saveDockState();
-            applyDockState(true);
-          });
+        function toggleMapLeft(forceCollapsed) {
+          dockState.mapLeft = typeof forceCollapsed === 'boolean' ? forceCollapsed : !dockState.mapLeft;
+          saveDockState();
+          applyDockState(true);
         }
-        if (btnRight) {
-          btnRight.addEventListener('click', () => {
-            dockState.mapRight = !dockState.mapRight;
-            saveDockState();
-            applyDockState(true);
-          });
+        function toggleMapRight(forceCollapsed) {
+          dockState.mapRight = typeof forceCollapsed === 'boolean' ? forceCollapsed : !dockState.mapRight;
+          saveDockState();
+          applyDockState(true);
         }
+
+        if (btnLeft) btnLeft.addEventListener('click', () => toggleMapLeft());
+        if (btnRight) btnRight.addEventListener('click', () => toggleMapRight());
+        document.querySelectorAll('[data-dock-toggle="left"]').forEach((el) => {
+          el.addEventListener('click', () => toggleMapLeft());
+        });
+        document.querySelectorAll('[data-dock-toggle="right"]').forEach((el) => {
+          el.addEventListener('click', () => toggleMapRight());
+        });
+        window.__tgisExpandRightDock = () => {
+          if (dockState.mapRight) toggleMapRight(false);
+        };
+
         if (btnLayoutRight) {
           btnLayoutRight.addEventListener('click', () => {
             dockState.layoutRight = !dockState.layoutRight;
@@ -14804,6 +14934,44 @@
             trigger.setAttribute('aria-expanded', String(!collapsed));
             savedState[key] = collapsed;
             try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify(savedState)); } catch (_) {}
+          });
+        });
+
+        // 4. Starline Collapsed Icon Rail Interactions (Left Proxy Actions, Basemap Toggle & Right Quick-Open)
+        document.querySelectorAll('[data-rail-proxy]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const target = document.getElementById(btn.getAttribute('data-rail-proxy'));
+            if (target) target.click();
+          });
+        });
+
+        const railBmBtn = document.getElementById('btn-rail-basemap');
+        if (railBmBtn) {
+          railBmBtn.addEventListener('click', () => {
+            const chk = document.getElementById('map-basemap-enabled');
+            if (!chk) return;
+            chk.checked = !chk.checked;
+            chk.dispatchEvent(new Event('change', { bubbles: true }));
+          });
+        }
+
+        document.querySelectorAll('#right-rail-strip [data-rail-section]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-rail-section');
+            if (typeof window.__tgisExpandRightDock === 'function') {
+              window.__tgisExpandRightDock();
+            }
+            const card = document.querySelector(`#map-right-dock .ui-collapse[data-collapse-key="${key}"]`);
+            if (card) {
+              card.classList.remove('is-collapsed');
+              const trig = card.querySelector('.ui-collapse-trigger');
+              if (trig) trig.setAttribute('aria-expanded', 'true');
+              savedState[key] = false;
+              try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify(savedState)); } catch (_) {}
+              requestAnimationFrame(() => {
+                card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              });
+            }
           });
         });
       })();

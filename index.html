@@ -887,7 +887,7 @@
     <aside class="sidebar" id="layout-right-dock">
       <div class="sheet-mobile-bar hidden"><span class="card-title">Layout Settings</span><button type="button" class="touch-btn sm" data-close-sheet>Close</button></div>
 
-      <!-- Expanded 5-Card Layout Right Dock -->
+      <!-- Expanded 2-Tab Layout Right Dock (Element | Page & Map) -->
       <div class="right-dock-expanded">
         <div class="right-dock-head">
           <span class="left-sec-label">Layout</span>
@@ -896,36 +896,191 @@
           </button>
         </div>
 
+        <div class="layout-dock-tabs" role="tablist" aria-label="Layout Inspector Tabs">
+          <button id="btn-lay-tab-el" type="button" class="layout-dock-tab active" data-lay-tab="el" role="tab" aria-selected="true">Element</button>
+          <button id="btn-lay-tab-page" type="button" class="layout-dock-tab" data-lay-tab="page" role="tab" aria-selected="false">Page &amp; Map</button>
+        </div>
+
         <div class="right-dock-cards">
-      <!-- 1. Layout Basemap -->
-      <div class="ui-collapse" data-collapse-key="layout_basemap">
+          <!-- TAB 1: ELEMENT (Elements List + Selected Element Typography & Box) -->
+          <div id="layout-pane-el" class="layout-dock-pane">
+            <!-- 1. Elements List -->
+            <div class="ui-collapse" data-collapse-key="layout_stack">
+              <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+                <span class="ui-collapse-title-wrap">
+                  <span class="ui-collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span>
+                  <span class="ui-collapse-title">Elements</span>
+                </span>
+                <span class="ui-collapse-right">
+                  <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </span>
+              </button>
+              <div class="ui-collapse-body">
+                <div id="layout-element-list" style="display:flex;flex-direction:column;gap:4px;"></div>
+                <div id="placeholder-help-box" class="muted-hint hidden" style="margin-top:4px;"></div>
+              </div>
+            </div>
+
+            <!-- 2. Selected Element Style -->
+            <div class="ui-collapse" data-collapse-key="layout_selected_box">
+              <button type="button" class="ui-collapse-trigger" aria-expanded="true">
+                <span class="ui-collapse-title-wrap">
+                  <span class="ui-collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
+                  <span class="ui-collapse-title">Selected Element</span>
+                </span>
+                <span class="ui-collapse-right">
+                  <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </span>
+              </button>
+              <div class="ui-collapse-body">
+                <div style="display:flex;gap:4px;flex-wrap:wrap;padding-bottom:6px;border-bottom:1px solid var(--ui-border-subtle);">
+                  <button id="btn-el-center-h" type="button" class="touch-btn sm" style="padding:2px 7px;font-size:11px;min-height:25px;" title="Center Horizontally">Center</button>
+                  <button id="btn-el-dup" type="button" class="touch-btn sm" style="padding:2px 7px;font-size:11px;min-height:25px;" title="Duplicate Box">Dup</button>
+                  <button id="btn-el-up" type="button" class="touch-btn sm" style="padding:2px 7px;font-size:11px;min-height:25px;" title="Bring Forward">Up</button>
+                  <button id="btn-el-dn" type="button" class="touch-btn sm" style="padding:2px 7px;font-size:11px;min-height:25px;" title="Send Backward">Dn</button>
+                  <button id="btn-delete-element" type="button" class="touch-btn danger sm" style="padding:2px 8px;font-size:11px;min-height:25px;margin-left:auto;">Del</button>
+                </div>
+                <div id="layout-inspector-body" style="display:flex;flex-direction:column;gap:10px;font-size:12px;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: PAGE & MAP (Page & Grid, Map Frame, Basemap) -->
+          <div id="layout-pane-page" class="layout-dock-pane hidden">
+      <!-- 1. Page Setup & DMS Grid -->
+      <div class="ui-collapse" data-collapse-key="layout_page">
         <button type="button" class="ui-collapse-trigger" aria-expanded="true">
           <span class="ui-collapse-title-wrap">
-            <span class="ui-collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg></span>
-            <span class="ui-collapse-title">Basemap</span>
+            <span class="ui-collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg></span>
+            <span class="ui-collapse-title">Page &amp; Grid</span>
           </span>
           <span class="ui-collapse-right">
             <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </span>
         </button>
         <div class="ui-collapse-body">
-          <div style="display:flex;align-items:center;justify-content:space-between;">
-            <span style="font-size:11.5px;font-weight:600;color:var(--ui-fg-secondary);">Enable Basemap</span>
-            <label class="ui-switch"><input id="rep-basemap-enabled" type="checkbox"></label>
-          </div>
-          <select id="rep-basemap-style" aria-label="Layout Basemap Style">
-            <option value="esri_sat">Esri Satellite</option>
-            <option value="esri_hybrid">Satellite + Labels</option>
-            <option value="osm_street">OpenStreetMap</option>
-            <option value="esri_topo">Esri Topo</option>
-          </select>
-          <div>
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2px;">
-              <span class="field-label" style="margin:0;">Opacity</span>
-              <span id="rep-basemap-opacity-val" class="tabular-stat" style="font-size:11px;font-weight:600;color:var(--ui-fg-muted);">65%</span>
+          <div class="grid-2">
+            <div>
+              <label class="field-label" for="page-preset-select">Paper Size</label>
+              <select id="page-preset-select">
+                <option value="a4_portrait">A4 Portrait</option>
+                <option value="a4_landscape">A4 Landscape</option>
+                <option value="a3_portrait">A3 Portrait</option>
+                <option value="a3_landscape">A3 Landscape</option>
+                <option value="custom">Custom</option>
+              </select>
             </div>
-            <input id="rep-basemap-opacity" type="range" min="0" max="1" step="0.05" value="0.65">
+            <div>
+              <label class="field-label" for="dms-step-select">DMS Grid Step</label>
+              <select id="dms-step-select">
+                <option value="1">1°00'00"</option>
+                <option value="0.5">0°30'00"</option>
+                <option value="0.25">0°15'00"</option>
+                <option value="0.125">0°07'30"</option>
+                <option value="custom">Custom</option>
+              </select>
+            </div>
           </div>
+
+          <div id="custom-dms-box" class="sym-subbox hidden">
+            <label class="field-label" for="dms-custom-input">Custom Step</label>
+            <input id="dms-custom-input" type="text" placeholder="0.1 or 0°05'00&quot; or 10m">
+          </div>
+
+          <div id="custom-page-dims" class="grid-3 hidden">
+            <div>
+              <label class="field-label" for="page-w-input">Width</label>
+              <input id="page-w-input" type="number" min="300" max="3000" value="830">
+            </div>
+            <div>
+              <label class="field-label" for="page-h-input">Height</label>
+              <input id="page-h-input" type="number" min="300" max="3000" value="1170">
+            </div>
+            <div>
+              <label class="field-label" for="page-margin-input">Margin</label>
+              <input id="page-margin-input" type="number" min="20" max="240" value="48">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label class="field-label" for="report-date-input">Report Date</label>
+              <input id="report-date-input" type="date">
+            </div>
+            <div>
+              <label class="field-label" for="report-fscale-input">Font Scale (<span id="report-fscale-val">1.15</span>x)</label>
+              <input id="report-fscale-input" type="number" step="0.05" min="0.5" max="2.5" value="1.15">
+            </div>
+          </div>
+
+          <div>
+            <label class="field-label" for="report-font-select">Report Default Font</label>
+            <select id="report-font-select">
+              <option value="'Sarabun', 'TH Sarabun New', sans-serif">Sarabun / TH Sarabun New (งานพิมพ์)</option>
+              <option value="'Inter', 'IBM Plex Sans Thai', sans-serif">Inter + IBM Plex Sans Thai</option>
+              <option value="'Inter', -apple-system, BlinkMacSystemFont, sans-serif">Inter</option>
+              <option value="Tahoma, 'Inter', sans-serif">Tahoma</option>
+            </select>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 0;">
+            <span style="font-size:11.5px;font-weight:600;color:var(--ui-fg-secondary);">Show DMS Grid</span>
+            <label class="ui-switch"><input id="opt-show-dms" type="checkbox" checked></label>
+          </div>
+
+          <div id="grid-edges-box" class="sym-subbox">
+            <div class="field-label" style="margin-bottom:2px;">Grid Edges</div>
+            <div class="grid-2">
+              <label class="tb-check-row"><input id="grid-edge-l" type="checkbox" class="lyr-vis-chk" checked><span>Left</span></label>
+              <label class="tb-check-row"><input id="grid-edge-t" type="checkbox" class="lyr-vis-chk"><span>Top</span></label>
+              <label class="tb-check-row"><input id="grid-edge-b" type="checkbox" class="lyr-vis-chk" checked><span>Bottom</span></label>
+              <label class="tb-check-row"><input id="grid-edge-r" type="checkbox" class="lyr-vis-chk"><span>Right</span></label>
+            </div>
+            <div style="margin-top:4px;padding-top:8px;border-top:1px solid var(--ui-border-subtle);">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+                <label class="field-label" for="dms-offset-range" style="margin:0;">Label Offset</label>
+                <span id="dms-offset-val" class="tabular-stat" style="font-size:11px;font-weight:600;color:var(--ui-fg-muted);">18 px</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <input id="dms-offset-range" type="range" min="-30" max="50" step="1" value="18" style="flex:1;">
+                <input id="dms-offset-num" type="number" min="-40" max="80" step="1" value="18" style="width:60px;padding:3px 6px;text-align:center;">
+              </div>
+            </div>
+          </div>
+
+          <details class="nested-details">
+            <summary>Page Border</summary>
+            <div style="display:flex;flex-direction:column;gap:8px;padding-top:8px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <span style="font-size:11.5px;font-weight:600;color:var(--ui-fg-secondary);">Enable Border</span>
+                <label class="ui-switch"><input id="pb-enabled-chk" type="checkbox"></label>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="field-label" for="pb-style-select">Style</label>
+                  <select id="pb-style-select">
+                    <option value="solid">Solid</option>
+                    <option value="double">Double</option>
+                    <option value="dashed">Dashed</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label" for="pb-color-input">Color</label>
+                  <input id="pb-color-input" type="color" value="#0f172a">
+                </div>
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="field-label" for="pb-width-input">Width (px)</label>
+                  <input id="pb-width-input" type="number" step="0.5" min="0.5" max="8" value="1.5">
+                </div>
+                <div>
+                  <label class="field-label" for="pb-inset-input">Inset (px)</label>
+                  <input id="pb-inset-input" type="number" step="2" min="4" max="60" value="14">
+                </div>
+              </div>
+            </div>
+          </details>
         </div>
       </div>
 
@@ -1000,182 +1155,38 @@
         </div>
       </div>
 
-      <!-- 3. Page Setup & DMS Grid -->
-      <div class="ui-collapse" data-collapse-key="layout_page">
+      <!-- 3. Layout Basemap -->
+      <div class="ui-collapse" data-collapse-key="layout_basemap">
         <button type="button" class="ui-collapse-trigger" aria-expanded="true">
           <span class="ui-collapse-title-wrap">
-            <span class="ui-collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg></span>
-            <span class="ui-collapse-title">Page &amp; Grid</span>
+            <span class="ui-collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg></span>
+            <span class="ui-collapse-title">Basemap</span>
           </span>
           <span class="ui-collapse-right">
             <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </span>
         </button>
         <div class="ui-collapse-body">
-          <div class="grid-2">
-            <div>
-              <label class="field-label" for="page-preset-select">Paper Size</label>
-              <select id="page-preset-select">
-                <option value="a4_portrait">A4 Portrait</option>
-                <option value="a4_landscape">A4 Landscape</option>
-                <option value="a3_portrait">A3 Portrait</option>
-                <option value="a3_landscape">A3 Landscape</option>
-                <option value="custom">Custom</option>
-              </select>
-            </div>
-            <div>
-              <label class="field-label" for="dms-step-select">DMS Grid Step</label>
-              <select id="dms-step-select">
-                <option value="1">1°00'00"</option>
-                <option value="0.5">0°30'00"</option>
-                <option value="0.25">0°15'00"</option>
-                <option value="0.125">0°07'30"</option>
-                <option value="custom">Custom</option>
-              </select>
-            </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <span style="font-size:11.5px;font-weight:600;color:var(--ui-fg-secondary);">Enable Basemap</span>
+            <label class="ui-switch"><input id="rep-basemap-enabled" type="checkbox"></label>
           </div>
-
-          <div id="custom-dms-box" class="sym-subbox hidden">
-            <label class="field-label" for="dms-custom-input">Custom Step</label>
-            <input id="dms-custom-input" type="text" placeholder="0.1 or 0°05'00&quot; or 10m">
-          </div>
-
-          <div id="custom-page-dims" class="grid-3 hidden">
-            <div>
-              <label class="field-label" for="page-w-input">Width</label>
-              <input id="page-w-input" type="number" min="300" max="3000" value="830">
-            </div>
-            <div>
-              <label class="field-label" for="page-h-input">Height</label>
-              <input id="page-h-input" type="number" min="300" max="3000" value="1170">
-            </div>
-            <div>
-              <label class="field-label" for="page-margin-input">Margin</label>
-              <input id="page-margin-input" type="number" min="20" max="240" value="48">
-            </div>
-          </div>
-
-          <div class="grid-2">
-            <div>
-              <label class="field-label" for="report-date-input">Report Date</label>
-              <input id="report-date-input" type="date">
-            </div>
-            <div>
-              <label class="field-label" for="report-fscale-input">Font Scale (<span id="report-fscale-val">1.15</span>x)</label>
-              <input id="report-fscale-input" type="number" step="0.05" min="0.5" max="2.5" value="1.15">
-            </div>
-          </div>
-
+          <select id="rep-basemap-style" aria-label="Layout Basemap Style">
+            <option value="esri_sat">Esri Satellite</option>
+            <option value="esri_hybrid">Satellite + Labels</option>
+            <option value="osm_street">OpenStreetMap</option>
+            <option value="esri_topo">Esri Topo</option>
+          </select>
           <div>
-            <label class="field-label" for="report-font-select">Report Font</label>
-            <select id="report-font-select">
-              <option value="'Sarabun', 'TH Sarabun New', sans-serif">Sarabun / TH Sarabun New (งานพิมพ์)</option>
-              <option value="'Inter', 'IBM Plex Sans Thai', sans-serif">Inter + IBM Plex Sans Thai</option>
-              <option value="'Inter', -apple-system, BlinkMacSystemFont, sans-serif">Inter</option>
-              <option value="Tahoma, 'Inter', sans-serif">Tahoma</option>
-            </select>
-          </div>
-
-          <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 0;">
-            <span style="font-size:11.5px;font-weight:600;color:var(--ui-fg-secondary);">Show DMS Grid</span>
-            <label class="ui-switch"><input id="opt-show-dms" type="checkbox" checked></label>
-          </div>
-
-          <div id="grid-edges-box" class="sym-subbox">
-            <div class="field-label" style="margin-bottom:2px;">Grid Edges</div>
-            <div class="grid-2">
-              <label class="tb-check-row"><input id="grid-edge-l" type="checkbox" class="lyr-vis-chk" checked><span>Left</span></label>
-              <label class="tb-check-row"><input id="grid-edge-t" type="checkbox" class="lyr-vis-chk"><span>Top</span></label>
-              <label class="tb-check-row"><input id="grid-edge-b" type="checkbox" class="lyr-vis-chk" checked><span>Bottom</span></label>
-              <label class="tb-check-row"><input id="grid-edge-r" type="checkbox" class="lyr-vis-chk"><span>Right</span></label>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2px;">
+              <span class="field-label" style="margin:0;">Opacity</span>
+              <span id="rep-basemap-opacity-val" class="tabular-stat" style="font-size:11px;font-weight:600;color:var(--ui-fg-muted);">65%</span>
             </div>
-            <div style="margin-top:4px;padding-top:8px;border-top:1px solid var(--ui-border-subtle);">
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-                <label class="field-label" for="dms-offset-range" style="margin:0;">Label Offset</label>
-                <span id="dms-offset-val" class="tabular-stat" style="font-size:11px;font-weight:600;color:var(--ui-fg-muted);">18 px</span>
-              </div>
-              <div style="display:flex;align-items:center;gap:6px;">
-                <input id="dms-offset-range" type="range" min="-30" max="50" step="1" value="18" style="flex:1;">
-                <input id="dms-offset-num" type="number" min="-40" max="80" step="1" value="18" style="width:60px;padding:3px 6px;text-align:center;">
-              </div>
-            </div>
+            <input id="rep-basemap-opacity" type="range" min="0" max="1" step="0.05" value="0.65">
           </div>
-
-          <details class="nested-details">
-            <summary>Page Border</summary>
-            <div style="display:flex;flex-direction:column;gap:8px;padding-top:8px;">
-              <div style="display:flex;align-items:center;justify-content:space-between;">
-                <span style="font-size:11.5px;font-weight:600;color:var(--ui-fg-secondary);">Enable Border</span>
-                <label class="ui-switch"><input id="pb-enabled-chk" type="checkbox"></label>
-              </div>
-              <div class="grid-2">
-                <div>
-                  <label class="field-label" for="pb-style-select">Style</label>
-                  <select id="pb-style-select">
-                    <option value="solid">Solid</option>
-                    <option value="double">Double</option>
-                    <option value="dashed">Dashed</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="field-label" for="pb-color-input">Color</label>
-                  <input id="pb-color-input" type="color" value="#0f172a">
-                </div>
-              </div>
-              <div class="grid-2">
-                <div>
-                  <label class="field-label" for="pb-width-input">Width (px)</label>
-                  <input id="pb-width-input" type="number" step="0.5" min="0.5" max="8" value="1.5">
-                </div>
-                <div>
-                  <label class="field-label" for="pb-inset-input">Inset (px)</label>
-                  <input id="pb-inset-input" type="number" step="2" min="4" max="60" value="14">
-                </div>
-              </div>
-            </div>
-          </details>
         </div>
       </div>
-
-      <!-- 4. Selected Box -->
-      <div class="ui-collapse" data-collapse-key="layout_selected_box">
-        <button type="button" class="ui-collapse-trigger" aria-expanded="true">
-          <span class="ui-collapse-title-wrap">
-            <span class="ui-collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
-            <span class="ui-collapse-title">Selected Box</span>
-          </span>
-          <span class="ui-collapse-right">
-            <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-          </span>
-        </button>
-        <div class="ui-collapse-body">
-          <div style="display:flex;gap:4px;flex-wrap:wrap;">
-            <button id="btn-el-center-h" type="button" class="touch-btn sm" style="padding:3px 7px;font-size:11px;" title="Center Horizontally">Center</button>
-            <button id="btn-el-dup" type="button" class="touch-btn sm" style="padding:3px 7px;font-size:11px;" title="Duplicate Box">Dup</button>
-            <button id="btn-el-up" type="button" class="touch-btn sm" style="padding:3px 7px;font-size:11px;" title="Bring Forward">Up</button>
-            <button id="btn-el-dn" type="button" class="touch-btn sm" style="padding:3px 7px;font-size:11px;" title="Send Backward">Dn</button>
-            <button id="btn-delete-element" type="button" class="touch-btn danger sm" style="padding:3px 8px;font-size:11px;margin-left:auto;">Del</button>
           </div>
-          <div id="layout-inspector-body" style="display:flex;flex-direction:column;gap:8px;font-size:12px;"></div>
-        </div>
-      </div>
-
-      <!-- 5. Layout Stack Order -->
-      <div class="ui-collapse" data-collapse-key="layout_stack">
-        <button type="button" class="ui-collapse-trigger" aria-expanded="true">
-          <span class="ui-collapse-title-wrap">
-            <span class="ui-collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span>
-            <span class="ui-collapse-title">Stack Order</span>
-          </span>
-          <span class="ui-collapse-right">
-            <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-          </span>
-        </button>
-        <div class="ui-collapse-body">
-          <div id="layout-element-list" style="display:flex;flex-direction:column;gap:5px;"></div>
-          <div id="placeholder-help-box" class="muted-hint hidden" style="margin-top:4px;"></div>
-        </div>
-      </div>
         </div>
       </div>
 
@@ -5017,9 +5028,10 @@
         const fr = getReportFrame(projData);
         const repProj = getReportProjection(projData);
         const mapRotation = Number((projData.reportMapView && projData.reportMapView.rotation) || 0);
+        const reportDefaultFont = (projData.reportOptions && projData.reportOptions.fontFamily) || "'Sarabun', 'TH Sarabun New', sans-serif";
         const l7018Lyr = (projData.layers || []).find((l) => /l7018|sheet/i.test(String(l.name || '')) && liveFeatures(l).length > 0);
         const l7018Feats = l7018Lyr ? liveFeatures(l7018Lyr) : [];
-        const extraCtx = { fr, reportProj: repProj, fscale, mapRotation, l7018Features: l7018Feats, vars, fillPlaceholders };
+        const extraCtx = { fr, reportProj: repProj, fscale, mapRotation, l7018Features: l7018Feats, vars, fillPlaceholders, fontFamily: reportDefaultFont };
 
         const boxModeActive = reportInteractionMode === 'box';
         const peAttr = boxModeActive ? 'all' : 'none';
@@ -5029,30 +5041,42 @@
           const isSel = el.id === selectedElementId;
           const sz = (Number(el.fontSize) || 15) * fscale;
           const lineH = sz * 1.28;
-          const fillBg = el.fill || '#ffffff';
-          const strokeCol = el.border !== false ? '#1e293b' : 'none';
+          const fillBg = el.transparentBg ? 'none' : (el.fill || '#ffffff');
+          const bCol = escapeXml(el.borderColor || '#1e293b');
+          const bW = Math.max(0.5, Number(el.borderWidth) || 1.4);
+          const strokeCol = el.border !== false ? bCol : 'none';
+          const elFontAttr = el.fontFamily ? ` font-family="${escapeXml(el.fontFamily)}"` : '';
+          const elWeight = Number(el.fontWeight) || (el.bold ? 700 : 400);
+          const elStyleAttr = el.italic ? ' font-style="italic"' : '';
+          const elColor = escapeXml(el.textColor || '#0f172a');
+
           if (el.type === 'legend') {
             const items = Array.isArray(el.items) ? el.items : [];
             const titleStr = fillPlaceholders(el.title || 'Legend', vars);
             const rightNote = fillPlaceholders(el.rightNote || '', vars);
+            const titleSz = (Number(el.titleFontSize) || Math.round((Number(el.fontSize) || 15) * 1.15)) * fscale;
+            const titleWeight = Number(el.titleWeight) || 700;
+            const titleColor = escapeXml(el.titleColor || el.textColor || '#0f172a');
             const cols = Number(el.columns) === 2 && items.length > 1 ? 2 : 1;
             const rowH = Math.max(28, lineH + 9);
+            const headerH = Math.max(44, titleSz * 1.65 + 14);
             const rowsPerCol = cols === 2 ? Math.ceil(items.length / 2) : items.length;
-            const computedH = Math.max(Number(el.h) || 140, 50 + rowsPerCol * rowH + 14);
+            const computedH = Math.max(Number(el.h) || 140, headerH + rowsPerCol * rowH + 14);
             el.h = computedH;
-            let inner = `<rect x="${el.x}" y="${el.y}" width="${el.w}" height="${computedH}" fill="${fillBg}" stroke="${strokeCol}" stroke-width="1.4"/>`;
+            let inner = `<rect x="${el.x}" y="${el.y}" width="${el.w}" height="${computedH}" fill="${fillBg}" stroke="${strokeCol}" stroke-width="${bW}"/>`;
+            const titleY = el.y + Math.max(26, titleSz * 1.2 + 6);
             if (rightNote) {
-              inner += `<text x="${el.x + 14}" y="${el.y + 28}" text-anchor="start" fill="#0f172a" font-size="${sz * 1.1}" font-weight="700">${escapeXml(titleStr)}</text>`;
-              inner += `<text x="${el.x + el.w - 14}" y="${el.y + 28}" text-anchor="end" fill="#475569" font-size="${sz * 0.92}" font-weight="600">${escapeXml(rightNote)}</text>`;
+              inner += `<text x="${el.x + 14}" y="${titleY}" text-anchor="start" fill="${titleColor}" font-size="${titleSz}" font-weight="${titleWeight}"${elFontAttr}>${escapeXml(titleStr)}</text>`;
+              inner += `<text x="${el.x + el.w - 14}" y="${titleY}" text-anchor="end" fill="#475569" font-size="${sz * 0.92}" font-weight="600"${elFontAttr}>${escapeXml(rightNote)}</text>`;
             } else {
-              inner += `<text x="${el.x + el.w / 2}" y="${el.y + 30}" text-anchor="middle" fill="#0f172a" font-size="${sz * 1.15}" font-weight="700">${escapeXml(titleStr)}</text>`;
+              inner += `<text x="${el.x + el.w / 2}" y="${titleY}" text-anchor="middle" fill="${titleColor}" font-size="${titleSz}" font-weight="${titleWeight}"${elFontAttr}>${escapeXml(titleStr)}</text>`;
             }
             const colW = el.w / cols;
             items.forEach((item, idx) => {
               const ci = cols === 2 ? Math.floor(idx / rowsPerCol) : 0;
               const ri = cols === 2 ? (idx % rowsPerCol) : idx;
               const baseX = el.x + ci * colW;
-              const curY = el.y + 44 + ri * rowH;
+              const curY = el.y + headerH + ri * rowH;
               const txt = fillPlaceholders(item.text || '', vars);
               const lines = txt.split('\n');
               const sym = item.symbol || item.kind || 'fill';
@@ -5062,8 +5086,9 @@
               else if (sym === 'line') inner += `<line x1="${baseX + 14}" x2="${baseX + 42}" y1="${curY + 13}" y2="${curY + 13}" stroke="${sc}" stroke-width="3"/>`;
               else if (sym === 'fill') inner += `<rect x="${baseX + 14}" y="${curY + 5}" width="28" height="16" fill="${col}" fill-opacity="${item.fillOpacity ?? 0.85}" stroke="${sc}" stroke-width="1.2"/>`;
               const textStartX = sym === 'none' ? baseX + 14 : baseX + 50;
+              const itemWeight = item.bold ? 700 : elWeight;
               lines.forEach((ln, lIdx) => {
-                inner += `<text x="${textStartX}" y="${curY + 17 + lIdx * lineH}" fill="#0f172a" font-size="${sz}" font-weight="${item.bold ? '700' : '400'}">${escapeXml(ln)}</text>`;
+                inner += `<text x="${textStartX}" y="${curY + 17 + lIdx * lineH}" fill="${elColor}" font-size="${sz}" font-weight="${itemWeight}"${elStyleAttr}${elFontAttr}>${escapeXml(ln)}</text>`;
               });
             });
             if (isSel && boxModeActive) {
@@ -5087,9 +5112,9 @@
             const tx = el.align === 'center' ? el.x + el.w / 2 : (el.align === 'right' ? el.x + el.w - 14 : el.x + 14);
             const blockH = lines.length * lineH;
             const startY = el.y + (hVal - blockH) / 2 + sz * 0.85;
-            let inner = `<rect x="${el.x}" y="${el.y}" width="${el.w}" height="${hVal}" fill="${fillBg}" stroke="${strokeCol}" stroke-width="1.4"/>`;
+            let inner = `<rect x="${el.x}" y="${el.y}" width="${el.w}" height="${hVal}" fill="${fillBg}" stroke="${strokeCol}" stroke-width="${bW}"/>`;
             lines.forEach((ln, idx) => {
-              inner += `<text x="${tx}" y="${startY + idx * lineH}" text-anchor="${anchor}" fill="#0f172a" font-size="${sz}" font-weight="${el.bold ? '700' : '400'}">${escapeXml(ln)}</text>`;
+              inner += `<text x="${tx}" y="${startY + idx * lineH}" text-anchor="${anchor}" fill="${elColor}" font-size="${sz}" font-weight="${elWeight}"${elStyleAttr}${elFontAttr}>${escapeXml(ln)}</text>`;
             });
             if (isSel && boxModeActive) {
               inner += `<rect x="${el.x - 3}" y="${el.y - 3}" width="${el.w + 6}" height="${hVal + 6}" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-dasharray="6 4"/>`;
@@ -6909,60 +6934,61 @@
 
         syncLayoutFrameInputs(projData);
 
-        // Element Inspector
+        // Element Inspector (Organized 4-Section Studio Inspector: Content · Typography · Box & Border · Position & Size)
         const bodyEl = document.getElementById('layout-inspector-body');
         const selEl = (projData.layoutElements || []).find((e) => e.id === selectedElementId) || (projData.layoutElements && projData.layoutElements[0]);
 
         if (!selEl) {
-          bodyEl.innerHTML = `<div style="font-size:12.5px;color:var(--fg-muted);">Add a Text Box or Legend from the top bar.</div>`;
+          bodyEl.innerHTML = `<div style="font-size:12px;color:var(--fg-muted);padding:4px 0;">Add an element from <b>+ Add</b> on the top bar, or click any box on the page.</div>`;
         } else {
           selectedElementId = selEl.id;
-          let html = `
+          const elType = selEl.type || 'text';
+          const curWeight = Number(selEl.fontWeight) || (selEl.bold ? 700 : 400);
+          const curFont = selEl.fontFamily || '';
+          const curTextCol = selEl.textColor || '#0f172a';
+          const curFill = selEl.fill || '#ffffff';
+          const curBorderCol = selEl.borderColor || '#1e293b';
+          const curBorderW = Number(selEl.borderWidth) || 1.4;
+          const borderChecked = elType === 'north_arrow' ? Boolean(selEl.border) : (selEl.border !== false);
+          const hasTypography = ['text', 'legend', 'adjoining_grid', 'scale_bar', 'annotation'].includes(elType);
+
+          const weightOpts = (selectedW) => [
+            [300, 'Light (300)'],
+            [400, 'Regular (400)'],
+            [500, 'Medium (500)'],
+            [600, 'SemiBold (600)'],
+            [700, 'Bold (700)'],
+            [800, 'ExtraBold (800)']
+          ].map(([w, lbl]) => `<option value="${w}" ${Number(selectedW) === w ? 'selected' : ''}>${lbl}</option>`).join('');
+
+          const fontOpts = (selectedF) => [
+            ['', 'Report Default (ตามตั้งค่าหน้า)'],
+            ["'Sarabun', 'TH Sarabun New', sans-serif", 'Sarabun (ราชการ)'],
+            ["'Inter', 'IBM Plex Sans Thai', sans-serif", 'Inter + IBM Plex Thai'],
+            ["'Plus Jakarta Sans', 'Anuphan', sans-serif", 'Plus Jakarta + Anuphan'],
+            ["'Inter', sans-serif", 'Inter (EN)'],
+            ['Tahoma, sans-serif', 'Tahoma']
+          ].map(([val, lbl]) => `<option value="${escapeXml(val)}" ${selectedF === val ? 'selected' : ''}>${lbl}</option>`).join('');
+
+          // ── SECTION 1: CONTENT ──
+          let contentHtml = `
             <div>
               <label class="field-label">Box Name</label>
               <input id="el-prop-label" type="text" value="${escapeXml(selEl.label || '')}">
             </div>
-            <div class="grid-3">
-              <div>
-                <label class="field-label">X</label>
-                <input id="el-prop-x" type="number" value="${Math.round(selEl.x)}">
-              </div>
-              <div>
-                <label class="field-label">Y</label>
-                <input id="el-prop-y" type="number" value="${Math.round(selEl.y)}">
-              </div>
-              <div>
-                <label class="field-label">Font Size</label>
-                <input id="el-prop-size" type="number" value="${Number(selEl.fontSize || 15)}">
-              </div>
-            </div>
-            <div class="grid-3">
-              <div>
-                <label class="field-label">Width (W)</label>
-                <input id="el-prop-w" type="number" value="${Math.round(selEl.w)}">
-              </div>
-              <div>
-                <label class="field-label">Height (H)</label>
-                <input id="el-prop-h" type="number" value="${Math.round(selEl.h || 90)}">
-              </div>
-              <div>
-                <label class="field-label">Fill Color</label>
-                <input id="el-prop-fill" type="color" value="${escapeXml(selEl.fill || '#ffffff')}">
-              </div>
-            </div>
           `;
 
-          if (selEl.type === 'legend') {
+          if (elType === 'legend') {
             selEl.items = Array.isArray(selEl.items) ? selEl.items : [];
-            html += `
+            contentHtml += `
               <div class="grid-2">
                 <div>
                   <label class="field-label">Legend Title</label>
                   <input id="el-legend-title" type="text" value="${escapeXml(selEl.title || '')}">
                 </div>
                 <div>
-                  <label class="field-label">Right Note (e.g. BS01)</label>
-                  <input id="el-legend-note" type="text" value="${escapeXml(selEl.rightNote || '')}" placeholder="ทั้งหมดใช้ BS01">
+                  <label class="field-label">Right Note</label>
+                  <input id="el-legend-note" type="text" value="${escapeXml(selEl.rightNote || '')}" placeholder="e.g. BS01">
                 </div>
               </div>
               <div class="grid-2">
@@ -6973,77 +6999,69 @@
                     <option value="2" ${Number(selEl.columns) === 2 ? 'selected' : ''}>2 Columns</option>
                   </select>
                 </div>
-                <div style="display:flex;align-items:flex-end;">
-                  <label class="touch-btn sm" style="width:100%;">
-                    <input id="el-prop-border" type="checkbox" ${selEl.border !== false ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--accent);">
-                    <span>Border</span>
-                  </label>
+                <div>
+                  <label class="field-label">Sync Layer</label>
+                  <div style="display:flex;gap:4px;align-items:center;">
+                    <select id="lg-import-layer-sel" aria-label="Source Layer" style="flex:1;min-width:0;">
+                      ${projData.layers.map((l) => `<option value="${escapeXml(l.id)}">${escapeXml(l.name)}</option>`).join('')}
+                    </select>
+                    <button id="btn-lg-sync-layer" type="button" class="touch-btn soft-active sm" title="Sync Layer Categories" ${!projData.layers.length ? 'disabled' : ''} style="padding:0 7px;flex-shrink:0;">
+                      <span class="ms-icon" style="font-size:15px;">sync</span>
+                    </button>
+                  </div>
                 </div>
               </div>
-              <div style="display:flex;gap:6px;align-items:center;">
-                <select id="lg-import-layer-sel" aria-label="Source Layer" style="flex:1;min-width:0;">
-                  ${projData.layers.map((l) => `<option value="${escapeXml(l.id)}">${escapeXml(l.name)}</option>`).join('')}
-                </select>
-                <button id="btn-lg-sync-layer" type="button" class="touch-btn soft-active sm" ${!projData.layers.length ? 'disabled' : ''}>
-                  <span class="ms-icon" style="font-size:15px;">sync</span>
-                  <span>Sync Layer</span>
-                </button>
-              </div>
-              <div style="display:flex;flex-direction:column;gap:6px;padding-top:8px;border-top:1px solid var(--bd-hairline);">
+              <div style="display:flex;flex-direction:column;gap:5px;padding-top:6px;border-top:1px solid var(--ui-border-subtle);">
                 <div style="display:flex;align-items:center;justify-content:space-between;">
-                  <span class="card-title" style="font-size:12.5px;">Legend Items (${selEl.items.length})</span>
-                  <button id="btn-add-legend-row" type="button" class="touch-btn sm">
-                    <span class="ms-icon" style="font-size:15px;">add</span>
+                  <span style="font-size:11px;font-weight:650;color:var(--ui-fg-secondary);">Legend Items (${selEl.items.length})</span>
+                  <button id="btn-add-legend-row" type="button" class="touch-btn sm" style="padding:2px 8px;min-height:24px;font-size:11px;">
+                    <span class="ms-icon" style="font-size:14px;">add</span>
                     <span>Add Item</span>
                   </button>
                 </div>
                 ${selEl.items.map((item, idx) => `
-                  <div style="padding:7px;border-radius:9px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:5px;">
-                    <div style="display:grid;grid-template-columns:4fr 3fr 3fr auto;gap:5px;align-items:center;">
-                      <select data-lg-sym="${idx}" style="padding:5px 7px;">
+                  <div style="padding:6px;border-radius:8px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:4px;">
+                    <div style="display:grid;grid-template-columns:4fr 2.5fr 2.5fr auto;gap:4px;align-items:center;">
+                      <select data-lg-sym="${idx}" style="padding:3px 6px;min-height:26px;font-size:11px;">
                         <option value="fill" ${(item.symbol || 'fill') === 'fill' ? 'selected' : ''}>Fill</option>
                         <option value="outline" ${item.symbol === 'outline' ? 'selected' : ''}>Outline</option>
                         <option value="line" ${item.symbol === 'line' ? 'selected' : ''}>Line</option>
                         <option value="none" ${item.symbol === 'none' ? 'selected' : ''}>None</option>
                       </select>
-                      <input type="color" data-lg-col="${idx}" value="${escapeXml(item.color || '#2563eb')}" title="Fill Color" style="height:32px;">
-                      <input type="color" data-lg-sc="${idx}" value="${escapeXml(item.strokeColor || item.color || '#1e3a8a')}" title="Stroke Color" style="height:32px;">
-                      <button type="button" data-lg-del="${idx}" class="touch-btn danger sm" title="Remove Item" aria-label="Remove Item" style="padding:4px 7px;">
-                        <span class="ms-icon" style="font-size:15px;">close</span>
+                      <input type="color" data-lg-col="${idx}" value="${escapeXml(item.color || '#2563eb')}" title="Fill Color" style="height:26px;min-height:26px;">
+                      <input type="color" data-lg-sc="${idx}" value="${escapeXml(item.strokeColor || item.color || '#1e3a8a')}" title="Stroke Color" style="height:26px;min-height:26px;">
+                      <button type="button" data-lg-del="${idx}" class="touch-btn danger sm" title="Remove Item" aria-label="Remove Item" style="padding:2px 5px;min-height:26px;">
+                        <span class="ms-icon" style="font-size:14px;">close</span>
                       </button>
                     </div>
-                    <div style="display:flex;align-items:center;gap:4px;">
-                      <input type="text" data-lg-txt="${idx}" value="${escapeXml(item.text || '')}" placeholder="Legend label..." style="flex:1;min-width:0;padding:5px 8px;background:var(--bg-panel);">
-                      <button type="button" data-lg-up="${idx}" class="touch-btn sm" ${idx === 0 ? 'disabled' : ''} title="Move Up" aria-label="Move Up" style="padding:4px 6px;">
-                        <span class="ms-icon" style="font-size:15px;">arrow_upward</span>
+                    <div style="display:flex;align-items:center;gap:3px;">
+                      <input type="text" data-lg-txt="${idx}" value="${escapeXml(item.text || '')}" placeholder="Legend label..." style="flex:1;min-width:0;padding:4px 7px;min-height:26px;background:var(--bg-panel);font-size:11.5px;">
+                      <button type="button" data-lg-bold="${idx}" class="insp-seg-btn ${item.bold ? 'active' : ''}" title="Bold This Item" aria-pressed="${item.bold ? 'true' : 'false'}" style="flex:0 0 24px;min-width:24px;height:26px;border:1px solid var(--ui-border-default);border-radius:6px;font-weight:800;">B</button>
+                      <button type="button" data-lg-up="${idx}" class="touch-btn sm" ${idx === 0 ? 'disabled' : ''} title="Move Up" aria-label="Move Up" style="padding:2px 4px;min-height:26px;">
+                        <span class="ms-icon" style="font-size:14px;">arrow_upward</span>
                       </button>
-                      <button type="button" data-lg-down="${idx}" class="touch-btn sm" ${idx === selEl.items.length - 1 ? 'disabled' : ''} title="Move Down" aria-label="Move Down" style="padding:4px 6px;">
-                        <span class="ms-icon" style="font-size:15px;">arrow_downward</span>
+                      <button type="button" data-lg-down="${idx}" class="touch-btn sm" ${idx === selEl.items.length - 1 ? 'disabled' : ''} title="Move Down" aria-label="Move Down" style="padding:2px 4px;min-height:26px;">
+                        <span class="ms-icon" style="font-size:14px;">arrow_downward</span>
                       </button>
                     </div>
                   </div>
                 `).join('')}
               </div>
             `;
-          } else if (selEl.type === 'north_arrow') {
-            html += `
-              <div class="grid-2">
-                <div>
-                  <label class="field-label">Arrow Color</label>
+          } else if (elType === 'north_arrow') {
+            contentHtml += `
+              <div>
+                <label class="field-label">Arrow Color</label>
+                <div class="insp-color-chip">
                   <input id="el-extra-color" type="color" value="${escapeXml(selEl.color || '#0f172a')}">
-                </div>
-                <div style="display:flex;align-items:flex-end;">
-                  <label class="touch-btn sm" style="width:100%;">
-                    <input id="el-prop-border" type="checkbox" ${selEl.border ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--accent);">
-                    <span>Box Border</span>
-                  </label>
+                  <span class="insp-color-hex" data-hex-for="el-extra-color">${escapeXml(selEl.color || '#0f172a')}</span>
                 </div>
               </div>
               <div class="muted-hint">หมุนอัตโนมัติตามค่า Map Rotation โดยตัว N ตั้งตรงเสมอ</div>
             `;
-          } else if (selEl.type === 'adjoining_grid') {
+          } else if (elType === 'adjoining_grid') {
             const sheetsStr = Array.isArray(selEl.sheets) ? selEl.sheets.join(', ') : String(selEl.sheets || '');
-            html += `
+            contentHtml += `
               <div>
                 <label class="field-label">Grid Title</label>
                 <input id="el-legend-title" type="text" value="${escapeXml(selEl.title || 'สารบัญระวางติดต่อ')}">
@@ -7052,76 +7070,34 @@
                 <label class="field-label">Main L7018 Sheets (e.g. 4944 II, 5044 III)</label>
                 <input id="el-grid-sheets" type="text" value="${escapeXml(sheetsStr)}" placeholder="4944 II, 5044 III">
               </div>
-              <label class="touch-btn sm">
-                <input id="el-prop-border" type="checkbox" ${selEl.border !== false ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--accent);">
-                <span>Border</span>
-              </label>
             `;
-          } else if (selEl.type === 'scale_bar') {
-            html += `
-              <div class="grid-2">
-                <div>
-                  <label class="field-label">Bar Color</label>
+          } else if (elType === 'scale_bar') {
+            contentHtml += `
+              <div>
+                <label class="field-label">Bar Color</label>
+                <div class="insp-color-chip">
                   <input id="el-extra-color" type="color" value="${escapeXml(selEl.color || '#0f172a')}">
-                </div>
-                <div style="display:flex;align-items:flex-end;">
-                  <label class="touch-btn sm" style="width:100%;">
-                    <input id="el-prop-border" type="checkbox" ${selEl.border !== false ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--accent);">
-                    <span>Box Border</span>
-                  </label>
+                  <span class="insp-color-hex" data-hex-for="el-extra-color">${escapeXml(selEl.color || '#0f172a')}</span>
                 </div>
               </div>
               <div class="muted-hint">คำนวณระยะทางจริง (m / km) ตามมาตราส่วนแผนที่อัตโนมัติ</div>
             `;
-          } else if (selEl.type === 'image') {
-            html += `
+          } else if (elType === 'image') {
+            contentHtml += `
               <button id="btn-el-upload-img" type="button" class="touch-btn soft-active sm" style="width:100%;">
                 <span class="ms-icon" style="font-size:15px;">upload_file</span>
                 <span>Upload / Replace Logo (PNG / JPG)</span>
               </button>
-              <div class="grid-2">
-                <div>
-                  <label class="field-label">Image Fit</label>
-                  <select id="el-img-fit">
-                    <option value="contain" ${selEl.fit !== 'cover' ? 'selected' : ''}>Contain (สมส่วน)</option>
-                    <option value="cover" ${selEl.fit === 'cover' ? 'selected' : ''}>Cover (เต็มกรอบ)</option>
-                  </select>
-                </div>
-                <div style="display:flex;align-items:flex-end;">
-                  <label class="touch-btn sm" style="width:100%;">
-                    <input id="el-prop-border" type="checkbox" ${selEl.border !== false ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--accent);">
-                    <span>Border</span>
-                  </label>
-                </div>
+              <div>
+                <label class="field-label">Image Fit</label>
+                <select id="el-img-fit">
+                  <option value="contain" ${selEl.fit !== 'cover' ? 'selected' : ''}>Contain (สมส่วน)</option>
+                  <option value="cover" ${selEl.fit === 'cover' ? 'selected' : ''}>Cover (เต็มกรอบ)</option>
+                </select>
               </div>
             `;
-          } else if (selEl.type === 'frame') {
-            html += `
-              <div class="grid-3">
-                <div>
-                  <label class="field-label">Style</label>
-                  <select id="el-frame-style">
-                    <option value="solid" ${(selEl.frameStyle || 'solid') === 'solid' ? 'selected' : ''}>Solid</option>
-                    <option value="double" ${selEl.frameStyle === 'double' ? 'selected' : ''}>Double</option>
-                    <option value="dashed" ${selEl.frameStyle === 'dashed' ? 'selected' : ''}>Dashed</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="field-label">Stroke</label>
-                  <input id="el-frame-stroke" type="color" value="${escapeXml(selEl.strokeColor || '#0f172a')}">
-                </div>
-                <div>
-                  <label class="field-label">Width</label>
-                  <input id="el-frame-width" type="number" step="0.5" min="0.5" max="8" value="${Number(selEl.strokeWidth || 1.6)}">
-                </div>
-              </div>
-              <label class="touch-btn sm">
-                <input id="el-frame-transparent" type="checkbox" ${selEl.transparentBg ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--accent);">
-                <span>Transparent Fill (โปร่งใส)</span>
-              </label>
-            `;
-          } else if (selEl.type === 'annotation') {
-            html += `
+          } else if (elType === 'annotation') {
+            contentHtml += `
               <div>
                 <label class="field-label">Text</label>
                 <input id="el-prop-text" type="text" value="${escapeXml(selEl.text || '')}">
@@ -7129,54 +7105,257 @@
               <div class="grid-2">
                 <div>
                   <label class="field-label">Halo Color</label>
-                  <input id="el-prop-halocolor" type="color" value="${escapeXml(selEl.haloColor || '#ffffff')}">
+                  <div class="insp-color-chip">
+                    <input id="el-prop-halocolor" type="color" value="${escapeXml(selEl.haloColor || '#ffffff')}">
+                    <span class="insp-color-hex" data-hex-for="el-prop-halocolor">${escapeXml(selEl.haloColor || '#ffffff')}</span>
+                  </div>
                 </div>
                 <div>
                   <label class="field-label">Halo Width</label>
                   <input id="el-prop-halowidth" type="number" step="0.5" value="${Number(selEl.haloWidth || 2.5)}">
                 </div>
               </div>
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <label class="touch-btn sm">
-                  <input id="el-prop-bold" type="checkbox" ${selEl.bold ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--accent);">
-                  <span>Bold</span>
-                </label>
-              </div>
             `;
-          } else {
-            html += `
+          } else if (elType !== 'frame') {
+            contentHtml += `
               <div>
                 <label class="field-label">Text</label>
                 <textarea id="el-prop-text" rows="3">${escapeXml(selEl.text || '')}</textarea>
               </div>
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <select id="el-prop-align" style="flex:1;min-width:110px;">
-                  <option value="left" ${selEl.align === 'left' ? 'selected' : ''}>Left</option>
-                  <option value="center" ${selEl.align === 'center' ? 'selected' : ''}>Center</option>
-                  <option value="right" ${selEl.align === 'right' ? 'selected' : ''}>Right</option>
-                </select>
-                <label class="touch-btn sm">
-                  <input id="el-prop-bold" type="checkbox" ${selEl.bold ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--accent);">
-                  <span>Bold</span>
+            `;
+          }
+
+          // ── SECTION 2: TYPOGRAPHY ──
+          let typoHtml = '';
+          if (hasTypography) {
+            if (elType === 'legend') {
+              const titleSz = Number(selEl.titleFontSize) || Math.round((Number(selEl.fontSize) || 15) * 1.15);
+              const titleW = Number(selEl.titleWeight) || 700;
+              const titleCol = selEl.titleColor || curTextCol;
+              typoHtml = `
+                <div class="insp-sec">
+                  <div class="insp-sec-hd"><span>Typography</span></div>
+                  <div>
+                    <label class="field-label">Font Family</label>
+                    <select id="el-prop-font">${fontOpts(curFont)}</select>
+                  </div>
+                  <div style="font-size:10.5px;font-weight:650;color:var(--ui-fg-secondary);margin-top:2px;">Title Text</div>
+                  <div class="grid-3">
+                    <div>
+                      <label class="field-label">Size</label>
+                      <input id="el-lg-title-size" type="number" min="8" max="96" value="${titleSz}">
+                    </div>
+                    <div>
+                      <label class="field-label">Weight</label>
+                      <select id="el-lg-title-weight">${weightOpts(titleW)}</select>
+                    </div>
+                    <div>
+                      <label class="field-label">Color</label>
+                      <div class="insp-color-chip">
+                        <input id="el-lg-title-color" type="color" value="${escapeXml(titleCol)}">
+                        <span class="insp-color-hex" data-hex-for="el-lg-title-color">${escapeXml(titleCol)}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div style="font-size:10.5px;font-weight:650;color:var(--ui-fg-secondary);margin-top:2px;">Item Text</div>
+                  <div class="grid-2">
+                    <div>
+                      <label class="field-label">Size (px)</label>
+                      <input id="el-prop-size" type="number" min="6" max="96" value="${Number(selEl.fontSize || 15)}">
+                    </div>
+                    <div>
+                      <label class="field-label">Weight</label>
+                      <select id="el-prop-weight">${weightOpts(curWeight)}</select>
+                    </div>
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr auto;gap:6px;align-items:end;">
+                    <div>
+                      <label class="field-label">Text Color</label>
+                      <div class="insp-color-chip">
+                        <input id="el-prop-textcolor" type="color" value="${escapeXml(curTextCol)}">
+                        <span class="insp-color-hex" data-hex-for="el-prop-textcolor">${escapeXml(curTextCol)}</span>
+                      </div>
+                    </div>
+                    <div class="insp-seg" style="height:28px;">
+                      <button id="el-prop-bold" type="button" class="insp-seg-btn ${curWeight >= 600 ? 'active' : ''}" title="Bold (700)" aria-pressed="${curWeight >= 600 ? 'true' : 'false'}" style="font-weight:800;min-width:28px;">B</button>
+                      <button id="el-prop-italic" type="button" class="insp-seg-btn ${selEl.italic ? 'active' : ''}" title="Italic" aria-pressed="${selEl.italic ? 'true' : 'false'}" style="font-style:italic;min-width:28px;">I</button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            } else {
+              const curAlign = selEl.align || 'left';
+              typoHtml = `
+                <div class="insp-sec">
+                  <div class="insp-sec-hd"><span>Typography</span></div>
+                  <div>
+                    <label class="field-label">Font Family</label>
+                    <select id="el-prop-font">${fontOpts(curFont)}</select>
+                  </div>
+                  <div class="grid-2">
+                    <div>
+                      <label class="field-label">Size (px)</label>
+                      <input id="el-prop-size" type="number" min="6" max="120" value="${Number(selEl.fontSize || 15)}">
+                    </div>
+                    <div>
+                      <label class="field-label">Weight</label>
+                      <select id="el-prop-weight">${weightOpts(curWeight)}</select>
+                    </div>
+                  </div>
+                  <div style="display:grid;grid-template-columns:1fr auto;gap:6px;align-items:end;">
+                    <div>
+                      <label class="field-label">Text Color</label>
+                      <div class="insp-color-chip">
+                        <input id="el-prop-textcolor" type="color" value="${escapeXml(curTextCol)}">
+                        <span class="insp-color-hex" data-hex-for="el-prop-textcolor">${escapeXml(curTextCol)}</span>
+                      </div>
+                    </div>
+                    <div class="insp-seg" style="height:28px;">
+                      <button id="el-prop-bold" type="button" class="insp-seg-btn ${curWeight >= 600 ? 'active' : ''}" title="Bold (700)" aria-pressed="${curWeight >= 600 ? 'true' : 'false'}" style="font-weight:800;min-width:28px;">B</button>
+                      <button id="el-prop-italic" type="button" class="insp-seg-btn ${selEl.italic ? 'active' : ''}" title="Italic" aria-pressed="${selEl.italic ? 'true' : 'false'}" style="font-style:italic;min-width:28px;">I</button>
+                    </div>
+                  </div>
+                  ${elType === 'text' ? `
+                    <div>
+                      <label class="field-label">Align</label>
+                      <div id="el-prop-align" class="insp-seg" style="width:100%;" role="group" aria-label="Text Alignment">
+                        <button type="button" class="insp-seg-btn ${curAlign === 'left' ? 'active' : ''}" data-el-align="left" title="Align Left" aria-label="Align Left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="15" y2="12"/><line x1="3" y1="18" x2="18" y2="18"/></svg></button>
+                        <button type="button" class="insp-seg-btn ${curAlign === 'center' ? 'active' : ''}" data-el-align="center" title="Align Center" aria-label="Align Center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg></button>
+                        <button type="button" class="insp-seg-btn ${curAlign === 'right' ? 'active' : ''}" data-el-align="right" title="Align Right" aria-label="Align Right"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="9" y1="12" x2="21" y2="12"/><line x1="6" y1="18" x2="21" y2="18"/></svg></button>
+                      </div>
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }
+          }
+
+          // ── SECTION 3: BOX & BORDER ──
+          let boxHtml = '';
+          if (elType === 'frame') {
+            boxHtml = `
+              <div class="insp-sec">
+                <div class="insp-sec-hd"><span>Box &amp; Border</span></div>
+                <div class="grid-2">
+                  <div>
+                    <label class="field-label">Style</label>
+                    <select id="el-frame-style">
+                      <option value="solid" ${(selEl.frameStyle || 'solid') === 'solid' ? 'selected' : ''}>Solid</option>
+                      <option value="double" ${selEl.frameStyle === 'double' ? 'selected' : ''}>Double</option>
+                      <option value="dashed" ${selEl.frameStyle === 'dashed' ? 'selected' : ''}>Dashed</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="field-label">Stroke Width</label>
+                    <input id="el-frame-width" type="number" step="0.5" min="0.5" max="8" value="${Number(selEl.strokeWidth || 1.6)}">
+                  </div>
+                </div>
+                <div class="grid-2">
+                  <div>
+                    <label class="field-label">Stroke Color</label>
+                    <div class="insp-color-chip">
+                      <input id="el-frame-stroke" type="color" value="${escapeXml(selEl.strokeColor || '#0f172a')}">
+                      <span class="insp-color-hex" data-hex-for="el-frame-stroke">${escapeXml(selEl.strokeColor || '#0f172a')}</span>
+                    </div>
+                  </div>
+                  <div>
+                    <label class="field-label">Fill Color</label>
+                    <div class="insp-color-chip">
+                      <input id="el-prop-fill" type="color" value="${escapeXml(curFill)}">
+                      <span class="insp-color-hex" data-hex-for="el-prop-fill">${escapeXml(curFill)}</span>
+                    </div>
+                  </div>
+                </div>
+                <label class="touch-btn sm" style="justify-content:flex-start;gap:7px;">
+                  <input id="el-frame-transparent" type="checkbox" class="lyr-vis-chk" ${selEl.transparentBg ? 'checked' : ''}>
+                  <span>Transparent Background (โปร่งใส)</span>
                 </label>
-                <label class="touch-btn sm">
-                  <input id="el-prop-border" type="checkbox" ${selEl.border !== false ? 'checked' : ''} style="width:15px;height:15px;accent-color:var(--accent);">
-                  <span>Border</span>
+              </div>
+            `;
+          } else if (elType !== 'annotation') {
+            boxHtml = `
+              <div class="insp-sec">
+                <div class="insp-sec-hd"><span>Box &amp; Border</span></div>
+                <div class="grid-2" style="align-items:end;">
+                  <div>
+                    <label class="field-label">Fill Color</label>
+                    <div class="insp-color-chip">
+                      <input id="el-prop-fill" type="color" value="${escapeXml(curFill)}">
+                      <span class="insp-color-hex" data-hex-for="el-prop-fill">${escapeXml(curFill)}</span>
+                    </div>
+                  </div>
+                  <label class="touch-btn sm" style="justify-content:flex-start;gap:6px;height:28px;min-height:28px;">
+                    <input id="el-prop-transparent" type="checkbox" class="lyr-vis-chk" ${selEl.transparentBg ? 'checked' : ''}>
+                    <span>Transparent</span>
+                  </label>
+                </div>
+                <label class="touch-btn sm" style="justify-content:flex-start;gap:6px;min-height:28px;">
+                  <input id="el-prop-border" type="checkbox" class="lyr-vis-chk" ${borderChecked ? 'checked' : ''}>
+                  <span>Show Border</span>
                 </label>
+                <div id="el-border-style-row" class="grid-2 ${borderChecked ? '' : 'hidden'}">
+                  <div>
+                    <label class="field-label">Border Color</label>
+                    <div class="insp-color-chip">
+                      <input id="el-prop-border-col" type="color" value="${escapeXml(curBorderCol)}">
+                      <span class="insp-color-hex" data-hex-for="el-prop-border-col">${escapeXml(curBorderCol)}</span>
+                    </div>
+                  </div>
+                  <div>
+                    <label class="field-label">Border Width</label>
+                    <input id="el-prop-border-w" type="number" step="0.2" min="0.5" max="8" value="${curBorderW}">
+                  </div>
+                </div>
               </div>
             `;
           }
 
-          bodyEl.innerHTML = html;
+          // ── SECTION 4: POSITION & SIZE (Collapsible) ──
+          const posHtml = `
+            <div class="insp-sec">
+              <details class="nested-details">
+                <summary><span>Position &amp; Size</span><span style="font-family:var(--ui-font-mono);font-size:10.5px;color:var(--ui-fg-subtle);margin-left:auto;">${Math.round(selEl.w)} × ${Math.round(selEl.h || 90)}</span></summary>
+                <div class="nested-details-body">
+                  <div class="grid-2">
+                    <div>
+                      <label class="field-label">X</label>
+                      <input id="el-prop-x" type="number" value="${Math.round(selEl.x)}">
+                    </div>
+                    <div>
+                      <label class="field-label">Y</label>
+                      <input id="el-prop-y" type="number" value="${Math.round(selEl.y)}">
+                    </div>
+                  </div>
+                  <div class="grid-2">
+                    <div>
+                      <label class="field-label">Width (W)</label>
+                      <input id="el-prop-w" type="number" value="${Math.round(selEl.w)}">
+                    </div>
+                    <div>
+                      <label class="field-label">Height (H)</label>
+                      <input id="el-prop-h" type="number" value="${Math.round(selEl.h || 90)}">
+                    </div>
+                  </div>
+                </div>
+              </details>
+            </div>
+          `;
 
-          const bindNum = (id, key) => {
+          bodyEl.innerHTML = `<div class="insp-sec"><div class="insp-sec-hd"><span>Content</span></div>${contentHtml}</div>${typoHtml}${boxHtml}${posHtml}`;
+
+          const syncHex = (id, val) => {
+            const sp = bodyEl.querySelector(`[data-hex-for="${id}"]`);
+            if (sp) sp.textContent = String(val || '');
+          };
+
+          const bindNum = (id, key, minVal) => {
             const node = document.getElementById(id);
             if (!node) return;
             node.addEventListener('input', (e) => {
               if (e.target.value === '' || e.target.value === '-') return;
               const v = Number(e.target.value);
               if (!Number.isNaN(v)) {
-                selEl[key] = v;
+                selEl[key] = minVal !== undefined ? Math.max(minVal, v) : v;
                 saveStore();
                 scheduleLayoutElementsRender();
               }
@@ -7184,16 +7363,20 @@
           };
           bindNum('el-prop-x', 'x');
           bindNum('el-prop-y', 'y');
-          bindNum('el-prop-w', 'w');
-          bindNum('el-prop-h', 'h');
-          bindNum('el-prop-size', 'fontSize');
+          bindNum('el-prop-w', 'w', 10);
+          bindNum('el-prop-h', 'h', 10);
+          bindNum('el-prop-size', 'fontSize', 6);
+          bindNum('el-lg-title-size', 'titleFontSize', 6);
+          bindNum('el-prop-border-w', 'borderWidth', 0.5);
+          bindNum('el-prop-halowidth', 'haloWidth', 0);
 
-          const bindDirect = (id, ev, prop, getVal) => {
+          const bindDirect = (id, ev, prop, getVal, afterFn) => {
             const node = document.getElementById(id);
             if (node) {
               node.addEventListener(ev, (e) => {
                 pushUndo({ kind: 'layout' });
                 selEl[prop] = getVal(e);
+                if (afterFn) afterFn(e);
                 saveStore();
                 scheduleLayoutElementsRender();
               });
@@ -7203,18 +7386,78 @@
             const node = document.getElementById(id);
             if (node) {
               node.addEventListener(ev, (e) => {
-                selEl[prop] = getVal(e);
+                const v = getVal(e);
+                selEl[prop] = v;
+                syncHex(id, v);
                 saveStore();
                 scheduleLayoutElementsRender();
               });
             }
           };
+
           bindVisualDirect('el-prop-fill', 'input', 'fill', (e) => e.target.value);
           bindVisualDirect('el-prop-label', 'input', 'label', (e) => e.target.value);
           bindVisualDirect('el-prop-text', 'input', 'text', (e) => e.target.value);
-          bindDirect('el-prop-align', 'change', 'align', (e) => e.target.value);
-          bindDirect('el-prop-bold', 'change', 'bold', (e) => e.target.checked);
-          bindDirect('el-prop-border', 'change', 'border', (e) => e.target.checked);
+          bindVisualDirect('el-prop-textcolor', 'input', 'textColor', (e) => e.target.value);
+          bindVisualDirect('el-lg-title-color', 'input', 'titleColor', (e) => e.target.value);
+          bindVisualDirect('el-prop-border-col', 'input', 'borderColor', (e) => e.target.value);
+          bindVisualDirect('el-prop-halocolor', 'input', 'haloColor', (e) => e.target.value);
+          bindDirect('el-prop-font', 'change', 'fontFamily', (e) => e.target.value);
+          bindDirect('el-prop-weight', 'change', 'fontWeight', (e) => Number(e.target.value) || 400, (e) => {
+            const w = Number(e.target.value) || 400;
+            selEl.bold = w >= 600;
+            const bBtn = document.getElementById('el-prop-bold');
+            if (bBtn) {
+              bBtn.classList.toggle('active', selEl.bold);
+              bBtn.setAttribute('aria-pressed', String(selEl.bold));
+            }
+          });
+          bindDirect('el-lg-title-weight', 'change', 'titleWeight', (e) => Number(e.target.value) || 700);
+          bindDirect('el-prop-transparent', 'change', 'transparentBg', (e) => e.target.checked);
+          bindDirect('el-prop-border', 'change', 'border', (e) => e.target.checked, (e) => {
+            const row = document.getElementById('el-border-style-row');
+            if (row) row.classList.toggle('hidden', !e.target.checked);
+          });
+
+          const boldBtn = document.getElementById('el-prop-bold');
+          if (boldBtn) {
+            boldBtn.addEventListener('click', () => {
+              pushUndo({ kind: 'layout' });
+              const nextBold = !((Number(selEl.fontWeight) || (selEl.bold ? 700 : 400)) >= 600);
+              selEl.bold = nextBold;
+              selEl.fontWeight = nextBold ? 700 : 400;
+              boldBtn.classList.toggle('active', nextBold);
+              boldBtn.setAttribute('aria-pressed', String(nextBold));
+              const wSel = document.getElementById('el-prop-weight');
+              if (wSel) wSel.value = String(selEl.fontWeight);
+              saveStore();
+              scheduleLayoutElementsRender();
+            });
+          }
+
+          const italicBtn = document.getElementById('el-prop-italic');
+          if (italicBtn) {
+            italicBtn.addEventListener('click', () => {
+              pushUndo({ kind: 'layout' });
+              selEl.italic = !selEl.italic;
+              italicBtn.classList.toggle('active', Boolean(selEl.italic));
+              italicBtn.setAttribute('aria-pressed', selEl.italic ? 'true' : 'false');
+              saveStore();
+              scheduleLayoutElementsRender();
+            });
+          }
+
+          bodyEl.querySelectorAll('[data-el-align]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const a = btn.getAttribute('data-el-align');
+              pushUndo({ kind: 'layout' });
+              selEl.align = a;
+              bodyEl.querySelectorAll('[data-el-align]').forEach((b) => b.classList.toggle('active', b === btn));
+              saveStore();
+              scheduleLayoutElementsRender();
+            });
+          });
+
           bindVisualDirect('el-legend-title', 'input', 'title', (e) => e.target.value);
           bindVisualDirect('el-legend-note', 'input', 'rightNote', (e) => e.target.value);
           bindDirect('el-legend-cols', 'change', 'columns', (e) => Number(e.target.value) === 2 ? 2 : 1);
@@ -7313,6 +7556,17 @@
               scheduleLayoutElementsRender();
             });
           });
+          bodyEl.querySelectorAll('[data-lg-bold]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const i = Number(btn.getAttribute('data-lg-bold'));
+              pushUndo({ kind: 'layout' });
+              selEl.items[i].bold = !selEl.items[i].bold;
+              btn.classList.toggle('active', Boolean(selEl.items[i].bold));
+              btn.setAttribute('aria-pressed', selEl.items[i].bold ? 'true' : 'false');
+              saveStore();
+              scheduleLayoutElementsRender();
+            });
+          });
           bodyEl.querySelectorAll('[data-lg-up]').forEach((btn) => {
             btn.addEventListener('click', () => {
               const i = Number(btn.getAttribute('data-lg-up'));
@@ -7370,6 +7624,7 @@
             selectedElementId = btn.getAttribute('data-pick-el');
             reportInteractionMode = 'box';
             syncReportModeButtons();
+            if (typeof window.__tgisSetLayoutDockTab === 'function') window.__tgisSetLayoutDockTab('el');
             renderLayoutElementsOnly(projData, vars);
             renderLayoutSidebar(projData, vars);
           });
@@ -8382,6 +8637,7 @@
             if (el) {
               try { reportSvg.setPointerCapture(e.pointerId); } catch (_) {}
               selectedElementId = el.id;
+              if (typeof window.__tgisSetLayoutDockTab === 'function') window.__tgisSetLayoutDockTab('el');
               repDrag = {
                 kind: 'resize-box',
                 el,
@@ -8405,6 +8661,7 @@
               try { reportSvg.setPointerCapture(e.pointerId); } catch (_) {}
               const changedSel = selectedElementId !== el.id;
               selectedElementId = el.id;
+              if (typeof window.__tgisSetLayoutDockTab === 'function') window.__tgisSetLayoutDockTab('el');
               repDrag = {
                 kind: 'move-box',
                 el,
@@ -9513,6 +9770,12 @@
           const lineH = sz * 1.28;
           const fillBg = el.fill || '#ffffff';
           const hasBorder = el.border !== false;
+          const bCol = el.borderColor || '#1e293b';
+          const bW = Math.max(0.5, Number(el.borderWidth) || 1.4);
+          const activeFont = el.fontFamily || fontFamily;
+          const elWeight = Number(el.fontWeight) || (el.bold ? 700 : 400);
+          const italicPrefix = el.italic ? 'italic ' : '';
+          const elColor = el.textColor || '#0f172a';
 
           ctx.save();
           ctx.textBaseline = 'alphabetic';
@@ -9520,29 +9783,36 @@
             const items = Array.isArray(el.items) ? el.items : [];
             const titleStr = fillPlaceholders(el.title || 'Legend', vars);
             const rightNote = fillPlaceholders(el.rightNote || '', vars);
+            const titleSz = (Number(el.titleFontSize) || Math.round((Number(el.fontSize) || 15) * 1.15)) * fscale;
+            const titleWeight = Number(el.titleWeight) || 700;
+            const titleColor = el.titleColor || el.textColor || '#0f172a';
             const cols = Number(el.columns) === 2 && items.length > 1 ? 2 : 1;
             const rowH = Math.max(28, lineH + 9);
+            const headerH = Math.max(44, titleSz * 1.65 + 14);
             const rowsPerCol = cols === 2 ? Math.ceil(items.length / 2) : items.length;
-            const computedH = Math.max(Number(el.h) || 140, 50 + rowsPerCol * rowH + 14);
+            const computedH = Math.max(Number(el.h) || 140, headerH + rowsPerCol * rowH + 14);
 
-            ctx.fillStyle = fillBg;
-            ctx.fillRect(ex, ey, ew, computedH);
+            if (!el.transparentBg) {
+              ctx.fillStyle = fillBg;
+              ctx.fillRect(ex, ey, ew, computedH);
+            }
             if (hasBorder) {
-              ctx.strokeStyle = '#1e293b';
-              ctx.lineWidth = 1.4;
+              ctx.strokeStyle = bCol;
+              ctx.lineWidth = bW;
               ctx.strokeRect(ex, ey, ew, computedH);
             }
 
-            ctx.fillStyle = '#0f172a';
+            const titleY = ey + Math.max(26, titleSz * 1.2 + 6);
+            ctx.fillStyle = titleColor;
             if (rightNote) {
-              ctx.font = `700 ${(sz * 1.1).toFixed(1)}px ${fontFamily}`;
-              drawCanvasTextAligned(ctx, titleStr, ex + 14, ey + 28, 'left');
+              ctx.font = `${titleWeight} ${titleSz.toFixed(1)}px ${activeFont}`;
+              drawCanvasTextAligned(ctx, titleStr, ex + 14, titleY, 'left');
               ctx.fillStyle = '#475569';
-              ctx.font = `600 ${(sz * 0.92).toFixed(1)}px ${fontFamily}`;
-              drawCanvasTextAligned(ctx, rightNote, ex + ew - 14, ey + 28, 'right');
+              ctx.font = `600 ${(sz * 0.92).toFixed(1)}px ${activeFont}`;
+              drawCanvasTextAligned(ctx, rightNote, ex + ew - 14, titleY, 'right');
             } else {
-              ctx.font = `700 ${(sz * 1.15).toFixed(1)}px ${fontFamily}`;
-              drawCanvasTextAligned(ctx, titleStr, ex + ew / 2, ey + 30, 'center');
+              ctx.font = `${titleWeight} ${titleSz.toFixed(1)}px ${activeFont}`;
+              drawCanvasTextAligned(ctx, titleStr, ex + ew / 2, titleY, 'center');
             }
 
             const colW = ew / cols;
@@ -9550,7 +9820,7 @@
               const ci = cols === 2 ? Math.floor(idx / rowsPerCol) : 0;
               const ri = cols === 2 ? (idx % rowsPerCol) : idx;
               const baseX = ex + ci * colW;
-              const curY = ey + 44 + ri * rowH;
+              const curY = ey + headerH + ri * rowH;
               const txt = fillPlaceholders(item.text || '', vars);
               const lines = txt.split('\n');
               const sym = item.symbol || item.kind || 'fill';
@@ -9580,8 +9850,9 @@
               }
 
               const textStartX = sym === 'none' ? baseX + 14 : baseX + 50;
-              ctx.fillStyle = '#0f172a';
-              ctx.font = `${item.bold ? '700' : '400'} ${sz.toFixed(1)}px ${fontFamily}`;
+              const itemWeight = item.bold ? 700 : elWeight;
+              ctx.fillStyle = elColor;
+              ctx.font = `${italicPrefix}${itemWeight} ${sz.toFixed(1)}px ${activeFont}`;
               lines.forEach((ln, lIdx) => {
                 drawCanvasTextAligned(ctx, ln, textStartX, curY + 17 + lIdx * lineH, 'left');
               });
@@ -9597,16 +9868,18 @@
             const blockH = lines.length * lineH;
             const startY = ey + (hVal - blockH) / 2 + sz * 0.85;
 
-            ctx.fillStyle = fillBg;
-            ctx.fillRect(ex, ey, ew, hVal);
+            if (!el.transparentBg) {
+              ctx.fillStyle = fillBg;
+              ctx.fillRect(ex, ey, ew, hVal);
+            }
             if (hasBorder) {
-              ctx.strokeStyle = '#1e293b';
-              ctx.lineWidth = 1.4;
+              ctx.strokeStyle = bCol;
+              ctx.lineWidth = bW;
               ctx.strokeRect(ex, ey, ew, hVal);
             }
 
-            ctx.fillStyle = '#0f172a';
-            ctx.font = `${el.bold ? '700' : '400'} ${sz.toFixed(1)}px ${fontFamily}`;
+            ctx.fillStyle = elColor;
+            ctx.font = `${italicPrefix}${elWeight} ${sz.toFixed(1)}px ${activeFont}`;
             lines.forEach((ln, idx) => {
               drawCanvasTextAligned(ctx, ln, tx, startY + idx * lineH, align);
             });
@@ -16107,12 +16380,32 @@
           });
         }
 
+        // 5b. Page 2 Layout: 2-Tab Switcher (Element | Page & Map)
+        const layTabBtns = Array.from(document.querySelectorAll('.layout-dock-tab[data-lay-tab]'));
+        const layPaneEl = document.getElementById('layout-pane-el');
+        const layPanePage = document.getElementById('layout-pane-page');
+        const setLayoutDockTab = (tab) => {
+          const isPage = tab === 'page';
+          if (layPaneEl) layPaneEl.classList.toggle('hidden', isPage);
+          if (layPanePage) layPanePage.classList.toggle('hidden', !isPage);
+          layTabBtns.forEach((b) => {
+            const active = b.getAttribute('data-lay-tab') === (isPage ? 'page' : 'el');
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-selected', String(active));
+          });
+        };
+        window.__tgisSetLayoutDockTab = setLayoutDockTab;
+        layTabBtns.forEach((btn) => {
+          btn.addEventListener('click', () => setLayoutDockTab(btn.getAttribute('data-lay-tab')));
+        });
+
         document.querySelectorAll('#layout-right-rail-strip [data-layout-rail-section]').forEach((btn) => {
           btn.addEventListener('click', () => {
             const key = btn.getAttribute('data-layout-rail-section');
             if (typeof window.__tgisExpandLayoutRightDock === 'function') {
               window.__tgisExpandLayoutRightDock();
             }
+            setLayoutDockTab((key === 'layout_stack' || key === 'layout_selected_box') ? 'el' : 'page');
             const card = document.querySelector(`#layout-right-dock .ui-collapse[data-collapse-key="${key}"]`);
             if (card) {
               card.classList.remove('is-collapsed');

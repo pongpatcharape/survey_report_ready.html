@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tgis-geostudio-pwa-v30';
+const CACHE_NAME = 'tgis-geostudio-pwa-v33';
 const APP_SHELL = [
   './',
   './index.html',
@@ -14,6 +14,7 @@ const APP_SHELL = [
   './js/geometry-core.js',
   './js/geoprocessing.js',
   './js/notam.js',
+  './js/attribute-studio.js',
   './js/io-formats.js',
   './js/cloud-hub.js',
   './js/tgis-bridge.js',
@@ -148,7 +149,7 @@ self.addEventListener('fetch', (event) => {
             cache.put(req, resp.clone());
           }
           return resp;
-        }).catch(() => cached || cache.match('./index.html'));
+        }).catch(() => cached || (req.mode === 'navigate' ? cache.match('./index.html') : Response.error()));
 
         if (cached) {
           event.waitUntil(netPromise);

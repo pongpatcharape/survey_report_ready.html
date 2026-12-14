@@ -1,7 +1,7 @@
 {
   "name": "tgis-studio-desktop",
   "productName": "TGIS - GEOWORKSPACE",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "tgisWebSyncUrl": "",
   "description": "TGIS - GEOWORKSPACE & Flight Index — Offline-First Windows Desktop Application",
   "main": "main.js",

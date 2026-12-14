@@ -28,7 +28,7 @@
   box-shadow: var(--ui-shadow-md);
 }
 
-/* --- Inputs & Form Controls (13px Desktop precision; 16px on coarse/touch to stop iOS Safari auto-zoom on both Portrait & Landscape) --- */
+/* --- Inputs & Form Controls (16px min on mobile to prevent iOS Safari auto-zoom) --- */
 input[type="text"],
 input[type="password"],
 input[type="url"],
@@ -36,7 +36,7 @@ input[type="number"],
 input[type="date"],
 select,
 textarea {
-  font-size: 13px;
+  font-size: 16px;
   line-height: 1.35;
   font-family: inherit;
   background-color: var(--bg-subtle);
@@ -49,12 +49,7 @@ textarea {
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
 
-input[type="date"] {
-  font-size: 12px;
-  padding: 5px 6px;
-}
-
-@media (pointer: coarse) {
+@media (min-width: 981px) {
   input[type="text"],
   input[type="password"],
   input[type="url"],
@@ -62,8 +57,11 @@ input[type="date"] {
   input[type="date"],
   select,
   textarea {
-    font-size: 16px;
-    line-height: 1.4;
+    font-size: 13px;
+  }
+  input[type="date"] {
+    font-size: 12px;
+    padding: 5px 6px;
   }
 }
 
@@ -202,7 +200,7 @@ input[data-lyr-name]:focus {
 .btn.soft,
 .btn.soft-active {
   background-color: var(--ui-accent-soft);
-  border-color: var(--ui-accent-soft-border, rgba(36, 87, 167, 0.28));
+  border-color: rgba(36, 87, 167, 0.22);
   color: var(--ui-accent);
   box-shadow: none;
 }

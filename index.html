@@ -221,17 +221,14 @@
       <div class="map-floating-top">
         <!-- Row 1: Top-Center Icon-Only Floating Capsule Toolbar (Figma/Framer x TGIS Light) -->
         <div class="map-capsule-bar" role="toolbar" aria-label="Map Tools">
-          <button type="button" class="cap-tool-btn has-lbl active" data-map-mode="select" data-tip="Select" aria-label="Select">
+          <button type="button" class="cap-tool-btn active" data-map-mode="select" data-tip="Select" aria-label="Select">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5 19 11l-6.4 1.9L10.7 19.5 5 3.5Z"/></svg>
-            <span class="cap-lbl">Select</span>
           </button>
-          <button type="button" class="cap-tool-btn has-lbl" data-map-mode="create" data-tip="Create" aria-label="Create Feature">
+          <button type="button" class="cap-tool-btn" data-map-mode="create" data-tip="Create" aria-label="Create Feature">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19 19 12l3 3-7 7-3-3Z"/><path d="M18 13 16.5 5.5 2 2l3.5 14.5L13 18l5-5Z"/><path d="m2 2 7.59 7.59"/><circle cx="11" cy="11" r="2"/></svg>
-            <span class="cap-lbl">Create</span>
           </button>
-          <button type="button" class="cap-tool-btn has-lbl" data-map-mode="edit" data-tip="Edit" aria-label="Edit Vector">
+          <button type="button" class="cap-tool-btn" data-map-mode="edit" data-tip="Edit" aria-label="Edit Vector">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-            <span class="cap-lbl">Edit</span>
           </button>
 
           <span class="cap-sep" aria-hidden="true"></span>
@@ -804,13 +801,11 @@
       <!-- Floating Top-Center Icon-Only Capsule Toolbar (Matches Map View 1:1) -->
       <div class="layout-floating-top">
         <div class="map-capsule-bar" role="toolbar" aria-label="Layout Tools">
-          <button id="btn-rep-mode-map" type="button" class="cap-tool-btn has-mode-lbl active" data-tip="Pan Map" aria-label="Pan and Zoom Map">
+          <button id="btn-rep-mode-map" type="button" class="cap-tool-btn active" data-tip="Pan Map" aria-label="Pan and Zoom Map">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l-3 3 3 3"/><path d="M9 5l3-3 3 3"/><path d="M15 19l-3 3-3-3"/><path d="M19 9l3 3-3 3"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
-            <span class="cap-mode-lbl">Pan Map</span>
           </button>
-          <button id="btn-rep-mode-box" type="button" class="cap-tool-btn has-mode-lbl" data-tip="Edit Boxes" aria-label="Move or Resize Layout Boxes">
+          <button id="btn-rep-mode-box" type="button" class="cap-tool-btn" data-tip="Edit Boxes" aria-label="Move or Resize Layout Boxes">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5 19 11l-6.4 1.9L10.7 19.5 5 3.5Z"/></svg>
-            <span class="cap-mode-lbl">Edit Boxes</span>
           </button>
 
           <span class="cap-sep" aria-hidden="true"></span>
@@ -904,12 +899,6 @@
             </g>
           </svg>
         </div>
-      </div>
-      <!-- Paper Preview Zoom Pill (Inspect TH Sarabun New & DMS grid crisply on iPad & PC) -->
-      <div class="layout-paper-zoom-ctrl" role="group" aria-label="Paper Preview Zoom">
-        <button type="button" class="paper-zoom-btn active" data-paper-zoom="1" aria-pressed="true">Fit</button>
-        <button type="button" class="paper-zoom-btn" data-paper-zoom="1.5" aria-pressed="false">150%</button>
-        <button type="button" class="paper-zoom-btn" data-paper-zoom="2" aria-pressed="false">200%</button>
       </div>
     </div>
 
@@ -1057,6 +1046,15 @@
               <option value="'Inter', -apple-system, BlinkMacSystemFont, sans-serif">Inter</option>
               <option value="Tahoma, 'Inter', sans-serif">Tahoma</option>
             </select>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 0;">
+            <span style="font-size:11.5px;font-weight:600;color:var(--ui-fg-secondary);">Paper Preview</span>
+            <div class="insp-seg layout-paper-zoom-ctrl" role="group" aria-label="Paper Preview Zoom">
+              <button type="button" class="insp-seg-btn paper-zoom-btn active" data-paper-zoom="1" aria-pressed="true">Fit</button>
+              <button type="button" class="insp-seg-btn paper-zoom-btn" data-paper-zoom="1.5" aria-pressed="false">150%</button>
+              <button type="button" class="insp-seg-btn paper-zoom-btn" data-paper-zoom="2" aria-pressed="false">200%</button>
+            </div>
           </div>
 
           <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 0;">

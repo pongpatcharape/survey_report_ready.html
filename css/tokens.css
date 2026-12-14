@@ -49,7 +49,6 @@
   --ui-accent-deep: #15366b;
   --ui-accent-soft: #eef4fc;
   --ui-accent-soft-hover: #e1ecfa;
-  --ui-accent-soft-border: rgba(36, 87, 167, 0.28);
   --ui-accent-ring: rgba(36, 87, 167, 0.14);
 
   --ui-success: #0b755c;
@@ -131,8 +130,8 @@
 @media (pointer: coarse) {
   :root {
     --ui-topbar-h: 54px;
-    --ui-control-h-sm: 40px;
-    --ui-control-h-md: 44px;
+    --ui-control-h-sm: 36px;
+    --ui-control-h-md: 40px;
     --ui-control-h-lg: 44px;
     --ui-icon-sm: 17px;
     --ui-icon-md: 20px;
@@ -153,7 +152,6 @@
   --ui-accent-hover: #1d4a91;
   --ui-accent-soft: #eef4fc;
   --ui-accent-soft-hover: #e1ecfa;
-  --ui-accent-soft-border: rgba(36, 87, 167, 0.28);
   --ui-accent-ring: rgba(36, 87, 167, 0.14);
 }
 

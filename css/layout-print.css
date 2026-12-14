@@ -37,66 +37,13 @@
   touch-action: pan-x pan-y;
 }
 
-/* Mode labels for Pan Map / Edit Boxes (Always legible on both PC & iPad) */
-.cap-tool-btn.has-mode-lbl {
-  width: auto;
-  padding: 0 10px;
-  gap: 5px;
-}
-.cap-mode-lbl {
-  font-family: var(--ui-font-sans);
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-}
-@media (max-width: 520px) {
-  .cap-tool-btn.has-mode-lbl {
-    padding: 0 8px;
-  }
-  .cap-mode-lbl {
-    font-size: 11px;
-  }
-}
-
-/* Floating Paper Preview Zoom Control (Bottom-Left of Layout Stage) */
+/* Inline Paper Preview Zoom inside Page & Grid Panel (Zero paper overlap) */
 .layout-paper-zoom-ctrl {
-  position: absolute;
-  left: 14px;
-  bottom: 14px;
-  z-index: 22;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid var(--ui-border-default);
-  box-shadow: var(--ui-shadow-sm);
+  flex-shrink: 0;
 }
 .paper-zoom-btn {
-  appearance: none;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--ui-fg-secondary);
-  font-family: var(--ui-font-sans);
-  font-size: 11px;
-  font-weight: 650;
-  min-height: 26px;
   padding: 0 8px;
-  border-radius: 7px;
-  cursor: pointer;
   font-variant-numeric: tabular-nums;
-  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
-}
-.paper-zoom-btn:hover {
-  background: var(--ui-bg-subtle);
-  color: var(--ui-fg-primary);
-}
-.paper-zoom-btn.active {
-  background: var(--ui-accent-soft);
-  border-color: var(--ui-accent-soft-border, rgba(36, 87, 167, 0.28));
-  color: var(--ui-accent);
 }
 
 /* Selected Element Quick Actions (Touch-safe separation for Del) */
@@ -374,35 +321,16 @@
 @media (pointer: coarse) {
   .layout-dock-tab,
   .insp-seg-btn {
-    min-height: 40px;
-    height: 40px;
-  }
-  .cap-tool-btn.has-mode-lbl {
-    width: auto;
-    min-height: 44px;
-    height: 44px;
-    padding: 0 11px;
-  }
-  .paper-zoom-btn {
-    min-height: 38px;
-    padding: 0 11px;
-    font-size: 12px;
-  }
-  .el-quick-actions {
-    gap: 6px;
-  }
-  .el-quick-actions .touch-btn.sm {
-    min-height: 40px;
-    padding: 4px 11px;
-    font-size: 12px;
+    min-height: 36px;
+    height: 36px;
   }
   .insp-color-chip {
-    height: 40px;
+    height: 38px;
   }
   .insp-color-chip input[type="color"] {
-    width: 32px !important;
-    height: 32px !important;
-    min-height: 32px !important;
+    width: 30px !important;
+    height: 30px !important;
+    min-height: 30px !important;
   }
 }
 .insp-color-hex {

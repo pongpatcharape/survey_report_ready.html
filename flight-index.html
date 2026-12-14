@@ -1323,6 +1323,27 @@
         .replace(/'/g, '&#39;');
     }
 
+    function sanitizeCssColor(val, fallback) {
+      const fb = fallback || '#0f172a';
+      const s = String(val ?? '').trim();
+      if (!s || s.length > 64) return fb;
+      if (s === 'none' || s === 'transparent') return s;
+      if (/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(s)) return s;
+      if (/^(?:rgb|rgba|hsl|hsla)\(\s*[0-9.%\s,/+-]+\)$/.test(s)) return s;
+      if (/^var\(--[a-zA-Z0-9_-]+\)$/.test(s)) return s;
+      if (/^[a-zA-Z]{3,20}$/.test(s)) return s;
+      return fb;
+    }
+
+    function sanitizeNum(val, fallback, minVal, maxVal) {
+      const n = Number(val);
+      if (!Number.isFinite(n)) return fallback;
+      let out = n;
+      if (minVal !== undefined && out < minVal) out = minVal;
+      if (maxVal !== undefined && out > maxVal) out = maxVal;
+      return out;
+    }
+
     function defaultPageSetup() {
       return { size: 'A4', orientation: 'landscape', customW: 297, customH: 210, unit: 'mm' };
     }
@@ -1624,6 +1645,7 @@
     const tileCache = new Map();
     let toastTimer = null;
     let idbHandle = null;
+    let idbWriteChain = Promise.resolve();
     let saveTimer = null;
     let isBooting = true;
     const undoStack = [];
@@ -1823,13 +1845,35 @@
       if (idbHandle) return Promise.resolve(idbHandle);
       return new Promise((resolve) => {
         if (!window.indexedDB) return resolve(null);
-        const req = indexedDB.open(IDB_NAME, 1);
-        req.onupgradeneeded = () => {
-          const db = req.result;
-          if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE, { keyPath: 'id' });
+        let settled = false;
+        const finish = (db) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(db);
         };
-        req.onsuccess = () => { idbHandle = req.result; resolve(idbHandle); };
-        req.onerror = () => resolve(null);
+        const timer = setTimeout(() => finish(null), 4000);
+        try {
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE, { keyPath: 'id' });
+          };
+          req.onsuccess = () => {
+            const db = req.result;
+            db.onclose = () => { if (idbHandle === db) idbHandle = null; };
+            db.onversionchange = () => {
+              try { db.close(); } catch (_) {}
+              if (idbHandle === db) idbHandle = null;
+            };
+            idbHandle = db;
+            finish(idbHandle);
+          };
+          req.onerror = () => finish(null);
+          req.onblocked = () => finish(null);
+        } catch (_) {
+          finish(null);
+        }
       });
     }
 
@@ -1839,35 +1883,64 @@
         try { return JSON.parse(localStorage.getItem('tgis_fi_proj_' + id) || 'null'); } catch (_) { return null; }
       }
       return new Promise((resolve) => {
-        const tx = db.transaction(IDB_STORE, 'readonly');
-        const req = tx.objectStore(IDB_STORE).get(id);
-        req.onsuccess = () => resolve(req.result || null);
-        req.onerror = () => resolve(null);
+        try {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get(id);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+          tx.onabort = () => resolve(null);
+        } catch (_) {
+          resolve(null);
+        }
       });
     }
 
     async function idbPut(rec) {
       const db = await openIdb();
       if (!db) {
-        try { localStorage.setItem('tgis_fi_proj_' + rec.id, JSON.stringify(rec)); } catch (_) {}
-        return;
+        try {
+          localStorage.setItem('tgis_fi_proj_' + rec.id, JSON.stringify(rec));
+          return true;
+        } catch (err) {
+          console.warn('[FlightIndex] localStorage save failed:', err);
+          return false;
+        }
       }
       return new Promise((resolve) => {
-        const tx = db.transaction(IDB_STORE, 'readwrite');
-        tx.objectStore(IDB_STORE).put(rec);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
+        try {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(rec);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => {
+            console.warn('[FlightIndex] IndexedDB save error:', tx.error);
+            resolve(false);
+          };
+          tx.onabort = () => {
+            console.warn('[FlightIndex] IndexedDB save aborted:', tx.error);
+            resolve(false);
+          };
+        } catch (err) {
+          console.warn('[FlightIndex] IndexedDB save exception:', err);
+          resolve(false);
+        }
       });
     }
 
     async function idbDelete(id) {
       const db = await openIdb();
-      if (!db) { try { localStorage.removeItem('tgis_fi_proj_' + id); } catch (_) {} return; }
+      if (!db) {
+        try { localStorage.removeItem('tgis_fi_proj_' + id); return true; } catch (_) { return false; }
+      }
       return new Promise((resolve) => {
-        const tx = db.transaction(IDB_STORE, 'readwrite');
-        tx.objectStore(IDB_STORE).delete(id);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
+        try {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).delete(id);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+          tx.onabort = () => resolve(false);
+        } catch (_) {
+          resolve(false);
+        }
       });
     }
 
@@ -1877,7 +1950,11 @@
           activeProjectId: state.projectId,
           projects: state.projectIndex
         }));
-      } catch (_) {}
+        return true;
+      } catch (err) {
+        console.warn('[FlightIndex] Failed to save project index meta:', err);
+        return false;
+      }
     }
 
     function loadProjectIndexMeta() {
@@ -1900,7 +1977,7 @@
     }
 
     async function flushAutoSaveNow() {
-      if (isBooting || !state.projectId) return;
+      if (isBooting || !state.projectId) return false;
       clearTimeout(saveTimer);
       const nowIso = new Date().toISOString();
       const rec = {
@@ -1912,9 +1989,18 @@
       const entry = state.projectIndex.find((p) => p.id === state.projectId);
       if (entry) { entry.name = state.projectName; entry.updatedAt = nowIso; }
       else state.projectIndex.unshift({ id: state.projectId, name: state.projectName, updatedAt: nowIso });
-      saveProjectIndexMeta();
-      await idbPut(rec);
-      document.getElementById('autosave-status').textContent = 'Saved';
+      const metaOk = saveProjectIndexMeta();
+      const savePromise = idbWriteChain.then(() => idbPut(rec));
+      idbWriteChain = savePromise.catch(() => false);
+      const putOk = await savePromise;
+      const statusEl = document.getElementById('autosave-status');
+      if (putOk && metaOk) {
+        if (statusEl) statusEl.textContent = 'Saved';
+        return true;
+      }
+      if (statusEl) statusEl.textContent = 'Save failed';
+      showToast('Auto-save failed (storage full or IndexedDB blocked). Please export a JSON backup.', 6000);
+      return false;
     }
 
     function scheduleAutoSave() {
@@ -1924,7 +2010,8 @@
       saveTimer = setTimeout(() => { flushAutoSaveNow(); }, 300);
     }
 
-    function resetStateForBlankProject() {
+    function resetStateForBlankProject(opts) {
+      const preserveUndo = Boolean(opts && opts.preserveUndo);
       state.flights = [];
       state.plannedLines = [];
       state.plannedSourceName = '';
@@ -1978,7 +2065,7 @@
       state.cloudFolderId = '';
       state.cloudProfileId = '';
       state.mapCam = { zoom: 1, panX: 0, panY: 0 };
-      undoStack.length = 0;
+      if (!preserveUndo) undoStack.length = 0;
       updateUndoBtn();
       updateDynamicPrintStyle();
       updateShpStatusUI();
@@ -3041,13 +3128,13 @@
           }
         } else if (el.type === 'scalebar') {
           const spec = computeScaleBarSpec(el);
-          const col = st.textColor || '#0f172a';
-          const fs = st.fontSize || 11;
+          const col = sanitizeCssColor(st.textColor, '#0f172a');
+          const fs = sanitizeNum(st.fontSize, 11, 6, 72);
           const inner = document.createElement('div');
           inner.className = 'el-scale-inner';
           inner.style.fontFamily = fontFam;
           inner.style.color = col;
-          const barW = Math.round(spec.barPx);
+          const barW = Math.round(sanitizeNum(spec.barPx, 100, 10, 4000));
           const svgH = 26;
           const svgW = barW + 18;
           let svgContent = '';
@@ -3067,10 +3154,10 @@
           }
           inner.innerHTML = `
             <div style="width:${barW}px;display:flex;justify-content:space-between;font-size:${fs}px;font-weight:700;line-height:1;">
-              <span>${spec.startLabel}</span><span>${spec.midLabel}</span><span>${spec.endLabel}</span>
+              <span>${escHtml(spec.startLabel)}</span><span>${escHtml(spec.midLabel)}</span><span>${escHtml(spec.endLabel)}</span>
             </div>
             <svg width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}" style="display:block;overflow:visible;">${svgContent}</svg>
-            <div style="font-size:${Math.max(9, fs - 1)}px;color:#475569;font-weight:600;line-height:1;margin-top:-6px;">1 : ${spec.rf.toLocaleString()}</div>
+            <div style="font-size:${Math.max(9, fs - 1)}px;color:#475569;font-weight:600;line-height:1;margin-top:-6px;">1 : ${escHtml(spec.rf.toLocaleString())}</div>
           `;
           box.appendChild(inner);
         } else if (el.type === 'summary') {
@@ -3929,7 +4016,7 @@
           state.lineOverrides[c.key] = { ...curOv, disabledFlights: [...nextDis], manualSegments: null };
           recomputeAndRender();
         });
-        const sw = document.createElement('span'); sw.style.cssText = `width:9px;height:9px;border-radius:2px;background:${fl.color};flex-shrink:0;`;
+        const sw = document.createElement('span'); sw.style.cssText = `width:9px;height:9px;border-radius:2px;background:${sanitizeCssColor(fl.color, '#2563eb')};flex-shrink:0;`;
         const nm = document.createElement('span'); nm.style.cssText = 'overflow:hidden;text-overflow:ellipsis;'; nm.textContent = fl.legendName; nm.title = fl.legendName;
         lbl.append(cb, sw, nm);
 
@@ -4154,7 +4241,7 @@
           state.lineOverrides[c.key] = { ...curOv, disabledFlights: [...nextDis], manualSegments: null };
           recomputeAndRender();
         });
-        const sw = document.createElement('span'); sw.style.cssText = `width:12px;height:3.5px;border-radius:2px;background:${fl.color};flex-shrink:0;`;
+        const sw = document.createElement('span'); sw.style.cssText = `width:12px;height:3.5px;border-radius:2px;background:${sanitizeCssColor(fl.color, '#2563eb')};flex-shrink:0;`;
         const lbl = document.createElement('span'); lbl.style.cssText = 'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;'; lbl.textContent = fl.legendName;
         row.append(cb, sw, lbl); flBox.appendChild(row);
       }
@@ -4179,7 +4266,7 @@
         card.dataset.segKey = segKey;
         if (isPickingThisSeg) card.style.borderColor = 'var(--accent)';
         const hd = document.createElement('div'); hd.className = 'seg-card-hd';
-        const sw = document.createElement('span'); sw.style.cssText = `width:11px;height:11px;border-radius:3px;background:${seg.color};flex-shrink:0;`;
+        const sw = document.createElement('span'); sw.style.cssText = `width:11px;height:11px;border-radius:3px;background:${sanitizeCssColor(seg.color, '#2563eb')};flex-shrink:0;`;
         const flSel = document.createElement('select'); flSel.style.cssText = 'flex:1;min-height:24px;padding:2px 5px;font-size:11px;font-weight:600;';
         if (seg.isManual) {
           for (const fl of state.flights) {
@@ -4941,13 +5028,66 @@
       return out;
     }
 
+    function isIosLikeDevice() {
+      const ua = navigator.userAgent || '';
+      return /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints) > 1);
+    }
+
+    function clampExportCanvasDims(rawW, rawH) {
+      let outW = Math.max(1, Math.round(Number(rawW) || 1));
+      let outH = Math.max(1, Math.round(Number(rawH) || 1));
+      const ios = isIosLikeDevice();
+      const maxPixels = ios ? 15500000 : 25000000;
+      const maxDim = ios ? 4096 : 8192;
+      let factor = 1;
+      if (outW * outH > maxPixels) {
+        factor = Math.min(factor, Math.sqrt(maxPixels / (outW * outH)));
+      }
+      if (outW > maxDim || outH > maxDim) {
+        factor = Math.min(factor, maxDim / Math.max(outW, outH));
+      }
+      if (factor < 1) {
+        outW = Math.max(1, Math.floor(outW * factor));
+        outH = Math.max(1, Math.floor(outH * factor));
+      }
+      return { outW, outH };
+    }
+
+    let activePrintBlobUrl = null;
+    let activePrintCleanupTimer = null;
+    let activePrintAfterHandler = null;
+
+    function cleanupPrintSheetResource() {
+      if (activePrintCleanupTimer) {
+        clearTimeout(activePrintCleanupTimer);
+        activePrintCleanupTimer = null;
+      }
+      if (activePrintAfterHandler) {
+        window.removeEventListener('afterprint', activePrintAfterHandler);
+        window.removeEventListener('pagehide', activePrintAfterHandler);
+        activePrintAfterHandler = null;
+      }
+      const img = document.getElementById('print-sheet-img');
+      if (img) {
+        img.onload = null;
+        img.onerror = null;
+        img.removeAttribute('src');
+        img.src = '';
+      }
+      if (activePrintBlobUrl) {
+        try { URL.revokeObjectURL(activePrintBlobUrl); } catch (_) {}
+        activePrintBlobUrl = null;
+      }
+    }
+
     async function renderHighResReportCanvas(targetW, targetH) {
       const dims = getSheetDims();
       const longEdge = 3200;
       const defaultW = dims.w >= dims.h ? longEdge : Math.round(longEdge * (dims.w / dims.h));
       const defaultH = dims.h > dims.w ? longEdge : Math.round(longEdge * (dims.h / dims.w));
-      const outW = targetW || defaultW;
-      const outH = targetH || defaultH;
+      const clamped = clampExportCanvasDims(targetW || defaultW, targetH || defaultH);
+      const outW = clamped.outW;
+      const outH = clamped.outH;
       if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))]);
 
       // Preload any custom image elements
@@ -5272,14 +5412,19 @@
 
     async function exportReportJpg() {
       showToast('Rendering High-Res JPG...', 0);
+      let canvas = null;
       try {
         const dims = getSheetDims();
         const longEdge = 3200;
         const w = dims.w >= dims.h ? longEdge : Math.round(longEdge * (dims.w / dims.h));
         const h = dims.h > dims.w ? longEdge : Math.round(longEdge * (dims.h / dims.w));
-        const canvas = await renderHighResReportCanvas(w, h);
+        canvas = await renderHighResReportCanvas(w, h);
+        const exportW = canvas.width;
+        const exportH = canvas.height;
         const safeName = (state.fullTitle || 'Flight_Index_Report').replace(/[\s/\\:*?"<>|]+/g, '_');
         const blob = await new Promise((res) => canvas.toBlob(res, 'image/jpeg', 0.94));
+        canvas.width = 0; canvas.height = 0; canvas = null;
+        if (!blob) throw new Error('Failed to encode JPG image');
         if (window.TGISPlatform && typeof window.TGISPlatform.saveFile === 'function') {
           const res = await window.TGISPlatform.saveFile(`${safeName}.jpg`, blob, 'image/jpeg');
           if (res && res.cancelled) { showToast('Export cancelled'); return; }
@@ -5288,23 +5433,51 @@
           const a = document.createElement('a'); a.href = url; a.download = `${safeName}.jpg`;
           document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
         }
-        showToast(`Exported ${safeName}.jpg (${canvas.width}x${canvas.height})`);
-      } catch (err) { showToast('Export failed: ' + err.message); }
+        showToast(`Exported ${safeName}.jpg (${exportW}x${exportH})`);
+      } catch (err) {
+        if (canvas) { canvas.width = 0; canvas.height = 0; }
+        showToast('Export failed: ' + err.message);
+      }
     }
 
     async function exportReportPdf() {
       showToast('Preparing PDF...', 0);
+      let canvas = null;
       try {
+        cleanupPrintSheetResource();
         updateDynamicPrintStyle();
         const dims = getSheetDims();
         const longEdge = 2800;
         const w = dims.w >= dims.h ? longEdge : Math.round(longEdge * (dims.w / dims.h));
         const h = dims.h > dims.w ? longEdge : Math.round(longEdge * (dims.h / dims.w));
-        const canvas = await renderHighResReportCanvas(w, h);
+        canvas = await renderHighResReportCanvas(w, h);
+        const pngBlob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+        canvas.width = 0; canvas.height = 0; canvas = null;
+        if (!pngBlob) throw new Error('Failed to encode PDF image');
+
+        const blobUrl = URL.createObjectURL(pngBlob);
+        activePrintBlobUrl = blobUrl;
         const img = document.getElementById('print-sheet-img');
-        img.src = canvas.toDataURL('image/png');
-        await new Promise((r) => { img.onload = r; setTimeout(r, 400); });
+        await new Promise((r) => {
+          let done = false;
+          const finish = () => { if (!done) { done = true; r(); } };
+          img.onload = finish;
+          img.onerror = finish;
+          img.src = blobUrl;
+          if (typeof img.decode === 'function') {
+            img.decode().then(finish).catch(() => {});
+          }
+          setTimeout(finish, 1200);
+        });
         document.getElementById('toast-bar').classList.add('hidden');
+
+        activePrintAfterHandler = () => {
+          setTimeout(cleanupPrintSheetResource, 250);
+        };
+        window.addEventListener('afterprint', activePrintAfterHandler, { once: true });
+        window.addEventListener('pagehide', activePrintAfterHandler, { once: true });
+        activePrintCleanupTimer = setTimeout(cleanupPrintSheetResource, 60000);
+
         const safeName = (state.fullTitle || 'Flight_Index_Report').replace(/[\s/\\:*?"<>|]+/g, '_');
         if (window.TGISPlatform && typeof window.TGISPlatform.printOrExportPdf === 'function') {
           const ps = state.pageSetup || {};
@@ -5317,13 +5490,18 @@
             landscape: isCustom ? false : (dims.w >= dims.h),
             pageSize: pdfPageSize
           });
-          if (res && res.mode === 'electron-pdf' && res.ok) {
-            showToast(`Exported PDF: ${safeName}.pdf`);
+          if (res && res.mode === 'electron-pdf') {
+            cleanupPrintSheetResource();
+            if (res.ok) showToast(`Exported PDF: ${safeName}.pdf`);
           }
         } else {
           window.print();
         }
-      } catch (err) { showToast('PDF failed: ' + err.message); }
+      } catch (err) {
+        if (canvas) { canvas.width = 0; canvas.height = 0; }
+        cleanupPrintSheetResource();
+        showToast('PDF failed: ' + err.message);
+      }
     }
     window.__tgisExportReportPdf = exportReportPdf;
 
@@ -5938,11 +6116,11 @@
       document.getElementById('btn-proj-clear-data').addEventListener('click', async () => {
         if (!confirm(`Clear all flights and lines inside "${state.projectName}"?`)) return;
         pushUndoSnapshot();
-        resetStateForBlankProject();
+        resetStateForBlankProject({ preserveUndo: true });
         recomputeAndRender(true);
         await flushAutoSaveNow();
         document.getElementById('proj-modal').classList.add('hidden');
-        showToast('Cleared project data');
+        showToast('Cleared project data (Undo available)');
       });
       document.getElementById('btn-proj-del-reveal').addEventListener('click', () => {
         if (state.projectIndex.length <= 1) {
@@ -6040,7 +6218,13 @@
         scheduleAutoSave();
       });
       document.getElementById('btn-clear-shp').addEventListener('click', () => { pushUndoSnapshot(); state.plannedLines = []; state.plannedSourceName = ''; updateShpStatusUI(); recomputeAndRender(); });
-      document.getElementById('btn-clear-all').addEventListener('click', () => { resetStateForBlankProject(); recomputeAndRender(); showToast('Cleared workspace'); });
+      document.getElementById('btn-clear-all').addEventListener('click', () => {
+        if (!confirm('Clear all flights, planned lines, and workspace edits? You can Undo afterward.')) return;
+        pushUndoSnapshot();
+        resetStateForBlankProject({ preserveUndo: true });
+        recomputeAndRender();
+        showToast('Cleared workspace (Undo available)');
+      });
       document.getElementById('btn-add-manual-flight').addEventListener('click', () => { addManualFlight(); showToast('Manual flight added'); });
       document.getElementById('btn-sort-flights').addEventListener('click', () => { pushUndoSnapshot(); state.flights.sort((a, b) => a.sortKey.localeCompare(b.sortKey)); recomputeAndRender(); });
       document.getElementById('btn-apply-prefix').addEventListener('click', () => { applyPrefixToBareFlights(true); showToast('Prefix applied'); });
@@ -6894,7 +7078,12 @@
         clearTimeout(saveTimer);
         showToast('Adding to Main Map...', 0);
         await flushAutoSaveNow();
-        await window.TGISBridge.pushHandoff('to-overview', payload);
+        const pushedOk = await window.TGISBridge.pushHandoff('to-overview', payload);
+        if (!pushedOk) {
+          fiNavigatingAway = false;
+          showToast('Failed to transfer layers to Main Map (storage quota or IndexedDB blocked).', 6000);
+          return false;
+        }
         window.location.href = './index.html?bridge=from-flight';
         return true;
       }
@@ -6930,7 +7119,11 @@
         const payload = window.TGISBridge.buildFlightIndexHandoff(state, opts || { splitByFlight: true, includeLines: true, includeArea: true, includeEoPoints: false });
         if (!payload || !payload.layers || !payload.layers.length) return false;
         await flushAutoSaveNow();
-        await window.TGISBridge.pushHandoff('to-overview', payload);
+        const pushedOk = await window.TGISBridge.pushHandoff('to-overview', payload);
+        if (!pushedOk) {
+          showToast('Failed to transfer layers to Main Map (storage quota or IndexedDB blocked).', 6000);
+          return false;
+        }
         window.location.href = './index.html?bridge=from-flight';
         return true;
       }

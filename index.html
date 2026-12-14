@@ -2570,6 +2570,14 @@
         return new Promise((resolve) => {
           if (idbHandle) return resolve(idbHandle);
           if (!('indexedDB' in window)) return resolve(null);
+          let settled = false;
+          const finish = (db) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve(db);
+          };
+          const timer = setTimeout(() => finish(null), 4000);
           try {
             const req = indexedDB.open(IDB_NAME, 1);
             req.onupgradeneeded = (e) => {
@@ -2579,12 +2587,19 @@
               }
             };
             req.onsuccess = (e) => {
-              idbHandle = e.target.result;
-              resolve(idbHandle);
+              const db = e.target.result;
+              db.onclose = () => { if (idbHandle === db) idbHandle = null; };
+              db.onversionchange = () => {
+                try { db.close(); } catch (_) {}
+                if (idbHandle === db) idbHandle = null;
+              };
+              idbHandle = db;
+              finish(idbHandle);
             };
-            req.onerror = () => resolve(null);
+            req.onerror = () => finish(null);
+            req.onblocked = () => finish(null);
           } catch (_) {
-            resolve(null);
+            finish(null);
           }
         });
       }
@@ -2598,24 +2613,44 @@
             const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
             req.onsuccess = () => resolve(req.result || null);
             req.onerror = () => resolve(null);
+            tx.onabort = () => resolve(null);
           } catch (_) {
             resolve(null);
           }
         });
       }
 
+      let lastIdbSaveError = '';
+      let lastIdbSaveWarnAt = 0;
+
       function writeStoreToIdb(snapshotObj) {
         const leanSnapshot = buildDehydratedStoreSnapshot(snapshotObj);
         idbWriteChain = idbWriteChain.then(() => new Promise(async (resolve) => {
           const db = await openWorkspaceDb();
-          if (!db) return resolve(false);
+          if (!db) {
+            lastIdbSaveError = 'IndexedDB unavailable';
+            return resolve(false);
+          }
           try {
             const tx = db.transaction(IDB_STORE, 'readwrite');
             tx.objectStore(IDB_STORE).put(leanSnapshot, IDB_KEY);
-            tx.oncomplete = () => resolve(true);
-            tx.onerror = () => resolve(false);
-            tx.onabort = () => resolve(false);
-          } catch (_) {
+            tx.oncomplete = () => {
+              lastIdbSaveError = '';
+              resolve(true);
+            };
+            tx.onerror = () => {
+              lastIdbSaveError = (tx.error && tx.error.message) || 'IndexedDB write error';
+              console.warn('[TGIS] IndexedDB save error:', tx.error);
+              resolve(false);
+            };
+            tx.onabort = () => {
+              lastIdbSaveError = (tx.error && tx.error.message) || 'IndexedDB transaction aborted (storage may be full)';
+              console.warn('[TGIS] IndexedDB save aborted:', tx.error);
+              resolve(false);
+            };
+          } catch (err) {
+            lastIdbSaveError = (err && err.message) || 'IndexedDB exception';
+            console.warn('[TGIS] IndexedDB save exception:', err);
             resolve(false);
           }
         }));
@@ -2865,6 +2900,20 @@
         }
       }
 
+      function handleIdbSaveOutcome(ok) {
+        if (ok) {
+          lastIdbSaveWarnAt = 0;
+          return;
+        }
+        idbPendingSave = true;
+        const now = Date.now();
+        if (now - lastIdbSaveWarnAt > 10000 && typeof showStatus === 'function') {
+          lastIdbSaveWarnAt = now;
+          const reason = lastIdbSaveError ? ` (${lastIdbSaveError})` : '';
+          showStatus(`Auto-save failed${reason}. Please export a backup JSON.`, true);
+        }
+      }
+
       function saveStore(immediate) {
         if (typeof refreshLayerCloudBadges === 'function') refreshLayerCloudBadges();
         // Primary: High-capacity IndexedDB (supports hundreds of MB on iPad Safari/PWA)
@@ -2875,13 +2924,13 @@
         if (immediate) {
           idbSaveTimer = null;
           idbPendingSave = false;
-          writeStoreToIdb(store);
+          writeStoreToIdb(store).then(handleIdbSaveOutcome);
           return;
         }
         idbSaveTimer = setTimeout(() => {
           idbSaveTimer = null;
           idbPendingSave = false;
-          writeStoreToIdb(store);
+          writeStoreToIdb(store).then(handleIdbSaveOutcome);
         }, 320);
       }
 
@@ -2993,6 +3042,27 @@
           .replace(/>/g, '&gt;')
           .replace(/"/g, '&quot;')
           .replace(/'/g, '&#39;');
+      }
+
+      function sanitizeCssColor(val, fallback) {
+        const fb = fallback || '#2563eb';
+        const s = String(val ?? '').trim();
+        if (!s || s.length > 64) return fb;
+        if (s === 'none' || s === 'transparent') return s;
+        if (/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(s)) return s;
+        if (/^(?:rgb|rgba|hsl|hsla)\(\s*[0-9.%\s,/+-]+\)$/.test(s)) return s;
+        if (/^var\(--[a-zA-Z0-9_-]+\)$/.test(s)) return s;
+        if (/^[a-zA-Z]{3,20}$/.test(s)) return s;
+        return fb;
+      }
+
+      function sanitizeNum(val, fallback, minVal, maxVal) {
+        const n = Number(val);
+        if (!Number.isFinite(n)) return fallback;
+        let out = n;
+        if (minVal !== undefined && out < minVal) out = minVal;
+        if (maxVal !== undefined && out > maxVal) out = maxVal;
+        return out;
       }
 
       function formatThaiDate(isoStr) {
@@ -5050,52 +5120,56 @@
         let elsHtml = '';
         (projData.layoutElements || []).forEach((el) => {
           const isSel = el.id === selectedElementId;
-          const sz = (Number(el.fontSize) || 15) * fscale;
+          const ex = sanitizeNum(el.x, 0);
+          const ey = sanitizeNum(el.y, 0);
+          const ew = sanitizeNum(el.w, 120, 1);
+          const sz = sanitizeNum(el.fontSize, 15, 4, 200) * fscale;
           const lineH = sz * 1.28;
-          const fillBg = el.transparentBg ? 'none' : (el.fill || '#ffffff');
-          const bCol = escapeXml(el.borderColor || '#1e293b');
-          const bW = Math.max(0.5, Number(el.borderWidth) || 1.4);
+          const fillBg = el.transparentBg ? 'none' : sanitizeCssColor(el.fill, '#ffffff');
+          const bCol = sanitizeCssColor(el.borderColor, '#1e293b');
+          const bW = Math.max(0.5, sanitizeNum(el.borderWidth, 1.4, 0.5, 40));
           const strokeCol = el.border !== false ? bCol : 'none';
           const elFontAttr = el.fontFamily ? ` font-family="${escapeXml(el.fontFamily)}"` : '';
-          const elWeight = Number(el.fontWeight) || (el.bold ? 700 : 400);
+          const elWeight = sanitizeNum(el.fontWeight, el.bold ? 700 : 400, 100, 900);
           const elStyleAttr = el.italic ? ' font-style="italic"' : '';
-          const elColor = escapeXml(el.textColor || '#0f172a');
+          const elColor = sanitizeCssColor(el.textColor, '#0f172a');
 
           if (el.type === 'legend') {
             const items = Array.isArray(el.items) ? el.items : [];
             const titleStr = fillPlaceholders(el.title || 'Legend', vars);
             const rightNote = fillPlaceholders(el.rightNote || '', vars);
-            const titleSz = (Number(el.titleFontSize) || Math.round((Number(el.fontSize) || 15) * 1.15)) * fscale;
-            const titleWeight = Number(el.titleWeight) || 700;
-            const titleColor = escapeXml(el.titleColor || el.textColor || '#0f172a');
+            const titleSz = sanitizeNum(el.titleFontSize, Math.round(sanitizeNum(el.fontSize, 15, 4, 200) * 1.15), 4, 200) * fscale;
+            const titleWeight = sanitizeNum(el.titleWeight, 700, 100, 900);
+            const titleColor = sanitizeCssColor(el.titleColor || el.textColor, '#0f172a');
             const cols = Number(el.columns) === 2 && items.length > 1 ? 2 : 1;
             const rowH = Math.max(28, lineH + 9);
             const headerH = Math.max(44, titleSz * 1.65 + 14);
             const rowsPerCol = cols === 2 ? Math.ceil(items.length / 2) : items.length;
-            const computedH = Math.max(Number(el.h) || 140, headerH + rowsPerCol * rowH + 14);
+            const computedH = Math.max(sanitizeNum(el.h, 140, 20), headerH + rowsPerCol * rowH + 14);
             el.h = computedH;
-            let inner = `<rect x="${el.x}" y="${el.y}" width="${el.w}" height="${computedH}" fill="${fillBg}" stroke="${strokeCol}" stroke-width="${bW}"/>`;
-            const titleY = el.y + Math.max(26, titleSz * 1.2 + 6);
+            let inner = `<rect x="${ex}" y="${ey}" width="${ew}" height="${computedH}" fill="${fillBg}" stroke="${strokeCol}" stroke-width="${bW}"/>`;
+            const titleY = ey + Math.max(26, titleSz * 1.2 + 6);
             if (rightNote) {
-              inner += `<text x="${el.x + 14}" y="${titleY}" text-anchor="start" fill="${titleColor}" font-size="${titleSz}" font-weight="${titleWeight}"${elFontAttr}>${escapeXml(titleStr)}</text>`;
-              inner += `<text x="${el.x + el.w - 14}" y="${titleY}" text-anchor="end" fill="#475569" font-size="${sz * 0.92}" font-weight="600"${elFontAttr}>${escapeXml(rightNote)}</text>`;
+              inner += `<text x="${ex + 14}" y="${titleY}" text-anchor="start" fill="${titleColor}" font-size="${titleSz}" font-weight="${titleWeight}"${elFontAttr}>${escapeXml(titleStr)}</text>`;
+              inner += `<text x="${ex + ew - 14}" y="${titleY}" text-anchor="end" fill="#475569" font-size="${sz * 0.92}" font-weight="600"${elFontAttr}>${escapeXml(rightNote)}</text>`;
             } else {
-              inner += `<text x="${el.x + el.w / 2}" y="${titleY}" text-anchor="middle" fill="${titleColor}" font-size="${titleSz}" font-weight="${titleWeight}"${elFontAttr}>${escapeXml(titleStr)}</text>`;
+              inner += `<text x="${ex + ew / 2}" y="${titleY}" text-anchor="middle" fill="${titleColor}" font-size="${titleSz}" font-weight="${titleWeight}"${elFontAttr}>${escapeXml(titleStr)}</text>`;
             }
-            const colW = el.w / cols;
+            const colW = ew / cols;
             items.forEach((item, idx) => {
               const ci = cols === 2 ? Math.floor(idx / rowsPerCol) : 0;
               const ri = cols === 2 ? (idx % rowsPerCol) : idx;
-              const baseX = el.x + ci * colW;
-              const curY = el.y + headerH + ri * rowH;
+              const baseX = ex + ci * colW;
+              const curY = ey + headerH + ri * rowH;
               const txt = fillPlaceholders(item.text || '', vars);
               const lines = txt.split('\n');
               const sym = item.symbol || item.kind || 'fill';
-              const col = item.color || '#2563eb';
-              const sc = item.strokeColor || col;
+              const col = sanitizeCssColor(item.color, '#2563eb');
+              const sc = sanitizeCssColor(item.strokeColor || col, col);
+              const fOp = sanitizeNum(item.fillOpacity, 0.85, 0, 1);
               if (sym === 'outline') inner += `<rect x="${baseX + 14}" y="${curY + 5}" width="28" height="16" fill="none" stroke="${sc}" stroke-width="2.4"/>`;
               else if (sym === 'line') inner += `<line x1="${baseX + 14}" x2="${baseX + 42}" y1="${curY + 13}" y2="${curY + 13}" stroke="${sc}" stroke-width="3"/>`;
-              else if (sym === 'fill') inner += `<rect x="${baseX + 14}" y="${curY + 5}" width="28" height="16" fill="${col}" fill-opacity="${item.fillOpacity ?? 0.85}" stroke="${sc}" stroke-width="1.2"/>`;
+              else if (sym === 'fill') inner += `<rect x="${baseX + 14}" y="${curY + 5}" width="28" height="16" fill="${col}" fill-opacity="${fOp}" stroke="${sc}" stroke-width="1.2"/>`;
               const textStartX = sym === 'none' ? baseX + 14 : baseX + 50;
               const itemWeight = item.bold ? 700 : elWeight;
               lines.forEach((ln, lIdx) => {
@@ -5103,33 +5177,33 @@
               });
             });
             if (isSel && boxModeActive) {
-              inner += `<rect x="${el.x - 3}" y="${el.y - 3}" width="${el.w + 6}" height="${computedH + 6}" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-dasharray="6 4"/>`;
-              inner += `<circle data-resize-el="${escapeXml(el.id)}" cx="${el.x + el.w}" cy="${el.y + computedH}" r="12" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>`;
+              inner += `<rect x="${ex - 3}" y="${ey - 3}" width="${ew + 6}" height="${computedH + 6}" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-dasharray="6 4"/>`;
+              inner += `<circle data-resize-el="${escapeXml(el.id)}" cx="${ex + ew}" cy="${ey + computedH}" r="12" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>`;
             }
             elsHtml += `<g data-layout-el="${escapeXml(el.id)}" pointer-events="${peAttr}" style="${cursorStyle}">${inner}</g>`;
           } else if (window.TGISLayoutUnion && ['north_arrow', 'adjoining_grid', 'scale_bar', 'image', 'frame'].includes(el.type)) {
-            const hVal = Number(el.h) || 100;
+            const hVal = sanitizeNum(el.h, 100, 10);
             let inner = window.TGISLayoutUnion.renderExtraElementSvg(el, extraCtx);
             if (isSel && boxModeActive) {
-              inner += `<rect x="${el.x - 3}" y="${el.y - 3}" width="${el.w + 6}" height="${hVal + 6}" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-dasharray="6 4"/>`;
-              inner += `<circle data-resize-el="${escapeXml(el.id)}" cx="${el.x + el.w}" cy="${el.y + hVal}" r="12" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>`;
+              inner += `<rect x="${ex - 3}" y="${ey - 3}" width="${ew + 6}" height="${hVal + 6}" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-dasharray="6 4"/>`;
+              inner += `<circle data-resize-el="${escapeXml(el.id)}" cx="${ex + ew}" cy="${ey + hVal}" r="12" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>`;
             }
             elsHtml += `<g data-layout-el="${escapeXml(el.id)}" pointer-events="${peAttr}" style="${cursorStyle}">${inner}</g>`;
           } else {
-            const hVal = Number(el.h) || 84;
+            const hVal = sanitizeNum(el.h, 84, 10);
             const txt = fillPlaceholders(el.text || '', vars);
             const lines = txt.split('\n');
             const anchor = el.align === 'center' ? 'middle' : (el.align === 'right' ? 'end' : 'start');
-            const tx = el.align === 'center' ? el.x + el.w / 2 : (el.align === 'right' ? el.x + el.w - 14 : el.x + 14);
+            const tx = el.align === 'center' ? ex + ew / 2 : (el.align === 'right' ? ex + ew - 14 : ex + 14);
             const blockH = lines.length * lineH;
-            const startY = el.y + (hVal - blockH) / 2 + sz * 0.85;
-            let inner = `<rect x="${el.x}" y="${el.y}" width="${el.w}" height="${hVal}" fill="${fillBg}" stroke="${strokeCol}" stroke-width="${bW}"/>`;
+            const startY = ey + (hVal - blockH) / 2 + sz * 0.85;
+            let inner = `<rect x="${ex}" y="${ey}" width="${ew}" height="${hVal}" fill="${fillBg}" stroke="${strokeCol}" stroke-width="${bW}"/>`;
             lines.forEach((ln, idx) => {
               inner += `<text x="${tx}" y="${startY + idx * lineH}" text-anchor="${anchor}" fill="${elColor}" font-size="${sz}" font-weight="${elWeight}"${elStyleAttr}${elFontAttr}>${escapeXml(ln)}</text>`;
             });
             if (isSel && boxModeActive) {
-              inner += `<rect x="${el.x - 3}" y="${el.y - 3}" width="${el.w + 6}" height="${hVal + 6}" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-dasharray="6 4"/>`;
-              inner += `<circle data-resize-el="${escapeXml(el.id)}" cx="${el.x + el.w}" cy="${el.y + hVal}" r="12" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>`;
+              inner += `<rect x="${ex - 3}" y="${ey - 3}" width="${ew + 6}" height="${hVal + 6}" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-dasharray="6 4"/>`;
+              inner += `<circle data-resize-el="${escapeXml(el.id)}" cx="${ex + ew}" cy="${ey + hVal}" r="12" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>`;
             }
             elsHtml += `<g data-layout-el="${escapeXml(el.id)}" pointer-events="${peAttr}" style="${cursorStyle}">${inner}</g>`;
           }
@@ -6050,7 +6124,7 @@
               const isAct = String(c.value) === String(projData.activeCategoryValue);
               return `
                 <button type="button" data-pick-cat="${escapeXml(c.value)}" class="touch-btn sm ${isAct ? 'active' : ''}">
-                  <span style="width:11px;height:11px;border-radius:3px;display:inline-block;border:1px solid #0004;background:${c.fillColor};"></span>
+                  <span style="width:11px;height:11px;border-radius:3px;display:inline-block;border:1px solid #0004;background:${sanitizeCssColor(c.fillColor, '#2563eb')};"></span>
                   <span>${escapeXml(c.label || c.value)}</span>
                 </button>
               `;
@@ -6073,7 +6147,7 @@
         const emptyGroups = (projData.layerGroups || []).filter((g) => g && !projData.layers.some((l) => l.group === g));
 
         const buildGeomIconSvg = (gKind, color) => {
-          const c = escapeXml(color || '#2457a7');
+          const c = sanitizeCssColor(color, '#2457a7');
           if (gKind === 'point') {
             return `<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="4.8" fill="${c}" fill-opacity="0.18" stroke="${c}" stroke-width="1.55"/><circle cx="8" cy="8" r="1.9" fill="${c}"/></svg>`;
           }
@@ -6112,7 +6186,7 @@
             return `
               <div class="layer-row ${isAct ? 'is-active' : ''} ${inGroup ? 'in-group' : ''} ${isVis ? '' : 'is-hidden-lyr'}" data-lyr-row="${escapeXml(lyr.id)}" data-lyr-group="${escapeXml(lyr.group || '')}">
                 <input type="checkbox" class="lyr-vis-chk" data-lyr-vis="${escapeXml(lyr.id)}" ${isVis ? 'checked' : ''} title="Toggle Visibility">
-                <span class="layer-geom-icon" title="${gKind} layer">${buildGeomIconSvg(gKind, swatchColor)}</span>
+                <span class="layer-geom-icon" title="${escapeXml(gKind)} layer">${buildGeomIconSvg(gKind, swatchColor)}</span>
                 <span class="layer-row-name" title="${escapeXml(lyr.name)}">${escapeXml(lyr.name)}</span>
                 ${hasCloud ? `<button type="button" class="layer-cloud-btn ${cloudDirty ? 'is-dirty' : ''}" data-lyr-cloud-save="${escapeXml(lyr.id)}" title="${escapeXml(cloudTitle)}" aria-label="Save Layer"><span class="ms-icon" style="font-size:14px;">${cloudIcon}</span></button>` : ''}
                 <span class="layer-row-cnt tabular-stat">${count}</span>
@@ -6596,7 +6670,7 @@
               return `
                 <button type="button" class="feat-list-btn ${isSel ? 'is-selected' : ''}" data-pick-feat="${escapeXml(uid)}">
                   <span style="display:flex;align-items:center;gap:7px;min-width:0;">
-                    <span style="width:10px;height:10px;border-radius:3px;border:1px solid rgba(15,23,42,0.16);background:${st.fillColor};flex-shrink:0;"></span>
+                    <span style="width:10px;height:10px;border-radius:3px;border:1px solid rgba(15,23,42,0.16);background:${sanitizeCssColor(st.fillColor, '#2563eb')};flex-shrink:0;"></span>
                     <span class="feat-list-title">${escapeXml(titleText)}</span>
                   </span>
                   <span class="feat-list-area tabular-stat">${formatNum(sqkm, getAreaDecimals(projData))} km²</span>
@@ -6753,7 +6827,7 @@
           html += `<div style="display:flex;flex-direction:column;margin-top:4px;">` + st.breakdown.map((b) => `
             <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--ui-border-subtle);font-size:12px;">
               <span style="display:inline-flex;align-items:center;gap:7px;min-width:0;">
-                <span style="width:8px;height:8px;border-radius:50%;background:${b.color};flex-shrink:0;"></span>
+                <span style="width:8px;height:8px;border-radius:50%;background:${sanitizeCssColor(b.color, '#2563eb')};flex-shrink:0;"></span>
                 <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ui-fg-secondary);">${escapeXml(b.label)}</span>
               </span>
               <span style="font-weight:600;color:var(--ui-fg-primary);flex-shrink:0;">${formatNum(b.sqkm, dec)} km² <small style="color:var(--ui-fg-muted);">(${b.pct.toFixed(dec)}%)</small></span>
@@ -9913,10 +9987,69 @@
         }
       }
 
+      function isIosLikeDevice() {
+        const ua = navigator.userAgent || '';
+        return /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints) > 1);
+      }
+
+      function clampReportCanvasScale(pageW, pageH, requestedScale) {
+        const w0 = Math.max(1, Number(pageW) || 1);
+        const h0 = Math.max(1, Number(pageH) || 1);
+        const req = Math.max(0.25, Number(requestedScale) || 1);
+        const ios = isIosLikeDevice();
+        const maxPixels = ios ? 15500000 : 25000000;
+        const maxDim = ios ? 4096 : 8192;
+        let outW = Math.max(1, Math.round(w0 * req));
+        let outH = Math.max(1, Math.round(h0 * req));
+        let factor = 1;
+        if (outW * outH > maxPixels) {
+          factor = Math.min(factor, Math.sqrt(maxPixels / (outW * outH)));
+        }
+        if (outW > maxDim || outH > maxDim) {
+          factor = Math.min(factor, maxDim / Math.max(outW, outH));
+        }
+        if (factor < 1) {
+          const effScale = req * factor;
+          outW = Math.max(1, Math.floor(w0 * effScale));
+          outH = Math.max(1, Math.floor(h0 * effScale));
+          return { scaleMul: effScale, outW, outH, wasCapped: true };
+        }
+        return { scaleMul: req, outW, outH, wasCapped: false };
+      }
+
+      let activePrintBlobUrl = null;
+      let activePrintCleanupTimer = null;
+      let activePrintAfterHandler = null;
+
+      function cleanupPrintSheetResource() {
+        if (activePrintCleanupTimer) {
+          clearTimeout(activePrintCleanupTimer);
+          activePrintCleanupTimer = null;
+        }
+        if (activePrintAfterHandler) {
+          window.removeEventListener('afterprint', activePrintAfterHandler);
+          window.removeEventListener('pagehide', activePrintAfterHandler);
+          activePrintAfterHandler = null;
+        }
+        const imgEl = document.getElementById('print-sheet-img');
+        if (imgEl) {
+          imgEl.onload = null;
+          imgEl.onerror = null;
+          imgEl.removeAttribute('src');
+          imgEl.src = '';
+        }
+        if (activePrintBlobUrl) {
+          try { URL.revokeObjectURL(activePrintBlobUrl); } catch (_) {}
+          activePrintBlobUrl = null;
+        }
+      }
+
       async function renderReportCompositeCanvas(projData, scaleMul) {
         const fr = getReportFrame(projData);
-        const outW = Math.round(fr.pageW * scaleMul);
-        const outH = Math.round(fr.pageH * scaleMul);
+        const sized = clampReportCanvasScale(fr.pageW, fr.pageH, scaleMul);
+        const effScale = sized.scaleMul;
+        const outW = sized.outW;
+        const outH = sized.outH;
 
         if (document.fonts) {
           try {
@@ -9938,23 +10071,24 @@
           }));
         if (imgPreloads.length) await Promise.allSettled(imgPreloads);
 
-        const bmInfo = await preloadBasemapTilesForExport(projData, scaleMul);
+        const bmInfo = await preloadBasemapTilesForExport(projData, effScale);
         const vars = buildPlaceholderMap(projData);
         const canvas = document.createElement('canvas');
         canvas.width = outW;
         canvas.height = outH;
         const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas 2D context unavailable (page size too large)');
 
         ctx.save();
-        ctx.scale(scaleMul, scaleMul);
+        ctx.scale(effScale, effScale);
         drawReportMapToCanvas(ctx, projData, {
           tileMap: bmInfo.tileMap,
-          basemapViewTransform: { tx: 0, ty: 0, k: scaleMul },
+          basemapViewTransform: { tx: 0, ty: 0, k: effScale },
           maxTiles: 450
         });
         drawReportOverlaysToCanvas(ctx, projData, vars);
         ctx.restore();
-        return { canvas, fr, bmInfo };
+        return { canvas, fr, bmInfo, wasCapped: sized.wasCapped };
       }
 
       async function exportReportJpg() {
@@ -9967,6 +10101,8 @@
           }
 
           canvas.toBlob((jpgBlob) => {
+            canvas.width = 0;
+            canvas.height = 0;
             if (!jpgBlob) {
               showStatus('Failed to create JPG image', true);
               return;
@@ -9982,10 +10118,13 @@
       }
 
       async function exportReportPdf() {
+        let exportCanvas = null;
         try {
+          cleanupPrintSheetResource();
           const projData = currentProject();
           showStatus('Preparing crisp PDF layout…', false);
           const { canvas, fr } = await renderReportCompositeCanvas(projData, 2.2);
+          exportCanvas = canvas;
           const isLand = fr.pageW >= fr.pageH;
           const preset = (projData.pageConfig && projData.pageConfig.preset) || 'a4_portrait';
           const isA3 = preset.startsWith('a3');
@@ -10000,10 +10139,34 @@
             dynStyle.textContent = `@media print { @page { size: ${cssSize}; margin: 0; } }`;
           }
 
+          const pngBlob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+          canvas.width = 0;
+          canvas.height = 0;
+          exportCanvas = null;
+          if (!pngBlob) throw new Error('Failed to encode PDF image');
+
+          const blobUrl = URL.createObjectURL(pngBlob);
+          activePrintBlobUrl = blobUrl;
           const imgEl = document.getElementById('print-sheet-img');
-          imgEl.src = canvas.toDataURL('image/png');
-          await new Promise((res) => { imgEl.onload = res; setTimeout(res, 450); });
+          await new Promise((res) => {
+            let done = false;
+            const finish = () => { if (!done) { done = true; res(); } };
+            imgEl.onload = finish;
+            imgEl.onerror = finish;
+            imgEl.src = blobUrl;
+            if (typeof imgEl.decode === 'function') {
+              imgEl.decode().then(finish).catch(() => {});
+            }
+            setTimeout(finish, 1200);
+          });
           hideStatus();
+
+          activePrintAfterHandler = () => {
+            setTimeout(cleanupPrintSheetResource, 250);
+          };
+          window.addEventListener('afterprint', activePrintAfterHandler, { once: true });
+          window.addEventListener('pagehide', activePrintAfterHandler, { once: true });
+          activePrintCleanupTimer = setTimeout(cleanupPrintSheetResource, 60000);
 
           const safeProj = (projData.name || 'TGIS_Report').replace(/[^a-zA-Z0-9ก-๙_-]+/g, '_');
           const datePart = (projData.reportDate || '').replace(/-/g, '');
@@ -10018,13 +10181,19 @@
               landscape: isCustom ? false : isLand,
               pageSize: pdfPageSize
             });
-            if (res && res.mode === 'electron-pdf' && res.ok) {
-              showStatus(`Saved PDF "${pdfName}"`, false);
+            if (res && res.mode === 'electron-pdf') {
+              cleanupPrintSheetResource();
+              if (res.ok) showStatus(`Saved PDF "${pdfName}"`, false);
             }
           } else {
             window.print();
           }
         } catch (err) {
+          if (exportCanvas) {
+            exportCanvas.width = 0;
+            exportCanvas.height = 0;
+          }
+          cleanupPrintSheetResource();
           showStatus('PDF export error: ' + err.message, true);
         }
       }
@@ -10357,39 +10526,60 @@
         return allFeats;
       }
 
-      const FIELD_CALC_BLOCKED_IDENTS = new Set([
-        'window', 'document', 'globalThis', 'self', 'top', 'parent', 'frames',
-        'Function', 'eval', 'Reflect', 'Proxy', 'arguments', 'navigator', 'location',
-        'fetch', 'XMLHttpRequest', 'localStorage', 'sessionStorage', 'indexedDB',
-        'tgisDesktop', 'TGISCloud', 'TGISPlatform', 'TGISBridge', 'TGISIO', 'TGISGeo',
-        'import', 'constructor', '__proto__', 'prototype', 'this', 'alert', 'prompt', 'confirm'
+      const FIELD_CALC_ALLOWED_FUNCS = new Set([
+        'if', 'round', 'floor', 'ceil', 'abs', 'min', 'max', 'num',
+        'str', 'concat', 'upper', 'lower', 'trim', 'replace', 'left', 'right', 'pad', 'coalesce'
       ]);
 
-      function transformFieldExprOutsideStrings(rawExpr) {
+      const FIELD_CALC_ALLOWED_VARS = new Set([
+        '$area_km2', '$area_rai', '$area_m2', '$perimeter_km', '$length_km', '$length_m',
+        '$lat', '$lon', '$utm_e', '$utm_n', '$utm_zone',
+        '$row', '$count', '$today', '$date_th', '$layer'
+      ]);
+
+      function tokenizeFieldExpression(rawExpr) {
         const src = String(rawExpr || '');
         if (src.includes('`')) {
           throw new Error('Template literals (`) are not allowed in Field Calculator');
         }
-        let out = '';
+        const tokens = [];
         let i = 0;
         const n = src.length;
+        const multiOps = ['===', '!==', '==', '!=', '<=', '>=', '&&', '||', '??', '**'];
+        const singleOps = new Set(['+', '-', '*', '/', '%', '<', '>', '!', '?', ':', '(', ')', ',']);
+
         while (i < n) {
           const ch = src[i];
+          if (/\s/.test(ch)) {
+            i += 1;
+            continue;
+          }
           if (ch === '\'' || ch === '"') {
             const quote = ch;
-            out += ch;
             i += 1;
+            let strVal = '';
+            let closed = false;
             while (i < n) {
               const c = src[i];
-              out += c;
               i += 1;
-              if (c === '\\' && i < n) {
-                out += src[i];
+              if (c === '\\') {
+                if (i >= n) throw new Error('Unterminated escape sequence in string');
+                const esc = src[i];
                 i += 1;
+                if (esc === 'n') strVal += '\n';
+                else if (esc === 'r') strVal += '\r';
+                else if (esc === 't') strVal += '\t';
+                else if (esc === '\\' || esc === '\'' || esc === '"') strVal += esc;
+                else strVal += esc;
               } else if (c === quote) {
+                closed = true;
                 break;
+              } else {
+                strVal += c;
               }
             }
+            if (!closed) throw new Error('Unterminated string literal');
+            tokens.push({ type: 'string', value: strVal });
             continue;
           }
           if (ch === '[') {
@@ -10401,45 +10591,286 @@
             if (!fieldName.length) {
               throw new Error('Empty field reference "[]"');
             }
-            out += `__field(${JSON.stringify(fieldName)})`;
+            tokens.push({ type: 'field', value: fieldName });
             i = endIdx + 1;
+            continue;
+          }
+          if (/[0-9]/.test(ch) || (ch === '.' && i + 1 < n && /[0-9]/.test(src[i + 1]))) {
+            let j = i;
+            let hasDot = false;
+            while (j < n && (/[0-9]/.test(src[j]) || (src[j] === '.' && !hasDot))) {
+              if (src[j] === '.') hasDot = true;
+              j += 1;
+            }
+            if (j < n && (src[j] === 'e' || src[j] === 'E')) {
+              let k = j + 1;
+              if (k < n && (src[k] === '+' || src[k] === '-')) k += 1;
+              const expStart = k;
+              while (k < n && /[0-9]/.test(src[k])) k += 1;
+              if (k > expStart) j = k;
+            }
+            const rawNum = src.slice(i, j);
+            const numVal = Number(rawNum);
+            if (!Number.isFinite(numVal)) throw new Error(`Invalid number "${rawNum}"`);
+            tokens.push({ type: 'number', value: numVal });
+            i = j;
             continue;
           }
           if (/[A-Za-z_$]/.test(ch)) {
             let j = i + 1;
             while (j < n && /[A-Za-z0-9_$]/.test(src[j])) j += 1;
             const ident = src.slice(i, j);
-            if (FIELD_CALC_BLOCKED_IDENTS.has(ident)) {
-              throw new Error(`Identifier "${ident}" is not allowed in Field Calculator`);
-            }
-            if (ident === 'if' && src.slice(j).trimStart().startsWith('(')) {
-              out += '__if';
-            } else {
-              out += ident;
-            }
+            if (ident === 'true') tokens.push({ type: 'boolean', value: true });
+            else if (ident === 'false') tokens.push({ type: 'boolean', value: false });
+            else if (ident === 'null') tokens.push({ type: 'null', value: null });
+            else tokens.push({ type: 'ident', value: ident });
             i = j;
             continue;
           }
-          out += ch;
-          i += 1;
+          let matchedOp = '';
+          for (let m = 0; m < multiOps.length; m++) {
+            const op = multiOps[m];
+            if (src.startsWith(op, i)) {
+              matchedOp = op;
+              break;
+            }
+          }
+          if (matchedOp) {
+            tokens.push({ type: 'op', value: matchedOp });
+            i += matchedOp.length;
+            continue;
+          }
+          if (singleOps.has(ch)) {
+            tokens.push({ type: 'op', value: ch });
+            i += 1;
+            continue;
+          }
+          throw new Error(`Unexpected character "${ch}" in formula`);
         }
-        return out;
+        tokens.push({ type: 'eof', value: '' });
+        return tokens;
       }
 
-      const FIELD_CALC_HELPER_NAMES = [
-        '__field', '__if',
-        'round', 'floor', 'ceil', 'abs', 'min', 'max', 'num',
-        'str', 'concat', 'upper', 'lower', 'trim', 'replace', 'left', 'right', 'pad', 'coalesce',
-        '$area_km2', '$area_rai', '$area_m2', '$perimeter_km', '$length_km', '$length_m',
-        '$lat', '$lon', '$utm_e', '$utm_n', '$utm_zone',
-        '$row', '$count', '$today', '$date_th', '$layer'
-      ];
+      function parseFieldExpressionAst(tokens) {
+        let pos = 0;
+        let depth = 0;
+        const MAX_DEPTH = 64;
+        const peek = () => tokens[pos] || { type: 'eof', value: '' };
+        const consume = () => tokens[pos++];
+        const matchOp = (op) => {
+          const t = peek();
+          if (t.type === 'op' && t.value === op) {
+            pos += 1;
+            return true;
+          }
+          return false;
+        };
+        const expectOp = (op, msg) => {
+          if (!matchOp(op)) throw new Error(msg || `Expected "${op}"`);
+        };
+        const withDepth = (fn) => {
+          depth += 1;
+          if (depth > MAX_DEPTH) throw new Error('Formula nesting is too deep');
+          try {
+            return fn();
+          } finally {
+            depth -= 1;
+          }
+        };
+
+        const parseExpr = () => withDepth(parseTernary);
+        const parseTernary = () => {
+          const test = parseNullish();
+          if (matchOp('?')) {
+            const consequent = parseExpr();
+            expectOp(':', 'Expected ":" in conditional expression');
+            const alternate = parseExpr();
+            return { type: 'ternary', test, consequent, alternate };
+          }
+          return test;
+        };
+        const parseNullish = () => {
+          let left = parseOr();
+          while (matchOp('??')) {
+            left = { type: 'logical', op: '??', left, right: parseOr() };
+          }
+          return left;
+        };
+        const parseOr = () => {
+          let left = parseAnd();
+          while (matchOp('||')) {
+            left = { type: 'logical', op: '||', left, right: parseAnd() };
+          }
+          return left;
+        };
+        const parseAnd = () => {
+          let left = parseEquality();
+          while (matchOp('&&')) {
+            left = { type: 'logical', op: '&&', left, right: parseEquality() };
+          }
+          return left;
+        };
+        const parseEquality = () => {
+          let left = parseRelational();
+          while (peek().type === 'op' && (peek().value === '===' || peek().value === '!==' || peek().value === '==' || peek().value === '!=')) {
+            const op = consume().value;
+            left = { type: 'binary', op, left, right: parseRelational() };
+          }
+          return left;
+        };
+        const parseRelational = () => {
+          let left = parseAdditive();
+          while (peek().type === 'op' && (peek().value === '<' || peek().value === '<=' || peek().value === '>' || peek().value === '>=')) {
+            const op = consume().value;
+            left = { type: 'binary', op, left, right: parseAdditive() };
+          }
+          return left;
+        };
+        const parseAdditive = () => {
+          let left = parseMultiplicative();
+          while (peek().type === 'op' && (peek().value === '+' || peek().value === '-')) {
+            const op = consume().value;
+            left = { type: 'binary', op, left, right: parseMultiplicative() };
+          }
+          return left;
+        };
+        const parseMultiplicative = () => {
+          let left = parsePower();
+          while (peek().type === 'op' && (peek().value === '*' || peek().value === '/' || peek().value === '%')) {
+            const op = consume().value;
+            left = { type: 'binary', op, left, right: parsePower() };
+          }
+          return left;
+        };
+        const parsePower = () => {
+          const base = parseUnary();
+          if (matchOp('**')) {
+            return { type: 'binary', op: '**', left: base, right: parsePower() };
+          }
+          return base;
+        };
+        const parseUnary = () => {
+          if (peek().type === 'op' && (peek().value === '+' || peek().value === '-' || peek().value === '!')) {
+            const op = consume().value;
+            return { type: 'unary', op, arg: withDepth(parseUnary) };
+          }
+          return parsePrimary();
+        };
+        const parsePrimary = () => {
+          const t = peek();
+          if (t.type === 'number' || t.type === 'string' || t.type === 'boolean' || t.type === 'null') {
+            consume();
+            return { type: 'literal', value: t.value };
+          }
+          if (t.type === 'field') {
+            consume();
+            return { type: 'field', name: t.value };
+          }
+          if (t.type === 'ident') {
+            consume();
+            if (matchOp('(')) {
+              if (!FIELD_CALC_ALLOWED_FUNCS.has(t.value)) {
+                throw new Error(`Function "${t.value}" is not allowed in Field Calculator`);
+              }
+              const args = [];
+              if (!matchOp(')')) {
+                do {
+                  args.push(parseExpr());
+                } while (matchOp(','));
+                expectOp(')', `Expected ")" after arguments to "${t.value}"`);
+              }
+              return { type: 'call', name: t.value, args };
+            }
+            if (!FIELD_CALC_ALLOWED_VARS.has(t.value)) {
+              throw new Error(`Identifier "${t.value}" is not allowed in Field Calculator`);
+            }
+            return { type: 'var', name: t.value };
+          }
+          if (matchOp('(')) {
+            const expr = parseExpr();
+            expectOp(')', 'Expected closing ")"');
+            return expr;
+          }
+          throw new Error(t.type === 'eof' ? 'Unexpected end of formula' : `Unexpected token "${t.value}"`);
+        };
+
+        const ast = parseExpr();
+        if (peek().type !== 'eof') {
+          throw new Error(`Unexpected token "${peek().value}"`);
+        }
+        return ast;
+      }
+
+      function evalFieldAstNode(node, env) {
+        switch (node.type) {
+          case 'literal':
+            return node.value;
+          case 'field':
+            return env.getField(node.name);
+          case 'var':
+            return Object.prototype.hasOwnProperty.call(env.vars, node.name) ? env.vars[node.name] : '';
+          case 'unary': {
+            const v = evalFieldAstNode(node.arg, env);
+            if (node.op === '+') return Number(v);
+            if (node.op === '-') return -Number(v);
+            if (node.op === '!') return !v;
+            return v;
+          }
+          case 'ternary':
+            return evalFieldAstNode(node.test, env)
+              ? evalFieldAstNode(node.consequent, env)
+              : evalFieldAstNode(node.alternate, env);
+          case 'logical': {
+            const l = evalFieldAstNode(node.left, env);
+            if (node.op === '&&') return l ? evalFieldAstNode(node.right, env) : l;
+            if (node.op === '||') return l ? l : evalFieldAstNode(node.right, env);
+            if (node.op === '??') return (l !== null && l !== undefined) ? l : evalFieldAstNode(node.right, env);
+            return l;
+          }
+          case 'binary': {
+            const l = evalFieldAstNode(node.left, env);
+            const r = evalFieldAstNode(node.right, env);
+            switch (node.op) {
+              case '+': return l + r;
+              case '-': return l - r;
+              case '*': return l * r;
+              case '/': return l / r;
+              case '%': return l % r;
+              case '**': return Math.pow(l, r);
+              case '===': return l === r;
+              case '!==': return l !== r;
+              case '==': return l == r; // eslint-disable-line eqeqeq
+              case '!=': return l != r; // eslint-disable-line eqeqeq
+              case '<': return l < r;
+              case '<=': return l <= r;
+              case '>': return l > r;
+              case '>=': return l >= r;
+              default: return '';
+            }
+          }
+          case 'call': {
+            if (node.name === 'if') {
+              const cond = node.args.length > 0 ? evalFieldAstNode(node.args[0], env) : false;
+              if (cond) return node.args.length > 1 ? evalFieldAstNode(node.args[1], env) : '';
+              return node.args.length > 2 ? evalFieldAstNode(node.args[2], env) : '';
+            }
+            if (!Object.prototype.hasOwnProperty.call(env.fns, node.name)) {
+              throw new Error(`Function "${node.name}" is not allowed in Field Calculator`);
+            }
+            const evalArgs = node.args.map((a) => evalFieldAstNode(a, env));
+            return env.fns[node.name](...evalArgs);
+          }
+          default:
+            return '';
+        }
+      }
 
       function compileFieldExpression(rawExpr) {
         const trimmed = String(rawExpr || '').trim();
         if (!trimmed) throw new Error('Formula is empty');
-        const jsExpr = transformFieldExprOutsideStrings(trimmed);
-        return new Function(...FIELD_CALC_HELPER_NAMES, `"use strict"; return (${jsExpr});`);
+        const tokens = tokenizeFieldExpression(trimmed);
+        const ast = parseFieldExpressionAst(tokens);
+        return (env) => evalFieldAstNode(ast, env);
       }
 
       function evaluateFieldExpression(compiledFn, feat, rowIdx, totalCount, lyr) {
@@ -10456,12 +10887,12 @@
         const todayIso = new Date().toISOString().slice(0, 10);
         const dateTh = formatThaiDate(todayIso);
 
-        const __field = (name) => {
+        const getField = (name) => {
+          if (!Object.prototype.hasOwnProperty.call(props, name)) return '';
           const v = props[name];
           if (v === undefined || v === null) return '';
           return v;
         };
-        const __if = (cond, a, b) => (cond ? a : b);
         const num = (v) => {
           if (typeof v === 'number') return isFinite(v) ? v : 0;
           const n = Number(String(v ?? '').replace(/,/g, '').trim());
@@ -10497,14 +10928,33 @@
           return '';
         };
 
-        const val = compiledFn(
-          __field, __if,
-          round, floor, ceil, abs, min, max, num,
-          str, concat, upper, lower, trim, replace, left, right, pad, coalesce,
-          sqkm, rai, sqm, perimKm, lenKm, lenM,
-          c.lat, c.lon, utm.easting, utm.northing, zone,
-          rowIdx + 1, totalCount, todayIso, dateTh, (lyr && lyr.name) || ''
-        );
+        const env = {
+          getField,
+          fns: {
+            round, floor, ceil, abs, min, max, num,
+            str, concat, upper, lower, trim, replace, left, right, pad, coalesce
+          },
+          vars: {
+            $area_km2: sqkm,
+            $area_rai: rai,
+            $area_m2: sqm,
+            $perimeter_km: perimKm,
+            $length_km: lenKm,
+            $length_m: lenM,
+            $lat: c.lat,
+            $lon: c.lon,
+            $utm_e: utm.easting,
+            $utm_n: utm.northing,
+            $utm_zone: zone,
+            $row: rowIdx + 1,
+            $count: totalCount,
+            $today: todayIso,
+            $date_th: dateTh,
+            $layer: (lyr && lyr.name) || ''
+          }
+        };
+
+        const val = compiledFn(env);
         if (val === undefined || val === null) return '';
         if (typeof val === 'number') return isFinite(val) ? val : '';
         if (typeof val === 'boolean') return val ? 'true' : 'false';
@@ -16058,7 +16508,12 @@
           if (idbSaveTimer) { clearTimeout(idbSaveTimer); idbSaveTimer = null; }
           idbPendingSave = false;
           await writeStoreToIdb(store);
-          await window.TGISBridge.pushHandoff('to-flight-index', payload);
+          const pushedOk = await window.TGISBridge.pushHandoff('to-flight-index', payload);
+          if (!pushedOk) {
+            isNavigatingAway = false;
+            showStatus('Failed to transfer layer to Flight Index (storage quota or IndexedDB blocked).', true);
+            return false;
+          }
           window.location.href = './flight-index.html?bridge=from-overview';
           return true;
         } catch (err) {

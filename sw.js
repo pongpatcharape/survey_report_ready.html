@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tgis-geostudio-pwa-v34';
+const CACHE_NAME = 'tgis-geostudio-pwa-v35';
 const APP_SHELL = [
   './',
   './index.html',
@@ -31,7 +31,8 @@ const APP_SHELL = [
   './icons/icon-maskable-512.png',
   './icons/tgis-mark.svg',
   './index_l7018.json',
-  './province.json',
+  // Note: ./province.json (~6.5 MB) is intentionally excluded from install precache
+  // and cached lazily on first fetch via the runtime cache-first handler below.
   './vendor/sqljs/sql-wasm.js',
   './vendor/sqljs/sql-wasm.wasm',
   './vendor/polygon-clipping/polygon-clipping.umd.min.js',
@@ -71,11 +72,24 @@ const APP_SHELL = [
   './vendor/fonts/font_24.woff2'
 ];
 
+function safeCachePut(cache, req, resp) {
+  return cache.put(req, resp).catch((err) => {
+    console.warn('[TGIS SW] cache.put failed (quota or network):', req && req.url, err);
+  });
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
-      Promise.allSettled(APP_SHELL.map((url) => cache.add(url)))
-    ).then(() => self.skipWaiting())
+      Promise.allSettled(APP_SHELL.map((url) => cache.add(url))).then((results) => {
+        const failed = results.filter((r) => r.status === 'rejected').length;
+        if (failed > 0) {
+          console.warn(`[TGIS SW] ${failed} APP_SHELL asset(s) failed to precache during install.`);
+        }
+      })
+    ).catch((err) => {
+      console.warn('[TGIS SW] Install cache open failed:', err);
+    }).then(() => self.skipWaiting())
   );
 });
 
@@ -107,17 +121,17 @@ self.addEventListener('fetch', (event) => {
           return fetch(req).then((resp) => {
             if (resp && (resp.ok || resp.type === 'opaque')) {
               const copy = resp.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+              caches.open(CACHE_NAME).then((cache) => safeCachePut(cache, req, copy)).catch(() => {});
             }
             return resp;
-          });
-        })
+          }).catch(() => Response.error());
+        }).catch(() => Response.error())
       );
     }
     return;
   }
 
-  // Cache-first for immutable local vendor/fonts/icons & reference JSONs for instant iPad startup
+  // Cache-first for immutable local vendor/fonts/icons & reference JSONs (including lazy-cached province.json)
   if (
     url.pathname.includes('/vendor/') ||
     url.pathname.includes('/icons/') ||
@@ -130,11 +144,11 @@ self.addEventListener('fetch', (event) => {
         return fetch(req).then((resp) => {
           if (resp && resp.ok) {
             const copy = resp.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+            caches.open(CACHE_NAME).then((cache) => safeCachePut(cache, req, copy)).catch(() => {});
           }
           return resp;
-        });
-      })
+        }).catch(() => Response.error());
+      }).catch(() => Response.error())
     );
     return;
   }
@@ -146,7 +160,7 @@ self.addEventListener('fetch', (event) => {
       cache.match(req, { ignoreSearch: true }).then((cached) => {
         const netPromise = fetch(req).then((resp) => {
           if (resp && resp.ok) {
-            cache.put(req, resp.clone());
+            safeCachePut(cache, req, resp.clone());
           }
           return resp;
         }).catch(() => cached || (req.mode === 'navigate' ? cache.match('./index.html') : Response.error()));
@@ -157,6 +171,6 @@ self.addEventListener('fetch', (event) => {
         }
         return netPromise;
       })
-    )
+    ).catch(() => fetch(req).catch(() => Response.error()))
   );
 });

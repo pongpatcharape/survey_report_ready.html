@@ -31,7 +31,7 @@
 
   function openBridgeDb() {
     if (dbPromise) return dbPromise;
-    dbPromise = withTimeout(new Promise((resolve) => {
+    const pending = withTimeout(new Promise((resolve) => {
       if (!global.indexedDB) return resolve(null);
       try {
         const req = global.indexedDB.open(DB_NAME, 1);
@@ -41,14 +41,38 @@
             db.createObjectStore(STORE_NAME);
           }
         };
-        req.onsuccess = () => resolve(req.result);
+        req.onsuccess = () => {
+          const db = req.result;
+          db.onclose = () => { if (dbPromise === pending) dbPromise = null; };
+          db.onversionchange = () => {
+            try { db.close(); } catch (_) {}
+            if (dbPromise === pending) dbPromise = null;
+          };
+          resolve(db);
+        };
         req.onerror = () => resolve(null);
         req.onblocked = () => resolve(null);
       } catch (_) {
         resolve(null);
       }
-    }), IDB_TIMEOUT_MS, null);
+    }), IDB_TIMEOUT_MS, null).then((db) => {
+      if (!db && dbPromise === pending) {
+        dbPromise = null;
+      }
+      return db;
+    });
+    dbPromise = pending;
     return dbPromise;
+  }
+
+  function writeLocalFallback(direction, rec) {
+    try {
+      global.localStorage.setItem(LS_FALLBACK_PREFIX + direction, JSON.stringify(rec));
+      return true;
+    } catch (err) {
+      console.warn('[TGISBridge] localStorage fallback failed:', err);
+      return false;
+    }
   }
 
   async function pushHandoff(direction, payload) {
@@ -59,8 +83,7 @@
     };
     const db = await openBridgeDb();
     if (!db) {
-      try { global.localStorage.setItem(LS_FALLBACK_PREFIX + rec.direction, JSON.stringify(rec)); } catch (_) {}
-      return true;
+      return writeLocalFallback(rec.direction, rec);
     }
     const ok = await withTimeout(new Promise((resolve) => {
       try {
@@ -73,10 +96,8 @@
         resolve(false);
       }
     }), IDB_TIMEOUT_MS, false);
-    if (!ok) {
-      try { global.localStorage.setItem(LS_FALLBACK_PREFIX + rec.direction, JSON.stringify(rec)); } catch (_) {}
-    }
-    return true;
+    if (ok) return true;
+    return writeLocalFallback(rec.direction, rec);
   }
 
   async function consumeHandoff(direction) {
@@ -88,13 +109,16 @@
         try {
           const tx = db.transaction(STORE_NAME, 'readwrite');
           const store = tx.objectStore(STORE_NAME);
+          let fetched = null;
           const getReq = store.get(key);
           getReq.onsuccess = () => {
-            const val = getReq.result || null;
-            if (val) store.delete(key);
-            resolve(val);
+            fetched = getReq.result || null;
+            if (fetched) store.delete(key);
           };
-          getReq.onerror = () => resolve(null);
+          getReq.onerror = () => { fetched = null; };
+          tx.oncomplete = () => resolve(fetched);
+          tx.onerror = () => resolve(null);
+          tx.onabort = () => resolve(null);
         } catch (_) {
           resolve(null);
         }

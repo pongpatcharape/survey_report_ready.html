@@ -243,10 +243,10 @@ input[data-lyr-name]:focus {
 
 .field-label {
   display: block;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   color: var(--ui-fg-muted);
-  margin-bottom: 4px;
+  margin-bottom: 3px;
 }
 
 .badge {
@@ -263,7 +263,7 @@ input[data-lyr-name]:focus {
 .ui-collapse-group {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 .ui-collapse-group.hidden {
   display: none !important;
@@ -912,11 +912,11 @@ table.ui-table tbody tr.is-selected {
   color: var(--ui-fg-primary);
 }
 
-/* Collapsible Inspector Card (Distinct Floating White Card per Section — Grid Atlas Style) */
+/* Collapsible Inspector Card (Distinct Clean White Cards harmonized with Starline Left Dock) */
 .ui-collapse {
   background: var(--ui-bg-surface);
   border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-lg);
+  border-radius: 12px;
   box-shadow: var(--ui-shadow-xs);
   overflow: hidden;
   flex-shrink: 0;
@@ -927,10 +927,10 @@ table.ui-table tbody tr.is-selected {
 }
 .ui-collapse-trigger {
   width: 100%;
-  padding: 10px 12px;
+  padding: 9px 11px;
   border: 0;
   border-bottom: 1px solid var(--ui-border-subtle);
-  background: var(--ui-bg-subtle);
+  background: var(--ui-bg-surface);
   color: var(--ui-fg-primary);
   font-family: var(--ui-font-sans);
   display: flex;
@@ -947,7 +947,7 @@ table.ui-table tbody tr.is-selected {
   background: var(--ui-bg-surface);
 }
 .ui-collapse-trigger:hover {
-  background: var(--ui-bg-muted);
+  background: var(--ui-bg-subtle);
 }
 .ui-collapse-title-wrap {
   display: inline-flex;
@@ -956,24 +956,30 @@ table.ui-table tbody tr.is-selected {
   min-width: 0;
 }
 .ui-collapse-icon {
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  background: var(--ui-accent-soft);
-  color: var(--ui-accent);
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--ui-icon-bg, var(--ui-bg-muted));
+  color: var(--ui-fg-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  transition: background var(--ui-dur-fast) var(--ui-ease), color var(--ui-dur-fast) var(--ui-ease);
+}
+.ui-collapse:not(.is-collapsed) .ui-collapse-icon,
+.ui-collapse-trigger:hover .ui-collapse-icon {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
 }
 .ui-collapse-icon svg {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
 }
 .ui-collapse-title {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: -0.012em;
   color: var(--ui-fg-primary);
 }
 .ui-collapse-right {
@@ -983,9 +989,9 @@ table.ui-table tbody tr.is-selected {
   flex-shrink: 0;
 }
 .ui-collapse-chev {
-  width: 16px;
-  height: 16px;
-  font-size: 18px;
+  width: 15px;
+  height: 15px;
+  font-size: 17px;
   color: var(--ui-fg-subtle);
   flex-shrink: 0;
   transition: transform var(--ui-dur-base) var(--ui-ease), color var(--ui-dur-fast);
@@ -997,10 +1003,10 @@ table.ui-table tbody tr.is-selected {
   transform: rotate(-90deg);
 }
 .ui-collapse-body {
-  padding: 12px 13px 13px;
+  padding: 11px 12px 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
   background: var(--ui-bg-surface);
 }
 .ui-collapse.is-collapsed .ui-collapse-body {

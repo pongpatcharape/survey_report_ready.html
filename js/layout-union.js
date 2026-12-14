@@ -255,14 +255,19 @@
   }
 
   function renderExtraElementSvg(el, ctxInfo) {
-    const { fr, reportProj, fscale, mapRotation, l7018Features, vars, fillPlaceholders } = ctxInfo;
+    const { fr, reportProj, fscale, mapRotation, l7018Features, vars, fillPlaceholders, fontFamily } = ctxInfo;
     const ex = Number(el.x) || 0;
     const ey = Number(el.y) || 0;
     const ew = Number(el.w) || 140;
     const eh = Number(el.h) || 100;
     const sz = (Number(el.fontSize) || 12) * fscale;
-    const fillBg = escXml(el.fill || '#ffffff');
-    const strokeCol = el.border !== false ? '#1e293b' : 'none';
+    const fillBg = el.transparentBg ? 'none' : escXml(el.fill || '#ffffff');
+    const bCol = escXml(el.borderColor || '#1e293b');
+    const bW = Math.max(0.5, Number(el.borderWidth) || 1.3);
+    const strokeCol = el.border !== false ? bCol : 'none';
+    const elFont = escXml(el.fontFamily || fontFamily || '');
+    const fontAttr = elFont ? ` font-family="${elFont}"` : '';
+    const fStyleAttr = el.italic ? ' font-style="italic"' : '';
 
     if (el.type === 'north_arrow') {
       const col = el.color || '#0f172a';
@@ -270,12 +275,12 @@
       const cx = ex + ew / 2;
       const cy = ey + eh / 2;
       const r = Math.max(16, Math.min(ew, eh) * 0.34);
-      let out = el.border ? `<rect x="${ex}" y="${ey}" width="${ew}" height="${eh}" fill="${fillBg}" stroke="${strokeCol}" stroke-width="1.2"/>` : `<rect x="${ex}" y="${ey}" width="${ew}" height="${eh}" fill="transparent"/>`;
+      let out = el.border ? `<rect x="${ex}" y="${ey}" width="${ew}" height="${eh}" fill="${fillBg}" stroke="${bCol}" stroke-width="${bW}"/>` : `<rect x="${ex}" y="${ey}" width="${ew}" height="${eh}" fill="${el.transparentBg ? 'transparent' : (el.fill && el.fill !== '#ffffff' ? fillBg : 'transparent')}"/>`;
       out += `<g transform="translate(${cx.toFixed(1)}, ${(cy + r * 0.18).toFixed(1)}) rotate(${rot})">`;
       out += `<polygon points="0,${(-r).toFixed(1)} ${(r * 0.42).toFixed(1)},${(r * 0.65).toFixed(1)} 0,${(r * 0.25).toFixed(1)}" fill="${escXml(col)}"/>`;
       out += `<polygon points="0,${(-r).toFixed(1)} ${(-r * 0.42).toFixed(1)},${(r * 0.65).toFixed(1)} 0,${(r * 0.25).toFixed(1)}" fill="#ffffff" stroke="${escXml(col)}" stroke-width="1.5"/>`;
       out += `</g>`;
-      out += `<text x="${cx.toFixed(1)}" y="${(ey + Math.max(15, eh * 0.2)).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${escXml(col)}" font-size="${Math.max(12, Math.min(24, r * 0.62)).toFixed(1)}" font-weight="800">N</text>`;
+      out += `<text x="${cx.toFixed(1)}" y="${(ey + Math.max(15, eh * 0.2)).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${escXml(col)}" font-size="${Math.max(12, Math.min(24, r * 0.62)).toFixed(1)}" font-weight="800"${fontAttr}>N</text>`;
       return out;
     }
 
@@ -288,8 +293,10 @@
       const gh = Math.max(54, eh - headerH - pad);
       const cw = gw / 3;
       const ch = gh / 3;
-      let out = `<rect x="${ex}" y="${ey}" width="${ew}" height="${eh}" fill="${fillBg}" stroke="${strokeCol}" stroke-width="1.3"/>`;
-      out += `<text x="${(ex + ew / 2).toFixed(1)}" y="${(ey + headerH * 0.58).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="#0f172a" font-size="${Math.max(10, sz * 0.95).toFixed(1)}" font-weight="700">${escXml(titleStr)}</text>`;
+      const tCol = escXml(el.textColor || '#0f172a');
+      const tWeight = Number(el.fontWeight) || 700;
+      let out = `<rect x="${ex}" y="${ey}" width="${ew}" height="${eh}" fill="${fillBg}" stroke="${strokeCol}" stroke-width="${bW}"/>`;
+      out += `<text x="${(ex + ew / 2).toFixed(1)}" y="${(ey + headerH * 0.58).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${tCol}" font-size="${Math.max(10, sz * 0.95).toFixed(1)}" font-weight="${tWeight}"${fStyleAttr}${fontAttr}>${escXml(titleStr)}</text>`;
       const gx = ex + pad;
       const gy = ey + headerH;
       const cellFont = Math.max(8, Math.min(13, cw * 0.19));
@@ -301,7 +308,7 @@
         const fg = cell.isMain ? '#1e3a8a' : '#334155';
         out += `<rect x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" width="${cw.toFixed(1)}" height="${ch.toFixed(1)}" fill="${bg}" stroke="#475569" stroke-width="${cell.isMain ? '1.6' : '0.9'}"/>`;
         if (cell.label) {
-          out += `<text x="${(cx + cw / 2).toFixed(1)}" y="${(cy + ch / 2).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${fg}" font-size="${cellFont.toFixed(1)}" font-weight="${fw}">${escXml(cell.label)}</text>`;
+          out += `<text x="${(cx + cw / 2).toFixed(1)}" y="${(cy + ch / 2).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${fg}" font-size="${cellFont.toFixed(1)}" font-weight="${fw}"${fontAttr}>${escXml(cell.label)}</text>`;
         }
       });
       return out;
@@ -314,21 +321,23 @@
       const by = ey + eh * 0.56;
       const segW = spec.widthPx / 4;
       const col = el.color || '#0f172a';
-      const fSize = Math.max(9, Math.min(14, sz * 0.88));
-      let out = `<rect x="${ex}" y="${ey}" width="${ew}" height="${eh}" fill="${fillBg}" stroke="${strokeCol}" stroke-width="1.2"/>`;
+      const txtCol = escXml(el.textColor || col);
+      const tWeight = Number(el.fontWeight) || 700;
+      const fSize = Math.max(9, Math.min(16, sz * 0.88));
+      let out = `<rect x="${ex}" y="${ey}" width="${ew}" height="${eh}" fill="${fillBg}" stroke="${strokeCol}" stroke-width="${bW}"/>`;
       for (let i = 0; i < 4; i++) {
         out += `<rect x="${(bx + i * segW).toFixed(1)}" y="${by.toFixed(1)}" width="${segW.toFixed(1)}" height="${barH.toFixed(1)}" fill="${i % 2 === 0 ? escXml(col) : '#ffffff'}" stroke="${escXml(col)}" stroke-width="1.1"/>`;
       }
       const ty = by - 6;
-      out += `<text x="${bx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" fill="${escXml(col)}" font-size="${fSize.toFixed(1)}" font-weight="700">0</text>`;
-      out += `<text x="${(bx + spec.widthPx / 2).toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" fill="${escXml(col)}" font-size="${fSize.toFixed(1)}" font-weight="700">${escXml(spec.midLabel)}</text>`;
-      out += `<text x="${(bx + spec.widthPx).toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" fill="${escXml(col)}" font-size="${fSize.toFixed(1)}" font-weight="700">${escXml(spec.endLabel)}</text>`;
+      out += `<text x="${bx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" fill="${txtCol}" font-size="${fSize.toFixed(1)}" font-weight="${tWeight}"${fStyleAttr}${fontAttr}>0</text>`;
+      out += `<text x="${(bx + spec.widthPx / 2).toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" fill="${txtCol}" font-size="${fSize.toFixed(1)}" font-weight="${tWeight}"${fStyleAttr}${fontAttr}>${escXml(spec.midLabel)}</text>`;
+      out += `<text x="${(bx + spec.widthPx).toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" fill="${txtCol}" font-size="${fSize.toFixed(1)}" font-weight="${tWeight}"${fStyleAttr}${fontAttr}>${escXml(spec.endLabel)}</text>`;
       return out;
     }
 
     if (el.type === 'image') {
       const fit = el.fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet';
-      let out = `<rect x="${ex}" y="${ey}" width="${ew}" height="${eh}" fill="${fillBg}" stroke="${strokeCol}" stroke-width="1.2"/>`;
+      let out = `<rect x="${ex}" y="${ey}" width="${ew}" height="${eh}" fill="${fillBg}" stroke="${strokeCol}" stroke-width="${bW}"/>`;
       if (isSafeImageDataUrl(el.dataUrl)) {
         out += `<image href="${escXml(el.dataUrl)}" x="${ex + 2}" y="${ey + 2}" width="${Math.max(4, ew - 4)}" height="${Math.max(4, eh - 4)}" preserveAspectRatio="${fit}"/>`;
       } else {
@@ -341,7 +350,7 @@
       const style = el.frameStyle || 'solid';
       const sw = Math.max(0.8, Number(el.strokeWidth) || 1.6);
       const sc = el.strokeColor || '#0f172a';
-      const fill = el.transparentBg ? 'none' : fillBg;
+      const fill = el.transparentBg ? 'none' : escXml(el.fill || '#ffffff');
       if (style === 'double') {
         const g = Math.max(3, sw * 2);
         return `<rect x="${ex}" y="${ey}" width="${ew}" height="${eh}" fill="${fill}" stroke="${escXml(sc)}" stroke-width="${sw}"/>` +
@@ -363,6 +372,10 @@
     const sz = (Number(el.fontSize) || 12) * fscale;
     const fillBg = el.fill || '#ffffff';
     const hasBorder = el.border !== false;
+    const bCol = el.borderColor || '#1e293b';
+    const bW = Math.max(0.5, Number(el.borderWidth) || 1.3);
+    const activeFont = el.fontFamily || fontFamily;
+    const italicPrefix = el.italic ? 'italic ' : '';
 
     ctx.save();
     if (el.type === 'north_arrow') {
@@ -372,8 +385,8 @@
       const cy = ey + eh / 2;
       const r = Math.max(16, Math.min(ew, eh) * 0.34);
       if (el.border) {
-        ctx.fillStyle = fillBg; ctx.fillRect(ex, ey, ew, eh);
-        ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.2; ctx.strokeRect(ex, ey, ew, eh);
+        if (!el.transparentBg) { ctx.fillStyle = fillBg; ctx.fillRect(ex, ey, ew, eh); }
+        ctx.strokeStyle = bCol; ctx.lineWidth = bW; ctx.strokeRect(ex, ey, ew, eh);
       }
       ctx.save();
       ctx.translate(cx, cy + r * 0.18);
@@ -387,7 +400,7 @@
       ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.stroke();
       ctx.restore();
       ctx.fillStyle = col;
-      ctx.font = `800 ${Math.max(12, Math.min(24, r * 0.62)).toFixed(1)}px ${fontFamily}`;
+      ctx.font = `800 ${Math.max(12, Math.min(24, r * 0.62)).toFixed(1)}px ${activeFont}`;
       ctx.textBaseline = 'middle';
       drawTextAligned(ctx, 'N', cx, ey + Math.max(15, eh * 0.2), 'center');
     } else if (el.type === 'adjoining_grid') {
@@ -399,10 +412,10 @@
       const gh = Math.max(54, eh - headerH - pad);
       const cw = gw / 3;
       const ch = gh / 3;
-      ctx.fillStyle = fillBg; ctx.fillRect(ex, ey, ew, eh);
-      if (hasBorder) { ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.3; ctx.strokeRect(ex, ey, ew, eh); }
-      ctx.fillStyle = '#0f172a';
-      ctx.font = `700 ${Math.max(10, sz * 0.95).toFixed(1)}px ${fontFamily}`;
+      if (!el.transparentBg) { ctx.fillStyle = fillBg; ctx.fillRect(ex, ey, ew, eh); }
+      if (hasBorder) { ctx.strokeStyle = bCol; ctx.lineWidth = bW; ctx.strokeRect(ex, ey, ew, eh); }
+      ctx.fillStyle = el.textColor || '#0f172a';
+      ctx.font = `${italicPrefix}${Number(el.fontWeight) || 700} ${Math.max(10, sz * 0.95).toFixed(1)}px ${activeFont}`;
       ctx.textBaseline = 'middle';
       drawTextAligned(ctx, titleStr, ex + ew / 2, ey + headerH * 0.58, 'center');
       const gx = ex + pad;
@@ -418,7 +431,7 @@
         ctx.strokeRect(cx, cy, cw, ch);
         if (cell.label) {
           ctx.fillStyle = cell.isMain ? '#1e3a8a' : '#334155';
-          ctx.font = `${cell.isMain ? '700' : '500'} ${cellFont.toFixed(1)}px ${fontFamily}`;
+          ctx.font = `${cell.isMain ? '700' : '500'} ${cellFont.toFixed(1)}px ${activeFont}`;
           drawTextAligned(ctx, cell.label, cx + cw / 2, cy + ch / 2, 'center');
         }
       });
@@ -429,25 +442,26 @@
       const by = ey + eh * 0.56;
       const segW = spec.widthPx / 4;
       const col = el.color || '#0f172a';
-      const fSize = Math.max(9, Math.min(14, sz * 0.88));
-      ctx.fillStyle = fillBg; ctx.fillRect(ex, ey, ew, eh);
-      if (hasBorder) { ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.2; ctx.strokeRect(ex, ey, ew, eh); }
+      const txtCol = el.textColor || col;
+      const fSize = Math.max(9, Math.min(16, sz * 0.88));
+      if (!el.transparentBg) { ctx.fillStyle = fillBg; ctx.fillRect(ex, ey, ew, eh); }
+      if (hasBorder) { ctx.strokeStyle = bCol; ctx.lineWidth = bW; ctx.strokeRect(ex, ey, ew, eh); }
       for (let i = 0; i < 4; i++) {
         ctx.fillStyle = i % 2 === 0 ? col : '#ffffff';
         ctx.fillRect(bx + i * segW, by, segW, barH);
         ctx.strokeStyle = col; ctx.lineWidth = 1.1;
         ctx.strokeRect(bx + i * segW, by, segW, barH);
       }
-      ctx.fillStyle = col;
-      ctx.font = `700 ${fSize.toFixed(1)}px ${fontFamily}`;
+      ctx.fillStyle = txtCol;
+      ctx.font = `${italicPrefix}${Number(el.fontWeight) || 700} ${fSize.toFixed(1)}px ${activeFont}`;
       ctx.textBaseline = 'alphabetic';
       const ty = by - 6;
       drawTextAligned(ctx, '0', bx, ty, 'center');
       drawTextAligned(ctx, spec.midLabel, bx + spec.widthPx / 2, ty, 'center');
       drawTextAligned(ctx, spec.endLabel, bx + spec.widthPx, ty, 'center');
     } else if (el.type === 'image') {
-      ctx.fillStyle = fillBg; ctx.fillRect(ex, ey, ew, eh);
-      if (hasBorder) { ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.2; ctx.strokeRect(ex, ey, ew, eh); }
+      if (!el.transparentBg) { ctx.fillStyle = fillBg; ctx.fillRect(ex, ey, ew, eh); }
+      if (hasBorder) { ctx.strokeStyle = bCol; ctx.lineWidth = bW; ctx.strokeRect(ex, ey, ew, eh); }
       const img = getLoadedImage(el.dataUrl);
       if (img && img.naturalWidth > 0) {
         const iw = ew - 4, ih = eh - 4;

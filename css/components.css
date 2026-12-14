@@ -207,8 +207,11 @@ input[data-lyr-name]:focus {
 }
 
 @media (pointer: coarse) {
+  .touch-btn {
+    min-height: var(--ui-control-h-lg, 44px);
+  }
   .touch-btn.sm {
-    min-height: 34px;
+    min-height: var(--ui-control-h-sm, 36px);
   }
   input[type="color"] {
     height: 36px;
@@ -626,6 +629,16 @@ input[data-lyr-name]:focus {
   cursor: pointer;
   flex-shrink: 0;
   transition: background var(--ui-dur-fast) var(--ui-ease);
+}
+.ui-switch input[type="checkbox"]::before {
+  content: '';
+  position: absolute;
+  inset: -6px -4px;
+}
+@media (pointer: coarse) {
+  .ui-switch input[type="checkbox"]::before {
+    inset: -12px -6px;
+  }
 }
 .ui-switch input[type="checkbox"]::after {
   content: '';

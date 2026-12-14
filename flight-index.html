@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0f172a">
   <title>TGIS — Flight Index Studio</title>
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -3224,11 +3224,15 @@
       const onUp = () => {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        window.removeEventListener('blur', onUp);
         hideSnapGuides();
         if (pushedUndo) { renderContextualInspector(); scheduleAutoSave(); }
       };
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+      window.addEventListener('blur', onUp);
     }
 
     function addCustomElement(type) {
@@ -3785,10 +3789,11 @@
           leaderEl.setAttribute('opacity', (showLeader && Math.hypot(curDx, curDy) > 6) ? '0.88' : '0');
         };
         const onUp = (uev) => {
-          try { grp.releasePointerCapture(uev.pointerId); } catch (_) {}
+          try { if (uev && uev.pointerId !== undefined) grp.releasePointerCapture(uev.pointerId); } catch (_) {}
           grp.removeEventListener('pointermove', onMove);
           grp.removeEventListener('pointerup', onUp);
-          if (moved) {
+          grp.removeEventListener('pointercancel', onUp);
+          if (moved && (!uev || uev.type !== 'pointercancel')) {
             pushUndoSnapshot();
             state.labelOverrides[lbl.key] = { ...(state.labelOverrides[lbl.key] || {}), dx: curDx, dy: curDy };
             scheduleAutoSave();
@@ -3799,6 +3804,7 @@
         };
         grp.addEventListener('pointermove', onMove);
         grp.addEventListener('pointerup', onUp);
+        grp.addEventListener('pointercancel', onUp);
       });
     }
 
@@ -4711,12 +4717,18 @@
           if (key === 'map') renderLayoutCanvas();
         };
         const onUp = () => {
-          window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          window.removeEventListener('blur', onUp);
           hideSnapGuides();
           if (key === 'map') renderLayoutCanvas();
           if (pushedUndo) scheduleAutoSave();
         };
-        window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+        window.addEventListener('blur', onUp);
       };
 
       ['title', 'grid', 'legend', 'north'].forEach((key) => {
@@ -4740,11 +4752,18 @@
               applyLayoutBoxesToDom();
             };
             const onUp = () => {
-              window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp);
+              window.removeEventListener('pointermove', onMove);
+              window.removeEventListener('pointerup', onUp);
+              window.removeEventListener('pointercancel', onUp);
+              window.removeEventListener('blur', onUp);
               hideSnapGuides();
               if (dragged) { el.dataset.justDragged = '1'; setTimeout(() => { delete el.dataset.justDragged; }, 80); scheduleAutoSave(); }
             };
-            ev.stopPropagation(); window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp);
+            ev.stopPropagation();
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
+            window.addEventListener('pointercancel', onUp);
+            window.addEventListener('blur', onUp);
             return;
           }
           startOp(ev, key, 'move');
@@ -4768,24 +4787,75 @@
     // ------------------------------------------------------------------------
     let mapJustPanned = false;
     function initViewports() {
-      // 1) Map Viewport: Wheel zoom, click-drag pan (deferred pointer capture >4px so line & pick clicks NEVER get swallowed!), empty-click UNSELECT!
+      const closePortraitDrawerIfOpen = (wsId) => {
+        if (window.innerWidth > 980) return;
+        const ws = document.getElementById(wsId);
+        if (ws && !ws.classList.contains('sidebar-collapsed')) {
+          ws.classList.add('sidebar-collapsed');
+        }
+      };
+
+      // 1) Map Viewport: Wheel zoom, 2-finger pinch-zoom, click-drag pan (deferred pointer capture >4px so line & pick clicks NEVER get swallowed!), empty-click UNSELECT!
       const mv = document.getElementById('map-viewport');
       mv.addEventListener('wheel', (ev) => {
         ev.preventDefault();
         zoomMapAround(state.mapCam.zoom * (ev.deltaY < 0 ? 1.18 : 1 / 1.18), ev.clientX, ev.clientY);
       }, { passive: false });
 
+      const mapPointers = new Map();
       let mPan = null;
+      let mPinch = null;
       mv.addEventListener('pointerdown', (ev) => {
         if (ev.button !== undefined && ev.button !== 0) return;
         if (ev.target.closest('button, input, select, .hud-tl, .hud-br, .mode-banner')) return;
-        mPan = {
-          pointerId: ev.pointerId, captured: false,
-          x: ev.clientX, y: ev.clientY, px: state.mapCam.panX, py: state.mapCam.panY,
-          moved: false, onEmpty: (ev.target === mv || ev.target.id === 'map-svg')
-        };
+        closePortraitDrawerIfOpen('workspace-map');
+        mapPointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+        if (mapPointers.size === 2) {
+          if (mPan && mPan.captured) { try { mv.releasePointerCapture(mPan.pointerId); } catch (_) {} }
+          mPan = null;
+          mv.classList.remove('panning');
+          const pts = Array.from(mapPointers.values());
+          const rect = mv.getBoundingClientRect();
+          const mx0 = (pts[0].x + pts[1].x) / 2;
+          const my0 = (pts[0].y + pts[1].y) / 2;
+          mPinch = {
+            d0: Math.max(8, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)),
+            sx0: mx0 - rect.left,
+            sy0: my0 - rect.top,
+            zoom0: state.mapCam.zoom,
+            panX0: state.mapCam.panX,
+            panY0: state.mapCam.panY
+          };
+          return;
+        }
+        if (mapPointers.size === 1) {
+          mPan = {
+            pointerId: ev.pointerId, captured: false,
+            x: ev.clientX, y: ev.clientY, px: state.mapCam.panX, py: state.mapCam.panY,
+            moved: false, onEmpty: (ev.target === mv || ev.target.id === 'map-svg')
+          };
+        }
       });
       mv.addEventListener('pointermove', (ev) => {
+        if (mapPointers.has(ev.pointerId)) {
+          mapPointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+        }
+        if (mPinch && mapPointers.size >= 2) {
+          const pts = Array.from(mapPointers.values());
+          const rect = mv.getBoundingClientRect();
+          const w = mv.clientWidth || 800, h = mv.clientHeight || 600;
+          const d = Math.max(8, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+          const sx = (pts[0].x + pts[1].x) / 2 - rect.left;
+          const sy = (pts[0].y + pts[1].y) / 2 - rect.top;
+          const clamped = Math.max(0.5, Math.min(8.0, mPinch.zoom0 * (d / mPinch.d0)));
+          const ratio = clamped / mPinch.zoom0;
+          state.mapCam.zoom = clamped;
+          state.mapCam.panX = sx - w / 2 - (mPinch.sx0 - w / 2 - mPinch.panX0) * ratio;
+          state.mapCam.panY = sy - h / 2 - (mPinch.sy0 - h / 2 - mPinch.panY0) * ratio;
+          document.getElementById('map-zoom-label').textContent = Math.round(clamped * 100) + '%';
+          renderMapCanvas();
+          return;
+        }
         if (!mPan || ev.pointerId !== mPan.pointerId) return;
         const dx = ev.clientX - mPan.x, dy = ev.clientY - mPan.y;
         if (!mPan.moved && Math.hypot(dx, dy) > 4) {
@@ -4801,6 +4871,15 @@
         }
       });
       const finishMapPan = (ev, isCancel) => {
+        if (ev) mapPointers.delete(ev.pointerId);
+        if (mPinch) {
+          if (mapPointers.size < 2) {
+            mPinch = null;
+            mapJustPanned = true;
+            setTimeout(() => { mapJustPanned = false; }, 120);
+          }
+          return;
+        }
         if (!mPan || (ev && ev.pointerId !== mPan.pointerId)) return;
         if (mPan.captured) { try { mv.releasePointerCapture(mPan.pointerId); } catch (_) {} }
         const didPan = mPan.moved;
@@ -4822,18 +4901,59 @@
         if (state.pickMode && !state.pickMode.isManual) { ev.stopPropagation(); pickNearestEoPointAtClient(ev.clientX, ev.clientY); }
       });
 
-      // 2) Layout Viewport: Wheel zoom & pan (deferred capture >4px)
+      // 2) Layout Viewport: Wheel zoom, 2-finger pinch-zoom & pan (deferred capture >4px)
       const lv = document.getElementById('layout-viewport');
       lv.addEventListener('wheel', (ev) => {
         ev.preventDefault();
         zoomLayoutAround(state.layCam.zoom * (ev.deltaY < 0 ? 1.15 : 1 / 1.15), ev.clientX, ev.clientY);
       }, { passive: false });
+      const layPointers = new Map();
       let lPan = null;
+      let lPinch = null;
       lv.addEventListener('pointerdown', (ev) => {
         if (ev.target.closest('.lbl-group, .layout-box.draggable, .box-resize-handle, .map-move-handle, button, input, select')) return;
-        lPan = { pointerId: ev.pointerId, captured: false, x: ev.clientX, y: ev.clientY, px: state.layCam.panX, py: state.layCam.panY, moved: false };
+        closePortraitDrawerIfOpen('workspace-layout');
+        layPointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+        if (layPointers.size === 2) {
+          if (lPan && lPan.captured) { try { lv.releasePointerCapture(lPan.pointerId); } catch (_) {} }
+          lPan = null;
+          lv.classList.remove('panning');
+          const pts = Array.from(layPointers.values());
+          const rect = lv.getBoundingClientRect();
+          const mx0 = (pts[0].x + pts[1].x) / 2;
+          const my0 = (pts[0].y + pts[1].y) / 2;
+          lPinch = {
+            d0: Math.max(8, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)),
+            sx0: mx0 - rect.left,
+            sy0: my0 - rect.top,
+            zoom0: state.layCam.zoom,
+            panX0: state.layCam.panX,
+            panY0: state.layCam.panY
+          };
+          return;
+        }
+        if (layPointers.size === 1) {
+          lPan = { pointerId: ev.pointerId, captured: false, x: ev.clientX, y: ev.clientY, px: state.layCam.panX, py: state.layCam.panY, moved: false };
+        }
       });
       lv.addEventListener('pointermove', (ev) => {
+        if (layPointers.has(ev.pointerId)) {
+          layPointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+        }
+        if (lPinch && layPointers.size >= 2) {
+          const pts = Array.from(layPointers.values());
+          const rect = lv.getBoundingClientRect();
+          const d = Math.max(8, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+          const sx = (pts[0].x + pts[1].x) / 2 - rect.left;
+          const sy = (pts[0].y + pts[1].y) / 2 - rect.top;
+          const clamped = Math.max(0.25, Math.min(3.5, lPinch.zoom0 * (d / lPinch.d0)));
+          const ratio = clamped / lPinch.zoom0;
+          state.layCam.zoom = clamped;
+          state.layCam.panX = sx - (lPinch.sx0 - lPinch.panX0) * ratio;
+          state.layCam.panY = sy - (lPinch.sy0 - lPinch.panY0) * ratio;
+          applyLayoutPaperTransform();
+          return;
+        }
         if (!lPan || ev.pointerId !== lPan.pointerId) return;
         const dx = ev.clientX - lPan.x, dy = ev.clientY - lPan.y;
         if (!lPan.moved && Math.hypot(dx, dy) > 4) {
@@ -4846,6 +4966,11 @@
         if (lPan.moved) { state.layCam.panX = lPan.px + dx; state.layCam.panY = lPan.py + dy; applyLayoutPaperTransform(); }
       });
       const finishLayPan = (ev) => {
+        if (ev) layPointers.delete(ev.pointerId);
+        if (lPinch) {
+          if (layPointers.size < 2) lPinch = null;
+          return;
+        }
         if (!lPan || (ev && ev.pointerId !== lPan.pointerId)) return;
         if (lPan.captured) { try { lv.releasePointerCapture(lPan.pointerId); } catch (_) {} }
         lPan = null; lv.classList.remove('panning');
@@ -6022,16 +6147,15 @@
         }
         if (e.key === 'Escape') {
           document.getElementById('add-element-menu').classList.add('hidden');
-          if (!document.getElementById('export-modal').classList.contains('hidden')) {
-            document.getElementById('export-modal').classList.add('hidden');
-          } else if (!document.getElementById('send-overview-modal').classList.contains('hidden')) {
-            document.getElementById('send-overview-modal').classList.add('hidden');
-          } else if (!document.getElementById('templates-modal').classList.contains('hidden')) {
-            document.getElementById('templates-modal').classList.add('hidden');
-          } else if (!document.getElementById('eo-style-modal').classList.contains('hidden')) {
-            document.getElementById('eo-style-modal').classList.add('hidden');
-          } else if (!document.getElementById('label-props-modal').classList.contains('hidden')) {
-            document.getElementById('label-props-modal').classList.add('hidden');
+          const fiModals = ['export-modal', 'send-overview-modal', 'templates-modal', 'eo-style-modal', 'label-props-modal', 'legend-modal', 'proj-modal', 'cloud-modal'];
+          const openModalId = fiModals.find((id) => {
+            const m = document.getElementById(id);
+            return m && !m.classList.contains('hidden');
+          });
+          if (openModalId) {
+            document.getElementById(openModalId).classList.add('hidden');
+          } else if (window.innerWidth <= 980 && !document.getElementById(state.mode === 'map' ? 'workspace-map' : 'workspace-layout').classList.contains('sidebar-collapsed')) {
+            document.getElementById(state.mode === 'map' ? 'workspace-map' : 'workspace-layout').classList.add('sidebar-collapsed');
           } else if (state.drawMode || state.pickMode) cancelInteractiveModes(true);
           else if (state.mode === 'map' && state.selectedCorridorKey) deselectCorridor();
           else if (state.mode === 'layout' && (state.selectedLabelKey || state.selectedBox)) {
@@ -7153,6 +7277,12 @@
 
     (async () => {
       initListeners();
+      if (window.innerWidth <= 980) {
+        const wsMap = document.getElementById('workspace-map');
+        const wsLay = document.getElementById('workspace-layout');
+        if (wsMap) wsMap.classList.add('sidebar-collapsed');
+        if (wsLay) wsLay.classList.add('sidebar-collapsed');
+      }
       updateDynamicPrintStyle();
       applyLayoutBoxesToDom();
       await (async () => {

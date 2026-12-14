@@ -1286,6 +1286,7 @@
   <div id="print-sheet-container"><img id="print-sheet-img" alt="Flight Index Report"></div>
 
   <script src="./js/platform-bridge.js"></script>
+  <script src="./js/spatial-index.js"></script>
   <script src="./js/geometry-core.js"></script>
   <script src="./js/io-formats.js"></script>
   <script src="./js/field-tools.js"></script>
@@ -1642,6 +1643,9 @@
       cloudBreadcrumb: []
     };
 
+    const MAX_TILE_CACHE = 400;
+    const TILE_RETRY_COOLDOWN_MS = 15000;
+    const MAX_CUSTOM_IMG_CACHE = 32;
     const tileCache = new Map();
     let toastTimer = null;
     let idbHandle = null;
@@ -1656,6 +1660,15 @@
     }
 
     function captureUndoSnapshot() {
+      const liteCustomElements = (state.customElements || []).map((el) => {
+        if (el && el.type === 'image' && typeof el.src === 'string' && el.src.length > 256) {
+          return {
+            ...el,
+            src: `__IMG_REF__:${el.id}:${el.src.length}:${el.src.slice(-24)}`
+          };
+        }
+        return el;
+      });
       return JSON.stringify({
         lineOrder: state.lineOrder,
         pageSetup: state.pageSetup,
@@ -1684,7 +1697,7 @@
         legendTitle: state.legendTitle,
         legendNote: state.legendNote,
         layoutBoxes: state.layoutBoxes,
-        customElements: state.customElements,
+        customElements: liteCustomElements,
         checkedCorridors: state.checkedCorridors,
         lineOverrides: state.lineOverrides,
         labelOverrides: state.labelOverrides,
@@ -1705,7 +1718,13 @@
       const snap = captureUndoSnapshot();
       if (undoStack.length && undoStack[undoStack.length - 1].snap === snap) return;
       const ptsById = new Map(state.flights.map((f) => [f.id, f.points]));
-      undoStack.push({ snap, ptsById });
+      const imgSrcById = new Map();
+      for (const el of (state.customElements || [])) {
+        if (el && el.type === 'image' && typeof el.src === 'string' && el.src.length > 256) {
+          imgSrcById.set(el.id, el.src);
+        }
+      }
+      undoStack.push({ snap, ptsById, imgSrcById });
       if (undoStack.length > MAX_UNDO) undoStack.shift();
       updateUndoBtn();
     }
@@ -1746,8 +1765,20 @@
         state.blockSubtitle = d.blockSubtitle || '';
         state.legendTitle = d.legendTitle || 'คำอธิบายสัญลักษณ์';
         state.legendNote = d.legendNote ?? 'ทั้งหมดใช้ BS01';
+        const curImgSrc = new Map();
+        for (const el of (state.customElements || [])) {
+          if (el && el.type === 'image' && el.src) curImgSrc.set(el.id, el.src);
+        }
         state.layoutBoxes = { ...defaultLayoutBoxes(state.pageOrientation, state.pageSetup), ...(d.layoutBoxes || {}) };
-        state.customElements = Array.isArray(d.customElements) ? d.customElements : [];
+        state.customElements = Array.isArray(d.customElements)
+          ? d.customElements.map((el) => {
+              if (el && el.type === 'image' && typeof el.src === 'string' && el.src.startsWith('__IMG_REF__:')) {
+                const resolved = (entry.imgSrcById && entry.imgSrcById.get(el.id)) || curImgSrc.get(el.id) || '';
+                return { ...el, src: resolved };
+              }
+              return el;
+            })
+          : [];
         if (state.selectedBox && state.selectedBox.startsWith('el_') && !state.customElements.some((x) => x.id === state.selectedBox)) {
           state.selectedBox = '';
         }
@@ -2215,7 +2246,72 @@
       };
     }
 
-    function zoomMapAround(nextZoom, clientX, clientY) {
+    let lastMapRenderCam = { zoom: 1, panX: 0, panY: 0 };
+    let lastMapRenderTf = null;
+    let mapInteractRaf = 0;
+    let mapSettleTimer = null;
+
+    function getMapStageLayers() {
+      return [
+        document.getElementById('map-basemap-canvas'),
+        document.getElementById('map-svg'),
+        document.getElementById('map-eo-canvas'),
+        document.getElementById('map-overlay-svg')
+      ];
+    }
+
+    function clearMapInteractTransform() {
+      if (mapInteractRaf) {
+        cancelAnimationFrame(mapInteractRaf);
+        mapInteractRaf = 0;
+      }
+      if (mapSettleTimer) {
+        clearTimeout(mapSettleTimer);
+        mapSettleTimer = null;
+      }
+      for (const el of getMapStageLayers()) {
+        if (el) {
+          el.style.transform = '';
+          el.style.transformOrigin = '';
+        }
+      }
+    }
+
+    function applyMapInteractTransform() {
+      const vp = document.getElementById('map-viewport');
+      if (!vp) return;
+      const w = vp.clientWidth || 800, h = vp.clientHeight || 600;
+      const z0 = lastMapRenderCam.zoom || 1;
+      const z1 = state.mapCam.zoom || 1;
+      const ratio = z1 / z0;
+      const tx = (w / 2 + state.mapCam.panX) - (w / 2 + lastMapRenderCam.panX) * ratio;
+      const ty = (h / 2 + state.mapCam.panY) - (h / 2 + lastMapRenderCam.panY) * ratio;
+      const tr = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${ratio.toFixed(5)})`;
+      for (const el of getMapStageLayers()) {
+        if (el) {
+          el.style.transformOrigin = '0 0';
+          el.style.transform = tr;
+        }
+      }
+    }
+
+    function scheduleMapInteractFrame() {
+      if (mapInteractRaf) return;
+      mapInteractRaf = requestAnimationFrame(() => {
+        mapInteractRaf = 0;
+        applyMapInteractTransform();
+      });
+    }
+
+    function scheduleMapSettleRender(delayMs = 110) {
+      if (mapSettleTimer) clearTimeout(mapSettleTimer);
+      mapSettleTimer = setTimeout(() => {
+        mapSettleTimer = null;
+        renderMapCanvas();
+      }, delayMs);
+    }
+
+    function zoomMapAround(nextZoom, clientX, clientY, interactive = false) {
       const vp = document.getElementById('map-viewport');
       const rect = vp.getBoundingClientRect();
       const w = vp.clientWidth || 800, h = vp.clientHeight || 600;
@@ -2228,7 +2324,12 @@
       state.mapCam.panY = sy - h / 2 - (sy - h / 2 - state.mapCam.panY) * ratio;
       state.mapCam.zoom = clamped;
       document.getElementById('map-zoom-label').textContent = Math.round(clamped * 100) + '%';
-      renderMapCanvas();
+      if (interactive) {
+        scheduleMapInteractFrame();
+        scheduleMapSettleRender(120);
+      } else {
+        renderMapCanvas();
+      }
     }
 
     function resetMapCamera() {
@@ -2293,12 +2394,44 @@
     // Basemap Tile Loader
     // ------------------------------------------------------------------------
     function getTileImage(url) {
-      if (tileCache.has(url)) return tileCache.get(url);
-      const entry = { img: new Image(), loaded: false, failed: false, promise: null };
+      if (tileCache.has(url)) {
+        const cached = tileCache.get(url);
+        if (cached.failed && (Date.now() - (cached.failedAt || 0) > TILE_RETRY_COOLDOWN_MS)) {
+          tileCache.delete(url);
+        } else {
+          // Promote LRU entry
+          tileCache.delete(url);
+          tileCache.set(url, cached);
+          return cached;
+        }
+      }
+      if (tileCache.size >= MAX_TILE_CACHE) {
+        const oldestKey = tileCache.keys().next().value;
+        if (oldestKey !== undefined) {
+          const evicted = tileCache.get(oldestKey);
+          tileCache.delete(oldestKey);
+          if (evicted && evicted.listeners) evicted.listeners.clear();
+          if (evicted && evicted.img && !evicted.loaded) {
+            try { evicted.img.src = ''; } catch (_) {}
+          }
+        }
+      }
+      const entry = { img: new Image(), loaded: false, failed: false, failedAt: 0, listeners: new Set(), promise: null };
       entry.img.crossOrigin = 'anonymous';
       entry.promise = new Promise((resolve) => {
-        entry.img.onload = () => { entry.loaded = true; resolve(entry); };
-        entry.img.onerror = () => { entry.failed = true; resolve(entry); };
+        entry.img.onload = () => {
+          entry.loaded = true;
+          const cbs = Array.from(entry.listeners);
+          entry.listeners.clear();
+          for (const cb of cbs) { try { cb(entry); } catch (_) {} }
+          resolve(entry);
+        };
+        entry.img.onerror = () => {
+          entry.failed = true;
+          entry.failedAt = Date.now();
+          entry.listeners.clear();
+          resolve(entry);
+        };
       });
       entry.img.src = url;
       tileCache.set(url, entry);
@@ -2345,7 +2478,7 @@
             if (entry.loaded) ctx.drawImage(entry.img, px, py, size + 0.6, size + 0.6);
             else if (!entry.failed) {
               pending.push(entry.promise);
-              if (onTileReady) entry.promise.then(onTileReady);
+              if (onTileReady && entry.listeners) entry.listeners.add(onTileReady);
             }
           }
         }
@@ -2651,29 +2784,59 @@
     }
 
     function renderMapCanvas() {
+      clearMapInteractTransform();
       const vp = document.getElementById('map-viewport');
       const w = vp.clientWidth || 800, h = vp.clientHeight || 600;
       const tf = createMapTransform(state.extent, w, h, state.mapCam);
+      lastMapRenderCam = { zoom: state.mapCam.zoom, panX: state.mapCam.panX, panY: state.mapCam.panY };
+      lastMapRenderTf = tf;
 
       const canvas = document.getElementById('map-basemap-canvas');
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      const targetW = Math.round(w * dpr), targetH = Math.round(h * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
       const ctx = canvas.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawBasemapToCanvas(ctx, tf, state.basemapStyle, state.basemapOpacity, scheduleMapTileRedraw);
 
       const svg = document.getElementById('map-svg');
       svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-      svg.innerHTML = '';
+      svg.replaceChildren();
 
       const soloId = state.soloFlightId;
       const hitW = computeSafeHitWidth(state.corridors, tf);
-      const handleCorridorHitClick = (ev, fallbackKey) => {
-        if (mapJustPanned || state.drawMode || state.pickMode) return;
-        ev.stopPropagation();
-        const exactKey = findClosestCorridorAtClient(ev.clientX, ev.clientY, tf, fallbackKey);
-        if (exactKey) selectCorridor(exactKey, true, true);
-      };
+      if (!svg._tgisDelegatedClick) {
+        svg._tgisDelegatedClick = true;
+        svg.addEventListener('click', (ev) => {
+          if (mapJustPanned) return;
+          const eoDot = ev.target && ev.target.closest && ev.target.closest('[data-eo-pick="1"]');
+          if (eoDot) {
+            ev.stopPropagation();
+            pickNearestEoPointAtClient(ev.clientX, ev.clientY);
+            return;
+          }
+          const lineNum = ev.target && ev.target.closest && ev.target.closest('[data-line-num-key]');
+          if (lineNum) {
+            if (state.drawMode || state.pickMode) return;
+            ev.stopPropagation();
+            selectCorridor(lineNum.getAttribute('data-line-num-key'), true, true);
+            return;
+          }
+          const hitEl = ev.target && ev.target.closest && ev.target.closest('[data-corridor-key]');
+          if (hitEl) {
+            if (state.drawMode || state.pickMode) return;
+            ev.stopPropagation();
+            const fallbackKey = hitEl.getAttribute('data-corridor-key');
+            const exactKey = lastMapRenderTf
+              ? findClosestCorridorAtClient(ev.clientX, ev.clientY, lastMapRenderTf, fallbackKey)
+              : fallbackKey;
+            if (exactKey) selectCorridor(exactKey, true, true);
+          }
+        });
+      }
 
       // 1) Unflown SHP Lines
       if (state.showUnflown && state.corridors.length) {
@@ -2686,9 +2849,7 @@
           }
           g.appendChild(svgEl('line', { x1: a[0].toFixed(1), y1: a[1].toFixed(1), x2: b[0].toFixed(1), y2: b[1].toFixed(1), stroke: '#cbd5e1', 'stroke-width': 1.1, 'stroke-dasharray': '5 4', opacity: c.segments.length ? 0.4 : 0.85 }));
           if (!c.segments.length) {
-            const hit = svgEl('line', { x1: a[0].toFixed(1), y1: a[1].toFixed(1), x2: b[0].toFixed(1), y2: b[1].toFixed(1), class: 'seg-hit', 'stroke-width': hitW });
-            hit.addEventListener('click', (ev) => handleCorridorHitClick(ev, c.key));
-            g.appendChild(hit);
+            g.appendChild(svgEl('line', { x1: a[0].toFixed(1), y1: a[1].toFixed(1), x2: b[0].toFixed(1), y2: b[1].toFixed(1), class: 'seg-hit', 'stroke-width': hitW, 'data-corridor-key': c.key }));
           }
         }
         svg.appendChild(g);
@@ -2722,9 +2883,7 @@
             }));
           }
           gLines.appendChild(svgEl('polyline', { points: ptsStr, fill: 'none', stroke: seg.color, 'stroke-width': (dimmed ? state.lineWidth * 0.75 : state.lineWidth).toFixed(1), 'stroke-linecap': 'round', opacity: dimmed ? 0.14 : 1 }));
-          const hit = svgEl('polyline', { points: ptsStr, class: 'seg-hit', 'stroke-width': hitW });
-          hit.addEventListener('click', (ev) => handleCorridorHitClick(ev, c.key));
-          gLines.appendChild(hit);
+          gLines.appendChild(svgEl('polyline', { points: ptsStr, class: 'seg-hit', 'stroke-width': hitW, 'data-corridor-key': c.key }));
         }
       }
       svg.appendChild(gLines);
@@ -2737,9 +2896,8 @@
           for (const g of (c.gaps || [])) {
             const a = tf.project(g.startCoord[0], g.startCoord[1]), b = tf.project(g.endCoord[0], g.endCoord[1]);
             gGaps.appendChild(svgEl('line', { x1: a[0].toFixed(1), y1: a[1].toFixed(1), x2: b[0].toFixed(1), y2: b[1].toFixed(1), stroke: '#dc2626', 'stroke-width': 2.8, 'stroke-dasharray': '7 5', opacity: 0.76 }));
-            const hit = svgEl('line', { x1: a[0].toFixed(1), y1: a[1].toFixed(1), x2: b[0].toFixed(1), y2: b[1].toFixed(1), class: 'gap-hit', 'stroke-width': hitW });
+            const hit = svgEl('line', { x1: a[0].toFixed(1), y1: a[1].toFixed(1), x2: b[0].toFixed(1), y2: b[1].toFixed(1), class: 'gap-hit', 'stroke-width': hitW, 'data-corridor-key': c.key });
             const t = svgEl('title'); t.textContent = g.label; hit.appendChild(t);
-            hit.addEventListener('click', (ev) => handleCorridorHitClick(ev, c.key));
             gGaps.appendChild(hit);
           }
         }
@@ -2755,7 +2913,10 @@
 
       // 7) All EO Points on dedicated 60fps Canvas (strictly ABOVE flight lines, BELOW endpoints & labels!)
       const eoCanvas = document.getElementById('map-eo-canvas');
-      eoCanvas.width = Math.round(w * dpr); eoCanvas.height = Math.round(h * dpr);
+      if (eoCanvas.width !== targetW || eoCanvas.height !== targetH) {
+        eoCanvas.width = targetW;
+        eoCanvas.height = targetH;
+      }
       const eoCtx = eoCanvas.getContext('2d');
       eoCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       eoCtx.clearRect(0, 0, w, h);
@@ -2764,7 +2925,7 @@
       // Overlay SVG (Endpoint Markers & Labels sit cleanly ABOVE EO Points!)
       const ovSvg = document.getElementById('map-overlay-svg');
       ovSvg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-      ovSvg.innerHTML = '';
+      ovSvg.replaceChildren();
 
       // 8) Endpoint Markers
       if (state.showDots) {
@@ -2835,7 +2996,7 @@
           const pillW = Math.max(17, txtStr.length * 6.5 + 8);
           const pillH = 15;
           const isSel = c.key === state.selectedCorridorKey;
-          const grp = svgEl('g', { style: 'cursor:pointer;', 'data-line-num': txtStr });
+          const grp = svgEl('g', { style: 'cursor:pointer;', 'data-line-num': txtStr, 'data-line-num-key': c.key });
           grp.appendChild(svgEl('rect', {
             x: (bx - pillW / 2).toFixed(1), y: (by - pillH / 2).toFixed(1),
             width: pillW.toFixed(1), height: pillH, rx: 4,
@@ -2848,11 +3009,6 @@
           });
           t.textContent = txtStr;
           grp.appendChild(t);
-          grp.addEventListener('click', (ev) => {
-            if (state.drawMode || state.pickMode) return;
-            ev.stopPropagation();
-            selectCorridor(c.key, true, true);
-          });
           gNum.appendChild(grp);
         }
         svg.appendChild(gNum);
@@ -2888,18 +3044,12 @@
                 stroke: isEoPicking ? (isActiveTarget ? '#0f172a' : col) : '#ffffff',
                 'stroke-width': isEoPicking ? (isActiveTarget ? 2.2 : 1.8) : 0.8,
                 opacity: isEoPicking ? 1 : 0.78,
-                class: isEoPicking ? 'eo-pick-dot' : ''
+                class: isEoPicking ? 'eo-pick-dot' : '',
+                ...(isEoPicking ? { 'data-eo-pick': '1' } : {})
               });
               const tEl = svgEl('title');
               tEl.textContent = `${pt.name} (#${idx + 1}/${cand.ptsOrdered.length} · ${fl ? fl.legendName : ''})`;
               dot.appendChild(tEl);
-              if (isEoPicking) {
-                dot.addEventListener('click', (ev) => {
-                  if (mapJustPanned) return;
-                  ev.stopPropagation();
-                  pickNearestEoPointAtClient(ev.clientX, ev.clientY);
-                });
-              }
               gEo.appendChild(dot);
             }
           }
@@ -3070,11 +3220,26 @@
 
     function getCachedCustomImage(src) {
       if (!src) return null;
-      if (customImgCache.has(src)) return customImgCache.get(src);
+      if (customImgCache.has(src)) {
+        const hit = customImgCache.get(src);
+        customImgCache.delete(src);
+        customImgCache.set(src, hit);
+        return hit;
+      }
+      if (customImgCache.size >= MAX_CUSTOM_IMG_CACHE) {
+        const oldestKey = customImgCache.keys().next().value;
+        if (oldestKey !== undefined) {
+          const evicted = customImgCache.get(oldestKey);
+          customImgCache.delete(oldestKey);
+          if (evicted && evicted.img) {
+            try { evicted.img.src = ''; } catch (_) {}
+          }
+        }
+      }
       const entry = { img: new Image(), loaded: false, promise: null };
       entry.promise = new Promise((res) => {
         entry.img.onload = () => { entry.loaded = true; res(entry); };
-        entry.img.onerror = () => res(entry);
+        entry.img.onerror = () => { customImgCache.delete(src); res(entry); };
       });
       entry.img.src = src;
       customImgCache.set(src, entry);
@@ -3201,10 +3366,33 @@
       const el = state.customElements.find((x) => x.id === elId);
       if (!el) return;
       selectLayoutBox(elId);
+      const layer = document.getElementById('custom-elements-layer');
+      let boxEl = null;
+      if (layer) {
+        for (let i = 0; i < layer.children.length; i++) {
+          if (layer.children[i].dataset && layer.children[i].dataset.box === elId) {
+            boxEl = layer.children[i];
+            break;
+          }
+        }
+      }
       const init = { x: el.x, y: el.y, w: el.w, h: el.h, cx: ev.clientX, cy: ev.clientY };
       let pushedUndo = false;
+      let moveRaf = 0;
       const minW = el.type === 'scalebar' ? 110 : 40;
       const minH = el.type === 'scalebar' ? 38 : 26;
+
+      const applyBoxGeom = () => {
+        moveRaf = 0;
+        if (!boxEl) {
+          renderCustomElements();
+          return;
+        }
+        boxEl.style.left = Math.round(el.x) + 'px';
+        boxEl.style.top = Math.round(el.y) + 'px';
+        boxEl.style.width = Math.round(el.w) + 'px';
+        boxEl.style.height = Math.round(el.h) + 'px';
+      };
 
       const onMove = (mev) => {
         const { w: sw, h: sh } = getSheetDims();
@@ -3219,15 +3407,21 @@
           el.w = Math.max(minW, Math.min(sw - el.x, init.w + dx));
           el.h = Math.max(minH, Math.min(sh - el.y, init.h + dy));
         }
-        renderCustomElements();
+        if (!moveRaf) moveRaf = requestAnimationFrame(applyBoxGeom);
       };
       const onUp = () => {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
         window.removeEventListener('pointercancel', onUp);
         window.removeEventListener('blur', onUp);
+        if (moveRaf) { cancelAnimationFrame(moveRaf); moveRaf = 0; }
         hideSnapGuides();
-        if (pushedUndo) { renderContextualInspector(); scheduleAutoSave(); }
+        if (pushedUndo) {
+          if (mode === 'resize' || el.type === 'scalebar') renderCustomElements();
+          else if (boxEl) applyBoxGeom();
+          renderContextualInspector();
+          scheduleAutoSave();
+        }
       };
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
@@ -3632,20 +3826,37 @@
       document.getElementById('templates-modal').classList.remove('hidden');
     }
 
+    let layoutCanvasRaf = 0;
+    function scheduleLayoutCanvasRender() {
+      if (layoutCanvasRaf) return;
+      layoutCanvasRaf = requestAnimationFrame(() => {
+        layoutCanvasRaf = 0;
+        renderLayoutCanvas();
+      });
+    }
+
     function renderLayoutCanvas() {
+      if (layoutCanvasRaf) {
+        cancelAnimationFrame(layoutCanvasRaf);
+        layoutCanvasRaf = 0;
+      }
       const { w, h } = state.layoutMapRect;
       const tf = createMapTransform(state.extent, w, h, null, state.mapRotation);
 
       const canvas = document.getElementById('layout-basemap-canvas');
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      const targetW = Math.round(w * dpr), targetH = Math.round(h * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
       const ctx = canvas.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawBasemapToCanvas(ctx, tf, state.basemapStyle, state.basemapOpacity, scheduleLayTileRedraw);
 
       const svg = document.getElementById('layout-svg');
       svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-      svg.innerHTML = '';
+      svg.replaceChildren();
 
       const activeLbl = state.labels.find((l) => l.key === (state.hoveredLabelKey || state.selectedLabelKey)) || null;
 
@@ -3676,7 +3887,10 @@
 
       // 3) All EO Points on dedicated 60fps Canvas (strictly ABOVE flight lines, BELOW endpoints & labels!)
       const eoCanvas = document.getElementById('layout-eo-canvas');
-      eoCanvas.width = Math.round(w * dpr); eoCanvas.height = Math.round(h * dpr);
+      if (eoCanvas.width !== targetW || eoCanvas.height !== targetH) {
+        eoCanvas.width = targetW;
+        eoCanvas.height = targetH;
+      }
       const eoCtx = eoCanvas.getContext('2d');
       eoCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       eoCtx.clearRect(0, 0, w, h);
@@ -3684,7 +3898,7 @@
 
       const ovSvg = document.getElementById('layout-overlay-svg');
       ovSvg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-      ovSvg.innerHTML = '';
+      ovSvg.replaceChildren();
 
       // 4) Endpoint Markers
       if (state.showDots) {
@@ -4088,6 +4302,15 @@
       if (!sel.value && state.flights.length) sel.value = state.flights[state.flights.length - 1].id;
     }
 
+    let colorRecomputeTimer = null;
+    function scheduleColorInputRecompute() {
+      if (colorRecomputeTimer) clearTimeout(colorRecomputeTimer);
+      colorRecomputeTimer = setTimeout(() => {
+        colorRecomputeTimer = null;
+        recomputeAndRender(true);
+      }, 80);
+    }
+
     function renderFlightList() {
       const list = document.getElementById('flight-list');
       if (!state.flights.length) { list.innerHTML = '<div class="muted" style="text-align:center;padding:18px 6px;">Drop EO or FlightLines files above</div>'; return; }
@@ -4101,7 +4324,8 @@
         const chk = document.createElement('input'); chk.type = 'checkbox'; chk.checked = fl.enabled !== false;
         chk.addEventListener('change', () => { fl.enabled = chk.checked; recomputeAndRender(); });
         const col = document.createElement('input'); col.type = 'color'; col.value = fl.color;
-        col.addEventListener('input', () => { fl.color = col.value; recomputeAndRender(); });
+        col.addEventListener('input', () => { fl.color = col.value; scheduleColorInputRecompute(); });
+        col.addEventListener('change', () => { if (colorRecomputeTimer) { clearTimeout(colorRecomputeTimer); colorRecomputeTimer = null; } fl.color = col.value; recomputeAndRender(false); });
         const nameIn = document.createElement('input'); nameIn.type = 'text'; nameIn.className = 'flight-name-in'; nameIn.value = fl.legendName;
         nameIn.addEventListener('change', () => {
           fl.legendName = nameIn.value.trim() || fl.fileName;
@@ -4714,7 +4938,7 @@
           }
           applyLayoutBoxesToDom();
           if (key === 'grid') renderSheetGrid();
-          if (key === 'map') renderLayoutCanvas();
+          if (key === 'map') scheduleLayoutCanvasRender();
         };
         const onUp = () => {
           window.removeEventListener('pointermove', onMove);
@@ -4799,7 +5023,7 @@
       const mv = document.getElementById('map-viewport');
       mv.addEventListener('wheel', (ev) => {
         ev.preventDefault();
-        zoomMapAround(state.mapCam.zoom * (ev.deltaY < 0 ? 1.18 : 1 / 1.18), ev.clientX, ev.clientY);
+        zoomMapAround(state.mapCam.zoom * (ev.deltaY < 0 ? 1.18 : 1 / 1.18), ev.clientX, ev.clientY, true);
       }, { passive: false });
 
       const mapPointers = new Map();
@@ -4853,7 +5077,7 @@
           state.mapCam.panX = sx - w / 2 - (mPinch.sx0 - w / 2 - mPinch.panX0) * ratio;
           state.mapCam.panY = sy - h / 2 - (mPinch.sy0 - h / 2 - mPinch.panY0) * ratio;
           document.getElementById('map-zoom-label').textContent = Math.round(clamped * 100) + '%';
-          renderMapCanvas();
+          scheduleMapInteractFrame();
           return;
         }
         if (!mPan || ev.pointerId !== mPan.pointerId) return;
@@ -4867,7 +5091,7 @@
         }
         if (mPan.moved) {
           state.mapCam.panX = mPan.px + dx; state.mapCam.panY = mPan.py + dy;
-          renderMapCanvas();
+          scheduleMapInteractFrame();
         }
       });
       const finishMapPan = (ev, isCancel) => {
@@ -4875,6 +5099,7 @@
         if (mPinch) {
           if (mapPointers.size < 2) {
             mPinch = null;
+            renderMapCanvas();
             mapJustPanned = true;
             setTimeout(() => { mapJustPanned = false; }, 120);
           }
@@ -4886,6 +5111,7 @@
         const wasClickOnEmpty = !isCancel && !didPan && mPan.onEmpty && !state.drawMode && !state.pickMode;
         mPan = null; mv.classList.remove('panning');
         if (didPan) {
+          renderMapCanvas();
           mapJustPanned = true;
           setTimeout(() => { mapJustPanned = false; }, 60);
         }
@@ -5017,10 +5243,15 @@
           const stem = sf.name.replace(/\.shp$/i, '').toLowerCase();
           const mate = (arr, ext) => arr.find((x) => x.name.replace(new RegExp(`\\.${ext}$`, 'i'), '').toLowerCase() === stem);
           const dbfF = mate(looseShp.dbf, 'dbf'), prjF = mate(looseShp.prj, 'prj'), cpgF = mate(looseShp.cpg, 'cpg');
-          const parsed = window.TGISIO.parseSingleShapefile(
-            new Uint8Array(await sf.arrayBuffer()), dbfF ? new Uint8Array(await dbfF.arrayBuffer()) : null,
-            prjF ? await prjF.text() : '', cpgF ? await cpgF.text() : '', sf.name.replace(/\.shp$/i, ''), 47
-          );
+          const parsed = window.TGISIO.parseSingleShapefileAsync
+            ? await window.TGISIO.parseSingleShapefileAsync(
+                new Uint8Array(await sf.arrayBuffer()), dbfF ? new Uint8Array(await dbfF.arrayBuffer()) : null,
+                prjF ? await prjF.text() : '', cpgF ? await cpgF.text() : '', sf.name.replace(/\.shp$/i, ''), 47
+              )
+            : window.TGISIO.parseSingleShapefile(
+                new Uint8Array(await sf.arrayBuffer()), dbfF ? new Uint8Array(await dbfF.arrayBuffer()) : null,
+                prjF ? await prjF.text() : '', cpgF ? await cpgF.text() : '', sf.name.replace(/\.shp$/i, ''), 47
+              );
           if (parsed && parsed.geometryType === 'line') { const ex = FI.extractPlannedLinesFromFeatures(parsed.features); state.plannedLines.push(...ex); addedShp += ex.length; state.plannedSourceName = sf.name; }
         } catch (err) { showToast(`SHP error (${sf.name}): ` + err.message); }
       }
@@ -5825,7 +6056,8 @@
         const tdS = document.createElement('td'); const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = fl.showInLegend !== false;
         cb.addEventListener('change', () => { fl.showInLegend = cb.checked; renderLegend(); scheduleAutoSave(); }); tdS.appendChild(cb);
         const tdC = document.createElement('td'); const col = document.createElement('input'); col.type = 'color'; col.value = fl.color;
-        col.addEventListener('input', () => { fl.color = col.value; recomputeAndRender(); }); tdC.appendChild(col);
+        col.addEventListener('input', () => { fl.color = col.value; scheduleColorInputRecompute(); });
+        col.addEventListener('change', () => { if (colorRecomputeTimer) { clearTimeout(colorRecomputeTimer); colorRecomputeTimer = null; } fl.color = col.value; recomputeAndRender(false); }); tdC.appendChild(col);
         const tdN = document.createElement('td'); const nIn = document.createElement('input'); nIn.type = 'text'; nIn.value = fl.legendName; nIn.style.cssText = 'font-family:var(--font-mono);font-weight:600;';
         nIn.addEventListener('input', () => { fl.legendName = nIn.value; renderLegend(); renderFlightList(); scheduleAutoSave(); }); tdN.appendChild(nIn);
         const tdF = document.createElement('td'); const fSel = document.createElement('select');

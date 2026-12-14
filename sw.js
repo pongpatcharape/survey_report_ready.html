@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tgis-geostudio-pwa-v35';
+const CACHE_NAME = 'tgis-geostudio-pwa-v36';
 const APP_SHELL = [
   './',
   './index.html',
@@ -11,6 +11,8 @@ const APP_SHELL = [
   './css/layout-print.css',
   './css/flight-index.css',
   './js/platform-bridge.js',
+  './js/spatial-index.js',
+  './js/gis-worker.js',
   './js/geometry-core.js',
   './js/geoprocessing.js',
   './js/notam.js',

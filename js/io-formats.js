@@ -329,8 +329,26 @@
     return out;
   }
 
+  const xmlTagIndexCache = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+
   function allByLocalName(root, localName) {
     const target = localName.toLowerCase();
+    if (xmlTagIndexCache && root && typeof root === 'object') {
+      let byTag = xmlTagIndexCache.get(root);
+      if (!byTag) {
+        byTag = new Map();
+        const all = root.getElementsByTagName('*');
+        for (let i = 0; i < all.length; i++) {
+          const el = all[i];
+          const k = (el.localName || el.nodeName).toLowerCase();
+          let arr = byTag.get(k);
+          if (!arr) { arr = []; byTag.set(k, arr); }
+          arr.push(el);
+        }
+        xmlTagIndexCache.set(root, byTag);
+      }
+      return byTag.get(target) || [];
+    }
     const all = root.getElementsByTagName('*');
     const out = [];
     for (let i = 0; i < all.length; i++) {
@@ -556,12 +574,16 @@
     return { layers, groupName: isMixed ? baseName : '' };
   }
 
-  async function parseKmzBytes(arrayBuffer, filename) {
+  async function unzipKmzToKmlText(arrayBuffer, filename) {
     const entries = await readZipEntries(arrayBuffer);
     const kmlEntry = entries.find((e) => /^doc\.kml$/i.test(e.name)) ||
       entries.find((e) => /\.kml$/i.test(e.name));
     if (!kmlEntry) throw new Error(`No .kml file found inside KMZ "${filename}".`);
-    const kmlText = decodeSmartText(kmlEntry.data);
+    return decodeSmartText(kmlEntry.data);
+  }
+
+  async function parseKmzBytes(arrayBuffer, filename) {
+    const kmlText = await runIoWorkerOrLocal('unzipKmzToKmlText', unzipKmzToKmlText, [arrayBuffer, filename]);
     return parseKmlText(kmlText, filename);
   }
 
@@ -829,10 +851,38 @@
       if (!outers.length) {
         // Fallback: some non-compliant SHPs store CCW outers
         holes.forEach((r) => outers.push([r]));
-      } else {
+      } else if (holes.length) {
+        const computeRingBox = (ring) => {
+          if (global.TGISSpatialIndex && global.TGISSpatialIndex.bboxOfRing) {
+            return global.TGISSpatialIndex.bboxOfRing(ring);
+          }
+          let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+          for (let i = 0; i < ring.length; i++) {
+            const p = ring[i];
+            if (p[0] < minX) minX = p[0];
+            if (p[1] < minY) minY = p[1];
+            if (p[0] > maxX) maxX = p[0];
+            if (p[1] > maxY) maxY = p[1];
+          }
+          return [minX, minY, maxX, maxY];
+        };
+        const outerMeta = outers.map((o) => ({ poly: o, bbox: computeRingBox(o[0]) }));
+        const outerIdx = (global.TGISSpatialIndex && outerMeta.length >= 24)
+          ? global.TGISSpatialIndex.createSpatialIndex(outerMeta, (m) => m.bbox)
+          : null;
         holes.forEach((h) => {
           const testPt = h[0];
-          const parent = outers.find((o) => pointInRingSimple(testPt, o[0]));
+          const cands = outerIdx ? outerIdx.queryPoint(testPt[0], testPt[1]) : outerMeta;
+          let parent = null;
+          for (let i = 0; i < cands.length; i++) {
+            const c = cands[i];
+            const b = c.bbox;
+            if (!outerIdx && (testPt[0] < b[0] || testPt[0] > b[2] || testPt[1] < b[1] || testPt[1] > b[3])) continue;
+            if (pointInRingSimple(testPt, c.poly[0])) {
+              parent = c.poly;
+              break;
+            }
+          }
           if (parent) parent.push(h);
           else outers.push([h]);
         });
@@ -1199,7 +1249,10 @@
   // --------------------------------------------------------------------------
   function parseCsvText(rawText) {
     const text = String(rawText || '').replace(/^\uFEFF/, '');
-    const firstLine = (text.split(/\r?\n/)[0] || '');
+    let eol = text.indexOf('\n');
+    const cr = text.indexOf('\r');
+    if (cr >= 0 && (eol < 0 || cr < eol)) eol = cr;
+    const firstLine = eol >= 0 ? text.slice(0, eol) : text;
     const semiCnt = (firstLine.match(/;/g) || []).length;
     const tabCnt = (firstLine.match(/\t/g) || []).length;
     const commaCnt = (firstLine.match(/,/g) || []).length;
@@ -1730,18 +1783,65 @@ ${trks.join('\n')}
     }
   }
 
+  async function runIoWorkerOrLocal(methodName, localFn, args) {
+    if (!global.TGIS_IS_WORKER && global.TGISSpatialIndex && global.TGISSpatialIndex.canUseWorker()) {
+      try {
+        return await global.TGISSpatialIndex.runGisWorkerTask('io', methodName, args);
+      } catch (err) {
+        const msg = (err && err.message) || '';
+        if (msg && !/GIS_WORKER_UNAVAILABLE|GIS Worker|Unsupported|clone|serialize/i.test(msg)) {
+          throw err;
+        }
+      }
+    }
+    return localFn.apply(null, args);
+  }
+
+  async function parseShapefileZipWithWorker(arrayBuffer, filename, defaultUtmZone) {
+    return runIoWorkerOrLocal('parseShapefileZip', parseShapefileZip, [arrayBuffer, filename, defaultUtmZone]);
+  }
+
+  async function parseSingleShapefileAsync(shpBytes, dbfBytes, prjText, cpgText, layerName, defaultUtmZone) {
+    return runIoWorkerOrLocal('parseSingleShapefile', parseSingleShapefile, [shpBytes, dbfBytes, prjText, cpgText, layerName, defaultUtmZone]);
+  }
+
+  async function parseCsvTextAsync(rawText) {
+    return runIoWorkerOrLocal('parseCsvText', parseCsvText, [rawText]);
+  }
+
+  async function exportLayersToShapefileZipAsync(layers) {
+    return runIoWorkerOrLocal('exportLayersToShapefileZip', exportLayersToShapefileZip, [layers]);
+  }
+
+  async function exportLayersToKmlAsync(layers, docTitle) {
+    return runIoWorkerOrLocal('exportLayersToKml', exportLayersToKml, [layers, docTitle]);
+  }
+
+  async function exportLayersToKmzAsync(layers, docTitle) {
+    return runIoWorkerOrLocal('exportLayersToKmz', exportLayersToKmz, [layers, docTitle]);
+  }
+
+  async function exportLayersToGeoJsonPackageAsync(layers, projectName) {
+    return runIoWorkerOrLocal('exportLayersToGeoJsonPackage', exportLayersToGeoJsonPackage, [layers, projectName]);
+  }
+
+  async function exportLayersToGpxAsync(layers, docTitle) {
+    return runIoWorkerOrLocal('exportLayersToGpx', exportLayersToGpx, [layers, docTitle]);
+  }
+
   global.TGISIO = {
     sanitizeFilename,
     stripExt,
     decodeSmartText,
     buildZipBytes,
     readZipEntries,
+    unzipKmzToKmlText,
     parseKmlText,
     parseKmzBytes,
     exportLayersToKml,
     exportLayersToKmz,
     parseSingleShapefile,
-    parseShapefileZip,
+    parseShapefileZip: parseShapefileZipWithWorker,
     exportLayersToShapefileZip,
     parseCsvText,
     detectCsvCoordConfig,
@@ -1750,6 +1850,13 @@ ${trks.join('\n')}
     exportLayersToGpx,
     exportLayersToGeoJsonPackage,
     ensureSqlJs,
-    exportLayersToGpkgBytes
+    exportLayersToGpkgBytes,
+    parseSingleShapefileAsync,
+    parseCsvTextAsync,
+    exportLayersToShapefileZipAsync,
+    exportLayersToKmlAsync,
+    exportLayersToKmzAsync,
+    exportLayersToGeoJsonPackageAsync,
+    exportLayersToGpxAsync
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -203,7 +203,6 @@
         }
 
         if (bestScore > 0) {
-          const m = geo ? geo.computeFeatureMetrics(f) : { minLon: 100, maxLon: 100, minLat: 15, maxLat: 15, centroid: [100, 15] };
           const primaryLabel = (lblField && props[lblField]) || props.Block_Code || props.Sheet_dash || props.SHEET_NAME || props.PROV_NAMT || props.Name || props.name || matchedValue;
           hits.push({
             score: bestScore,
@@ -214,15 +213,22 @@
             label: String(primaryLabel),
             matchedField,
             matchedValue,
-            bounds: { minLon: m.minLon, maxLon: m.maxLon, minLat: m.minLat, maxLat: m.maxLat },
-            centroid: m.centroid || [(m.minLon + m.maxLon) / 2, (m.minLat + m.maxLat) / 2]
+            _feat: f
           });
         }
       }
     }
 
     hits.sort((a, b) => b.score - a.score || a.label.localeCompare(b.label, 'th', { numeric: true }));
-    return hits.slice(0, maxHits);
+    const topHits = hits.slice(0, maxHits);
+    for (let i = 0; i < topHits.length; i++) {
+      const h = topHits[i];
+      const m = geo ? geo.computeFeatureMetrics(h._feat) : { minLon: 100, maxLon: 100, minLat: 15, maxLat: 15, centroid: [100, 15] };
+      h.bounds = { minLon: m.minLon, maxLon: m.maxLon, minLat: m.minLat, maxLat: m.maxLat };
+      h.centroid = m.centroid || [(m.minLon + m.maxLon) / 2, (m.minLat + m.maxLat) / 2];
+      delete h._feat;
+    }
+    return topHits;
   }
 
   // --------------------------------------------------------------------------

@@ -192,11 +192,17 @@
       }
       case 'MIN': {
         const nums = flattenNumericArgs(args);
-        return nums.length ? Math.min(...nums) : 0;
+        if (!nums.length) return 0;
+        let mn = nums[0];
+        for (let i = 1; i < nums.length; i++) if (nums[i] < mn) mn = nums[i];
+        return mn;
       }
       case 'MAX': {
         const nums = flattenNumericArgs(args);
-        return nums.length ? Math.max(...nums) : 0;
+        if (!nums.length) return 0;
+        let mx = nums[0];
+        for (let i = 1; i < nums.length; i++) if (nums[i] > mx) mx = nums[i];
+        return mx;
       }
       case 'COUNT':
         return flattenNumericArgs(args).length;
@@ -550,15 +556,21 @@
         }
       });
     });
-    const sum = nums.reduce((a, b) => a + b, 0);
+    let sum = 0, mn = Infinity, mx = -Infinity;
+    for (let i = 0; i < nums.length; i++) {
+      const v = nums[i];
+      sum += v;
+      if (v < mn) mn = v;
+      if (v > mx) mx = v;
+    }
     return {
       cellCount,
       nonEmptyCount,
       numericCount: nums.length,
       sum,
       avg: nums.length ? sum / nums.length : 0,
-      min: nums.length ? Math.min(...nums) : 0,
-      max: nums.length ? Math.max(...nums) : 0
+      min: nums.length ? mn : 0,
+      max: nums.length ? mx : 0
     };
   }
 

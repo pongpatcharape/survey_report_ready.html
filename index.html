@@ -141,28 +141,25 @@
             <span>Layers</span>
             <span class="dock-count-subtle tabular-stat" id="layers-total-count">0</span>
           </div>
-          <button id="btn-toggle-left-dock" type="button" class="dock-collapse-btn" title="Collapse Layers Sidebar" aria-label="Toggle Layers Sidebar" aria-expanded="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
-          </button>
+          <div class="dock-head-actions">
+            <button id="btn-open-attr-active" type="button" class="left-sec-icon-btn" title="Attribute Table" aria-label="Open Active Layer Attribute Table">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
+            </button>
+            <button id="btn-new-layer-group" type="button" class="left-sec-icon-btn" title="New Layer Group" aria-label="Create Layer Group">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+            </button>
+            <button id="btn-new-empty-layer" type="button" class="left-sec-icon-btn is-accent" title="New Empty Layer" aria-label="New Layer">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+            </button>
+            <span class="dock-head-sep" aria-hidden="true"></span>
+            <button id="btn-toggle-left-dock" type="button" class="dock-collapse-btn" title="Collapse Layers Sidebar" aria-label="Toggle Layers Sidebar" aria-expanded="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+            </button>
+          </div>
         </div>
 
         <div class="panel-card left-layers-section">
-          <div class="left-sec-bar">
-            <span class="left-sec-label">Workspace</span>
-            <div class="left-sec-actions">
-              <button id="btn-open-attr-active" type="button" class="left-sec-icon-btn" title="Attribute Table" aria-label="Open Active Layer Attribute Table">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg>
-              </button>
-              <button id="btn-new-layer-group" type="button" class="left-sec-icon-btn" title="New Group" aria-label="Create Layer Group">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
-              </button>
-              <button id="btn-new-empty-layer" type="button" class="left-sec-icon-btn is-accent" title="New Empty Layer" aria-label="New Layer">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
-                <span>Layer</span>
-              </button>
-            </div>
-          </div>
-          <div id="layers-panel-list" style="display:flex;flex-direction:column;gap:2px;"></div>
+          <div id="layers-panel-list" style="display:flex;flex-direction:column;gap:1px;"></div>
         </div>
 
         <div class="panel-card left-basemap-section">
@@ -5928,18 +5925,30 @@
         const layersListEl = document.getElementById('layers-panel-list');
         const emptyGroups = (projData.layerGroups || []).filter((g) => g && !projData.layers.some((l) => l.group === g));
 
+        const buildGeomIconSvg = (gKind, color) => {
+          const c = escapeXml(color || '#2457a7');
+          if (gKind === 'point') {
+            return `<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="4.8" fill="${c}" fill-opacity="0.18" stroke="${c}" stroke-width="1.55"/><circle cx="8" cy="8" r="1.9" fill="${c}"/></svg>`;
+          }
+          if (gKind === 'line') {
+            return `<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 12 6.5 6.5 10 9.5 13.5 3.8" stroke="${c}" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/><circle cx="2.5" cy="12" r="1.35" fill="${c}"/><circle cx="13.5" cy="3.8" r="1.35" fill="${c}"/></svg>`;
+          }
+          return `<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 4.8 9.6 2.6 13.4 6.6 11.4 13 3.9 11.9Z" fill="${c}" fill-opacity="0.18" stroke="${c}" stroke-width="1.55" stroke-linejoin="round"/></svg>`;
+        };
+        const MORE_DOTS_SVG = `<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.2" cy="8" r="1.15"/><circle cx="8" cy="8" r="1.15"/><circle cx="12.8" cy="8" r="1.15"/></svg>`;
+
         if (!projData.layers.length && !emptyGroups.length) {
           layersListEl.innerHTML = `
-            <div style="padding:14px 8px;text-align:center;color:var(--ui-fg-subtle);font-size:12px;">
+            <div style="padding:14px 8px;text-align:center;color:var(--ui-fg-subtle);font-size:11.5px;">
               No layers
             </div>
           `;
         } else {
           const buildLayerRowHtml = (lyr, inGroup) => {
             const isAct = actLyr && lyr.id === actLyr.id;
+            const isVis = lyr.visible !== false;
             const count = liveFeatures(lyr).length;
             const gKind = layerGeomType(lyr);
-            const gIcon = gKind === 'point' ? 'location_on' : (gKind === 'line' ? 'polyline' : 'pentagon');
             const swatchColor = lyr.symbology.mode === 'categorized'
               ? ((lyr.symbology.categorized.categories[0] && lyr.symbology.categorized.categories[0].fillColor) || '#2563eb')
               : (gKind === 'line' ? (lyr.symbology.single.strokeColor || '#2563eb') : (lyr.symbology.single.fillOpacity > 0 ? lyr.symbology.single.fillColor : lyr.symbology.single.strokeColor));
@@ -5954,15 +5963,13 @@
               : '';
 
             return `
-              <div class="layer-row ${isAct ? 'is-active' : ''} ${inGroup ? 'in-group' : ''}" data-lyr-row="${escapeXml(lyr.id)}" data-lyr-group="${escapeXml(lyr.group || '')}">
-                <input type="checkbox" data-lyr-vis="${escapeXml(lyr.id)}" ${lyr.visible !== false ? 'checked' : ''} title="Toggle Visibility" style="width:14px;height:14px;accent-color:var(--accent);flex-shrink:0;">
-                <span class="layer-swatch-badge" title="${gKind} layer" style="background:${swatchColor};"><span class="ms-icon">${gIcon}</span></span>
+              <div class="layer-row ${isAct ? 'is-active' : ''} ${inGroup ? 'in-group' : ''} ${isVis ? '' : 'is-hidden-lyr'}" data-lyr-row="${escapeXml(lyr.id)}" data-lyr-group="${escapeXml(lyr.group || '')}">
+                <input type="checkbox" class="lyr-vis-chk" data-lyr-vis="${escapeXml(lyr.id)}" ${isVis ? 'checked' : ''} title="Toggle Visibility">
+                <span class="layer-geom-icon" title="${gKind} layer">${buildGeomIconSvg(gKind, swatchColor)}</span>
                 <span class="layer-row-name" title="${escapeXml(lyr.name)}">${escapeXml(lyr.name)}</span>
-                ${hasCloud ? `<button type="button" class="layer-cloud-btn ${cloudDirty ? 'is-dirty' : ''}" data-lyr-cloud-save="${escapeXml(lyr.id)}" title="${escapeXml(cloudTitle)}" aria-label="Save Layer"><span class="ms-icon" style="font-size:15px;">${cloudIcon}</span></button>` : ''}
+                ${hasCloud ? `<button type="button" class="layer-cloud-btn ${cloudDirty ? 'is-dirty' : ''}" data-lyr-cloud-save="${escapeXml(lyr.id)}" title="${escapeXml(cloudTitle)}" aria-label="Save Layer"><span class="ms-icon" style="font-size:14px;">${cloudIcon}</span></button>` : ''}
                 <span class="layer-row-cnt tabular-stat">${count}</span>
-                <button type="button" class="layer-more-btn" data-lyr-menu="${escapeXml(lyr.id)}" title="Layer Options" aria-label="Layer Options">
-                  <span class="ms-icon" style="font-size:17px;">more_horiz</span>
-                </button>
+                <button type="button" class="layer-more-btn" data-lyr-menu="${escapeXml(lyr.id)}" title="Layer Options" aria-label="Layer Options">${MORE_DOTS_SVG}</button>
               </div>
             `;
           };
@@ -5972,23 +5979,25 @@
             const visCnt = members.filter((m) => m.visible !== false).length;
             const allVis = members.length > 0 && visCnt === members.length;
             const someVis = visCnt > 0 && visCnt < members.length;
+            const chevSvg = collapsed
+              ? `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>`
+              : `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>`;
+            const folderSvg = collapsed
+              ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>`
+              : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg>`;
             const header = `
               <div class="layer-group-hdr" data-grp-hdr="${escapeXml(grpName)}">
-                <button type="button" class="layer-group-toggle" data-grp-toggle="${escapeXml(grpName)}" title="${collapsed ? 'Expand Group' : 'Collapse Group'}">
-                  <span class="ms-icon" style="font-size:17px;">${collapsed ? 'chevron_right' : 'expand_more'}</span>
-                </button>
-                <input type="checkbox" data-grp-vis="${escapeXml(grpName)}" ${allVis ? 'checked' : ''} data-indeterminate="${someVis ? '1' : '0'}" title="Toggle Group Visibility" style="width:14px;height:14px;accent-color:var(--accent);flex-shrink:0;">
-                <span class="ms-icon" style="font-size:16px;color:var(--ui-fg-muted);flex-shrink:0;">${collapsed ? 'folder' : 'folder_open'}</span>
+                <button type="button" class="layer-group-toggle" data-grp-toggle="${escapeXml(grpName)}" title="${collapsed ? 'Expand Group' : 'Collapse Group'}">${chevSvg}</button>
+                <input type="checkbox" class="lyr-vis-chk" data-grp-vis="${escapeXml(grpName)}" ${allVis ? 'checked' : ''} data-indeterminate="${someVis ? '1' : '0'}" title="Toggle Group Visibility">
+                <span class="layer-group-folder">${folderSvg}</span>
                 <span class="layer-group-title" data-grp-toggle="${escapeXml(grpName)}" title="${escapeXml(grpName)}">${escapeXml(grpName)}</span>
                 <span class="layer-row-cnt tabular-stat">${members.length}</span>
-                <button type="button" class="layer-more-btn" data-grp-menu="${escapeXml(grpName)}" title="Group Options" aria-label="Group Options">
-                  <span class="ms-icon" style="font-size:17px;">more_horiz</span>
-                </button>
+                <button type="button" class="layer-more-btn" data-grp-menu="${escapeXml(grpName)}" title="Group Options" aria-label="Group Options">${MORE_DOTS_SVG}</button>
               </div>
             `;
             if (collapsed) return header;
             if (!members.length) {
-              return header + `<div style="margin-left:16px;padding:5px 8px;border:1px dashed var(--bd-hairline);border-radius:7px;font-size:11px;color:var(--ui-fg-subtle);">Empty group</div>`;
+              return header + `<div style="margin-left:16px;padding:5px 8px;border:1px dashed var(--bd-hairline);border-radius:7px;font-size:10.5px;color:var(--ui-fg-subtle);">Empty group</div>`;
             }
             return header + members.map((m) => buildLayerRowHtml(m, true)).join('');
           };
@@ -6466,7 +6475,6 @@
           leftRailLayers.innerHTML = projData.layers.map((lyr) => {
             const isAct = actLyr && lyr.id === actLyr.id;
             const gKind = layerGeomType(lyr);
-            const gIcon = gKind === 'point' ? 'location_on' : (gKind === 'line' ? 'polyline' : 'pentagon');
             const swatchColor = lyr.symbology.mode === 'categorized'
               ? ((lyr.symbology.categorized.categories[0] && lyr.symbology.categorized.categories[0].fillColor) || '#2563eb')
               : (gKind === 'line' ? (lyr.symbology.single.strokeColor || '#2563eb') : (lyr.symbology.single.fillOpacity > 0 ? lyr.symbology.single.fillColor : lyr.symbology.single.strokeColor));
@@ -6474,7 +6482,7 @@
             const hiddenCls = lyr.visible === false ? 'is-hidden-lyr' : '';
             return `
               <button type="button" class="rail-layer-btn ${isAct ? 'is-active' : ''} ${hiddenCls}" data-rail-lyr="${escapeXml(lyr.id)}" title="${escapeXml(lyr.name)} (${count})${lyr.visible === false ? ' · Hidden' : ''}" aria-label="${escapeXml(lyr.name)}">
-                <span class="rail-layer-swatch" style="background:${swatchColor};"><span class="ms-icon">${gIcon}</span></span>
+                <span class="rail-layer-swatch">${buildGeomIconSvg(gKind, swatchColor)}</span>
               </button>
             `;
           }).join('');

@@ -243,10 +243,10 @@ input[data-lyr-name]:focus {
 
 .field-label {
   display: block;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   color: var(--ui-fg-muted);
-  margin-bottom: 4px;
+  margin-bottom: 3px;
 }
 
 .badge {
@@ -956,9 +956,9 @@ table.ui-table tbody tr.is-selected {
   min-width: 0;
 }
 .ui-collapse-icon {
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
   background: var(--ui-icon-bg, var(--ui-bg-muted));
   color: var(--ui-fg-secondary);
   display: inline-flex;
@@ -973,13 +973,13 @@ table.ui-table tbody tr.is-selected {
   color: var(--ui-accent);
 }
 .ui-collapse-icon svg {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
 }
 .ui-collapse-title {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 650;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.012em;
   color: var(--ui-fg-primary);
 }
 .ui-collapse-right {

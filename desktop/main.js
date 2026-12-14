@@ -360,7 +360,7 @@ async function checkWebUpdate(options = {}) {
       'css/tokens.css', 'css/base.css', 'css/components.css',
       'css/workspace.css', 'css/modals.css', 'css/layout-print.css', 'css/flight-index.css',
       'js/platform-bridge.js', 'js/geometry-core.js', 'js/geoprocessing.js',
-      'js/notam.js', 'js/io-formats.js', 'js/cloud-hub.js', 'js/tgis-bridge.js',
+      'js/notam.js', 'js/attribute-studio.js', 'js/io-formats.js', 'js/cloud-hub.js', 'js/tgis-bridge.js',
       'js/field-tools.js', 'js/flight-index.js', 'js/layout-union.js',
       'cloud/TGIS_Drive_Bridge.gs'
     ];

@@ -1,56 +1,136 @@
 /* ============================================================================
-   TGIS Studio UI v2 — Print Layout Studio (Page 2) & @media print
+   TGIS Studio UI v2.1 — Print Layout Studio (Page 2) & @media print
    Note: Print report paper & Sarabun typography remain 100% untouched
    ============================================================================ */
 
 #page-layout.app {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 326px;
+  grid-template-columns: minmax(0, 1fr) var(--ui-dock-right-w);
   gap: var(--ui-frame-gap);
   padding: var(--ui-frame-gap);
   background: var(--ui-bg-canvas);
 }
 
 #page-layout .stage-col {
-  gap: var(--ui-frame-gap);
+  gap: 0;
+  position: relative;
 }
 
 #page-layout .canvas-stage {
   border-radius: var(--ui-radius-lg);
   border: 1px solid var(--ui-border-default);
   background-color: #eaedf1;
-  padding: 16px;
+  padding: 62px 16px 16px;
   box-shadow: inset 0 1px 3px rgba(16, 24, 40, 0.04);
 }
 
-#page-layout .toolbar-card {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-  gap: 5px;
-  padding: 5px 8px;
-  border-radius: var(--ui-radius-lg);
-  box-shadow: var(--ui-shadow-xs);
+/* Floating Centered Capsule Toolbar for Page 2 Layout (Matches Map View 1:1) */
+.layout-floating-top {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
 }
-#page-layout .toolbar-card::-webkit-scrollbar {
-  display: none;
+.layout-floating-top .map-capsule-bar {
+  pointer-events: auto;
+  max-width: 100%;
 }
-#page-layout .toolbar-card > * {
+
+.cap-tool-btn.soft-active {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+.cap-tool-btn.soft-active:hover:not(:disabled) {
+  background: var(--ui-accent-soft-hover);
+  color: var(--ui-accent);
+}
+
+.layout-add-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.cap-add-trigger {
+  height: 34px;
+  padding: 0 10px 0 9px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  font-family: var(--ui-font-sans);
+  font-size: 12px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.13s ease, color 0.13s ease;
+}
+.cap-add-trigger:hover {
+  background: var(--ui-accent-soft-hover);
+}
+.cap-add-trigger[aria-expanded="true"] {
+  background: var(--ui-accent);
+  color: #ffffff;
+}
+.cap-add-trigger svg {
+  width: 14px;
+  height: 14px;
   flex-shrink: 0;
 }
 
-/* Stacked Crisp White Cards in Layout Right Dock (Matches Map Right Dock!) */
-#page-layout aside.sidebar {
+.layout-add-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 65;
+  min-width: 196px;
+  background: var(--ui-bg-surface);
+  border: 1px solid var(--ui-border-default);
+  border-radius: 12px;
+  box-shadow: var(--ui-shadow-lg);
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.layout-add-popover.hidden {
+  display: none !important;
+}
+.layout-add-popover .ui-menu-item {
+  font-size: 12px;
+  padding: 7px 9px;
+  gap: 8px;
+}
+.layout-add-popover .ui-menu-item svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ui-fg-muted);
+  flex-shrink: 0;
+}
+.layout-add-popover .ui-menu-item:hover svg {
+  color: var(--ui-accent);
+}
+
+/* Harmonized 5-Card Layout Right Dock (Expanded 304px <-> Collapsed 48px Icon Rail) */
+#layout-right-dock {
   background: transparent;
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  padding: 0 2px 24px 0;
-  gap: 10px;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
 }
 
-#page-layout aside.sidebar .panel-card {
+#layout-right-dock .panel-card {
   background: transparent;
   border: 0;
   border-radius: 0;
@@ -60,36 +140,33 @@
 
 @media (min-width: 981px) {
   #page-layout.app.hide-right {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
+    grid-template-columns: minmax(0, 1fr) var(--ui-dock-right-rail-w);
   }
-  #page-layout.app.hide-right > aside.sidebar {
+  #page-layout.app.hide-right > aside#layout-right-dock {
+    background: var(--ui-bg-surface);
+    border: 1px solid var(--ui-border-default);
+    border-radius: var(--ui-radius-lg);
+    box-shadow: var(--ui-shadow-xs);
+  }
+  #page-layout.app.hide-right > aside#layout-right-dock .right-dock-expanded {
     display: none;
+  }
+  #page-layout.app.hide-right > aside#layout-right-dock #layout-right-rail-strip {
+    display: flex;
   }
 }
 
 @media (min-width: 981px) and (max-width: 1260px) {
   #page-layout.app {
-    grid-template-columns: minmax(0, 1fr) 292px;
+    grid-template-columns: minmax(0, 1fr) var(--ui-dock-right-w);
     gap: 8px;
     padding: 8px;
   }
-  #page-layout .toolbar-card {
-    padding: 4px 6px;
-    gap: 4px;
+  .layout-floating-top {
+    top: 8px;
   }
-  #page-layout .toolbar-card .touch-btn.sm {
-    min-height: 29px;
-    padding: 3px 7px;
-    font-size: 11.5px;
-    gap: 3px;
-  }
-  #page-layout .toolbar-card .lbl-long {
-    display: none;
-  }
-  #page-layout .toolbar-card .icon-btn {
-    min-width: 28px;
-    padding: 3px 5px !important;
+  #page-layout .canvas-stage {
+    padding: 56px 12px 12px;
   }
 }
 
@@ -102,7 +179,8 @@
     flex: 1 1 0;
     height: auto;
   }
-  #page-layout aside.sidebar {
+  #layout-right-dock {
+    overflow-y: auto;
     border-radius: 16px 16px 0 0;
   }
 }

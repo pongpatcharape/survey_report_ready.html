@@ -786,53 +786,73 @@
        ===================================================================== -->
   <main id="page-layout" class="app hidden">
     <div class="stage-col">
-      <div class="toolbar-card">
-        <div class="toolbar-seg" role="group" aria-label="Layout Interaction Mode">
-          <button id="btn-rep-mode-map" type="button" class="touch-btn sm active" title="Pan &amp; Zoom Map">
-            <span class="ms-icon" style="font-size:15px;">zoom_in_map</span>
-            <span>Pan Map</span>
+      <!-- Floating Top-Center Icon-Only Capsule Toolbar (Matches Map View 1:1) -->
+      <div class="layout-floating-top">
+        <div class="map-capsule-bar" role="toolbar" aria-label="Layout Tools">
+          <button id="btn-rep-mode-map" type="button" class="cap-tool-btn active" data-tip="Pan Map" aria-label="Pan and Zoom Map">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l-3 3 3 3"/><path d="M9 5l3-3 3 3"/><path d="M15 19l-3 3-3-3"/><path d="M19 9l3 3-3 3"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
           </button>
-          <button id="btn-rep-mode-box" type="button" class="touch-btn sm" title="Move/Resize Title, Legend &amp; Map Frame">
-            <span class="ms-icon" style="font-size:15px;">pan_tool</span>
-            <span>Edit Boxes</span>
+          <button id="btn-rep-mode-box" type="button" class="cap-tool-btn" data-tip="Edit Boxes" aria-label="Move or Resize Layout Boxes">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5 19 11l-6.4 1.9L10.7 19.5 5 3.5Z"/></svg>
           </button>
-        </div>
 
-        <div class="toolbar-sep"></div>
+          <span class="cap-sep" aria-hidden="true"></span>
 
-        <div style="display:flex;align-items:center;gap:3px;">
-          <button id="btn-rep-zoom-in" type="button" class="touch-btn sm icon-btn ghost" title="Zoom In">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          <button id="btn-rep-zoom-in" type="button" class="cap-tool-btn" data-tip="Zoom In" aria-label="Zoom In">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
           </button>
-          <button id="btn-rep-zoom-out" type="button" class="touch-btn sm icon-btn ghost" title="Zoom Out">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+          <button id="btn-rep-zoom-out" type="button" class="cap-tool-btn" data-tip="Zoom Out" aria-label="Zoom Out">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>
           </button>
-          <button id="btn-rep-fit" type="button" class="touch-btn sm ghost" title="Fit Map to Frame">Fit</button>
-          <button id="btn-rep-center" type="button" class="touch-btn sm ghost" title="Center Map in Frame">Center</button>
-          <button id="btn-rep-guides" type="button" class="touch-btn sm soft-active" title="Show Center Guides &amp; Snap">
-            <span class="ms-icon" style="font-size:15px;">align_horizontal_center</span>
-            <span>Guides</span>
+          <button id="btn-rep-fit" type="button" class="cap-tool-btn" data-tip="Fit Frame" aria-label="Fit Map to Frame">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
           </button>
-        </div>
+          <button id="btn-rep-center" type="button" class="cap-tool-btn" data-tip="Center Map" aria-label="Center Map in Frame">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4"/><path d="M12 18v4"/><path d="M2 12h4"/><path d="M18 12h4"/></svg>
+          </button>
+          <button id="btn-rep-guides" type="button" class="cap-tool-btn soft-active" data-tip="Guides &amp; Snap" aria-label="Show Center Guides and Snap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="3" x2="12" y2="21"/><rect x="5" y="7" width="14" height="10" rx="1.5" stroke-dasharray="2.5 2"/></svg>
+          </button>
 
-        <div style="display:flex;align-items:center;gap:3px;margin-left:auto;padding-left:8px;border-left:1px solid var(--ui-border-default);flex-wrap:nowrap;">
-          <button id="btn-add-text-box" type="button" class="touch-btn sm ghost" title="Add Text Box">+ Text</button>
-          <button id="btn-add-legend-box" type="button" class="touch-btn sm ghost" title="Add Legend Box">+ Legend</button>
-          <button id="btn-add-north-box" type="button" class="touch-btn sm ghost" title="Add North Arrow">+ North</button>
-          <button id="btn-add-grid-box" type="button" class="touch-btn sm ghost" title="Add L7018 Adjoining Sheet Grid 3×3">+ Grid 3×3</button>
-          <button id="btn-add-scale-box" type="button" class="touch-btn sm ghost" title="Add Auto Geodesic Scale Bar">+ Scale</button>
-          <button id="btn-add-image-box" type="button" class="touch-btn sm ghost" title="Add Image / Agency Logo">+ Image</button>
-          <button id="btn-add-frame-box" type="button" class="touch-btn sm ghost" title="Add Decorative Frame / Border">+ Frame</button>
-          <button id="btn-open-layout-tpls" type="button" class="touch-btn soft-active sm" title="Layout Templates (Presets, Save, Export/Import)">
-            <span class="ms-icon" style="font-size:15px;">view_quilt</span>
-            <span>Templates</span>
+          <span class="cap-sep" aria-hidden="true"></span>
+
+          <!-- Unified + Add Element Popover (Preserves all 7 original element button IDs!) -->
+          <div class="layout-add-wrap" id="layout-add-wrap">
+            <button id="btn-layout-add-menu" type="button" class="cap-add-trigger" aria-expanded="false" aria-haspopup="menu" title="Add Layout Element">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+              <span>Add</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:12px;height:12px;"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div id="layout-add-menu" class="layout-add-popover hidden" role="menu">
+              <button id="btn-add-text-box" type="button" class="ui-menu-item" role="menuitem">
+                <span style="display:inline-flex;align-items:center;gap:8px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg><span>Text Box</span></span>
+              </button>
+              <button id="btn-add-legend-box" type="button" class="ui-menu-item" role="menuitem">
+                <span style="display:inline-flex;align-items:center;gap:8px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><rect x="4" y="4.5" width="3" height="3" rx="0.6"/><rect x="4" y="10.5" width="3" height="3" rx="0.6"/><rect x="4" y="16.5" width="3" height="3" rx="0.6"/></svg><span>Legend Box</span></span>
+              </button>
+              <button id="btn-add-north-box" type="button" class="ui-menu-item" role="menuitem">
+                <span style="display:inline-flex;align-items:center;gap:8px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 19 21 12 17 5 21 12 2"/></svg><span>North Arrow</span></span>
+              </button>
+              <button id="btn-add-grid-box" type="button" class="ui-menu-item" role="menuitem">
+                <span style="display:inline-flex;align-items:center;gap:8px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg><span>Adjoining Grid 3×3</span></span>
+              </button>
+              <button id="btn-add-scale-box" type="button" class="ui-menu-item" role="menuitem">
+                <span style="display:inline-flex;align-items:center;gap:8px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="18" height="6" rx="1"/><line x1="9" y1="9" x2="9" y2="15"/><line x1="15" y1="9" x2="15" y2="15"/></svg><span>Scale Bar</span></span>
+              </button>
+              <button id="btn-add-image-box" type="button" class="ui-menu-item" role="menuitem">
+                <span style="display:inline-flex;align-items:center;gap:8px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><span>Image / Logo</span></span>
+              </button>
+              <button id="btn-add-frame-box" type="button" class="ui-menu-item" role="menuitem">
+                <span style="display:inline-flex;align-items:center;gap:8px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/></svg><span>Decorative Frame</span></span>
+              </button>
+            </div>
+          </div>
+
+          <button id="btn-open-layout-tpls" type="button" class="cap-tool-btn" data-tip="Templates" aria-label="Layout Templates">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="18" rx="1.5"/><rect x="14" y="3" width="7" height="8" rx="1.5"/><rect x="14" y="15" width="7" height="6" rx="1.5"/></svg>
           </button>
         </div>
       </div>
-
-      <button id="btn-toggle-layout-dock" type="button" class="dock-toggle-btn right-edge" title="Hide Layout Sidebar" aria-label="Toggle Layout Sidebar" aria-expanded="true">
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>
-      </button>
 
       <div id="repStage" class="canvas-stage">
         <div id="report-paper-wrap" style="position:relative;width:100%;height:100%;">
@@ -867,12 +887,22 @@
     <aside class="sidebar" id="layout-right-dock">
       <div class="sheet-mobile-bar hidden"><span class="card-title">Layout Settings</span><button type="button" class="touch-btn sm" data-close-sheet>Close</button></div>
 
+      <!-- Expanded 5-Card Layout Right Dock -->
+      <div class="right-dock-expanded">
+        <div class="right-dock-head">
+          <span class="left-sec-label">Layout</span>
+          <button id="btn-toggle-layout-dock" type="button" class="dock-collapse-btn" title="Collapse Layout Sidebar" aria-label="Toggle Layout Sidebar" aria-expanded="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+          </button>
+        </div>
+
+        <div class="right-dock-cards">
       <!-- 1. Layout Basemap -->
       <div class="ui-collapse" data-collapse-key="layout_basemap">
         <button type="button" class="ui-collapse-trigger" aria-expanded="true">
           <span class="ui-collapse-title-wrap">
             <span class="ui-collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg></span>
-            <span class="ui-collapse-title">Layout Basemap</span>
+            <span class="ui-collapse-title">Basemap</span>
           </span>
           <span class="ui-collapse-right">
             <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
@@ -880,19 +910,19 @@
         </button>
         <div class="ui-collapse-body">
           <div style="display:flex;align-items:center;justify-content:space-between;">
-            <span style="font-size:12.5px;font-weight:600;color:var(--ui-fg-secondary);">Enable Basemap</span>
+            <span style="font-size:11.5px;font-weight:600;color:var(--ui-fg-secondary);">Enable Basemap</span>
             <label class="ui-switch"><input id="rep-basemap-enabled" type="checkbox"></label>
           </div>
-          <select id="rep-basemap-style" aria-label="Layout Basemap Style" style="font-size:12.5px;padding:5px 8px;">
-            <option value="esri_sat">Esri Satellite (ดาวเทียม)</option>
-            <option value="esri_hybrid">Satellite + Labels (ดาวเทียม+ชื่อ)</option>
-            <option value="osm_street">OpenStreetMap (แผนที่ถนน)</option>
-            <option value="esri_topo">Esri Topo (ภูมิประเทศ)</option>
+          <select id="rep-basemap-style" aria-label="Layout Basemap Style">
+            <option value="esri_sat">Esri Satellite</option>
+            <option value="esri_hybrid">Satellite + Labels</option>
+            <option value="osm_street">OpenStreetMap</option>
+            <option value="esri_topo">Esri Topo</option>
           </select>
           <div>
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2px;">
-              <span class="field-label" style="margin:0;">Basemap Opacity</span>
-              <span id="rep-basemap-opacity-val" class="badge tabular-stat">65%</span>
+              <span class="field-label" style="margin:0;">Opacity</span>
+              <span id="rep-basemap-opacity-val" class="tabular-stat" style="font-size:11px;font-weight:600;color:var(--ui-fg-muted);">65%</span>
             </div>
             <input id="rep-basemap-opacity" type="range" min="0" max="1" step="0.05" value="0.65">
           </div>
@@ -904,7 +934,7 @@
         <button type="button" class="ui-collapse-trigger" aria-expanded="true">
           <span class="ui-collapse-title-wrap">
             <span class="ui-collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="12" cy="12" r="3"/></svg></span>
-            <span class="ui-collapse-title">Map Frame Scale &amp; Pan</span>
+            <span class="ui-collapse-title">Map Frame</span>
           </span>
           <span class="ui-collapse-right">
             <span id="rep-zoom-badge" class="badge tabular-stat">1.00x</span>
@@ -934,17 +964,17 @@
           </div>
 
           <div>
-            <label class="field-label" for="rep-rotation-select">Map Rotation (North Arrow auto-rotates)</label>
+            <label class="field-label" for="rep-rotation-select">Map Rotation</label>
             <select id="rep-rotation-select">
               <option value="0">0° (North Up)</option>
-              <option value="90">+90° CW (North → Right)</option>
-              <option value="-90">-90° CCW (North → Left)</option>
-              <option value="180">180° (North Down)</option>
+              <option value="90">+90° CW</option>
+              <option value="-90">-90° CCW</option>
+              <option value="180">180°</option>
             </select>
           </div>
 
           <details class="nested-details">
-            <summary>Custom Map Frame Size</summary>
+            <summary>Custom Frame Size</summary>
             <div class="grid-2" style="margin-top:8px;">
               <div>
                 <label class="field-label" for="rep-frame-w">Width (px)</label>
@@ -965,7 +995,7 @@
                 <input id="rep-frame-y" type="number" min="0" max="1000">
               </div>
             </div>
-            <button id="btn-reset-frame" type="button" class="touch-btn sm" style="width:100%;margin-top:8px;">Reset to Page Margins</button>
+            <button id="btn-reset-frame" type="button" class="touch-btn sm" style="width:100%;margin-top:8px;">Reset Margins</button>
           </details>
         </div>
       </div>
@@ -975,7 +1005,7 @@
         <button type="button" class="ui-collapse-trigger" aria-expanded="true">
           <span class="ui-collapse-title-wrap">
             <span class="ui-collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg></span>
-            <span class="ui-collapse-title">Page Setup &amp; DMS Grid</span>
+            <span class="ui-collapse-title">Page &amp; Grid</span>
           </span>
           <span class="ui-collapse-right">
             <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
@@ -986,41 +1016,41 @@
             <div>
               <label class="field-label" for="page-preset-select">Paper Size</label>
               <select id="page-preset-select">
-                <option value="a4_portrait">A4 Portrait (830×1170)</option>
-                <option value="a4_landscape">A4 Landscape (1170×830)</option>
-                <option value="a3_portrait">A3 Portrait (1170×1654)</option>
-                <option value="a3_landscape">A3 Landscape (1654×1170)</option>
+                <option value="a4_portrait">A4 Portrait</option>
+                <option value="a4_landscape">A4 Landscape</option>
+                <option value="a3_portrait">A3 Portrait</option>
+                <option value="a3_landscape">A3 Landscape</option>
                 <option value="custom">Custom</option>
               </select>
             </div>
             <div>
               <label class="field-label" for="dms-step-select">DMS Grid Step</label>
               <select id="dms-step-select">
-                <option value="1">1°00'00" (Coarse)</option>
-                <option value="0.5">0°30'00" (Medium)</option>
-                <option value="0.25">0°15'00" (Fine)</option>
-                <option value="0.125">0°07'30" (Extra Fine)</option>
-                <option value="custom">Custom (Deg / Min / Sec)</option>
+                <option value="1">1°00'00"</option>
+                <option value="0.5">0°30'00"</option>
+                <option value="0.25">0°15'00"</option>
+                <option value="0.125">0°07'30"</option>
+                <option value="custom">Custom</option>
               </select>
             </div>
           </div>
 
           <div id="custom-dms-box" class="sym-subbox hidden">
-            <label class="field-label" for="dms-custom-input">Custom Grid Step (e.g. 0.1, 0°05'00", 10m)</label>
-            <input id="dms-custom-input" type="text" placeholder="e.g. 0.1 or 0°05'00&quot; or 10m">
+            <label class="field-label" for="dms-custom-input">Custom Step</label>
+            <input id="dms-custom-input" type="text" placeholder="0.1 or 0°05'00&quot; or 10m">
           </div>
 
           <div id="custom-page-dims" class="grid-3 hidden">
             <div>
-              <label class="field-label" for="page-w-input">Width (px)</label>
+              <label class="field-label" for="page-w-input">Width</label>
               <input id="page-w-input" type="number" min="300" max="3000" value="830">
             </div>
             <div>
-              <label class="field-label" for="page-h-input">Height (px)</label>
+              <label class="field-label" for="page-h-input">Height</label>
               <input id="page-h-input" type="number" min="300" max="3000" value="1170">
             </div>
             <div>
-              <label class="field-label" for="page-margin-input">Margin (px)</label>
+              <label class="field-label" for="page-margin-input">Margin</label>
               <input id="page-margin-input" type="number" min="20" max="240" value="48">
             </div>
           </div>
@@ -1040,42 +1070,42 @@
             <label class="field-label" for="report-font-select">Report Font</label>
             <select id="report-font-select">
               <option value="'Sarabun', 'TH Sarabun New', sans-serif">Sarabun / TH Sarabun New (งานพิมพ์)</option>
-              <option value="'Inter', 'IBM Plex Sans Thai', sans-serif">Inter + IBM Plex Sans Thai (คมชัด)</option>
-              <option value="'Inter', -apple-system, BlinkMacSystemFont, sans-serif">Inter (Standard)</option>
+              <option value="'Inter', 'IBM Plex Sans Thai', sans-serif">Inter + IBM Plex Sans Thai</option>
+              <option value="'Inter', -apple-system, BlinkMacSystemFont, sans-serif">Inter</option>
               <option value="Tahoma, 'Inter', sans-serif">Tahoma</option>
             </select>
           </div>
 
           <div style="display:flex;align-items:center;justify-content:space-between;padding:2px 0;">
-            <span style="font-size:12.5px;font-weight:600;color:var(--ui-fg-secondary);">Show DMS Grid</span>
+            <span style="font-size:11.5px;font-weight:600;color:var(--ui-fg-secondary);">Show DMS Grid</span>
             <label class="ui-switch"><input id="opt-show-dms" type="checkbox" checked></label>
           </div>
 
           <div id="grid-edges-box" class="sym-subbox">
             <div class="field-label" style="margin-bottom:2px;">Grid Edges</div>
             <div class="grid-2">
-              <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-l" type="checkbox" checked style="width:14px;height:14px;accent-color:var(--accent);"> Left</label>
-              <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-t" type="checkbox" style="width:14px;height:14px;accent-color:var(--accent);"> Top</label>
-              <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-b" type="checkbox" checked style="width:14px;height:14px;accent-color:var(--accent);"> Bottom</label>
-              <label class="touch-btn sm" style="width:100%;"><input id="grid-edge-r" type="checkbox" style="width:14px;height:14px;accent-color:var(--accent);"> Right</label>
+              <label class="tb-check-row"><input id="grid-edge-l" type="checkbox" class="lyr-vis-chk" checked><span>Left</span></label>
+              <label class="tb-check-row"><input id="grid-edge-t" type="checkbox" class="lyr-vis-chk"><span>Top</span></label>
+              <label class="tb-check-row"><input id="grid-edge-b" type="checkbox" class="lyr-vis-chk" checked><span>Bottom</span></label>
+              <label class="tb-check-row"><input id="grid-edge-r" type="checkbox" class="lyr-vis-chk"><span>Right</span></label>
             </div>
             <div style="margin-top:4px;padding-top:8px;border-top:1px solid var(--ui-border-subtle);">
               <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-                <label class="field-label" for="dms-offset-range" style="margin:0;">Coord Label Offset</label>
-                <span id="dms-offset-val" class="badge tabular-stat">18 px</span>
+                <label class="field-label" for="dms-offset-range" style="margin:0;">Label Offset</label>
+                <span id="dms-offset-val" class="tabular-stat" style="font-size:11px;font-weight:600;color:var(--ui-fg-muted);">18 px</span>
               </div>
               <div style="display:flex;align-items:center;gap:6px;">
                 <input id="dms-offset-range" type="range" min="-30" max="50" step="1" value="18" style="flex:1;">
-                <input id="dms-offset-num" type="number" min="-40" max="80" step="1" value="18" style="width:64px;padding:4px 6px;text-align:center;">
+                <input id="dms-offset-num" type="number" min="-40" max="80" step="1" value="18" style="width:60px;padding:3px 6px;text-align:center;">
               </div>
             </div>
           </div>
 
           <details class="nested-details">
-            <summary>Page Border (กรอบหน้ากระดาษ)</summary>
+            <summary>Page Border</summary>
             <div style="display:flex;flex-direction:column;gap:8px;padding-top:8px;">
               <div style="display:flex;align-items:center;justify-content:space-between;">
-                <span style="font-size:12px;font-weight:600;color:var(--ui-fg-secondary);">Enable Page Border</span>
+                <span style="font-size:11.5px;font-weight:600;color:var(--ui-fg-secondary);">Enable Border</span>
                 <label class="ui-switch"><input id="pb-enabled-chk" type="checkbox"></label>
               </div>
               <div class="grid-2">
@@ -1126,7 +1156,7 @@
             <button id="btn-el-dn" type="button" class="touch-btn sm" style="padding:3px 7px;font-size:11px;" title="Send Backward">Dn</button>
             <button id="btn-delete-element" type="button" class="touch-btn danger sm" style="padding:3px 8px;font-size:11px;margin-left:auto;">Del</button>
           </div>
-          <div id="layout-inspector-body" style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;"></div>
+          <div id="layout-inspector-body" style="display:flex;flex-direction:column;gap:8px;font-size:12px;"></div>
         </div>
       </div>
 
@@ -1135,16 +1165,41 @@
         <button type="button" class="ui-collapse-trigger" aria-expanded="true">
           <span class="ui-collapse-title-wrap">
             <span class="ui-collapse-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span>
-            <span class="ui-collapse-title">Layout Stack Order</span>
+            <span class="ui-collapse-title">Stack Order</span>
           </span>
           <span class="ui-collapse-right">
             <svg class="ui-collapse-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </span>
         </button>
         <div class="ui-collapse-body">
-          <div id="layout-element-list" style="display:flex;flex-direction:column;gap:6px;"></div>
-          <div id="placeholder-help-box" class="muted-hint" style="margin-top:4px;"></div>
+          <div id="layout-element-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+          <div id="placeholder-help-box" class="muted-hint hidden" style="margin-top:4px;"></div>
         </div>
+      </div>
+        </div>
+      </div>
+
+      <!-- Collapsed 48px Layout Right Icon Rail -->
+      <div id="layout-right-rail-strip" class="icon-rail-strip" aria-label="Collapsed Layout Rail">
+        <button type="button" class="rail-icon-btn" data-dock-toggle="layout-right" title="Expand Layout Sidebar" aria-label="Expand Layout Sidebar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+        </button>
+        <div class="rail-sep"></div>
+        <button type="button" class="rail-icon-btn" data-layout-rail-section="layout_basemap" title="Basemap" aria-label="Basemap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+        </button>
+        <button type="button" class="rail-icon-btn" data-layout-rail-section="layout_frame" title="Map Frame" aria-label="Map Frame">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+        <button type="button" class="rail-icon-btn" data-layout-rail-section="layout_page" title="Page &amp; Grid" aria-label="Page and Grid">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>
+        </button>
+        <button type="button" class="rail-icon-btn" data-layout-rail-section="layout_selected_box" title="Selected Box" aria-label="Selected Box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        </button>
+        <button type="button" class="rail-icon-btn" data-layout-rail-section="layout_stack" title="Stack Order" aria-label="Stack Order">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        </button>
       </div>
     </aside>
   </main>
@@ -15802,13 +15857,18 @@
           if (dockState.mapRight) toggleMapRight(false);
         };
 
-        if (btnLayoutRight) {
-          btnLayoutRight.addEventListener('click', () => {
-            dockState.layoutRight = !dockState.layoutRight;
-            saveDockState();
-            applyDockState(true);
-          });
+        function toggleLayoutRight(forceCollapsed) {
+          dockState.layoutRight = typeof forceCollapsed === 'boolean' ? forceCollapsed : !dockState.layoutRight;
+          saveDockState();
+          applyDockState(true);
         }
+        if (btnLayoutRight) btnLayoutRight.addEventListener('click', () => toggleLayoutRight());
+        document.querySelectorAll('[data-dock-toggle="layout-right"]').forEach((el) => {
+          el.addEventListener('click', () => toggleLayoutRight());
+        });
+        window.__tgisExpandLayoutRightDock = () => {
+          if (dockState.layoutRight) toggleLayoutRight(false);
+        };
 
         applyDockState(false);
       })();
@@ -16007,6 +16067,53 @@
               window.__tgisExpandRightDock();
             }
             const card = document.querySelector(`#map-right-dock .ui-collapse[data-collapse-key="${key}"]`);
+            if (card) {
+              card.classList.remove('is-collapsed');
+              const trig = card.querySelector('.ui-collapse-trigger');
+              if (trig) trig.setAttribute('aria-expanded', 'true');
+              savedState[key] = false;
+              try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify(savedState)); } catch (_) {}
+              requestAnimationFrame(() => {
+                card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              });
+            }
+          });
+        });
+
+        // 5. Page 2 Layout: + Add Element Popover & 48px Right Icon Rail
+        const layAddWrap = document.getElementById('layout-add-wrap');
+        const layAddBtn = document.getElementById('btn-layout-add-menu');
+        const layAddMenu = document.getElementById('layout-add-menu');
+        const closeLayAddMenu = () => {
+          if (!layAddMenu || !layAddBtn) return;
+          layAddMenu.classList.add('hidden');
+          layAddBtn.setAttribute('aria-expanded', 'false');
+        };
+        if (layAddBtn && layAddMenu) {
+          layAddBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const willOpen = layAddMenu.classList.contains('hidden');
+            layAddMenu.classList.toggle('hidden', !willOpen);
+            layAddBtn.setAttribute('aria-expanded', String(willOpen));
+          });
+          layAddMenu.addEventListener('click', (e) => {
+            if (e.target.closest('button')) setTimeout(closeLayAddMenu, 0);
+          });
+          document.addEventListener('click', (e) => {
+            if (layAddWrap && !layAddWrap.contains(e.target)) closeLayAddMenu();
+          });
+          document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeLayAddMenu();
+          });
+        }
+
+        document.querySelectorAll('#layout-right-rail-strip [data-layout-rail-section]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-layout-rail-section');
+            if (typeof window.__tgisExpandLayoutRightDock === 'function') {
+              window.__tgisExpandLayoutRightDock();
+            }
+            const card = document.querySelector(`#layout-right-dock .ui-collapse[data-collapse-key="${key}"]`);
             if (card) {
               card.classList.remove('is-collapsed');
               const trig = card.querySelector('.ui-collapse-trigger');

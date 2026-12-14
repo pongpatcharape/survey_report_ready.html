@@ -28,7 +28,7 @@
         <span class="ui-brand-wordmark">TGIS</span>
       </a>
       <a id="link-home-tgis" href="./index.html" class="btn sm ghost" title="Return to Main TGIS Map &amp; Layout" style="text-decoration:none;font-weight:600;">
-        <svg class="ico" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
         <span>Map</span>
       </a>
       <div class="seg-control" role="tablist" aria-label="Workspace Mode">
@@ -38,11 +38,11 @@
       <div class="topbar-divider proj-bar">
         <div class="project-cluster">
           <select id="project-select" class="proj-select" aria-label="Project"></select>
-          <button id="btn-new-proj" type="button" class="btn sm icon-only" title="New Project / Block">
-            <svg class="ico" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <button id="btn-new-proj" type="button" class="btn sm icon-only" title="New Project / Block" aria-label="New Project or Block">
+            <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           </button>
-          <button id="btn-manage-proj" type="button" class="btn sm icon-only" title="Manage Project (Rename, Duplicate, Delete)">
-            <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+          <button id="btn-manage-proj" type="button" class="btn sm icon-only" title="Manage Project (Rename, Duplicate, Delete)" aria-label="Manage Project">
+            <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
           </button>
         </div>
         <span id="autosave-status" class="autosave-indicator hide-sm">Saved</span>
@@ -50,33 +50,33 @@
     </div>
 
     <div class="topbar-group">
-      <button id="btn-undo" type="button" class="btn sm icon-only ghost" disabled title="Undo (Ctrl+Z)">
-        <svg class="ico" viewBox="0 0 24 24"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+      <button id="btn-undo" type="button" class="btn sm icon-only ghost" disabled title="Undo (Ctrl+Z)" aria-label="Undo">
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
       </button>
       <button id="btn-cloud-hub" type="button" class="btn sm ghost" title="Google Drive Cloud Hub">
-        <svg class="ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
         <span class="hide-sm">Cloud</span>
       </button>
       <button id="btn-send-overview" type="button" class="btn sm" title="Send Flight Lines / Area / Labels to Main Overview Map">
-        <svg class="ico" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
         <span class="hide-sm">Add to Map</span>
       </button>
       <button id="btn-open-export-modal" type="button" class="btn sm ghost" title="Export GeoPackage (.gpkg), KML/KMZ, Shapefile (.zip), GeoJSON, PDF or Project JSON">
-        <svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
         <span class="hide-sm">Export</span>
       </button>
       <button id="btn-export-pdf-top" type="button" class="btn sm ghost" title="Export Report PDF (Ctrl+P)">
-        <svg class="ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
         <span class="hide-sm">PDF</span>
       </button>
       <button id="btn-export-jpg" type="button" class="btn sm accent" title="Export High-Res Report JPG">
-        <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
         <span>Export JPG</span>
       </button>
     </div>
   </header>
 
-  <div id="toast-bar" class="toast-bar hidden">
+  <div id="toast-bar" class="toast-bar hidden" role="status" aria-live="polite" aria-atomic="true">
     <span id="toast-msg"></span>
     <button id="toast-close" type="button" class="btn xs ghost">Dismiss</button>
   </div>
@@ -242,7 +242,7 @@
     <!-- MAP STAGE -->
     <main class="stage">
       <button id="btn-toggle-map-sb" type="button" class="sidebar-toggle" title="Toggle Sidebar">
-        <svg class="ico" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
       </button>
 
       <div id="map-viewport" class="map-viewport">
@@ -271,9 +271,9 @@
         <!-- Bottom-Right Map Zoom HUD -->
         <div class="hud-br">
           <button id="btn-map-fit" type="button" class="btn xs">Fit</button>
-          <button id="btn-map-zout" type="button" class="btn xs icon-only">−</button>
+          <button id="btn-map-zout" type="button" class="btn xs icon-only" aria-label="Zoom out map">−</button>
           <span id="map-zoom-label" style="font-size:11px;font-weight:600;min-width:38px;text-align:center;">100%</span>
-          <button id="btn-map-zin" type="button" class="btn xs icon-only">+</button>
+          <button id="btn-map-zin" type="button" class="btn xs icon-only" aria-label="Zoom in map">+</button>
         </div>
       </div>
 
@@ -281,9 +281,9 @@
       <section id="timeline-drawer" class="timeline-drawer hidden">
         <div class="tl-header">
           <div style="display:flex;align-items:center;gap:6px;">
-            <button id="btn-tl-prev" type="button" class="btn xs icon-only" title="Previous Line">‹</button>
+            <button id="btn-tl-prev" type="button" class="btn xs icon-only" title="Previous Line" aria-label="Previous Line">‹</button>
             <span id="tl-title" style="font-weight:700;font-size:12px;">Line 1</span>
-            <button id="btn-tl-next" type="button" class="btn xs icon-only" title="Next Line">›</button>
+            <button id="btn-tl-next" type="button" class="btn xs icon-only" title="Next Line" aria-label="Next Line">›</button>
             <span id="tl-status-pill" class="badge"></span>
           </div>
           <div style="display:flex;align-items:center;gap:5px;">
@@ -733,7 +733,7 @@
     <!-- LAYOUT COMPOSER STAGE -->
     <main class="stage">
       <button id="btn-toggle-layout-sb" type="button" class="sidebar-toggle" title="Toggle Sidebar">
-        <svg class="ico" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
       </button>
 
       <!-- Floating Selected Label Override Toolbar -->
@@ -754,7 +754,7 @@
         <button id="btn-lbl-flip" type="button" class="btn xs">Flip</button>
         <button id="btn-lbl-hide" type="button" class="btn xs">Hide</button>
         <button id="btn-lbl-reset" type="button" class="btn xs">Reset</button>
-        <button id="btn-lbl-close" type="button" class="btn xs icon-only">×</button>
+        <button id="btn-lbl-close" type="button" class="btn xs icon-only" aria-label="Close label toolbar">×</button>
       </div>
 
       <div id="layout-viewport" class="layout-viewport">
@@ -821,9 +821,9 @@
 
         <div class="hud-br">
           <button id="btn-lay-fit" type="button" class="btn xs">Fit</button>
-          <button id="btn-lay-zout" type="button" class="btn xs icon-only">−</button>
+          <button id="btn-lay-zout" type="button" class="btn xs icon-only" aria-label="Zoom out layout">−</button>
           <span id="lay-zoom-label" style="font-size:11px;font-weight:600;min-width:38px;text-align:center;">100%</span>
-          <button id="btn-lay-zin" type="button" class="btn xs icon-only">+</button>
+          <button id="btn-lay-zin" type="button" class="btn xs icon-only" aria-label="Zoom in layout">+</button>
           <button id="btn-lay-200" type="button" class="btn xs">200%</button>
         </div>
       </div>
@@ -831,7 +831,7 @@
   </div>
 
   <!-- MODAL: Flights & Legend Table Editor -->
-  <div id="legend-modal" class="modal-backdrop hidden">
+  <div id="legend-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-box wide">
       <div class="panel-hd" style="margin-bottom:10px;">
         <h2 style="margin:0;font-size:14px;font-weight:700;">Flights &amp; Legend Table</h2>
@@ -868,7 +868,7 @@
   </div>
 
   <!-- MODAL: EO Points Style (Global / Per-Flight / Per-Line Cascade) -->
-  <div id="eo-style-modal" class="modal-backdrop hidden">
+  <div id="eo-style-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-box" style="width:min(460px, 96vw);">
       <div class="panel-hd" style="margin-bottom:10px;">
         <div>
@@ -932,7 +932,7 @@
   </div>
 
   <!-- MODAL: Label Properties Pro -->
-  <div id="label-props-modal" class="modal-backdrop hidden">
+  <div id="label-props-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-box" style="width:min(540px, 96vw);">
       <div class="panel-hd" style="margin-bottom:10px;">
         <div>
@@ -1055,7 +1055,7 @@
   </div>
 
   <!-- MODAL: Layout Templates (Save / Apply / Export / Import .json) -->
-  <div id="templates-modal" class="modal-backdrop hidden">
+  <div id="templates-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-box" style="width:min(580px, 96vw);">
       <div class="panel-hd" style="margin-bottom:10px;">
         <div>
@@ -1087,7 +1087,7 @@
   </div>
 
   <!-- MODAL: Manage Local Projects (Matches Overview Manage Project modal) -->
-  <div id="proj-modal" class="modal-backdrop hidden">
+  <div id="proj-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-box" style="width:min(460px, 96vw);">
       <div class="panel-hd" style="margin-bottom:10px;">
         <div>
@@ -1135,7 +1135,7 @@
   </div>
 
   <!-- MODAL: Unified GIS & Report Export (Shared TGIS Office IO Engine) -->
-  <div id="export-modal" class="modal-backdrop hidden">
+  <div id="export-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-box" style="width:min(540px, 96vw);">
       <div class="panel-hd" style="margin-bottom:10px;">
         <div>
@@ -1198,7 +1198,7 @@
   </div>
 
   <!-- MODAL: Send to Overview Map -->
-  <div id="send-overview-modal" class="modal-backdrop hidden">
+  <div id="send-overview-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-box" style="width:min(480px, 96vw);">
       <div class="panel-hd" style="margin-bottom:10px;">
         <div>
@@ -1260,7 +1260,7 @@
   </div>
 
   <!-- MODAL: Cloud Hub -->
-  <div id="cloud-modal" class="modal-backdrop hidden">
+  <div id="cloud-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-box">
       <div class="panel-hd" style="margin-bottom:10px;">
         <h2 style="margin:0;font-size:14px;font-weight:700;">TGIS Cloud Hub</h2>

@@ -548,8 +548,9 @@ async function handleImportedFiles(fileList) {
   let addedShp = 0;
   for (const zf of zipFiles) {
     try {
-      const layers = await window.TGISIO.parseShapefileZip(await zf.arrayBuffer(), zf.name, 47);
-      for (const lyr of layers) { if (lyr.geometryType === 'line') { const ex = FI.extractPlannedLinesFromFeatures(lyr.features); state.plannedLines.push(...ex); addedShp += ex.length; state.plannedSourceName = zf.name; } }
+      const parsedZip = await window.TGISIO.parseShapefileZip(await zf.arrayBuffer(), zf.name, 47);
+      const layers = Array.isArray(parsedZip) ? parsedZip : ((parsedZip && parsedZip.layers) || []);
+      for (const lyr of layers) { if (lyr && lyr.geometryType === 'line') { const ex = FI.extractPlannedLinesFromFeatures(lyr.features); state.plannedLines.push(...ex); addedShp += ex.length; state.plannedSourceName = zf.name; } }
     } catch (err) { showToast('ZIP import failed: ' + err.message); }
   }
   for (const sf of looseShp.shp) {

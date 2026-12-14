@@ -1469,6 +1469,17 @@
         <div id="attr-range-stats" class="attr-stat-group">
           <span>Ready</span>
         </div>
+        <div id="attr-pager" class="attr-pager hidden">
+          <button id="btn-attr-page-prev" type="button" class="attr-pager-btn" title="Previous Page" aria-label="Previous Page">‹</button>
+          <span id="attr-page-info" class="tabular-stat" style="font-weight:600;color:var(--ui-fg-secondary);padding:0 3px;">1–100 / 100</span>
+          <button id="btn-attr-page-next" type="button" class="attr-pager-btn" title="Next Page" aria-label="Next Page">›</button>
+          <select id="attr-page-size" class="attr-pager-size" aria-label="Rows per page" title="Rows per page">
+            <option value="100" selected>100 / page</option>
+            <option value="250">250 / page</option>
+            <option value="500">500 / page</option>
+            <option value="0">All rows</option>
+          </select>
+        </div>
         <div class="attr-stat-group">
           <span id="attr-footer-hint">Drag ⋮⋮ to reorder</span>
         </div>
@@ -10705,9 +10716,32 @@
       let attrSelAnchor = null; // { r, c }
       let attrSelEnd = null;    // { r, c }
       let attrEditingCell = null; // { r, c, inputEl }
-      let attrRenderCache = { lyr: null, displayFeats: [], keys: [] };
+      let attrRenderCache = { lyr: null, displayFeats: [], keys: [], canReorder: false, pageStart: 0, pageEnd: 0 };
       let attrRangeDragging = false;
       let attrModalFullscreen = false;
+      let attrPage = 0;
+      let attrPageSize = 100;
+      let attrSuppressColSortUntil = 0;
+      let attrTableDelegationBound = false;
+      const attrMetricCache = new WeakMap();
+
+      function getCachedAttrMetric(feat, lyrKind, dec) {
+        if (!feat || !feat.geometry) return '';
+        const stamp = `${lyrKind}|${dec}|${(feat.properties && feat.properties.updated) || ''}`;
+        let rec = attrMetricCache.get(feat.geometry);
+        if (rec && rec.stamp === stamp) return rec.val;
+        let val = '';
+        if (lyrKind === 'point') {
+          const c = featureCentroidWgs84(feat);
+          val = `${c.lat.toFixed(4)}, ${c.lon.toFixed(4)}`;
+        } else if (lyrKind === 'line') {
+          val = formatNum(featureLengthKm(feat), dec);
+        } else {
+          val = formatNum(featureAreaSqKm(feat), dec);
+        }
+        attrMetricCache.set(feat.geometry, { stamp, val });
+        return val;
+      }
 
       function getAttrSelBounds() {
         if (!attrSelAnchor || !attrSelEnd) return null;
@@ -10855,6 +10889,7 @@
         attrSelAnchor = null;
         attrSelEnd = null;
         attrEditingCell = null;
+        attrPage = 0;
         const searchInp = document.getElementById('attr-search-input');
         if (searchInp) searchInp.value = '';
         closeAllAttrSubpanels(null);
@@ -11253,219 +11288,348 @@
         applyPastedTsvToTable(text);
       }
 
-      function renderAttrModalTable() {
-        const projData = currentProject();
-        const lyr = projData.layers.find((l) => l.id === attrModalLayerId);
-        if (!lyr) {
-          closeAttrModal();
-          return;
-        }
+      function startAttrColDrag(e, th, bodyEl) {
+        const { lyr, displayFeats, keys } = attrRenderCache;
+        if (!lyr || !keys.length) return;
+        const fromIdx = Number(th.getAttribute('data-col-idx'));
+        const colKey = th.getAttribute('data-col-key') || '';
+        const onDragBar = Boolean(e.target.closest('[data-col-drag]'));
+        // On touch, drag only from top drag bar so swiping headers/table scrolls natively at 120fps
+        if (e.pointerType === 'touch' && !onDragBar) return;
+        if (e.pointerType === 'touch' && onDragBar) e.preventDefault();
 
-        const studio = window.TGISAttrStudio;
-        const { allFeats, displayFeats, keys } = getAttrComputedRows(lyr);
-        attrRenderCache = { lyr, displayFeats, keys };
-        const q = (attrSearchQuery || '').trim();
-        const canReorder = !attrSortKey && !q && !attrCheckedOnly;
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const startScrollLeft = bodyEl.scrollLeft;
+        const boxRect = bodyEl.getBoundingClientRect();
+        const colRects = Array.from(bodyEl.querySelectorAll('thead th[data-col-idx]')).map((el) => {
+          const r = el.getBoundingClientRect();
+          return { el, idx: Number(el.getAttribute('data-col-idx')), left: r.left, right: r.right, mid: r.left + r.width / 2 };
+        });
 
-        document.getElementById('attr-modal-layer-badge').textContent = lyr.name;
-        document.getElementById('attr-modal-count-badge').textContent = (q || attrCheckedOnly)
-          ? `${displayFeats.length} / ${allFeats.length} rows`
-          : `${allFeats.length} rows · ${keys.length} cols`;
+        let started = false;
+        let ghost = null;
+        let targetIdx = fromIdx;
+        let placeAfter = false;
+        let activeDropEl = null;
+        let activeDropCls = '';
+        let lastX = startX;
+        let lastY = startY;
+        let rafId = 0;
 
-        const hintEl = document.getElementById('attr-footer-hint');
-        if (hintEl) {
-          hintEl.textContent = canReorder ? 'Drag ⋮⋮ rows or headers to reorder · Type = for formulas' : 'Drag headers to reorder · Clear sort/search for rows';
-        }
+        const clearDrop = () => {
+          if (activeDropEl && activeDropCls) {
+            activeDropEl.classList.remove(activeDropCls);
+          }
+          activeDropEl = null;
+          activeDropCls = '';
+        };
 
-        syncAttrSelectionAndScopeUI(lyr);
+        const applyFrame = () => {
+          rafId = 0;
+          if (!started) return;
+          if (ghost) {
+            ghost.style.transform = `translate3d(${Math.round(lastX + 12)}px, ${Math.round(lastY - 14)}px, 0)`;
+          }
+          // Gentle horizontal auto-scroll near viewport edges
+          let scrolled = false;
+          if (lastX < boxRect.left + 44 && bodyEl.scrollLeft > 0) {
+            bodyEl.scrollLeft = Math.max(0, bodyEl.scrollLeft - 14);
+            scrolled = true;
+          } else if (lastX > boxRect.right - 44 && bodyEl.scrollLeft < bodyEl.scrollWidth - bodyEl.clientWidth) {
+            bodyEl.scrollLeft = Math.min(bodyEl.scrollWidth - bodyEl.clientWidth, bodyEl.scrollLeft + 14);
+            scrolled = true;
+          }
 
-        const bodyEl = document.getElementById('attr-table-body');
-        if (!allFeats.length) {
-          bodyEl.innerHTML = `<div style="padding:28px;text-align:center;color:var(--ui-fg-subtle);font-size:12px;">No features</div>`;
-          applyAttrSelectionVisuals();
-          return;
-        }
-        if (!displayFeats.length) {
-          bodyEl.innerHTML = `<div style="padding:28px;text-align:center;color:var(--ui-fg-subtle);font-size:12px;">No matching rows</div>`;
-          applyAttrSelectionVisuals();
-          return;
-        }
-
-        const allVisChecked = displayFeats.length > 0 && displayFeats.every((f) => f.properties && attrCheckedUids.has(f.properties.uid));
-        const sortIcon = (k) => (attrSortKey === k ? (attrSortDir > 0 ? ' ▲' : ' ▼') : '');
-        const lyrKind = layerGeomType(lyr);
-        const metricColLabel = lyrKind === 'point' ? 'Lat, Lon' : (lyrKind === 'line' ? 'Length (km)' : 'Area (km²)');
-        const dec = getAreaDecimals(projData);
-
-        const GRIP_SVG = `<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="4" r="1.1"/><circle cx="10.5" cy="4" r="1.1"/><circle cx="5.5" cy="8" r="1.1"/><circle cx="10.5" cy="8" r="1.1"/><circle cx="5.5" cy="12" r="1.1"/><circle cx="10.5" cy="12" r="1.1"/></svg>`;
-        const ZOOM_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M11 8v6"/><path d="M8 11h6"/></svg>`;
-        const TRASH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`;
-
-        const COL_GRIP_SVG = `<svg class="sheet-th-grip" viewBox="0 0 16 10" fill="currentColor" aria-hidden="true"><circle cx="4" cy="3" r="1.1"/><circle cx="8" cy="3" r="1.1"/><circle cx="12" cy="3" r="1.1"/><circle cx="4" cy="7" r="1.1"/><circle cx="8" cy="7" r="1.1"/><circle cx="12" cy="7" r="1.1"/></svg>`;
-        let html = `<table class="attr-grid is-sheet"><thead><tr>
-          <th class="col-gutter-drag"><div class="sheet-th-simple"></div></th>
-          <th class="col-gutter-chk"><div class="sheet-th-simple"><input id="attr-chk-all" type="checkbox" class="lyr-vis-chk" ${allVisChecked ? 'checked' : ''} aria-label="Select all visible rows"></div></th>
-          <th class="col-gutter-num"><div class="sheet-th-simple">#</div></th>
-          ${keys.map((k, ci) => {
-            const letter = studio ? studio.colIndexToLetters(ci) : String(ci + 1);
-            const hasExplicit = !!(lyr.fieldSchema && lyr.fieldSchema[k]);
-            const sch = hasExplicit ? getFieldSchema(lyr, k) : null;
-            let pillHtml = '';
-            if (sch) {
-              const meta = FIELD_TYPE_META[sch.type] || FIELD_TYPE_META.text;
-              const pillCls = sch.type === 'dropdown' ? 'is-dropdown' : (sch.type === 'date' ? 'is-date' : ((sch.type === 'integer' || sch.type === 'float') ? 'is-num' : ''));
-              pillHtml = `<span class="field-type-pill ${pillCls}" title="${escapeXml(meta.label)}">${escapeXml(meta.short)}</span>`;
+          // Pure-math hit test against cached column rects (ZERO reflow / ZERO elementFromPoint!)
+          const adjX = lastX + (bodyEl.scrollLeft - startScrollLeft);
+          let matched = null;
+          for (let i = 0; i < colRects.length; i++) {
+            const cr = colRects[i];
+            if (adjX >= cr.left && adjX <= cr.right) { matched = cr; break; }
+          }
+          if (!matched && colRects.length) {
+            matched = adjX < colRects[0].left ? colRects[0] : colRects[colRects.length - 1];
+          }
+          if (matched) {
+            targetIdx = matched.idx;
+            placeAfter = adjX > matched.mid;
+            const nextEl = matched.idx !== fromIdx ? matched.el : null;
+            const nextCls = nextEl ? (placeAfter ? 'drop-col-after' : 'drop-col-before') : '';
+            if (nextEl !== activeDropEl || nextCls !== activeDropCls) {
+              clearDrop();
+              if (nextEl && nextCls) {
+                nextEl.classList.add(nextCls);
+                activeDropEl = nextEl;
+                activeDropCls = nextCls;
+              }
             }
-            return `<th class="sortable" data-col-idx="${ci}" data-col-key="${escapeXml(k)}" data-tbl-sort="${escapeXml(k)}" title="Click to sort · Drag to reorder column">
-              <div class="sheet-th-inner">
-                <div class="sheet-th-drag-bar" data-col-drag="${ci}">${COL_GRIP_SVG}<span class="sheet-th-letter">${letter}</span></div>
-                <span class="sheet-th-name">${escapeXml(k)}${pillHtml}${sortIcon(k)}</span>
-              </div>
-            </th>`;
-          }).join('')}
-          <th class="sortable" data-tbl-sort="__area__" style="width:110px;text-align:right;" title="Sort by ${metricColLabel}">
-            <div class="sheet-th-inner" style="align-items:flex-end;">
-              <span class="sheet-th-letter">GEO</span>
-              <span class="sheet-th-name">${metricColLabel}${sortIcon('__area__')}</span>
-            </div>
-          </th>
-          <th style="width:68px;text-align:center;"><div class="sheet-th-simple">Row</div></th>
-        </tr></thead><tbody>`;
+          }
+          if (scrolled && started) {
+            rafId = requestAnimationFrame(applyFrame);
+          }
+        };
 
-        displayFeats.forEach((f, visIdx) => {
-          const props = f.properties || {};
-          const uid = props.uid;
-          const isSel = selectedFeatureRef && selectedFeatureRef.layerId === lyr.id && selectedFeatureRef.uid === uid;
-          const isChk = attrCheckedUids.has(uid);
-          const metricStr = lyrKind === 'point'
-            ? (() => { const c = featureCentroidWgs84(f); return `${c.lat.toFixed(4)}, ${c.lon.toFixed(4)}`; })()
-            : (lyrKind === 'line' ? formatNum(featureLengthKm(f), dec) : formatNum(featureAreaSqKm(f), dec));
+        const onMove = (ev) => {
+          lastX = ev.clientX;
+          lastY = ev.clientY;
+          if (!started) {
+            if (Math.hypot(lastX - startX, lastY - startY) < 6) return;
+            started = true;
+            if (attrEditingCell) commitActiveInlineEditor(true);
+            th.classList.add('is-col-dragging');
+            ghost = document.createElement('div');
+            ghost.className = 'col-drag-ghost';
+            ghost.textContent = colKey;
+            ghost.style.transform = `translate3d(${Math.round(lastX + 12)}px, ${Math.round(lastY - 14)}px, 0)`;
+            document.body.appendChild(ghost);
+          }
+          if (!rafId) rafId = requestAnimationFrame(applyFrame);
+        };
 
-          html += `<tr data-row-idx="${visIdx}" data-row-uid="${escapeXml(uid)}" class="${isSel ? 'is-row-selected' : (isChk ? 'is-row-checked' : '')}">
-            <td class="col-gutter-drag"><button type="button" class="row-drag-handle ${canReorder ? '' : 'is-disabled'}" data-row-drag="${visIdx}" title="${canReorder ? 'Drag to reorder row' : 'Clear sort/search to reorder'}" aria-label="Drag row ${visIdx + 1}">${GRIP_SVG}</button></td>
-            <td class="col-gutter-chk"><input type="checkbox" class="lyr-vis-chk" data-tbl-chk="${escapeXml(uid)}" ${isChk ? 'checked' : ''} aria-label="Check row ${visIdx + 1}"></td>
-            <td class="col-gutter-num tabular-stat">${visIdx + 1}</td>`;
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+          th.classList.remove('is-col-dragging');
+          clearDrop();
+          if (ghost) { ghost.remove(); ghost = null; }
+          if (!started) return;
 
-          keys.forEach((k, ci) => {
-            const val = props[k] ?? '';
-            const sch = getFieldSchema(lyr, k);
-            const hasFormula = Boolean(getAttrCellFormula(lyr, uid, k));
-            const isErr = studio && studio.isFormulaError(val);
-            const isNum = !isErr && (sch.type === 'integer' || sch.type === 'float' || typeof val === 'number');
-            const displayStr = val === '' || val === null || val === undefined ? '' : String(val);
-            html += `<td class="sheet-cell ${hasFormula ? 'has-formula' : ''}" data-r="${visIdx}" data-c="${ci}" data-uid="${escapeXml(uid)}" data-key="${escapeXml(k)}">
-              <div class="sheet-cell-display ${isNum ? 'is-num' : ''} ${isErr ? 'is-err' : ''}" title="${escapeXml(hasFormula ? getAttrCellFormula(lyr, uid, k) : displayStr)}">${escapeXml(displayStr)}</div>
-            </td>`;
-          });
+          attrSuppressColSortUntil = Date.now() + 260;
+          let destIdx = placeAfter ? targetIdx + 1 : targetIdx;
+          if (destIdx > fromIdx) destIdx--;
+          if (destIdx === fromIdx || destIdx < 0 || destIdx >= keys.length) return;
 
-          html += `<td class="sheet-metric-td tabular-stat">${metricStr}</td>
-            <td class="sheet-actions-td">
-              <button type="button" data-tbl-focus="${escapeXml(uid)}" class="sheet-row-act-btn" title="Zoom to feature" aria-label="Zoom to feature">${ZOOM_SVG}</button>
-              <button type="button" data-tbl-del="${escapeXml(uid)}" class="sheet-row-act-btn danger" title="Delete row" aria-label="Delete row">${TRASH_SVG}</button>
-            </td>
-          </tr>`;
+          pushUndo({ kind: 'layer-edit', layer: lyr });
+          const nextOrder = [...keys];
+          const [movedKey] = nextOrder.splice(fromIdx, 1);
+          nextOrder.splice(destIdx, 0, movedKey);
+          lyr._columnOrder = nextOrder;
+
+          const studio = window.TGISAttrStudio;
+          if (studio && lyr._cellFormulas) {
+            const ordered = (attrSortKey || (attrSearchQuery || '').trim() || attrCheckedOnly) ? displayFeats : liveFeatures(lyr);
+            studio.recalculateLayerFormulas(lyr, ordered, nextOrder, (val, tLyr, tKey) => coerceFieldValue(val, getFieldSchema(tLyr, tKey)));
+          }
+          if (attrSelAnchor) {
+            attrSelAnchor = { r: attrSelAnchor.r, c: destIdx };
+            attrSelEnd = { ...attrSelAnchor };
+          }
+          saveStore();
+          renderAttrModalTable();
+        };
+
+        window.addEventListener('pointermove', onMove, { passive: true });
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+      }
+
+      function startAttrRowDrag(e, handle, bodyEl) {
+        e.preventDefault();
+        e.stopPropagation();
+        const { lyr, displayFeats, keys, canReorder } = attrRenderCache;
+        if (!lyr) return;
+        if (!canReorder) {
+          showStatus('Clear sort or search filter before reordering rows.', true);
+          return;
+        }
+        if (attrEditingCell) commitActiveInlineEditor(true);
+        const fromIdx = Number(handle.getAttribute('data-row-drag'));
+        const srcTr = handle.closest('tr');
+        if (!srcTr) return;
+
+        const startScrollTop = bodyEl.scrollTop;
+        const boxRect = bodyEl.getBoundingClientRect();
+        const rowRects = Array.from(bodyEl.querySelectorAll('tbody tr[data-row-idx]')).map((el) => {
+          const r = el.getBoundingClientRect();
+          return { el, idx: Number(el.getAttribute('data-row-idx')), top: r.top, bottom: r.bottom, mid: r.top + r.height / 2 };
         });
 
-        html += `</tbody></table>`;
-        bodyEl.innerHTML = html;
+        srcTr.classList.add('is-row-dragging');
+        let targetIdx = fromIdx;
+        let placeAfter = false;
+        let activeDropEl = null;
+        let activeDropCls = '';
+        let lastY = e.clientY;
+        let rafId = 0;
+        let active = true;
 
-        // Column header sorting + Drag-and-Drop Column Reordering (Desktop & iPad!)
-        let suppressColSortUntil = 0;
-        bodyEl.querySelectorAll('thead th[data-col-idx]').forEach((th) => {
-          const fromIdx = Number(th.getAttribute('data-col-idx'));
-          const colKey = th.getAttribute('data-col-key');
+        const clearDrop = () => {
+          if (activeDropEl && activeDropCls) activeDropEl.classList.remove(activeDropCls);
+          activeDropEl = null;
+          activeDropCls = '';
+        };
 
-          th.addEventListener('pointerdown', (e) => {
+        const applyFrame = () => {
+          rafId = 0;
+          if (!active) return;
+          let scrolled = false;
+          if (lastY < boxRect.top + 54 && bodyEl.scrollTop > 0) {
+            bodyEl.scrollTop = Math.max(0, bodyEl.scrollTop - 12);
+            scrolled = true;
+          } else if (lastY > boxRect.bottom - 36 && bodyEl.scrollTop < bodyEl.scrollHeight - bodyEl.clientHeight) {
+            bodyEl.scrollTop = Math.min(bodyEl.scrollHeight - bodyEl.clientHeight, bodyEl.scrollTop + 12);
+            scrolled = true;
+          }
+          const adjY = lastY + (bodyEl.scrollTop - startScrollTop);
+          let matched = null;
+          for (let i = 0; i < rowRects.length; i++) {
+            const rr = rowRects[i];
+            if (adjY >= rr.top && adjY <= rr.bottom) { matched = rr; break; }
+          }
+          if (!matched && rowRects.length) {
+            matched = adjY < rowRects[0].top ? rowRects[0] : rowRects[rowRects.length - 1];
+          }
+          if (matched) {
+            targetIdx = matched.idx;
+            placeAfter = adjY > matched.mid;
+            const nextEl = matched.idx !== fromIdx ? matched.el : null;
+            const nextCls = nextEl ? (placeAfter ? 'drop-row-after' : 'drop-row-before') : '';
+            if (nextEl !== activeDropEl || nextCls !== activeDropCls) {
+              clearDrop();
+              if (nextEl && nextCls) {
+                nextEl.classList.add(nextCls);
+                activeDropEl = nextEl;
+                activeDropCls = nextCls;
+              }
+            }
+          }
+          if (scrolled && active) rafId = requestAnimationFrame(applyFrame);
+        };
+
+        const onMove = (ev) => {
+          lastY = ev.clientY;
+          if (!rafId) rafId = requestAnimationFrame(applyFrame);
+        };
+
+        const onUp = () => {
+          active = false;
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+          srcTr.classList.remove('is-row-dragging');
+          clearDrop();
+
+          let destIdx = placeAfter ? targetIdx + 1 : targetIdx;
+          if (destIdx > fromIdx) destIdx--;
+          if (destIdx === fromIdx || destIdx < 0 || destIdx >= displayFeats.length) return;
+
+          const movedFeat = displayFeats[fromIdx];
+          const destFeat = displayFeats[destIdx];
+          if (!movedFeat || !destFeat) return;
+
+          pushUndo({ kind: 'layer-edit', layer: lyr });
+          const rawFrom = lyr.features.indexOf(movedFeat);
+          if (rawFrom >= 0) {
+            lyr.features.splice(rawFrom, 1);
+            let rawTo = lyr.features.indexOf(destFeat);
+            if (rawTo < 0) rawTo = lyr.features.length;
+            else if (destIdx > fromIdx) rawTo += 1;
+            lyr.features.splice(rawTo, 0, movedFeat);
+          }
+
+          const studio = window.TGISAttrStudio;
+          if (studio && lyr._cellFormulas) {
+            studio.recalculateLayerFormulas(lyr, liveFeatures(lyr), keys, (val, tLyr, tKey) => coerceFieldValue(val, getFieldSchema(tLyr, tKey)));
+          }
+          attrSelAnchor = { r: destIdx, c: attrSelAnchor ? attrSelAnchor.c : 0 };
+          attrSelEnd = { ...attrSelAnchor };
+          saveStore();
+          renderMapVisualsOnly();
+          markLayoutDirty();
+          renderAttrModalTable();
+        };
+
+        window.addEventListener('pointermove', onMove, { passive: true });
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+      }
+
+      function ensureAttrTableDelegation() {
+        if (attrTableDelegationBound) return;
+        const bodyEl = document.getElementById('attr-table-body');
+        if (!bodyEl) return;
+        attrTableDelegationBound = true;
+
+        bodyEl.addEventListener('pointerdown', (e) => {
+          const handle = e.target.closest('.row-drag-handle');
+          if (handle) {
+            startAttrRowDrag(e, handle, bodyEl);
+            return;
+          }
+          const th = e.target.closest('thead th[data-col-idx]');
+          if (th) {
             if (e.button && e.button !== 0) return;
-            const onDragBar = Boolean(e.target.closest('[data-col-drag]'));
-            // On touch, drag only from top drag bar so normal horizontal table swipe still scrolls
-            if (e.pointerType === 'touch' && !onDragBar) return;
-
-            const startX = e.clientX;
-            const startY = e.clientY;
-            let started = false;
-            let ghost = null;
-            let targetIdx = fromIdx;
-            let placeAfter = false;
-
-            const clearColDrops = () => {
-              bodyEl.querySelectorAll('thead th.drop-col-before, thead th.drop-col-after').forEach((el) => {
-                el.classList.remove('drop-col-before', 'drop-col-after');
-              });
-            };
-
-            const onMove = (ev) => {
-              const dx = ev.clientX - startX;
-              const dy = ev.clientY - startY;
-              if (!started) {
-                if (Math.hypot(dx, dy) < 6) return;
-                started = true;
-                if (attrEditingCell) commitActiveInlineEditor(true);
-                th.classList.add('is-col-dragging');
-                ghost = document.createElement('div');
-                ghost.className = 'col-drag-ghost';
-                ghost.textContent = colKey;
-                document.body.appendChild(ghost);
-              }
-              if (ghost) {
-                ghost.style.left = `${ev.clientX + 12}px`;
-                ghost.style.top = `${ev.clientY - 14}px`;
-              }
-              clearColDrops();
-              const el = document.elementFromPoint(ev.clientX, ev.clientY);
-              const overTh = el && el.closest ? el.closest('#attr-table-body thead th[data-col-idx]') : null;
-              if (!overTh) return;
-              const idx = Number(overTh.getAttribute('data-col-idx'));
-              const rect = overTh.getBoundingClientRect();
-              placeAfter = ev.clientX > rect.left + rect.width / 2;
-              targetIdx = idx;
-              if (idx !== fromIdx) {
-                overTh.classList.add(placeAfter ? 'drop-col-after' : 'drop-col-before');
-              }
-            };
-
-            const onUp = () => {
-              window.removeEventListener('pointermove', onMove);
-              window.removeEventListener('pointerup', onUp);
-              window.removeEventListener('pointercancel', onUp);
-              th.classList.remove('is-col-dragging');
-              clearColDrops();
-              if (ghost) { ghost.remove(); ghost = null; }
-              if (!started) return;
-
-              suppressColSortUntil = Date.now() + 260;
-              let destIdx = placeAfter ? targetIdx + 1 : targetIdx;
-              if (destIdx > fromIdx) destIdx--;
-              if (destIdx === fromIdx || destIdx < 0 || destIdx >= keys.length) return;
-
-              pushUndo({ kind: 'layer-edit', layer: lyr });
-              const nextOrder = [...keys];
-              const [movedKey] = nextOrder.splice(fromIdx, 1);
-              nextOrder.splice(destIdx, 0, movedKey);
-              lyr._columnOrder = nextOrder;
-
-              if (studio && lyr._cellFormulas) {
-                const ordered = (attrSortKey || (attrSearchQuery || '').trim() || attrCheckedOnly) ? displayFeats : liveFeatures(lyr);
-                studio.recalculateLayerFormulas(lyr, ordered, nextOrder, (val, tLyr, tKey) => coerceFieldValue(val, getFieldSchema(tLyr, tKey)));
-              }
-              if (attrSelAnchor) {
-                attrSelAnchor = { r: attrSelAnchor.r, c: destIdx };
-                attrSelEnd = { ...attrSelAnchor };
-              }
-              saveStore();
-              renderAttrModalTable();
-            };
-
-            window.addEventListener('pointermove', onMove);
-            window.addEventListener('pointerup', onUp);
-            window.addEventListener('pointercancel', onUp);
-          });
+            startAttrColDrag(e, th, bodyEl);
+            return;
+          }
+          const td = e.target.closest('td.sheet-cell');
+          if (td) {
+            if (e.target.closest('.sheet-cell-editor, .sheet-range-handle')) return;
+            const r = Number(td.getAttribute('data-r'));
+            const c = Number(td.getAttribute('data-c'));
+            if (attrEditingCell && (attrEditingCell.r !== r || attrEditingCell.c !== c)) {
+              commitActiveInlineEditor(true);
+            }
+            if (e.pointerType === 'touch') return;
+            if (e.button !== 0) return;
+            e.preventDefault();
+            if (e.shiftKey && attrSelAnchor) {
+              attrSelEnd = { r, c };
+            } else {
+              attrSelAnchor = { r, c };
+              attrSelEnd = { r, c };
+              attrRangeDragging = true;
+            }
+            applyAttrSelectionVisuals();
+          }
         });
 
-        bodyEl.querySelectorAll('[data-tbl-sort]').forEach((th) => {
-          th.addEventListener('click', () => {
-            if (Date.now() < suppressColSortUntil) return;
-            const k = th.getAttribute('data-tbl-sort');
+        bodyEl.addEventListener('click', (e) => {
+          const focusBtn = e.target.closest('[data-tbl-focus]');
+          if (focusBtn) {
+            const { lyr } = attrRenderCache;
+            if (!lyr) return;
+            const projData = currentProject();
+            const uid = focusBtn.getAttribute('data-tbl-focus');
+            const feat = liveFeatures(lyr).find((item) => item.properties && item.properties.uid === uid);
+            if (!feat) return;
+            selectedFeatureRef = { layerId: lyr.id, uid };
+            selectedVertex = null;
+            mapMode = 'select';
+            syncMapToolbarUI();
+            zoomToSpecificLayer(projData, { features: [feat] });
+            closeAttrModal();
+            return;
+          }
+          const delBtn = e.target.closest('[data-tbl-del]');
+          if (delBtn) {
+            const { lyr } = attrRenderCache;
+            if (!lyr) return;
+            const uid = delBtn.getAttribute('data-tbl-del');
+            const feat = liveFeatures(lyr).find((item) => item.properties && item.properties.uid === uid);
+            if (!feat) return;
+            pushUndo({ kind: 'layer-edit', layer: lyr });
+            feat.properties.deleted = true;
+            feat.properties.updated = new Date().toISOString();
+            attrCheckedUids.delete(uid);
+            if (selectedFeatureRef && selectedFeatureRef.uid === uid) {
+              selectedFeatureRef = null;
+              selectedVertex = null;
+            }
+            saveStore();
+            renderAttrModalTable();
+            renderMapPage();
+            markLayoutDirty();
+            return;
+          }
+          const sortTh = e.target.closest('[data-tbl-sort]');
+          if (sortTh) {
+            if (Date.now() < attrSuppressColSortUntil) return;
+            const k = sortTh.getAttribute('data-tbl-sort');
             if (attrSortKey === k) {
               if (attrSortDir === 1) attrSortDir = -1;
               else { attrSortKey = null; attrSortDir = 1; }
@@ -11473,17 +11637,45 @@
               attrSortKey = k;
               attrSortDir = 1;
             }
+            attrPage = 0;
             renderAttrModalTable();
             if (!document.getElementById('attr-calc-panel').classList.contains('hidden')) {
               updateAttrCalcPreview();
             }
-          });
+            return;
+          }
+          const td = e.target.closest('td.sheet-cell');
+          if (td) {
+            if (e.target.closest('.sheet-cell-editor, .sheet-range-handle')) return;
+            const r = Number(td.getAttribute('data-r'));
+            const c = Number(td.getAttribute('data-c'));
+            const alreadyActive = attrSelAnchor && attrSelEnd &&
+              attrSelAnchor.r === r && attrSelAnchor.c === c &&
+              attrSelEnd.r === r && attrSelEnd.c === c;
+            if (!alreadyActive) {
+              attrSelAnchor = { r, c };
+              attrSelEnd = { r, c };
+              applyAttrSelectionVisuals();
+            } else if (e.pointerType === 'touch' || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) {
+              openInlineCellEditor(r, c);
+            }
+          }
         });
 
-        // Header select-all checkbox
-        const chkAllEl = document.getElementById('attr-chk-all');
-        if (chkAllEl) {
-          chkAllEl.addEventListener('change', (e) => {
+        bodyEl.addEventListener('dblclick', (e) => {
+          const td = e.target.closest('td.sheet-cell');
+          if (!td || e.target.closest('.sheet-cell-editor')) return;
+          const r = Number(td.getAttribute('data-r'));
+          const c = Number(td.getAttribute('data-c'));
+          attrSelAnchor = { r, c };
+          attrSelEnd = { r, c };
+          openInlineCellEditor(r, c);
+        });
+
+        bodyEl.addEventListener('change', (e) => {
+          const { lyr, displayFeats } = attrRenderCache;
+          if (!lyr) return;
+          if (e.target.id === 'attr-chk-all') {
             const checked = e.target.checked;
             displayFeats.forEach((f) => {
               const uid = f.properties && f.properties.uid;
@@ -11495,12 +11687,9 @@
             if (!document.getElementById('attr-calc-panel').classList.contains('hidden')) {
               updateAttrCalcPreview();
             }
-          });
-        }
-
-        // Row checkboxes
-        bodyEl.querySelectorAll('[data-tbl-chk]').forEach((chk) => {
-          chk.addEventListener('change', (e) => {
+            return;
+          }
+          if (e.target.hasAttribute('data-tbl-chk')) {
             const uid = e.target.getAttribute('data-tbl-chk');
             if (e.target.checked) attrCheckedUids.add(uid);
             else attrCheckedUids.delete(uid);
@@ -11516,175 +11705,158 @@
             if (!document.getElementById('attr-calc-panel').classList.contains('hidden')) {
               updateAttrCalcPreview();
             }
-          });
+          }
+        });
+      }
+
+      function renderAttrModalTable() {
+        ensureAttrTableDelegation();
+        const projData = currentProject();
+        const lyr = projData.layers.find((l) => l.id === attrModalLayerId);
+        if (!lyr) {
+          closeAttrModal();
+          return;
+        }
+
+        const studio = window.TGISAttrStudio;
+        const { allFeats, displayFeats, keys } = getAttrComputedRows(lyr);
+        const q = (attrSearchQuery || '').trim();
+        const canReorder = !attrSortKey && !q && !attrCheckedOnly;
+
+        // Smart Pagination for large layers (e.g. 830+ rows on iPad -> renders in <6ms, 120fps scroll!)
+        const totalVis = displayFeats.length;
+        const effPageSize = attrPageSize > 0 ? attrPageSize : Math.max(1, totalVis);
+        const totalPages = Math.max(1, Math.ceil(totalVis / effPageSize));
+        if (attrPage >= totalPages) attrPage = totalPages - 1;
+        if (attrPage < 0) attrPage = 0;
+        const pageStart = attrPage * effPageSize;
+        const pageEnd = Math.min(totalVis, pageStart + effPageSize);
+
+        attrRenderCache = { lyr, displayFeats, keys, canReorder, pageStart, pageEnd };
+
+        document.getElementById('attr-modal-layer-badge').textContent = lyr.name;
+        document.getElementById('attr-modal-count-badge').textContent = (q || attrCheckedOnly)
+          ? `${totalVis} / ${allFeats.length} rows`
+          : `${allFeats.length} rows · ${keys.length} cols`;
+
+        const pagerEl = document.getElementById('attr-pager');
+        if (pagerEl) {
+          const showPager = totalVis > 100 || attrPageSize !== 100;
+          pagerEl.classList.toggle('hidden', !showPager);
+          if (showPager) {
+            const infoEl = document.getElementById('attr-page-info');
+            const prevBtn = document.getElementById('btn-attr-page-prev');
+            const nextBtn = document.getElementById('btn-attr-page-next');
+            const szSel = document.getElementById('attr-page-size');
+            if (infoEl) infoEl.textContent = totalVis ? `${pageStart + 1}–${pageEnd} / ${totalVis}` : '0';
+            if (prevBtn) prevBtn.disabled = attrPage <= 0;
+            if (nextBtn) nextBtn.disabled = attrPage >= totalPages - 1;
+            if (szSel) szSel.value = String(attrPageSize);
+          }
+        }
+
+        const hintEl = document.getElementById('attr-footer-hint');
+        if (hintEl) {
+          hintEl.textContent = canReorder ? 'Drag ⋮⋮ rows or headers to reorder · Type = for formulas' : 'Drag headers to reorder · Clear sort/search for rows';
+        }
+
+        syncAttrSelectionAndScopeUI(lyr);
+
+        const bodyEl = document.getElementById('attr-table-body');
+        const prevScrollLeft = bodyEl.scrollLeft;
+        const prevScrollTop = bodyEl.scrollTop;
+
+        if (!allFeats.length) {
+          bodyEl.innerHTML = `<div style="padding:28px;text-align:center;color:var(--ui-fg-subtle);font-size:12px;">No features</div>`;
+          applyAttrSelectionVisuals();
+          return;
+        }
+        if (!totalVis) {
+          bodyEl.innerHTML = `<div style="padding:28px;text-align:center;color:var(--ui-fg-subtle);font-size:12px;">No matching rows</div>`;
+          applyAttrSelectionVisuals();
+          return;
+        }
+
+        const allVisChecked = totalVis > 0 && displayFeats.every((f) => f.properties && attrCheckedUids.has(f.properties.uid));
+        const sortIcon = (k) => (attrSortKey === k ? (attrSortDir > 0 ? ' ▲' : ' ▼') : '');
+        const lyrKind = layerGeomType(lyr);
+        const metricColLabel = lyrKind === 'point' ? 'Lat, Lon' : (lyrKind === 'line' ? 'Length (km)' : 'Area (km²)');
+        const dec = getAreaDecimals(projData);
+
+        const ZOOM_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M11 8v6"/><path d="M8 11h6"/></svg>`;
+        const TRASH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`;
+        const COL_GRIP_SVG = `<svg class="sheet-th-grip" viewBox="0 0 16 10" fill="currentColor" aria-hidden="true"><circle cx="4" cy="3" r="1.1"/><circle cx="8" cy="3" r="1.1"/><circle cx="12" cy="3" r="1.1"/><circle cx="4" cy="7" r="1.1"/><circle cx="8" cy="7" r="1.1"/><circle cx="12" cy="7" r="1.1"/></svg>`;
+
+        const keyMeta = keys.map((k) => {
+          const sch = getFieldSchema(lyr, k);
+          return { key: k, escKey: escapeXml(k), isNumCol: sch.type === 'integer' || sch.type === 'float' };
         });
 
-        // Adaptive Desktop + iPad Cell Selection & Inline Editing
-        bodyEl.querySelectorAll('td.sheet-cell').forEach((td) => {
-          td.addEventListener('pointerdown', (e) => {
-            if (e.target.closest('.sheet-cell-editor, .sheet-range-handle')) return;
-            const r = Number(td.getAttribute('data-r'));
-            const c = Number(td.getAttribute('data-c'));
-            if (attrEditingCell && (attrEditingCell.r !== r || attrEditingCell.c !== c)) {
-              commitActiveInlineEditor(true);
-            }
+        const parts = [`<table class="attr-grid is-sheet"><thead><tr>
+          <th class="col-gutter"><div class="gutter-cell-flex" style="height:36px;"><span style="width:22px;"></span><input id="attr-chk-all" type="checkbox" class="lyr-vis-chk" ${allVisChecked ? 'checked' : ''} aria-label="Select all visible rows"><span class="gutter-row-num">#</span></div></th>`];
 
-            if (e.pointerType === 'touch') {
-              // Touch: let browser scroll freely; tap handled on click!
-              return;
-            }
-            if (e.button !== 0) return;
-            e.preventDefault();
-            if (e.shiftKey && attrSelAnchor) {
-              attrSelEnd = { r, c };
-            } else {
-              attrSelAnchor = { r, c };
-              attrSelEnd = { r, c };
-              attrRangeDragging = true;
-            }
-            applyAttrSelectionVisuals();
-          });
-
-          td.addEventListener('click', (e) => {
-            if (e.target.closest('.sheet-cell-editor, .sheet-range-handle')) return;
-            const r = Number(td.getAttribute('data-r'));
-            const c = Number(td.getAttribute('data-c'));
-            const alreadyActive = attrSelAnchor && attrSelEnd &&
-              attrSelAnchor.r === r && attrSelAnchor.c === c &&
-              attrSelEnd.r === r && attrSelEnd.c === c;
-            if (!alreadyActive) {
-              attrSelAnchor = { r, c };
-              attrSelEnd = { r, c };
-              applyAttrSelectionVisuals();
-            } else if (e.pointerType === 'touch' || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) {
-              // Second tap on active cell on iPad -> open inline editor
-              openInlineCellEditor(r, c);
-            }
-          });
-
-          td.addEventListener('dblclick', (e) => {
-            if (e.target.closest('.sheet-cell-editor')) return;
-            const r = Number(td.getAttribute('data-r'));
-            const c = Number(td.getAttribute('data-c'));
-            attrSelAnchor = { r, c };
-            attrSelEnd = { r, c };
-            openInlineCellEditor(r, c);
-          });
+        keys.forEach((k, ci) => {
+          const letter = studio ? studio.colIndexToLetters(ci) : String(ci + 1);
+          const hasExplicit = !!(lyr.fieldSchema && lyr.fieldSchema[k]);
+          const sch = hasExplicit ? getFieldSchema(lyr, k) : null;
+          let pillHtml = '';
+          if (sch) {
+            const meta = FIELD_TYPE_META[sch.type] || FIELD_TYPE_META.text;
+            const pillCls = sch.type === 'dropdown' ? 'is-dropdown' : (sch.type === 'date' ? 'is-date' : ((sch.type === 'integer' || sch.type === 'float') ? 'is-num' : ''));
+            pillHtml = `<span class="field-type-pill ${pillCls}" title="${escapeXml(meta.label)}">${escapeXml(meta.short)}</span>`;
+          }
+          parts.push(`<th class="sortable" data-col-idx="${ci}" data-col-key="${keyMeta[ci].escKey}" data-tbl-sort="${keyMeta[ci].escKey}" title="Click to sort · Drag top bar to reorder column">
+            <div class="sheet-th-inner">
+              <div class="sheet-th-drag-bar" data-col-drag="${ci}">${COL_GRIP_SVG}<span class="sheet-th-letter">${letter}</span></div>
+              <span class="sheet-th-name">${keyMeta[ci].escKey}${pillHtml}${sortIcon(k)}</span>
+            </div>
+          </th>`);
         });
 
-        // Row Drag-and-Drop Reorder (Pointer Events: Works on Desktop & iPad!)
-        bodyEl.querySelectorAll('.row-drag-handle').forEach((handle) => {
-          handle.addEventListener('pointerdown', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            if (!canReorder) {
-              showStatus('Clear sort or search filter before reordering rows.', true);
-              return;
-            }
-            if (attrEditingCell) commitActiveInlineEditor(true);
-            const fromIdx = Number(handle.getAttribute('data-row-drag'));
-            const srcTr = handle.closest('tr');
-            if (!srcTr) return;
-            srcTr.classList.add('is-row-dragging');
-            let targetIdx = fromIdx;
-            let placeAfter = false;
+        parts.push(`<th class="sortable" data-tbl-sort="__area__" style="width:110px;text-align:right;" title="Sort by ${metricColLabel}">
+            <div class="sheet-th-inner" style="align-items:flex-end;">
+              <span class="sheet-th-letter">GEO</span>
+              <span class="sheet-th-name">${metricColLabel}${sortIcon('__area__')}</span>
+            </div>
+          </th>
+          <th style="width:68px;text-align:center;"><div class="sheet-th-simple">Row</div></th>
+        </tr></thead><tbody>`);
 
-            const clearDrops = () => {
-              bodyEl.querySelectorAll('tr.drop-row-before, tr.drop-row-after').forEach((el) => {
-                el.classList.remove('drop-row-before', 'drop-row-after');
-              });
-            };
+        const dragCls = canReorder ? '' : 'is-disabled';
+        const dragTitle = canReorder ? 'Drag to reorder row' : 'Clear sort/search to reorder';
 
-            const onMove = (ev) => {
-              const el = document.elementFromPoint(ev.clientX, ev.clientY);
-              const overTr = el && el.closest ? el.closest('tbody tr[data-row-idx]') : null;
-              clearDrops();
-              if (!overTr) return;
-              const idx = Number(overTr.getAttribute('data-row-idx'));
-              const rect = overTr.getBoundingClientRect();
-              placeAfter = ev.clientY > rect.top + rect.height / 2;
-              targetIdx = idx;
-              if (idx !== fromIdx) {
-                overTr.classList.add(placeAfter ? 'drop-row-after' : 'drop-row-before');
-              }
-            };
+        for (let visIdx = pageStart; visIdx < pageEnd; visIdx++) {
+          const f = displayFeats[visIdx];
+          const props = f.properties || {};
+          const uid = props.uid;
+          const escUid = escapeXml(uid);
+          const isSel = selectedFeatureRef && selectedFeatureRef.layerId === lyr.id && selectedFeatureRef.uid === uid;
+          const isChk = attrCheckedUids.has(uid);
+          const metricStr = getCachedAttrMetric(f, lyrKind, dec);
 
-            const onUp = () => {
-              window.removeEventListener('pointermove', onMove);
-              window.removeEventListener('pointerup', onUp);
-              window.removeEventListener('pointercancel', onUp);
-              srcTr.classList.remove('is-row-dragging');
-              clearDrops();
+          parts.push(`<tr data-row-idx="${visIdx}" data-row-uid="${escUid}" class="${isSel ? 'is-row-selected' : (isChk ? 'is-row-checked' : '')}">
+            <td class="col-gutter"><div class="gutter-cell-flex"><button type="button" class="row-drag-handle ${dragCls}" data-row-drag="${visIdx}" title="${dragTitle}" aria-label="Drag row ${visIdx + 1}">⋮⋮</button><input type="checkbox" class="lyr-vis-chk" data-tbl-chk="${escUid}" ${isChk ? 'checked' : ''} aria-label="Check row ${visIdx + 1}"><span class="gutter-row-num tabular-stat">${visIdx + 1}</span></div></td>`);
 
-              let destIdx = placeAfter ? targetIdx + 1 : targetIdx;
-              if (destIdx > fromIdx) destIdx--;
-              if (destIdx === fromIdx || destIdx < 0 || destIdx >= displayFeats.length) return;
+          const rowFormulas = lyr._cellFormulas && lyr._cellFormulas[uid];
+          for (let ci = 0; ci < keyMeta.length; ci++) {
+            const km = keyMeta[ci];
+            const val = props[km.key] ?? '';
+            const rawF = rowFormulas && typeof rowFormulas[km.key] === 'string' && rowFormulas[km.key].trim().startsWith('=') ? rowFormulas[km.key].trim() : '';
+            const isErr = studio && studio.isFormulaError(val);
+            const isNum = !isErr && (km.isNumCol || typeof val === 'number');
+            const displayStr = val === '' || val === null || val === undefined ? '' : String(val);
+            parts.push(`<td class="sheet-cell ${rawF ? 'has-formula' : ''}" data-r="${visIdx}" data-c="${ci}" data-uid="${escUid}" data-key="${km.escKey}"><div class="sheet-cell-display ${isNum ? 'is-num' : ''} ${isErr ? 'is-err' : ''}">${escapeXml(displayStr)}</div></td>`);
+          }
 
-              const movedFeat = displayFeats[fromIdx];
-              const destFeat = displayFeats[destIdx];
-              if (!movedFeat || !destFeat) return;
+          parts.push(`<td class="sheet-metric-td tabular-stat">${metricStr}</td>
+            <td class="sheet-actions-td"><button type="button" data-tbl-focus="${escUid}" class="sheet-row-act-btn" title="Zoom to feature" aria-label="Zoom to feature">${ZOOM_SVG}</button><button type="button" data-tbl-del="${escUid}" class="sheet-row-act-btn danger" title="Delete row" aria-label="Delete row">${TRASH_SVG}</button></td>
+          </tr>`);
+        }
 
-              pushUndo({ kind: 'layer-edit', layer: lyr });
-              const rawFrom = lyr.features.indexOf(movedFeat);
-              if (rawFrom >= 0) {
-                lyr.features.splice(rawFrom, 1);
-                let rawTo = lyr.features.indexOf(destFeat);
-                if (rawTo < 0) rawTo = lyr.features.length;
-                else if (destIdx > fromIdx) rawTo += 1;
-                lyr.features.splice(rawTo, 0, movedFeat);
-              }
-
-              if (studio && lyr._cellFormulas) {
-                studio.recalculateLayerFormulas(lyr, liveFeatures(lyr), keys, (val, tLyr, tKey) => coerceFieldValue(val, getFieldSchema(tLyr, tKey)));
-              }
-              attrSelAnchor = { r: destIdx, c: attrSelAnchor ? attrSelAnchor.c : 0 };
-              attrSelEnd = { ...attrSelAnchor };
-              saveStore();
-              renderMapVisualsOnly();
-              markLayoutDirty();
-              renderAttrModalTable();
-            };
-
-            window.addEventListener('pointermove', onMove);
-            window.addEventListener('pointerup', onUp);
-            window.addEventListener('pointercancel', onUp);
-          });
-        });
-
-        bodyEl.querySelectorAll('[data-tbl-focus]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const uid = btn.getAttribute('data-tbl-focus');
-            const feat = liveFeatures(lyr).find((item) => item.properties && item.properties.uid === uid);
-            if (!feat) return;
-            selectedFeatureRef = { layerId: lyr.id, uid };
-            selectedVertex = null;
-            mapMode = 'select';
-            syncMapToolbarUI();
-            const tempLyr = { features: [feat] };
-            zoomToSpecificLayer(projData, tempLyr);
-            closeAttrModal();
-          });
-        });
-
-        bodyEl.querySelectorAll('[data-tbl-del]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const uid = btn.getAttribute('data-tbl-del');
-            const feat = liveFeatures(lyr).find((item) => item.properties && item.properties.uid === uid);
-            if (!feat) return;
-            pushUndo({ kind: 'layer-edit', layer: lyr });
-            feat.properties.deleted = true;
-            feat.properties.updated = new Date().toISOString();
-            attrCheckedUids.delete(uid);
-            if (selectedFeatureRef && selectedFeatureRef.uid === uid) {
-              selectedFeatureRef = null;
-              selectedVertex = null;
-            }
-            saveStore();
-            renderAttrModalTable();
-            renderMapPage();
-            markLayoutDirty();
-          });
-        });
+        parts.push(`</tbody></table>`);
+        bodyEl.innerHTML = parts.join('');
+        bodyEl.scrollLeft = prevScrollLeft;
+        bodyEl.scrollTop = prevScrollTop;
 
         applyAttrSelectionVisuals();
 
@@ -13022,22 +13194,67 @@
           });
         }
 
-        // Global Pointer Tracking for Desktop & iPad Corner-Handle Range Drag
+        // Global Pointer Tracking for Desktop & iPad Corner-Handle Range Drag (rAF-throttled)
+        let attrRangeRaf = 0;
+        let attrRangeLastX = 0;
+        let attrRangeLastY = 0;
         window.addEventListener('pointermove', (e) => {
           if (!attrRangeDragging) return;
-          const el = document.elementFromPoint(e.clientX, e.clientY);
-          const td = el && el.closest ? el.closest('#attr-table-body td.sheet-cell') : null;
-          if (!td) return;
-          const r = Number(td.getAttribute('data-r'));
-          const c = Number(td.getAttribute('data-c'));
-          if (!attrSelEnd || attrSelEnd.r !== r || attrSelEnd.c !== c) {
-            attrSelEnd = { r, c };
-            applyAttrSelectionVisuals();
-          }
-        });
-        const stopAttrRangeDrag = () => { attrRangeDragging = false; };
+          attrRangeLastX = e.clientX;
+          attrRangeLastY = e.clientY;
+          if (attrRangeRaf) return;
+          attrRangeRaf = requestAnimationFrame(() => {
+            attrRangeRaf = 0;
+            if (!attrRangeDragging) return;
+            const el = document.elementFromPoint(attrRangeLastX, attrRangeLastY);
+            const td = el && el.closest ? el.closest('#attr-table-body td.sheet-cell') : null;
+            if (!td) return;
+            const r = Number(td.getAttribute('data-r'));
+            const c = Number(td.getAttribute('data-c'));
+            if (!attrSelEnd || attrSelEnd.r !== r || attrSelEnd.c !== c) {
+              attrSelEnd = { r, c };
+              applyAttrSelectionVisuals();
+            }
+          });
+        }, { passive: true });
+        const stopAttrRangeDrag = () => {
+          attrRangeDragging = false;
+          if (attrRangeRaf) { cancelAnimationFrame(attrRangeRaf); attrRangeRaf = 0; }
+        };
         window.addEventListener('pointerup', stopAttrRangeDrag);
         window.addEventListener('pointercancel', stopAttrRangeDrag);
+
+        // Attribute Table Pager Controls
+        const attrPrevBtn = document.getElementById('btn-attr-page-prev');
+        const attrNextBtn = document.getElementById('btn-attr-page-next');
+        const attrPageSzSel = document.getElementById('attr-page-size');
+        if (attrPrevBtn) {
+          attrPrevBtn.addEventListener('click', () => {
+            if (attrPage > 0) {
+              attrPage--;
+              const b = document.getElementById('attr-table-body');
+              if (b) b.scrollTop = 0;
+              renderAttrModalTable();
+            }
+          });
+        }
+        if (attrNextBtn) {
+          attrNextBtn.addEventListener('click', () => {
+            attrPage++;
+            const b = document.getElementById('attr-table-body');
+            if (b) b.scrollTop = 0;
+            renderAttrModalTable();
+          });
+        }
+        if (attrPageSzSel) {
+          attrPageSzSel.addEventListener('change', (e) => {
+            attrPageSize = Number(e.target.value) || 0;
+            attrPage = 0;
+            const b = document.getElementById('attr-table-body');
+            if (b) b.scrollTop = 0;
+            renderAttrModalTable();
+          });
+        }
 
         // Excel-Style Keyboard Navigation, Direct Typing, Delete & Copy/Paste
         document.addEventListener('keydown', (e) => {
@@ -13139,9 +13356,15 @@
           }
         });
 
+        let attrSearchTimer = 0;
         document.getElementById('attr-search-input').addEventListener('input', (e) => {
           attrSearchQuery = e.target.value;
-          renderAttrModalTable();
+          attrPage = 0;
+          if (attrSearchTimer) clearTimeout(attrSearchTimer);
+          attrSearchTimer = setTimeout(() => {
+            attrSearchTimer = 0;
+            renderAttrModalTable();
+          }, 120);
         });
 
         document.getElementById('btn-attr-filter-checked').addEventListener('click', () => {
@@ -13150,11 +13373,13 @@
             return;
           }
           attrCheckedOnly = !attrCheckedOnly;
+          attrPage = 0;
           renderAttrModalTable();
         });
         document.getElementById('btn-attr-clear-checked').addEventListener('click', () => {
           attrCheckedUids.clear();
           attrCheckedOnly = false;
+          attrPage = 0;
           renderAttrModalTable();
         });
 

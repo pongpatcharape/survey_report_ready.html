@@ -213,77 +213,63 @@
     <!-- Center: Map Canvas + Single-Row Floating Toolbar + Vertical Right HUD -->
     <div class="stage-col">
       <div class="map-floating-top">
-        <!-- Row 1: Unified Single-Row Map Toolbar (Select/Create/Edit · Multi-Select · Clear/Snap/Toolbox · Undo) -->
-        <div class="toolbar-card">
-          <div class="toolbar-seg" role="group" aria-label="Map Tool Mode">
-            <button type="button" class="touch-btn sm active" data-map-mode="select" title="Select features (safe view/inspect)">
-              <span class="ms-icon" style="font-size:15px;">near_me</span>
-              <span>Select</span>
-            </button>
-            <button type="button" class="touch-btn sm" data-map-mode="create" title="Create new Point / Line / Polygon or Copy feature">
-              <span class="ms-icon" style="font-size:15px;">add_circle</span>
-              <span>Create</span>
-            </button>
-            <button type="button" class="touch-btn sm" data-map-mode="edit" title="Edit Vector (Vertex, Move, Reshape, Label)">
-              <span class="ms-icon" style="font-size:15px;">edit</span>
-              <span>Edit</span>
-            </button>
-          </div>
-
-          <div class="toolbar-sep"></div>
-
-          <button id="btn-multi-select" type="button" class="touch-btn sm" title="Tap multiple features to select together">
-            <span class="ms-icon" style="font-size:15px;">checklist</span>
-            <span>Multi</span>
+        <!-- Row 1: Top-Center Icon-Only Floating Capsule Toolbar (Figma/Framer x TGIS Light) -->
+        <div class="map-capsule-bar" role="toolbar" aria-label="Map Tools">
+          <button type="button" class="cap-tool-btn active" data-map-mode="select" data-tip="Select" aria-label="Select">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5 19 11l-6.4 1.9L10.7 19.5 5 3.5Z"/></svg>
           </button>
-          <span id="sel-count-pill" class="badge hidden" style="background:#fef3c7;color:#92400e;">0 selected</span>
-
-          <button id="btn-clear-selection" type="button" class="touch-btn sm ghost" title="Clear / Unselect All" disabled>
-            <span class="ms-icon" style="font-size:15px;">deselect</span>
-            <span class="lbl-long">Clear</span>
+          <button type="button" class="cap-tool-btn" data-map-mode="create" data-tip="Create" aria-label="Create Feature">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19 19 12l3 3-7 7-3-3Z"/><path d="M18 13 16.5 5.5 2 2l3.5 14.5L13 18l5-5Z"/><path d="m2 2 7.59 7.59"/><circle cx="11" cy="11" r="2"/></svg>
           </button>
-          <button id="btn-snap" type="button" class="touch-btn sm active" title="Vertex &amp; Edge Snap">
-            <span>Snap</span>
-          </button>
-          <button id="btn-open-toolbox" type="button" class="touch-btn sm ghost" title="Open Geoprocessing &amp; NOTAM Toolbox">
-            <span class="ms-icon" style="font-size:15px;">handyman</span>
-            <span>Toolbox</span>
+          <button type="button" class="cap-tool-btn" data-map-mode="edit" data-tip="Edit" aria-label="Edit Vector">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
           </button>
 
-          <div class="toolbar-sep"></div>
+          <span class="cap-sep" aria-hidden="true"></span>
 
-          <button id="btn-undo" type="button" class="touch-btn sm ghost" title="Undo">
-            <span class="ms-icon" style="font-size:16px;">undo</span>
-            <span class="lbl-long">Undo</span>
+          <button id="btn-multi-select" type="button" class="cap-tool-btn" data-tip="Multi-Select" aria-label="Multi-Select">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="6" height="6" rx="1.5"/><path d="m4.8 8 1.2 1.2 2.2-2.4"/><path d="M13 8h8"/><rect x="3" y="14" width="6" height="6" rx="1.5"/><path d="m4.8 17 1.2 1.2 2.2-2.4"/><path d="M13 17h8"/></svg>
+          </button>
+          <span id="sel-count-pill" class="cap-sel-pill tabular-stat hidden">0</span>
+
+          <button id="btn-clear-selection" type="button" class="cap-tool-btn" data-tip="Clear Selection" aria-label="Clear Selection" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg>
+          </button>
+          <button id="btn-snap" type="button" class="cap-tool-btn active" data-tip="Snap" aria-label="Vertex &amp; Edge Snap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15Z"/><path d="m5 8 4 4"/><path d="m12 15 4 4"/></svg>
+          </button>
+
+          <span class="cap-sep" aria-hidden="true"></span>
+
+          <button id="btn-open-toolbox" type="button" class="cap-tool-btn" data-tip="Toolbox" aria-label="Open TGIS Toolbox">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg>
+          </button>
+          <button id="btn-undo" type="button" class="cap-tool-btn" data-tip="Undo" aria-label="Undo">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
           </button>
         </div>
 
-        <!-- Contextual Sub-bars (Shown ONLY in Create or Edit mode!) -->
-        <div id="draw-submodes" class="toolbar-card hidden" style="padding:4px 8px;">
-          <span style="font-size:11.5px;font-weight:700;color:var(--accent);">Create:</span>
+        <!-- Contextual Sub-Capsules (Shown ONLY in Create or Edit mode!) -->
+        <div id="draw-submodes" class="map-sub-capsule hidden">
           <button type="button" class="touch-btn soft-active sm" data-draw-shape="poly">Polygon</button>
           <button type="button" class="touch-btn sm" data-draw-shape="rect2">2-Pt Rect</button>
           <button type="button" class="touch-btn sm" data-draw-shape="rect3">3-Pt Rect</button>
           <button type="button" class="touch-btn sm hidden" data-draw-shape="line">Draw Line</button>
           <button type="button" class="touch-btn sm hidden" data-draw-shape="point">Add Point</button>
-          <button type="button" class="touch-btn sm" data-draw-shape="copy" title="Copy feature from any layer into Active Layer">
-            <span class="ms-icon" style="font-size:14px;">content_copy</span>
-            <span>Copy Feature</span>
-          </button>
-          <span class="toolbar-sep"></span>
+          <button type="button" class="touch-btn sm" data-draw-shape="copy" title="Copy feature into Active Layer">Copy</button>
+          <span class="cap-sep"></span>
           <button id="btn-finish-poly" type="button" class="touch-btn active sm">Finish</button>
           <button id="btn-cancel-poly" type="button" class="touch-btn danger sm">Cancel</button>
         </div>
 
-        <div id="edit-submodes" class="toolbar-card hidden" style="padding:4px 8px;">
-          <span style="font-size:11.5px;font-weight:700;color:var(--accent);">Edit:</span>
-          <button type="button" class="touch-btn soft-active sm" data-edit-tool="vertex" title="Drag vertices, tap midpoints to insert">Vertex</button>
-          <button type="button" class="touch-btn sm" data-edit-tool="move" title="Drag entire feature to new position">Move</button>
-          <button type="button" class="touch-btn sm" data-edit-tool="reshape" title="Draw line across edge to reshape Polygon or Line">Reshape</button>
-          <button type="button" class="touch-btn sm" data-edit-tool="move_label" title="Drag feature label positions">Label</button>
-          <span id="edit-actions-sep" class="toolbar-sep hidden"></span>
-          <button id="btn-edit-merge-sel" type="button" class="touch-btn sm hidden" title="Merge 2+ selected features in Active Layer into one">Merge Selected</button>
-          <button id="btn-finish-reshape" type="button" class="touch-btn active sm hidden">Apply Reshape</button>
+        <div id="edit-submodes" class="map-sub-capsule hidden">
+          <button type="button" class="touch-btn soft-active sm" data-edit-tool="vertex" title="Drag vertices or tap midpoints">Vertex</button>
+          <button type="button" class="touch-btn sm" data-edit-tool="move" title="Move feature">Move</button>
+          <button type="button" class="touch-btn sm" data-edit-tool="reshape" title="Reshape edge">Reshape</button>
+          <button type="button" class="touch-btn sm" data-edit-tool="move_label" title="Move label">Label</button>
+          <span id="edit-actions-sep" class="cap-sep hidden"></span>
+          <button id="btn-edit-merge-sel" type="button" class="touch-btn sm hidden" title="Merge 2+ selected features">Merge</button>
+          <button id="btn-finish-reshape" type="button" class="touch-btn active sm hidden">Apply</button>
           <button id="btn-cancel-reshape" type="button" class="touch-btn danger sm hidden">Cancel</button>
         </div>
       </div>
@@ -1898,226 +1884,238 @@
   </div>
 
   <!-- =====================================================================
-       TOOLBOX MODAL (GEOPROCESSING 7 TOOLS + NOTAM AREA GENERATOR)
+       TOOLBOX MODAL (2-COLUMN STARLINE LAYOUT: GEOPROCESSING 7 + AVIATION 2)
        ===================================================================== -->
   <div id="toolbox-modal" class="attr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="toolbox-modal-title">
-    <div class="attr-modal-card" style="width:min(720px, 96vw);height:auto;max-height:90dvh;">
+    <div class="attr-modal-card tb-modal-card">
       <div class="attr-modal-header">
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-          <div style="display:flex;align-items:center;gap:6px;">
-            <span class="ms-icon" style="color:var(--accent);font-size:20px;">handyman</span>
-            <h2 id="toolbox-modal-title" class="card-title" style="margin:0;">TGIS Toolbox</h2>
-          </div>
-          <div class="toolbar-seg" role="tablist" aria-label="Toolbox Tabs">
-            <button id="btn-tb-tab-gp" type="button" class="touch-btn sm active" data-tb-tab="gp">
-              <span class="ms-icon" style="font-size:15px;">layers</span>
-              <span>Geoprocessing</span>
-            </button>
-            <button id="btn-tb-tab-notam" type="button" class="touch-btn sm" data-tb-tab="notam">
-              <span class="ms-icon" style="font-size:15px;">flight_takeoff</span>
-              <span>NOTAM Area</span>
-            </button>
-            <button id="btn-tb-tab-fi" type="button" class="touch-btn sm" data-tb-tab="fi">
-              <span class="ms-icon" style="font-size:15px;">flight</span>
-              <span>Flight Index</span>
-            </button>
-          </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--ui-accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg>
+          <h2 id="toolbox-modal-title" class="card-title" style="margin:0;font-size:13px;">Toolbox</h2>
         </div>
-        <button id="btn-toolbox-close" type="button" class="touch-btn sm">Close</button>
+        <button id="btn-toolbox-close" type="button" class="touch-btn sm ghost" aria-label="Close Toolbox">Close</button>
       </div>
 
-      <div id="toolbox-modal-body" class="attr-modal-body" style="padding:14px;display:flex;flex-direction:column;gap:12px;">
-        <!-- TAB 1: CORE GEOPROCESSING (7 TOOLS) -->
-        <div id="toolbox-tab-gp" style="display:flex;flex-direction:column;gap:10px;">
-          <div class="calc-chip-row" role="group" aria-label="Geoprocessing Tools">
-            <button type="button" class="touch-btn sm active" data-gp-tool="dissolve">Dissolve</button>
-            <button type="button" class="touch-btn sm" data-gp-tool="merge">Merge</button>
-            <button type="button" class="touch-btn sm" data-gp-tool="clip">Clip</button>
-            <button type="button" class="touch-btn sm" data-gp-tool="erase">Erase</button>
-            <button type="button" class="touch-btn sm" data-gp-tool="intersect">Intersect</button>
-            <button type="button" class="touch-btn sm" data-gp-tool="buffer">Buffer</button>
-            <button type="button" class="touch-btn sm" data-gp-tool="spatial_join">Spatial Join</button>
+      <div id="toolbox-modal-body" class="tb-shell">
+        <!-- Left Navigation Rail: Categorized Tools (1-Click Access) -->
+        <nav class="tb-nav" aria-label="Toolbox Categories">
+          <button id="btn-tb-tab-gp" type="button" class="hidden" data-tb-tab="gp" aria-hidden="true">Geoprocessing</button>
+          <div class="tb-nav-sec">Geoprocessing</div>
+          <button type="button" class="tb-nav-item active" data-gp-tool="dissolve">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="11" height="11" rx="2"/><rect x="10" y="10" width="11" height="11" rx="2"/></svg>
+            <span>Dissolve</span>
+          </button>
+          <button type="button" class="tb-nav-item" data-gp-tool="merge">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 6 4-4 4 4"/><path d="M12 2v10.3a4 4 0 0 1-1.17 2.83L4 22"/><path d="m20 22-5-5"/></svg>
+            <span>Merge</span>
+          </button>
+          <button type="button" class="tb-nav-item" data-gp-tool="clip">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M8.12 8.12 12 12"/></svg>
+            <span>Clip</span>
+          </button>
+          <button type="button" class="tb-nav-item" data-gp-tool="erase">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+            <span>Erase</span>
+          </button>
+          <button type="button" class="tb-nav-item" data-gp-tool="intersect">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.5" cy="12" r="6"/><circle cx="14.5" cy="12" r="6"/></svg>
+            <span>Intersect</span>
+          </button>
+          <button type="button" class="tb-nav-item" data-gp-tool="buffer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="4"/></svg>
+            <span>Buffer</span>
+          </button>
+          <button type="button" class="tb-nav-item" data-gp-tool="spatial_join">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="16" rx="1.5"/><path d="M11 12h2"/></svg>
+            <span>Spatial Join</span>
+          </button>
+
+          <div class="tb-nav-sep"></div>
+          <div class="tb-nav-sec">Aviation</div>
+          <button id="btn-tb-tab-notam" type="button" class="tb-nav-item" data-tb-tab="notam">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 19 21 12 17 5 21 12 2"/></svg>
+            <span>NOTAM Area</span>
+          </button>
+          <button id="btn-tb-tab-fi" type="button" class="tb-nav-item" data-tb-tab="fi">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2Z"/></svg>
+            <span>Flight Index</span>
+          </button>
+        </nav>
+
+        <!-- Right Form Workspace -->
+        <div class="tb-main">
+          <div class="tb-pane-head">
+            <h3 id="tb-active-title" class="tb-pane-title">Dissolve</h3>
+            <button id="btn-tb-help-toggle" type="button" class="tb-help-btn" title="Show / Hide Tool Info" aria-label="Toggle Tool Info" aria-expanded="false">?</button>
           </div>
 
-          <div id="gp-tool-desc" style="padding:8px 11px;border-radius:8px;border:1px solid var(--bd-hairline);background:var(--accent-soft);color:var(--accent);font-size:12.5px;font-weight:600;"></div>
+          <!-- Hidden-by-default Help Drawer (toggled via ? button) -->
+          <div id="tb-help-box" class="tb-help-box hidden">
+            <span id="gp-tool-desc"></span>
+          </div>
 
-          <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:10px;">
-            <!-- Input Layer A (used by all tools except Merge) -->
-            <div id="gp-row-input-a" class="grid-2">
-              <div>
-                <label id="gp-label-input-a" class="field-label" for="gp-input-a">Input Layer</label>
-                <select id="gp-input-a" style="background:var(--bg-panel);"></select>
-              </div>
-              <div id="gp-row-scope-a">
-                <label class="field-label" for="gp-scope-a">Input Scope</label>
-                <select id="gp-scope-a" style="background:var(--bg-panel);">
-                  <option value="all">All features in layer</option>
-                  <option value="selected">Selected features only</option>
-                </select>
-              </div>
-            </div>
-
-            <!-- Merge Multi-Layer Checklist -->
-            <div id="gp-row-merge-list" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
-              <label class="field-label" style="margin:0;">Select 2+ Layers of the same Geometry Type to Merge</label>
-              <div id="gp-merge-checklist" style="max-height:170px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;"></div>
-            </div>
-
-            <!-- Input Layer B (Clip Mask / Erase Layer / Intersect Overlay / Join Layer) -->
-            <div id="gp-row-input-b" class="hidden">
-              <label id="gp-label-input-b" class="field-label" for="gp-input-b">Overlay Polygon Layer</label>
-              <select id="gp-input-b" style="background:var(--bg-panel);"></select>
-            </div>
-
-            <!-- Dissolve Field -->
-            <div id="gp-row-dissolve-field" class="hidden">
-              <label class="field-label" for="gp-dissolve-field">Dissolve Field (optional)</label>
-              <select id="gp-dissolve-field" style="background:var(--bg-panel);"></select>
-            </div>
-
-            <!-- Buffer Distance + Unit + Dissolve Option -->
-            <div id="gp-row-buffer" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
-              <div class="grid-2">
+          <div class="tb-pane-scroll">
+            <!-- TAB 1: CORE GEOPROCESSING (7 TOOLS) -->
+            <div id="toolbox-tab-gp" style="display:flex;flex-direction:column;gap:11px;flex:1 1 auto;">
+              <!-- Input Layer A -->
+              <div id="gp-row-input-a" class="grid-2">
                 <div>
-                  <label class="field-label" for="gp-buffer-dist">Buffer Distance</label>
-                  <input id="gp-buffer-dist" type="number" step="any" value="1" style="background:var(--bg-panel);">
+                  <label id="gp-label-input-a" class="field-label" for="gp-input-a">Input Layer</label>
+                  <select id="gp-input-a"></select>
                 </div>
-                <div>
-                  <label class="field-label" for="gp-buffer-unit">Unit</label>
-                  <select id="gp-buffer-unit" style="background:var(--bg-panel);">
-                    <option value="m">Meters (m)</option>
-                    <option value="km" selected>Kilometers (km)</option>
-                    <option value="NM">Nautical Miles (NM)</option>
+                <div id="gp-row-scope-a">
+                  <label class="field-label" for="gp-scope-a">Scope</label>
+                  <select id="gp-scope-a">
+                    <option value="all">All features</option>
+                    <option value="selected">Selected only</option>
                   </select>
                 </div>
               </div>
-              <label class="touch-btn sm" style="justify-content:flex-start;background:var(--bg-panel);">
-                <input id="gp-buffer-dissolve" type="checkbox" style="width:15px;height:15px;accent-color:var(--accent);">
-                <span>Dissolve overlapping buffers into a single polygon</span>
-              </label>
-            </div>
 
-            <!-- Spatial Join Option -->
-            <div id="gp-row-sjoin" class="hidden">
-              <label class="touch-btn sm" style="justify-content:flex-start;background:var(--bg-panel);">
-                <input id="gp-sjoin-keep-unmatched" type="checkbox" checked style="width:15px;height:15px;accent-color:var(--accent);">
-                <span>Keep unmatched target features (Left Join)</span>
-              </label>
-            </div>
-
-            <!-- Output Layer Name -->
-            <div>
-              <label class="field-label" for="gp-output-name">Output New Layer Name</label>
-              <input id="gp-output-name" type="text" placeholder="Output layer name..." style="background:var(--bg-panel);">
-            </div>
-
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-              <span id="gp-status" style="font-size:12.5px;color:var(--fg-muted);flex:1;min-width:180px;">Creates a new layer (original data stays untouched).</span>
-              <button id="btn-gp-run" type="button" class="touch-btn active">
-                <span class="ms-icon" style="font-size:16px;">play_arrow</span>
-                <span>Run Tool</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- TAB 2: NOTAM AREA GENERATOR -->
-        <div id="toolbox-tab-notam" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
-          <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:9px;">
-            <div class="grid-3">
-              <div>
-                <label class="field-label" for="notam-source-layer">Source Polygon Layer</label>
-                <select id="notam-source-layer" style="background:var(--bg-panel);"></select>
+              <!-- Merge Multi-Layer Checklist -->
+              <div id="gp-row-merge-list" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
+                <label class="field-label" style="margin:0;">Layers to Merge</label>
+                <div id="gp-merge-checklist" style="max-height:175px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
               </div>
+
+              <!-- Input Layer B -->
+              <div id="gp-row-input-b" class="hidden">
+                <label id="gp-label-input-b" class="field-label" for="gp-input-b">Overlay Layer</label>
+                <select id="gp-input-b"></select>
+              </div>
+
+              <!-- Dissolve Field -->
+              <div id="gp-row-dissolve-field" class="hidden">
+                <label class="field-label" for="gp-dissolve-field">Dissolve Field</label>
+                <select id="gp-dissolve-field"></select>
+              </div>
+
+              <!-- Buffer Distance + Unit + Dissolve Option -->
+              <div id="gp-row-buffer" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+                <div class="grid-2">
+                  <div>
+                    <label class="field-label" for="gp-buffer-dist">Distance</label>
+                    <input id="gp-buffer-dist" type="number" step="any" value="1">
+                  </div>
+                  <div>
+                    <label class="field-label" for="gp-buffer-unit">Unit</label>
+                    <select id="gp-buffer-unit">
+                      <option value="m">Meters (m)</option>
+                      <option value="km" selected>Kilometers (km)</option>
+                      <option value="NM">Nautical Miles (NM)</option>
+                    </select>
+                  </div>
+                </div>
+                <label class="tb-check-row">
+                  <input id="gp-buffer-dissolve" type="checkbox" class="lyr-vis-chk">
+                  <span>Dissolve overlapping buffers</span>
+                </label>
+              </div>
+
+              <!-- Spatial Join Option -->
+              <div id="gp-row-sjoin" class="hidden">
+                <label class="tb-check-row">
+                  <input id="gp-sjoin-keep-unmatched" type="checkbox" class="lyr-vis-chk" checked>
+                  <span>Keep unmatched features (Left Join)</span>
+                </label>
+              </div>
+
+              <!-- Output Layer Name -->
               <div>
-                <label class="field-label" for="notam-scope">Feature Scope</label>
-                <select id="notam-scope" style="background:var(--bg-panel);">
-                  <option value="all">All features in layer</option>
-                  <option value="selected">Selected features only</option>
+                <label class="field-label" for="gp-output-name">Output Layer Name</label>
+                <input id="gp-output-name" type="text" placeholder="Output layer name...">
+              </div>
+
+              <div class="tb-pane-footer">
+                <span id="gp-status" class="tb-status-text"></span>
+                <button id="btn-gp-run" type="button" class="touch-btn active sm">
+                  <span class="ms-icon" style="font-size:15px;">play_arrow</span>
+                  <span>Run Tool</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- TAB 2: NOTAM AREA GENERATOR -->
+            <div id="toolbox-tab-notam" class="hidden" style="display:flex;flex-direction:column;gap:10px;flex:1 1 auto;">
+              <div class="grid-3">
+                <div>
+                  <label class="field-label" for="notam-source-layer">Source Layer</label>
+                  <select id="notam-source-layer"></select>
+                </div>
+                <div>
+                  <label class="field-label" for="notam-scope">Scope</label>
+                  <select id="notam-scope">
+                    <option value="all">All features</option>
+                    <option value="selected">Selected only</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label" for="notam-sheet-field">Sheet Field</label>
+                  <select id="notam-sheet-field">
+                    <option value="">Auto</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid-3">
+                <div>
+                  <label class="field-label" for="notam-block-code">Block Code</label>
+                  <input id="notam-block-code" type="text" value="A01" placeholder="A01">
+                </div>
+                <div>
+                  <label class="field-label" for="notam-offset-ns">Offset N–S (NM)</label>
+                  <input id="notam-offset-ns" type="number" step="0.5" min="0" value="5">
+                </div>
+                <div>
+                  <label class="field-label" for="notam-offset-ew">Offset E–W (NM)</label>
+                  <input id="notam-offset-ew" type="number" step="0.5" min="0" value="5">
+                </div>
+              </div>
+
+              <div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px;">
+                  <label class="field-label" for="notam-name-input" style="margin:0;">Output Filename</label>
+                  <span id="notam-sheets-badge" class="badge" style="font-size:10.5px;max-width:65%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Sheets: —</span>
+                </div>
+                <input id="notam-name-input" type="text" value="A01" placeholder="A01_52441_52442" style="font-weight:600;">
+              </div>
+
+              <label class="tb-check-row">
+                <input id="notam-add-layers-chk" type="checkbox" class="lyr-vis-chk" checked>
+                <span>Add block to "NOTAM_Blocks" layer</span>
+              </label>
+
+              <!-- Live 4-Corner Coordinate Preview -->
+              <div id="notam-preview-wrap" style="border-radius:8px;border:1px solid var(--ui-border-default);background:var(--ui-bg-subtle);overflow-x:auto;">
+                <div id="notam-preview-table" style="padding:8px 10px;font-size:11.5px;color:var(--ui-fg-subtle);">No preview</div>
+              </div>
+
+              <div class="tb-pane-footer">
+                <span id="notam-status" class="tb-status-text"></span>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                  <button id="btn-notam-copy-dms" type="button" class="touch-btn sm">Copy DMS</button>
+                  <button id="btn-notam-add-map" type="button" class="touch-btn soft-active sm">Add to Map</button>
+                  <button id="btn-notam-download-zip" type="button" class="touch-btn active sm">Download .zip</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- TAB 3: FLIGHT INDEX STUDIO LAUNCHER -->
+            <div id="toolbox-tab-fi" class="hidden" style="display:flex;flex-direction:column;gap:12px;flex:1 1 auto;">
+              <div>
+                <label class="field-label" for="fi-tb-planned-layer">Planned Lines Layer (Optional)</label>
+                <select id="fi-tb-planned-layer">
+                  <option value="">Open Flight Index Studio directly</option>
                 </select>
               </div>
-              <div>
-                <label class="field-label" for="notam-sheet-field">Sheet Number Field</label>
-                <select id="notam-sheet-field" style="background:var(--bg-panel);">
-                  <option value="">(Auto detect)</option>
-                </select>
+
+              <div class="tb-pane-footer">
+                <span class="tb-status-text"></span>
+                <button id="btn-launch-flight-editor" type="button" class="touch-btn active sm">
+                  <span>Open Flight Index Studio</span>
+                </button>
               </div>
             </div>
-
-            <div class="grid-3">
-              <div>
-                <label class="field-label" for="notam-block-code">Block Code</label>
-                <input id="notam-block-code" type="text" value="A01" placeholder="e.g. A01, A02" style="background:var(--bg-panel);">
-              </div>
-              <div>
-                <label class="field-label" for="notam-offset-ns">Offset N–S (NM)</label>
-                <input id="notam-offset-ns" type="number" step="0.5" min="0" value="5" style="background:var(--bg-panel);">
-              </div>
-              <div>
-                <label class="field-label" for="notam-offset-ew">Offset E–W (NM)</label>
-                <input id="notam-offset-ew" type="number" step="0.5" min="0" value="5" style="background:var(--bg-panel);">
-              </div>
-            </div>
-
-            <div>
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
-                <label class="field-label" for="notam-name-input" style="margin:0;">Block Name / Export Filename</label>
-                <span id="notam-sheets-badge" class="badge" style="font-size:11px;max-width:65%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Sheets: —</span>
-              </div>
-              <input id="notam-name-input" type="text" value="A01" placeholder="e.g. A01_52441_52442" style="background:var(--bg-panel);font-weight:600;">
-            </div>
-
-            <label class="touch-btn sm" style="justify-content:flex-start;background:var(--bg-panel);">
-              <input id="notam-add-layers-chk" type="checkbox" checked style="width:15px;height:15px;accent-color:var(--accent);">
-              <span>Add dissolved Flight Block to "NOTAM_Blocks" layer on Map</span>
-            </label>
-          </div>
-
-          <!-- Live 4-Corner Coordinate Preview -->
-          <div id="notam-preview-wrap" style="border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-panel);overflow-x:auto;">
-            <div id="notam-preview-table" style="padding:10px;font-size:12.5px;color:var(--fg-muted);">Select a Polygon layer to preview NOTAM corners.</div>
-          </div>
-
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-            <span id="notam-status" style="font-size:12.5px;color:var(--fg-muted);flex:1;min-width:180px;">ZIP contains 3 files: Yellow Area KML, Red NOTAM &amp; Pins KML, Styled Excel (.xlsx).</span>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button id="btn-notam-copy-dms" type="button" class="touch-btn sm">
-                <span class="ms-icon" style="font-size:15px;">content_copy</span>
-                <span>Copy DMS</span>
-              </button>
-              <button id="btn-notam-add-map" type="button" class="touch-btn soft-active sm">
-                <span class="ms-icon" style="font-size:15px;">add_location_alt</span>
-                <span>Add Block to Map</span>
-              </button>
-              <button id="btn-notam-download-zip" type="button" class="touch-btn active sm">
-                <span class="ms-icon" style="font-size:15px;">folder_zip</span>
-                <span>Generate &amp; Download .zip</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- TAB 3: FLIGHT INDEX STUDIO LAUNCHER -->
-        <div id="toolbox-tab-fi" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
-          <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--accent-soft);color:var(--accent);font-size:12.5px;line-height:1.5;">
-            <strong>Flight Index Studio</strong> — เครื่องมือเฉพาะทางสำหรับแยกโปรเจกต์รายบล็อก, นำเข้า EO (<code>.txt</code>), ต่อแนวบินอัตโนมัติ, ตรวจ Gap, เลื่อนจุด EO (<code>‹ ›</code> / <code>Pick</code>) พร้อมหน้า <strong>Layout &amp; Export JPG/PDF</strong> ในตัว (และส่ง Layer กลับมาที่หน้า Map หลักได้ทุกเมื่อผ่านปุ่ม <strong>Add to Map</strong>)
-          </div>
-
-          <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
-            <label class="field-label" for="fi-tb-planned-layer">ส่ง Layer เส้นแนวบิน (Planned Lines) ไปด้วย (ไม่บังคับ)</label>
-            <select id="fi-tb-planned-layer" style="background:var(--bg-panel);">
-              <option value="">-- เปิด Flight Index Studio โดยตรง (จัดการโปรเจกต์บล็อกเดิมหรือสร้างใหม่) --</option>
-            </select>
-            <div style="font-size:11.5px;color:var(--fg-muted);">
-              สามารถสร้าง/สลับหลายโปรเจกต์บล็อก (ปุ่ม <code>+</code>), จัดหน้า <strong>Layout</strong> แยกเฉพาะงานสายบิน, ส่งออก JPG/PDF หรือกด <strong>Add to Map</strong> ส่งแนวบินกลับมาซ้อนบนแผนที่หลักได้
-            </div>
-          </div>
-
-          <div style="display:flex;justify-content:flex-end;gap:8px;">
-            <button id="btn-launch-flight-editor" type="button" class="touch-btn active sm">
-              <span class="ms-icon" style="font-size:16px;">flight</span>
-              <span>Open Flight Index Studio</span>
-            </button>
           </div>
         </div>
       </div>
@@ -9820,7 +9818,8 @@
         if (multiBtn) multiBtn.classList.toggle('active', multiSelectEnabled);
         const selPill = document.getElementById('sel-count-pill');
         if (selPill) {
-          selPill.textContent = `${selCount} selected`;
+          selPill.textContent = String(selCount);
+          selPill.title = `${selCount} selected`;
           selPill.classList.toggle('hidden', selCount === 0);
         }
 
@@ -12357,8 +12356,37 @@
           if (!sel) return;
           const proj = currentProject();
           const lineLayers = ((proj && proj.layers) || []).filter((l) => layerGeomType(l) === 'line' && liveFeatures(l).length > 0);
-          sel.innerHTML = `<option value="">-- เปิด Flight Index Editor โดยตรง (ใช้งานเดิมหรือนำเข้า SHP เอง) --</option>` +
+          sel.innerHTML = `<option value="">Open Flight Index Studio directly</option>` +
             lineLayers.map((l) => `<option value="${escapeXml(l.id)}">${escapeXml(l.name)} (${liveFeatures(l).length} lines)</option>`).join('');
+        }
+
+        const TB_TOOL_TITLES = {
+          dissolve: 'Dissolve',
+          merge: 'Merge Layers',
+          clip: 'Clip',
+          erase: 'Erase',
+          intersect: 'Intersect',
+          buffer: 'Buffer',
+          spatial_join: 'Spatial Join',
+          notam: 'NOTAM Area',
+          fi: 'Flight Index Studio'
+        };
+        const TB_EXTRA_HELP = {
+          notam: 'สร้างขอบเขต NOTAM 4 มุม (DMS) พร้อมไฟล์ ZIP 3 รายการ (Yellow Area KML, Red NOTAM & Pins KML, และ Excel .xlsx)',
+          fi: 'เครื่องมือแยกโปรเจกต์รายบล็อก นำเข้า EO (.txt), ต่อแนวบินอัตโนมัติ, ตรวจ Gap, และจัดหน้า Layout/Export JPG & PDF ในตัว'
+        };
+
+        function syncToolboxHeader() {
+          const titleEl = document.getElementById('tb-active-title');
+          const descEl = document.getElementById('gp-tool-desc');
+          if (activeToolboxTab === 'gp') {
+            const info = GP_TOOL_INFO[activeGpTool] || GP_TOOL_INFO.dissolve;
+            if (titleEl) titleEl.textContent = TB_TOOL_TITLES[activeGpTool] || 'Geoprocessing';
+            if (descEl) descEl.textContent = info.desc || '';
+          } else {
+            if (titleEl) titleEl.textContent = TB_TOOL_TITLES[activeToolboxTab] || 'Toolbox';
+            if (descEl) descEl.textContent = TB_EXTRA_HELP[activeToolboxTab] || '';
+          }
         }
 
         function setToolboxTab(tab) {
@@ -12366,10 +12394,14 @@
           document.querySelectorAll('[data-tb-tab]').forEach((b) => {
             b.classList.toggle('active', b.getAttribute('data-tb-tab') === activeToolboxTab);
           });
+          document.querySelectorAll('[data-gp-tool]').forEach((b) => {
+            b.classList.toggle('active', activeToolboxTab === 'gp' && b.getAttribute('data-gp-tool') === activeGpTool);
+          });
           document.getElementById('toolbox-tab-gp').classList.toggle('hidden', activeToolboxTab !== 'gp');
           document.getElementById('toolbox-tab-notam').classList.toggle('hidden', activeToolboxTab !== 'notam');
           const fiTabEl = document.getElementById('toolbox-tab-fi');
           if (fiTabEl) fiTabEl.classList.toggle('hidden', activeToolboxTab !== 'fi');
+          syncToolboxHeader();
           if (activeToolboxTab === 'notam') updateNotamPreview();
           if (activeToolboxTab === 'fi') populateFlightToolboxSelect();
         }
@@ -12381,9 +12413,9 @@
           const info = GP_TOOL_INFO[activeGpTool] || GP_TOOL_INFO.dissolve;
 
           document.querySelectorAll('[data-gp-tool]').forEach((b) => {
-            b.classList.toggle('active', b.getAttribute('data-gp-tool') === activeGpTool);
+            b.classList.toggle('active', activeToolboxTab === 'gp' && b.getAttribute('data-gp-tool') === activeGpTool);
           });
-          document.getElementById('gp-tool-desc').textContent = info.desc;
+          syncToolboxHeader();
 
           const isMerge = activeGpTool === 'merge';
           const needsB = activeGpTool === 'clip' || activeGpTool === 'erase' || activeGpTool === 'intersect' || activeGpTool === 'spatial_join';
@@ -12396,10 +12428,10 @@
 
           const lblA = document.getElementById('gp-label-input-a');
           const lblB = document.getElementById('gp-label-input-b');
-          if (activeGpTool === 'clip') { lblA.textContent = 'Input Layer (to be clipped)'; lblB.textContent = 'Clip Mask Layer (Polygon)'; }
-          else if (activeGpTool === 'erase') { lblA.textContent = 'Input Layer (base)'; lblB.textContent = 'Erase Layer (Polygon to subtract)'; }
-          else if (activeGpTool === 'intersect') { lblA.textContent = 'Input Layer A'; lblB.textContent = 'Overlay Layer B (Polygon)'; }
-          else if (activeGpTool === 'spatial_join') { lblA.textContent = 'Target Layer (keeps geometry)'; lblB.textContent = 'Join Layer (Polygon attributes)'; }
+          if (activeGpTool === 'clip') { lblA.textContent = 'Input Layer'; lblB.textContent = 'Clip Mask (Polygon)'; }
+          else if (activeGpTool === 'erase') { lblA.textContent = 'Base Layer'; lblB.textContent = 'Erase Layer (Polygon)'; }
+          else if (activeGpTool === 'intersect') { lblA.textContent = 'Input Layer A'; lblB.textContent = 'Overlay Layer B'; }
+          else if (activeGpTool === 'spatial_join') { lblA.textContent = 'Target Layer'; lblB.textContent = 'Join Layer (Polygon)'; }
           else { lblA.textContent = 'Input Layer'; }
 
           const selA = document.getElementById('gp-input-a');
@@ -12436,7 +12468,7 @@
           const dFieldSel = document.getElementById('gp-dissolve-field');
           if (dFieldSel && lyrA) {
             const keys = getLayerPropertyKeys(lyrA);
-            dFieldSel.innerHTML = `<option value="">(Dissolve All into 1 Feature)</option>` +
+            dFieldSel.innerHTML = `<option value="">Dissolve all (1 feature)</option>` +
               keys.map((k) => `<option value="${escapeXml(k)}">Group by: ${escapeXml(k)}</option>`).join('');
           }
 
@@ -12700,9 +12732,30 @@
           syncGpToolUI();
           syncNotamSelectors(true);
           setToolboxTab(tab || activeToolboxTab);
-          document.getElementById('gp-status').style.color = 'var(--fg-muted)';
-          document.getElementById('gp-status').textContent = 'Creates a new layer (original data stays untouched).';
+          document.getElementById('gp-status').style.color = 'var(--ui-fg-muted)';
+          document.getElementById('gp-status').textContent = '';
+          const notamSt = document.getElementById('notam-status');
+          if (notamSt) notamSt.textContent = '';
+          const helpBox = document.getElementById('tb-help-box');
+          const helpBtn = document.getElementById('btn-tb-help-toggle');
+          if (helpBox) helpBox.classList.add('hidden');
+          if (helpBtn) {
+            helpBtn.classList.remove('is-open');
+            helpBtn.setAttribute('aria-expanded', 'false');
+          }
           document.getElementById('toolbox-modal').classList.remove('hidden');
+        }
+
+        const tbHelpBtn = document.getElementById('btn-tb-help-toggle');
+        if (tbHelpBtn) {
+          tbHelpBtn.addEventListener('click', () => {
+            const box = document.getElementById('tb-help-box');
+            if (!box) return;
+            const willShow = box.classList.contains('hidden');
+            box.classList.toggle('hidden', !willShow);
+            tbHelpBtn.classList.toggle('is-open', willShow);
+            tbHelpBtn.setAttribute('aria-expanded', String(willShow));
+          });
         }
 
         document.getElementById('btn-open-toolbox').addEventListener('click', () => openToolboxModal());
@@ -12742,6 +12795,7 @@
         document.querySelectorAll('[data-gp-tool]').forEach((btn) => {
           btn.addEventListener('click', () => {
             activeGpTool = btn.getAttribute('data-gp-tool') || 'dissolve';
+            setToolboxTab('gp');
             syncGpToolUI();
           });
         });

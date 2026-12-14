@@ -941,23 +941,185 @@ aside.left-dock .left-basemap-section .card-title {
   background-color: #ffffff;
 }
 
-/* --- Floating Crisp-White Map Toolbar (Single Row in Select Mode!) --- */
+/* --- Floating Icon-Only Capsule Map Toolbar (Top-Center · Figma/Framer x TGIS Light) --- */
 .map-floating-top {
   position: absolute;
   top: 12px;
-  left: 12px;
-  right: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 112px);
   z-index: 18;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: 6px;
   pointer-events: none;
 }
 
-.map-floating-top .toolbar-card {
+.map-floating-top .toolbar-card,
+.map-floating-top .map-capsule-bar,
+.map-floating-top .map-sub-capsule {
   pointer-events: auto;
   max-width: 100%;
+}
+
+.map-capsule-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--ui-border-default);
+  border-radius: 14px;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.cap-tool-btn {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #374151;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background 0.13s ease, color 0.13s ease, box-shadow 0.13s ease, transform 0.08s ease;
+}
+.cap-tool-btn svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+}
+.cap-tool-btn:hover:not(:disabled) {
+  background: #f3f4f6;
+  color: #111827;
+}
+.cap-tool-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+.cap-tool-btn.active {
+  background: var(--ui-accent);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(36, 87, 167, 0.28);
+}
+.cap-tool-btn.active:hover:not(:disabled) {
+  background: var(--ui-accent-hover);
+  color: #ffffff;
+}
+.cap-tool-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+/* Crisp Floating Hover Tooltip Pill */
+.cap-tool-btn[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%) translateY(-2px);
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #111827;
+  color: #ffffff;
+  font-family: var(--ui-font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 60;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+.cap-tool-btn[data-tip]:hover:not(:disabled)::after {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+@media (pointer: coarse) {
+  .cap-tool-btn[data-tip]::after {
+    display: none;
+  }
+}
+
+.cap-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--ui-border-default);
+  margin: 0 3px;
+  flex-shrink: 0;
+}
+
+.cap-sel-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.cap-sel-pill.hidden {
+  display: none !important;
+}
+
+.map-sub-capsule {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 3px 6px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--ui-border-default);
+  border-radius: 10px;
+  box-shadow: var(--ui-shadow-sm);
+}
+.map-sub-capsule.hidden {
+  display: none !important;
+}
+.map-sub-capsule .touch-btn.sm {
+  min-height: 26px;
+  height: 26px;
+  padding: 0 9px;
+  font-size: 11.5px;
+  border-radius: 7px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ui-fg-secondary);
+}
+.map-sub-capsule .touch-btn.sm:hover {
+  background: #f3f4f6;
+  color: var(--ui-fg-primary);
+}
+.map-sub-capsule .touch-btn.sm.soft-active {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  font-weight: 650;
+}
+.map-sub-capsule .touch-btn.sm.active {
+  background: var(--ui-accent);
+  color: #ffffff;
+}
+.map-sub-capsule .touch-btn.sm.danger {
+  color: var(--ui-danger);
+}
+.map-sub-capsule .touch-btn.sm.danger:hover {
+  background: var(--ui-danger-soft);
 }
 
 .toolbar-card {
@@ -1419,25 +1581,18 @@ aside.sidebar .panel-card {
 
   .map-floating-top {
     top: 8px;
-    left: 8px;
-    right: 52px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100% - 96px);
     gap: 5px;
   }
-  .map-floating-top .toolbar-card:first-child {
-    flex-wrap: wrap;
-    overflow-x: visible;
-    gap: 3px;
-    padding: 3px 5px;
+  .map-capsule-bar {
+    padding: 3px;
+    gap: 2px;
   }
-  .map-floating-top .toolbar-card:first-child > * {
-    flex-shrink: 0;
-  }
-  .map-floating-top .toolbar-card .touch-btn.sm {
-    padding: 3px 7px;
-    font-size: 11.5px;
-  }
-  .map-floating-top .toolbar-card .lbl-long {
-    display: none;
+  .cap-tool-btn {
+    width: 32px;
+    height: 32px;
   }
   .hud-right-rail {
     top: 8px;

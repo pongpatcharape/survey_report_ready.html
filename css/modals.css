@@ -15,6 +15,12 @@
   padding: 16px;
 }
 
+#attr-modal.attr-modal-backdrop {
+  background-color: rgba(15, 23, 42, 0.42);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 .attr-modal-backdrop.is-fullscreen {
   padding: 0;
 }
@@ -77,6 +83,9 @@
   min-height: 0;
   overflow: auto;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+  contain: layout style;
   background-color: var(--ui-bg-surface);
 }
 
@@ -370,8 +379,11 @@ table.attr-grid thead th.drop-col-after {
 }
 .col-drag-ghost {
   position: fixed;
+  top: 0;
+  left: 0;
   z-index: 9999;
   pointer-events: none;
+  will-change: transform;
   padding: 5px 11px;
   border-radius: 8px;
   background: var(--ui-bg-surface);
@@ -408,48 +420,36 @@ table.attr-grid thead th.drop-col-after {
   color: var(--ui-fg-muted);
 }
 
-/* Sticky Left Gutter Columns (Drag + Check + #) */
-table.attr-grid .col-gutter-drag {
+/* Unified Single Sticky Left Gutter Column (3x fewer WebKit sticky layers on iPad!) */
+table.attr-grid .col-gutter {
   position: sticky;
   left: 0;
   z-index: 4;
-  width: 26px;
-  min-width: 26px;
-  background: #fafbfc;
-  border-right: 1px solid var(--ui-border-subtle);
-  text-align: center;
-  padding: 0 2px;
-}
-table.attr-grid .col-gutter-chk {
-  position: sticky;
-  left: 26px;
-  z-index: 4;
-  width: 30px;
-  min-width: 30px;
-  background: #fafbfc;
-  border-right: 1px solid var(--ui-border-subtle);
-  text-align: center;
-  padding: 0 4px;
-}
-table.attr-grid .col-gutter-num {
-  position: sticky;
-  left: 56px;
-  z-index: 4;
-  width: 38px;
-  min-width: 38px;
+  width: 86px;
+  min-width: 86px;
+  max-width: 86px;
   background: #fafbfc;
   border-right: 1px solid var(--ui-border-default);
-  text-align: center;
+  padding: 0 4px;
+}
+table.attr-grid thead .col-gutter {
+  z-index: 9;
+  background: #f3f5f8;
+}
+.gutter-cell-flex {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  height: 30px;
+}
+.gutter-row-num {
+  min-width: 26px;
+  text-align: right;
   font-size: 11px;
   font-weight: 600;
   color: var(--ui-fg-subtle);
-  padding: 0 4px;
-}
-table.attr-grid thead .col-gutter-drag,
-table.attr-grid thead .col-gutter-chk,
-table.attr-grid thead .col-gutter-num {
-  z-index: 9;
-  background: #f3f5f8;
+  padding-right: 2px;
 }
 
 .row-drag-handle {
@@ -465,6 +465,8 @@ table.attr-grid thead .col-gutter-num {
   touch-action: none;
   padding: 0;
   border-radius: 4px;
+  font-size: 13px;
+  line-height: 1;
 }
 .row-drag-handle:hover {
   color: var(--ui-fg-primary);
@@ -477,10 +479,6 @@ table.attr-grid thead .col-gutter-num {
   opacity: 0.22;
   cursor: not-allowed;
 }
-.row-drag-handle svg {
-  width: 12px;
-  height: 12px;
-}
 
 table.attr-grid tbody td {
   padding: 0;
@@ -490,15 +488,12 @@ table.attr-grid tbody td {
   border-right: 1px solid #eceff3;
   vertical-align: middle;
   background: var(--ui-bg-surface);
-  position: relative;
 }
 
 table.attr-grid tbody tr:hover td {
   background-color: #fafbfd;
 }
-table.attr-grid tbody tr:hover .col-gutter-drag,
-table.attr-grid tbody tr:hover .col-gutter-chk,
-table.attr-grid tbody tr:hover .col-gutter-num {
+table.attr-grid tbody tr:hover .col-gutter {
   background-color: #f3f5f8;
 }
 
@@ -530,9 +525,13 @@ td.sheet-cell.is-in-range {
   background-color: rgba(36, 87, 167, 0.09) !important;
 }
 td.sheet-cell.is-active-cell {
+  position: relative;
   background-color: #ffffff !important;
   box-shadow: inset 0 0 0 2px var(--ui-accent);
   z-index: 3;
+}
+td.sheet-cell.has-formula {
+  position: relative;
 }
 td.sheet-cell.has-formula::before {
   content: '';
@@ -673,6 +672,57 @@ td.sheet-cell.has-formula::before {
 .attr-stat-chip strong {
   color: var(--ui-fg-primary);
   font-weight: 700;
+}
+.attr-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.attr-pager.hidden {
+  display: none !important;
+}
+.attr-pager-btn {
+  height: 22px;
+  min-width: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--ui-border-default);
+  border-radius: 5px;
+  background: var(--ui-bg-surface);
+  color: var(--ui-fg-secondary);
+  font-family: var(--ui-font-sans);
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.attr-pager-btn:hover:not(:disabled) {
+  background: var(--ui-bg-muted);
+  color: var(--ui-fg-primary);
+}
+.attr-pager-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.attr-pager-size {
+  height: 22px !important;
+  min-height: 22px !important;
+  width: auto !important;
+  padding: 0 5px !important;
+  font-size: 11px !important;
+  border-radius: 5px !important;
+  background: var(--ui-bg-surface) !important;
+}
+@media (pointer: coarse) {
+  .sheet-th-drag-bar {
+    min-height: 22px;
+    padding: 4px 6px;
+  }
+  .row-drag-handle {
+    width: 26px;
+    height: 28px;
+  }
 }
 
 table.attr-grid thead th.sortable {

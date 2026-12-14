@@ -3088,7 +3088,22 @@
             }
           });
         });
-        return Array.from(keys);
+        const all = Array.from(keys);
+        if (layer && Array.isArray(layer._columnOrder) && layer._columnOrder.length) {
+          const ordered = [];
+          const seen = new Set();
+          layer._columnOrder.forEach((k) => {
+            if (keys.has(k) && !seen.has(k)) {
+              ordered.push(k);
+              seen.add(k);
+            }
+          });
+          all.forEach((k) => {
+            if (!seen.has(k)) ordered.push(k);
+          });
+          return ordered;
+        }
+        return all;
       }
 
       function parseDropdownOptionsInput(rawStr) {
@@ -10931,7 +10946,7 @@
 
         const hintEl = document.getElementById('attr-footer-hint');
         if (hintEl) {
-          hintEl.textContent = canReorder ? 'Drag ⋮⋮ to reorder · Type = for formulas' : 'Clear sort/search to reorder rows';
+          hintEl.textContent = canReorder ? 'Drag ⋮⋮ rows or headers to reorder · Type = for formulas' : 'Drag headers to reorder · Clear sort/search for rows';
         }
 
         syncAttrSelectionAndScopeUI(lyr);
@@ -10958,6 +10973,7 @@
         const ZOOM_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M11 8v6"/><path d="M8 11h6"/></svg>`;
         const TRASH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`;
 
+        const COL_GRIP_SVG = `<svg class="sheet-th-grip" viewBox="0 0 16 10" fill="currentColor" aria-hidden="true"><circle cx="4" cy="3" r="1.1"/><circle cx="8" cy="3" r="1.1"/><circle cx="12" cy="3" r="1.1"/><circle cx="4" cy="7" r="1.1"/><circle cx="8" cy="7" r="1.1"/><circle cx="12" cy="7" r="1.1"/></svg>`;
         let html = `<table class="attr-grid is-sheet"><thead><tr>
           <th class="col-gutter-drag"><div class="sheet-th-simple"></div></th>
           <th class="col-gutter-chk"><div class="sheet-th-simple"><input id="attr-chk-all" type="checkbox" class="lyr-vis-chk" ${allVisChecked ? 'checked' : ''} aria-label="Select all visible rows"></div></th>
@@ -10972,9 +10988,9 @@
               const pillCls = sch.type === 'dropdown' ? 'is-dropdown' : (sch.type === 'date' ? 'is-date' : ((sch.type === 'integer' || sch.type === 'float') ? 'is-num' : ''));
               pillHtml = `<span class="field-type-pill ${pillCls}" title="${escapeXml(meta.label)}">${escapeXml(meta.short)}</span>`;
             }
-            return `<th class="sortable" data-tbl-sort="${escapeXml(k)}" title="Sort by ${escapeXml(k)}">
+            return `<th class="sortable" data-col-idx="${ci}" data-col-key="${escapeXml(k)}" data-tbl-sort="${escapeXml(k)}" title="Click to sort · Drag to reorder column">
               <div class="sheet-th-inner">
-                <span class="sheet-th-letter">${letter}</span>
+                <div class="sheet-th-drag-bar" data-col-drag="${ci}">${COL_GRIP_SVG}<span class="sheet-th-letter">${letter}</span></div>
                 <span class="sheet-th-name">${escapeXml(k)}${pillHtml}${sortIcon(k)}</span>
               </div>
             </th>`;
@@ -11025,9 +11041,102 @@
         html += `</tbody></table>`;
         bodyEl.innerHTML = html;
 
-        // Column header sorting
+        // Column header sorting + Drag-and-Drop Column Reordering (Desktop & iPad!)
+        let suppressColSortUntil = 0;
+        bodyEl.querySelectorAll('thead th[data-col-idx]').forEach((th) => {
+          const fromIdx = Number(th.getAttribute('data-col-idx'));
+          const colKey = th.getAttribute('data-col-key');
+
+          th.addEventListener('pointerdown', (e) => {
+            if (e.button && e.button !== 0) return;
+            const onDragBar = Boolean(e.target.closest('[data-col-drag]'));
+            // On touch, drag only from top drag bar so normal horizontal table swipe still scrolls
+            if (e.pointerType === 'touch' && !onDragBar) return;
+
+            const startX = e.clientX;
+            const startY = e.clientY;
+            let started = false;
+            let ghost = null;
+            let targetIdx = fromIdx;
+            let placeAfter = false;
+
+            const clearColDrops = () => {
+              bodyEl.querySelectorAll('thead th.drop-col-before, thead th.drop-col-after').forEach((el) => {
+                el.classList.remove('drop-col-before', 'drop-col-after');
+              });
+            };
+
+            const onMove = (ev) => {
+              const dx = ev.clientX - startX;
+              const dy = ev.clientY - startY;
+              if (!started) {
+                if (Math.hypot(dx, dy) < 6) return;
+                started = true;
+                if (attrEditingCell) commitActiveInlineEditor(true);
+                th.classList.add('is-col-dragging');
+                ghost = document.createElement('div');
+                ghost.className = 'col-drag-ghost';
+                ghost.textContent = colKey;
+                document.body.appendChild(ghost);
+              }
+              if (ghost) {
+                ghost.style.left = `${ev.clientX + 12}px`;
+                ghost.style.top = `${ev.clientY - 14}px`;
+              }
+              clearColDrops();
+              const el = document.elementFromPoint(ev.clientX, ev.clientY);
+              const overTh = el && el.closest ? el.closest('#attr-table-body thead th[data-col-idx]') : null;
+              if (!overTh) return;
+              const idx = Number(overTh.getAttribute('data-col-idx'));
+              const rect = overTh.getBoundingClientRect();
+              placeAfter = ev.clientX > rect.left + rect.width / 2;
+              targetIdx = idx;
+              if (idx !== fromIdx) {
+                overTh.classList.add(placeAfter ? 'drop-col-after' : 'drop-col-before');
+              }
+            };
+
+            const onUp = () => {
+              window.removeEventListener('pointermove', onMove);
+              window.removeEventListener('pointerup', onUp);
+              window.removeEventListener('pointercancel', onUp);
+              th.classList.remove('is-col-dragging');
+              clearColDrops();
+              if (ghost) { ghost.remove(); ghost = null; }
+              if (!started) return;
+
+              suppressColSortUntil = Date.now() + 260;
+              let destIdx = placeAfter ? targetIdx + 1 : targetIdx;
+              if (destIdx > fromIdx) destIdx--;
+              if (destIdx === fromIdx || destIdx < 0 || destIdx >= keys.length) return;
+
+              pushUndo({ kind: 'layer-edit', layer: lyr });
+              const nextOrder = [...keys];
+              const [movedKey] = nextOrder.splice(fromIdx, 1);
+              nextOrder.splice(destIdx, 0, movedKey);
+              lyr._columnOrder = nextOrder;
+
+              if (studio && lyr._cellFormulas) {
+                const ordered = (attrSortKey || (attrSearchQuery || '').trim() || attrCheckedOnly) ? displayFeats : liveFeatures(lyr);
+                studio.recalculateLayerFormulas(lyr, ordered, nextOrder, (val, tLyr, tKey) => coerceFieldValue(val, getFieldSchema(tLyr, tKey)));
+              }
+              if (attrSelAnchor) {
+                attrSelAnchor = { r: attrSelAnchor.r, c: destIdx };
+                attrSelEnd = { ...attrSelAnchor };
+              }
+              saveStore();
+              renderAttrModalTable();
+            };
+
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
+            window.addEventListener('pointercancel', onUp);
+          });
+        });
+
         bodyEl.querySelectorAll('[data-tbl-sort]').forEach((th) => {
           th.addEventListener('click', () => {
+            if (Date.now() < suppressColSortUntil) return;
             const k = th.getAttribute('data-tbl-sort');
             if (attrSortKey === k) {
               if (attrSortDir === 1) attrSortDir = -1;

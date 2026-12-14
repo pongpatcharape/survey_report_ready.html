@@ -328,8 +328,60 @@ table.attr-grid thead th {
 .sheet-th-inner {
   display: flex;
   flex-direction: column;
-  padding: 4px 8px 6px;
+  padding: 3px 8px 6px;
   gap: 2px;
+}
+.sheet-th-drag-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  cursor: grab;
+  touch-action: none;
+  transition: background 0.12s ease;
+}
+.sheet-th-drag-bar:hover {
+  background: rgba(36, 87, 167, 0.08);
+}
+.sheet-th-drag-bar:active {
+  cursor: grabbing;
+}
+.sheet-th-grip {
+  width: 10px;
+  height: 10px;
+  color: var(--ui-fg-subtle);
+  opacity: 0.45;
+  flex-shrink: 0;
+}
+th.sortable:hover .sheet-th-grip {
+  opacity: 0.9;
+  color: var(--ui-accent);
+}
+table.attr-grid thead th.is-col-dragging {
+  opacity: 0.35;
+}
+table.attr-grid thead th.drop-col-before {
+  box-shadow: inset 3px 0 0 0 var(--ui-accent);
+}
+table.attr-grid thead th.drop-col-after {
+  box-shadow: inset -3px 0 0 0 var(--ui-accent);
+}
+.col-drag-ghost {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  padding: 5px 11px;
+  border-radius: 8px;
+  background: var(--ui-bg-surface);
+  border: 1.5px solid var(--ui-accent);
+  box-shadow: var(--ui-shadow-md);
+  font-family: var(--ui-font-sans);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ui-accent);
+  white-space: nowrap;
 }
 .sheet-th-letter {
   font-family: var(--ui-font-mono);

@@ -132,7 +132,13 @@
   <main id="page-map" class="app split-dock-layout">
     <!-- Left Dock: Starline Clean Sidebar (256px Expanded <-> 52px Icon Rail) -->
     <aside class="left-dock">
-      <div class="sheet-mobile-bar hidden"><span class="card-title">Layers &amp; Basemap</span><button type="button" class="touch-btn sm" data-close-sheet>Close</button></div>
+      <div class="sheet-mobile-bar hidden">
+        <span class="card-title">Layers &amp; Basemap</span>
+        <div class="sheet-mobile-actions">
+          <button type="button" class="touch-btn sm ghost" data-toggle-sheet-size aria-expanded="false">Expand</button>
+          <button type="button" class="touch-btn sm" data-close-sheet>Close</button>
+        </div>
+      </div>
 
       <!-- Expanded Starline Panel -->
       <div class="left-dock-expanded">
@@ -215,14 +221,17 @@
       <div class="map-floating-top">
         <!-- Row 1: Top-Center Icon-Only Floating Capsule Toolbar (Figma/Framer x TGIS Light) -->
         <div class="map-capsule-bar" role="toolbar" aria-label="Map Tools">
-          <button type="button" class="cap-tool-btn active" data-map-mode="select" data-tip="Select" aria-label="Select">
+          <button type="button" class="cap-tool-btn has-lbl active" data-map-mode="select" data-tip="Select" aria-label="Select">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5 19 11l-6.4 1.9L10.7 19.5 5 3.5Z"/></svg>
+            <span class="cap-lbl">Select</span>
           </button>
-          <button type="button" class="cap-tool-btn" data-map-mode="create" data-tip="Create" aria-label="Create Feature">
+          <button type="button" class="cap-tool-btn has-lbl" data-map-mode="create" data-tip="Create" aria-label="Create Feature">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19 19 12l3 3-7 7-3-3Z"/><path d="M18 13 16.5 5.5 2 2l3.5 14.5L13 18l5-5Z"/><path d="m2 2 7.59 7.59"/><circle cx="11" cy="11" r="2"/></svg>
+            <span class="cap-lbl">Create</span>
           </button>
-          <button type="button" class="cap-tool-btn" data-map-mode="edit" data-tip="Edit" aria-label="Edit Vector">
+          <button type="button" class="cap-tool-btn has-lbl" data-map-mode="edit" data-tip="Edit" aria-label="Edit Vector">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            <span class="cap-lbl">Edit</span>
           </button>
 
           <span class="cap-sep" aria-hidden="true"></span>
@@ -375,7 +384,13 @@
 
     <!-- Right Dock: 5 Harmonized Collapsible Cards (304px Expanded <-> 48px Icon Rail) -->
     <aside class="sidebar" id="map-right-dock">
-      <div class="sheet-mobile-bar hidden"><span class="card-title">Inspector &amp; Symbology</span><button type="button" class="touch-btn sm" data-close-sheet>Close</button></div>
+      <div class="sheet-mobile-bar hidden">
+        <span class="card-title">Inspector &amp; Symbology</span>
+        <div class="sheet-mobile-actions">
+          <button type="button" class="touch-btn sm ghost" data-toggle-sheet-size aria-expanded="false">Expand</button>
+          <button type="button" class="touch-btn sm" data-close-sheet>Close</button>
+        </div>
+      </div>
 
       <!-- Expanded 5-Card Right Dock -->
       <div class="right-dock-expanded">
@@ -789,11 +804,13 @@
       <!-- Floating Top-Center Icon-Only Capsule Toolbar (Matches Map View 1:1) -->
       <div class="layout-floating-top">
         <div class="map-capsule-bar" role="toolbar" aria-label="Layout Tools">
-          <button id="btn-rep-mode-map" type="button" class="cap-tool-btn active" data-tip="Pan Map" aria-label="Pan and Zoom Map">
+          <button id="btn-rep-mode-map" type="button" class="cap-tool-btn has-mode-lbl active" data-tip="Pan Map" aria-label="Pan and Zoom Map">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l-3 3 3 3"/><path d="M9 5l3-3 3 3"/><path d="M15 19l-3 3-3-3"/><path d="M19 9l3 3-3 3"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
+            <span class="cap-mode-lbl">Pan Map</span>
           </button>
-          <button id="btn-rep-mode-box" type="button" class="cap-tool-btn" data-tip="Edit Boxes" aria-label="Move or Resize Layout Boxes">
+          <button id="btn-rep-mode-box" type="button" class="cap-tool-btn has-mode-lbl" data-tip="Edit Boxes" aria-label="Move or Resize Layout Boxes">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5 19 11l-6.4 1.9L10.7 19.5 5 3.5Z"/></svg>
+            <span class="cap-mode-lbl">Edit Boxes</span>
           </button>
 
           <span class="cap-sep" aria-hidden="true"></span>
@@ -888,10 +905,22 @@
           </svg>
         </div>
       </div>
+      <!-- Paper Preview Zoom Pill (Inspect TH Sarabun New & DMS grid crisply on iPad & PC) -->
+      <div class="layout-paper-zoom-ctrl" role="group" aria-label="Paper Preview Zoom">
+        <button type="button" class="paper-zoom-btn active" data-paper-zoom="1" aria-pressed="true">Fit</button>
+        <button type="button" class="paper-zoom-btn" data-paper-zoom="1.5" aria-pressed="false">150%</button>
+        <button type="button" class="paper-zoom-btn" data-paper-zoom="2" aria-pressed="false">200%</button>
+      </div>
     </div>
 
     <aside class="sidebar" id="layout-right-dock">
-      <div class="sheet-mobile-bar hidden"><span class="card-title">Layout Settings</span><button type="button" class="touch-btn sm" data-close-sheet>Close</button></div>
+      <div class="sheet-mobile-bar hidden">
+        <span class="card-title">Layout Settings</span>
+        <div class="sheet-mobile-actions">
+          <button type="button" class="touch-btn sm ghost" data-toggle-sheet-size aria-expanded="false">Expand</button>
+          <button type="button" class="touch-btn sm" data-close-sheet>Close</button>
+        </div>
+      </div>
 
       <!-- Expanded 2-Tab Layout Right Dock (Element | Page & Map) -->
       <div class="right-dock-expanded">
@@ -939,12 +968,13 @@
                 </span>
               </button>
               <div class="ui-collapse-body">
-                <div style="display:flex;gap:4px;flex-wrap:wrap;padding-bottom:6px;border-bottom:1px solid var(--ui-border-subtle);">
-                  <button id="btn-el-center-h" type="button" class="touch-btn sm" style="padding:2px 7px;font-size:11px;min-height:25px;" title="Center Horizontally">Center</button>
-                  <button id="btn-el-dup" type="button" class="touch-btn sm" style="padding:2px 7px;font-size:11px;min-height:25px;" title="Duplicate Box">Dup</button>
-                  <button id="btn-el-up" type="button" class="touch-btn sm" style="padding:2px 7px;font-size:11px;min-height:25px;" title="Bring Forward">Up</button>
-                  <button id="btn-el-dn" type="button" class="touch-btn sm" style="padding:2px 7px;font-size:11px;min-height:25px;" title="Send Backward">Dn</button>
-                  <button id="btn-delete-element" type="button" class="touch-btn danger sm" style="padding:2px 8px;font-size:11px;min-height:25px;margin-left:auto;">Del</button>
+                <div class="el-quick-actions">
+                  <button id="btn-el-center-h" type="button" class="touch-btn sm" title="Center Horizontally">Center</button>
+                  <button id="btn-el-dup" type="button" class="touch-btn sm" title="Duplicate Box">Dup</button>
+                  <button id="btn-el-up" type="button" class="touch-btn sm" title="Bring Forward">Up</button>
+                  <button id="btn-el-dn" type="button" class="touch-btn sm" title="Send Backward">Dn</button>
+                  <span class="el-quick-sep" aria-hidden="true"></span>
+                  <button id="btn-delete-element" type="button" class="touch-btn danger sm el-quick-del">Del</button>
                 </div>
                 <div id="layout-inspector-body" style="display:flex;flex-direction:column;gap:10px;font-size:12px;"></div>
               </div>
@@ -1281,6 +1311,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
             <span>Types</span>
           </button>
+          <span class="attr-ribbon-sep" aria-hidden="true"></span>
           <button id="btn-attr-del-col" type="button" class="attr-ribbon-btn danger" title="Delete Column">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
             <span>Del Col</span>

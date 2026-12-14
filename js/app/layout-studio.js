@@ -183,7 +183,12 @@ function renderLayoutMapCanvas(projData) {
   const cssH = Math.max(1, Math.round(rect.height));
   if (cssW < 2 || cssH < 2) return;
 
-  const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  let dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  // Protect iOS Safari GPU memory when paper preview is zoomed (<= 12 MP preview canvas)
+  const rawPixels = cssW * cssH * dpr * dpr;
+  if (rawPixels > 12000000) {
+    dpr = Math.max(0.75, Math.sqrt(12000000 / (cssW * cssH)));
+  }
   const targetW = Math.round(cssW * dpr);
   const targetH = Math.round(cssH * dpr);
 
@@ -2338,3 +2343,43 @@ async function exportReportPdf() {
   }
 }
 window.__tgisExportReportPdf = exportReportPdf;
+
+// Paper Preview Zoom (Fit / 150% / 200%) — Inspect TH Sarabun New & DMS grid crisply without affecting Export
+(function initLayoutPaperZoom() {
+  const stage = document.getElementById('repStage');
+  const wrap = document.getElementById('report-paper-wrap');
+  const btns = Array.from(document.querySelectorAll('.paper-zoom-btn[data-paper-zoom]'));
+  if (!stage || !wrap || !btns.length) return;
+
+  function setLayoutPaperZoom(scaleVal) {
+    const s = Math.max(1, Math.min(2.5, Number(scaleVal) || 1));
+    const zoomed = s > 1.01;
+    stage.classList.toggle('is-paper-zoomed', zoomed);
+    wrap.style.width = zoomed ? `${Math.round(s * 100)}%` : '100%';
+    wrap.style.height = zoomed ? `${Math.round(s * 100)}%` : '100%';
+    wrap.style.flexShrink = zoomed ? '0' : '';
+    btns.forEach((b) => {
+      const match = Math.abs(Number(b.getAttribute('data-paper-zoom')) - s) < 0.05;
+      b.classList.toggle('active', match);
+      b.setAttribute('aria-pressed', String(match));
+    });
+    requestAnimationFrame(() => {
+      if (zoomed) {
+        stage.scrollLeft = Math.max(0, Math.round((stage.scrollWidth - stage.clientWidth) / 2));
+        stage.scrollTop = Math.max(0, Math.round((stage.scrollHeight - stage.clientHeight) / 3));
+      } else {
+        stage.scrollLeft = 0;
+        stage.scrollTop = 0;
+      }
+      if (typeof currentProject === 'function') {
+        const proj = currentProject();
+        if (proj) renderLayoutMapCanvas(proj);
+      }
+    });
+  }
+
+  btns.forEach((btn) => {
+    btn.addEventListener('click', () => setLayoutPaperZoom(btn.getAttribute('data-paper-zoom')));
+  });
+  window.__tgisSetLayoutPaperZoom = setLayoutPaperZoom;
+})();

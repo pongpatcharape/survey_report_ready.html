@@ -2110,6 +2110,33 @@ async function applyOverviewBridgeHandoff(payload) {
     if (wsMap) wsMap.classList.add('sidebar-collapsed');
     if (wsLay) wsLay.classList.add('sidebar-collapsed');
   }
+  // Collapsible Portrait Topbar Menu (Matches index.html behavior on <= 980px)
+  (function initFlightTopbarMenu() {
+    const topbar = document.querySelector('.topbar');
+    const menuBtn = document.getElementById('btn-fi-menu');
+    if (!topbar || !menuBtn) return;
+    const closeMenu = () => {
+      if (!topbar.classList.contains('open')) return;
+      topbar.classList.remove('open');
+      menuBtn.setAttribute('aria-expanded', 'false');
+    };
+    menuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const open = topbar.classList.toggle('open');
+      menuBtn.setAttribute('aria-expanded', String(open));
+    });
+    topbar.addEventListener('click', (e) => {
+      if (e.target.closest('.fi-topbar-secondary button, #btn-new-proj, #btn-manage-proj')) {
+        setTimeout(closeMenu, 0);
+      }
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (topbar.classList.contains('open') && e.target.closest && !e.target.closest('.topbar')) closeMenu();
+    }, true);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeMenu();
+    });
+  })();
   updateDynamicPrintStyle();
   applyLayoutBoxesToDom();
   await (async () => {

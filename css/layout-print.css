@@ -11,6 +11,12 @@
   background: var(--ui-bg-canvas);
 }
 
+@media (min-width: 1440px) {
+  #page-layout.app {
+    --ui-dock-right-w: 332px;
+  }
+}
+
 #page-layout .stage-col {
   gap: 0;
   position: relative;
@@ -22,6 +28,101 @@
   background-color: #eaedf1;
   padding: 62px 16px 16px;
   box-shadow: inset 0 1px 3px rgba(16, 24, 40, 0.04);
+}
+#page-layout .canvas-stage.is-paper-zoomed {
+  overflow: auto;
+  align-items: flex-start;
+  justify-content: flex-start;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+}
+
+/* Mode labels for Pan Map / Edit Boxes (Always legible on both PC & iPad) */
+.cap-tool-btn.has-mode-lbl {
+  width: auto;
+  padding: 0 10px;
+  gap: 5px;
+}
+.cap-mode-lbl {
+  font-family: var(--ui-font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  .cap-tool-btn.has-mode-lbl {
+    padding: 0 8px;
+  }
+  .cap-mode-lbl {
+    font-size: 11px;
+  }
+}
+
+/* Floating Paper Preview Zoom Control (Bottom-Left of Layout Stage) */
+.layout-paper-zoom-ctrl {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 22;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--ui-border-default);
+  box-shadow: var(--ui-shadow-sm);
+}
+.paper-zoom-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ui-fg-secondary);
+  font-family: var(--ui-font-sans);
+  font-size: 11px;
+  font-weight: 650;
+  min-height: 26px;
+  padding: 0 8px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+.paper-zoom-btn:hover {
+  background: var(--ui-bg-subtle);
+  color: var(--ui-fg-primary);
+}
+.paper-zoom-btn.active {
+  background: var(--ui-accent-soft);
+  border-color: var(--ui-accent-soft-border, rgba(36, 87, 167, 0.28));
+  color: var(--ui-accent);
+}
+
+/* Selected Element Quick Actions (Touch-safe separation for Del) */
+.el-quick-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ui-border-subtle);
+}
+.el-quick-actions .touch-btn.sm {
+  padding: 2px 8px;
+  font-size: 11px;
+  min-height: 26px;
+}
+.el-quick-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--ui-border-default);
+  margin-left: auto;
+  margin-right: 2px;
+  flex-shrink: 0;
+}
+.el-quick-actions .el-quick-del {
+  background: rgba(194, 65, 75, 0.06);
 }
 
 /* Floating Centered Capsule Toolbar for Page 2 Layout (Matches Map View 1:1) */
@@ -273,16 +374,35 @@
 @media (pointer: coarse) {
   .layout-dock-tab,
   .insp-seg-btn {
-    min-height: 36px;
-    height: 36px;
+    min-height: 40px;
+    height: 40px;
+  }
+  .cap-tool-btn.has-mode-lbl {
+    width: auto;
+    min-height: 44px;
+    height: 44px;
+    padding: 0 11px;
+  }
+  .paper-zoom-btn {
+    min-height: 38px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+  .el-quick-actions {
+    gap: 6px;
+  }
+  .el-quick-actions .touch-btn.sm {
+    min-height: 40px;
+    padding: 4px 11px;
+    font-size: 12px;
   }
   .insp-color-chip {
-    height: 38px;
+    height: 40px;
   }
   .insp-color-chip input[type="color"] {
-    width: 30px !important;
-    height: 30px !important;
-    min-height: 30px !important;
+    width: 32px !important;
+    height: 32px !important;
+    min-height: 32px !important;
   }
 }
 .insp-color-hex {

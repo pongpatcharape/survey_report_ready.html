@@ -68,8 +68,8 @@
 }
 
 .attr-modal-card {
-  width: min(1140px, 98vw);
-  height: min(86dvh, 840px);
+  width: min(1560px, 96vw);
+  height: min(90dvh, 920px);
   background-color: var(--ui-bg-surface);
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-xl);
@@ -251,9 +251,14 @@
   border-color: rgba(36, 87, 167, 0.22);
   color: var(--ui-accent);
 }
+.attr-ribbon-btn.danger {
+  color: var(--ui-danger);
+  background: rgba(194, 65, 75, 0.06);
+  border-color: rgba(194, 65, 75, 0.16);
+}
 .attr-ribbon-btn.danger:hover:not(:disabled) {
   background: var(--ui-danger-soft);
-  border-color: rgba(194, 65, 75, 0.22);
+  border-color: rgba(194, 65, 75, 0.34);
   color: var(--ui-danger);
 }
 .attr-ribbon-btn:disabled {
@@ -767,34 +772,55 @@ td.sheet-cell.has-formula::before {
 }
 @media (pointer: coarse) {
   .sheet-th-drag-bar {
-    min-height: 32px;
-    padding: 5px 7px;
+    min-height: 38px;
+    padding: 6px 8px;
   }
   .row-drag-handle {
-    width: 36px;
-    height: 36px;
+    width: 40px;
+    height: 40px;
   }
   .attr-pager-btn {
-    height: 36px;
-    min-width: 36px;
-    padding: 0 10px;
+    height: 40px;
+    min-width: 40px;
+    padding: 0 11px;
   }
   .attr-pager-size {
-    height: 36px !important;
-    min-height: 36px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    font-size: 16px !important;
+  }
+  .attr-fx-bar {
+    height: 44px;
   }
   .attr-fx-btn,
   .sheet-row-act-btn,
   .tb-help-btn {
-    min-width: 36px;
-    min-height: 36px;
-    width: 36px;
-    height: 36px;
+    min-width: 40px;
+    min-height: 40px;
+    width: 40px;
+    height: 40px;
   }
   .attr-ribbon-btn,
-  .attr-subpanel .touch-btn.sm {
-    min-height: 36px !important;
+  .attr-subpanel .touch-btn.sm,
+  .calc-chip {
+    min-height: 40px !important;
     height: auto;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .attr-search-wrap {
+    height: 40px;
+  }
+  .attr-search-wrap input,
+  .attr-fx-input,
+  .sheet-cell-editor,
+  .attr-subpanel input[type="text"],
+  .attr-subpanel select,
+  .tb-pane-scroll input[type="text"],
+  .tb-pane-scroll input[type="number"],
+  .tb-pane-scroll select {
+    font-size: 16px !important;
+    min-height: 40px !important;
   }
 }
 
@@ -813,6 +839,9 @@ table.attr-grid thead th.sortable:hover {
 /* --- Field Calculator & CSV Subpanel --- */
 .attr-subpanel {
   flex: 0 0 auto;
+  max-height: 36dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 12px 18px;
   border-bottom: 1px solid var(--ui-border-default);
   background: var(--ui-bg-subtle);
@@ -929,8 +958,8 @@ table.attr-grid tbody select:focus {
    2-Column Starline Toolbox Modal (#toolbox-modal)
    ============================================================================ */
 .tb-modal-card {
-  width: min(740px, 95vw);
-  height: min(560px, 88dvh);
+  width: min(820px, 95vw);
+  height: min(600px, 88dvh);
   max-height: 90dvh;
   border-radius: 16px;
 }

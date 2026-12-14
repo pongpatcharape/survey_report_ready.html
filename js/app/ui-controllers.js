@@ -4495,20 +4495,38 @@ window.__TGIS_OVERVIEW_BRIDGE__ = {
   const btn = (s) => nav.querySelector('[data-sheet="' + s + '"]');
   const onLayout = () => !document.getElementById('page-layout').classList.contains('hidden');
   const cur = () => (body.classList.contains('sheet-left') ? 'left' : body.classList.contains('sheet-right') ? 'right' : 'none');
+  const sheetSizeBtns = Array.from(document.querySelectorAll('[data-toggle-sheet-size]'));
+  function syncSheetSizeButtons() {
+    const exp = body.classList.contains('sheet-expanded');
+    sheetSizeBtns.forEach((b) => {
+      b.textContent = exp ? 'Half' : 'Expand';
+      b.setAttribute('aria-expanded', String(exp));
+    });
+  }
   function setSheet(s) {
     body.classList.toggle('sheet-left', s === 'left');
     body.classList.toggle('sheet-right', s === 'right');
+    if (s === 'none') {
+      body.classList.remove('sheet-expanded');
+      syncSheetSizeButtons();
+    }
     nav.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.sheet === s));
   }
+  sheetSizeBtns.forEach((sizeBtn) => {
+    sizeBtn.addEventListener('click', () => {
+      body.classList.toggle('sheet-expanded');
+      syncSheetSizeButtons();
+    });
+  });
   function syncNav() {
     const L = onLayout();
     btn('left').classList.toggle('nav-hide', L);
     const noneIcon = btn('none').querySelector('.ms-icon');
     const rightIcon = btn('right').querySelector('.ms-icon');
     if (noneIcon) noneIcon.textContent = L ? 'grid_view' : 'map';
-    btn('none').querySelector('.nl').textContent = L ? 'Layout' : 'Map';
+    btn('none').querySelector('.nl').textContent = L ? 'Paper' : 'Map';
     if (rightIcon) rightIcon.textContent = L ? 'settings' : 'tune';
-    btn('right').querySelector('.nl').textContent = L ? 'Layout' : 'Inspector';
+    btn('right').querySelector('.nl').textContent = L ? 'Settings' : 'Inspector';
     setSheet('none');
     topbar.classList.remove('open');
     if (menu) menu.setAttribute('aria-expanded', 'false');

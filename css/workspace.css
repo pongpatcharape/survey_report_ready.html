@@ -1033,6 +1033,36 @@ aside.left-dock .left-basemap-section .card-title {
   background: var(--ui-accent-hover);
   color: #ffffff;
 }
+/* Persistent Toggles (Snap, Multi-Select) use Soft-Tinted Navy so Export & Primary Mode stay focal */
+#btn-snap.cap-tool-btn.active,
+#btn-multi-select.cap-tool-btn.active {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  box-shadow: inset 0 0 0 1px var(--ui-accent-soft-border, rgba(36, 87, 167, 0.28));
+}
+#btn-snap.cap-tool-btn.active:hover:not(:disabled),
+#btn-multi-select.cap-tool-btn.active:hover:not(:disabled) {
+  background: var(--ui-accent-soft-hover);
+  color: var(--ui-accent-deep);
+}
+.cap-lbl {
+  display: none;
+  font-family: var(--ui-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+@media (min-width: 1280px) and (pointer: fine) {
+  .cap-tool-btn.has-lbl {
+    width: auto;
+    padding: 0 10px;
+    gap: 5px;
+  }
+  .cap-tool-btn.has-lbl .cap-lbl {
+    display: inline;
+  }
+}
 .cap-tool-btn:disabled {
   opacity: 0.3;
   cursor: not-allowed;
@@ -1573,10 +1603,15 @@ aside.sidebar .panel-card {
     padding: 0 10px;
     gap: 6px;
   }
-  .topbar .crs-pill { display: none; }
+  .topbar .crs-pill {
+    display: inline-flex;
+    padding: 0 5px;
+    gap: 2px;
+  }
+  .topbar .crs-pill .k { display: none; }
   .topbar .ui-search-pill {
-    min-width: 145px;
-    max-width: 185px;
+    min-width: 130px;
+    max-width: 170px;
   }
   .topbar .lbl-long { display: none; }
   .topbar .lbl-short { display: inline; }
@@ -1649,6 +1684,7 @@ aside.sidebar .panel-card {
     overflow: visible;
   }
   .topbar.open .topbar-divider,
+  .topbar.open .crs-pill,
   .topbar.open > .topbar-group:last-child {
     display: flex;
     flex-wrap: wrap;
@@ -1656,6 +1692,11 @@ aside.sidebar .panel-card {
     border-left: 0;
     padding-left: 0;
     padding-top: 6px;
+  }
+  .topbar.open .crs-pill {
+    width: auto;
+    padding: 4px 8px;
+    margin-top: 4px;
   }
 
   .app,
@@ -1677,8 +1718,15 @@ aside.sidebar .panel-card {
     display: flex !important;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
     padding: 8px 14px;
     border-bottom: 1px solid var(--ui-border-default);
+    flex-shrink: 0;
+  }
+  .sheet-mobile-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     flex-shrink: 0;
   }
 
@@ -1690,7 +1738,7 @@ aside.sidebar .panel-card {
     right: 0;
     bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
     height: auto;
-    max-height: 70dvh;
+    max-height: 48dvh;
     overflow-y: auto;
     padding: 0 10px calc(24px + env(safe-area-inset-bottom, 0px));
     background: var(--ui-bg-canvas);
@@ -1701,7 +1749,15 @@ aside.sidebar .panel-card {
     z-index: 30;
     transform: translateY(115%);
     visibility: hidden;
-    transition: transform 0.22s ease, visibility 0s linear 0.22s;
+    transition: transform 0.22s ease, max-height 0.2s ease, visibility 0s linear 0.22s;
+  }
+  aside.left-dock {
+    max-height: 54dvh;
+  }
+  body.sheet-expanded aside.left-dock,
+  body.sheet-expanded aside.sidebar,
+  body.sheet-expanded #map-right-dock {
+    max-height: 76dvh;
   }
   .left-dock-expanded,
   .right-dock-expanded,
@@ -1779,13 +1835,19 @@ aside.sidebar .panel-card {
 @media (pointer: coarse) {
   :root {
     --ui-topbar-h: 54px;
-    --ui-control-h-sm: 38px;
-    --ui-control-h-md: 42px;
+    --ui-control-h-sm: 40px;
+    --ui-control-h-md: 44px;
     --ui-control-h-lg: 44px;
   }
+  .map-capsule-bar {
+    gap: 5px;
+    padding: 4px 5px;
+  }
   .cap-tool-btn {
-    width: 42px;
-    height: 42px;
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
   }
   .hud-tool-btn {
     width: var(--ui-control-h-lg);
@@ -1793,8 +1855,8 @@ aside.sidebar .panel-card {
   }
   .rail-icon-btn,
   .rail-layer-btn {
-    width: 42px;
-    height: 42px;
+    width: 44px;
+    height: 44px;
   }
   .project-cluster .touch-btn.sm.icon-btn,
   .dock-collapse-btn,
@@ -1802,10 +1864,10 @@ aside.sidebar .panel-card {
   .layer-cloud-btn,
   .layer-group-toggle,
   .layer-more-btn {
-    min-width: 36px;
-    min-height: 36px;
-    width: 36px;
-    height: 36px;
+    min-width: 40px;
+    min-height: 40px;
+    width: 40px;
+    height: 40px;
   }
   .layer-more-btn {
     opacity: 0.85;
@@ -1839,11 +1901,20 @@ aside.sidebar .panel-card {
   aside.sidebar .touch-btn.sm,
   .map-search-panel .touch-btn.sm,
   #layout-right-dock .touch-btn.sm {
-    min-height: 36px !important;
+    min-height: 40px !important;
     height: auto;
   }
-  .project-cluster select {
-    min-height: 36px;
-    font-size: 13px;
+  aside.left-dock select,
+  aside.left-dock input[type="text"],
+  aside.left-dock input[type="number"],
+  aside.sidebar select,
+  aside.sidebar input[type="text"],
+  aside.sidebar input[type="number"],
+  .project-cluster select,
+  .crs-pill select,
+  .ui-search-pill input,
+  #map-search-input {
+    min-height: 40px;
+    font-size: 16px !important;
   }
 }

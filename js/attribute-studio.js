@@ -644,84 +644,14 @@
   }
 
   // Fallback self-contained PKZIP 2.0 STORE + CRC-32 (used if window.TGISNotam.buildZipBytes is absent)
-  const CRC32_TABLE = (() => {
-    const t = new Uint32Array(256);
-    for (let n = 0; n < 256; n++) {
-      let c = n;
-      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
-      t[n] = c >>> 0;
+  function buildZipViaShared(entries) {
+    if (global.TGISZip && typeof global.TGISZip.buildZipBytes === 'function') {
+      return global.TGISZip.buildZipBytes(entries);
     }
-    return t;
-  })();
-
-  function crc32(bytes) {
-    let c = 0xffffffff;
-    for (let i = 0; i < bytes.length; i++) c = CRC32_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
-    return (c ^ 0xffffffff) >>> 0;
-  }
-
-  function fallbackBuildZipBytes(entries) {
-    const enc = new TextEncoder();
-    const parts = [];
-    const central = [];
-    let offset = 0;
-
-    entries.forEach((entry) => {
-      const nameBytes = enc.encode(entry.name);
-      const dataBytes = typeof entry.data === 'string' ? enc.encode(entry.data) : new Uint8Array(entry.data);
-      const crc = crc32(dataBytes);
-      const size = dataBytes.length;
-
-      const lh = new Uint8Array(30 + nameBytes.length);
-      const lv = new DataView(lh.buffer);
-      lv.setUint32(0, 0x04034b50, true);
-      lv.setUint16(4, 20, true);
-      lv.setUint16(6, 0x0800, true); // UTF-8 flag
-      lv.setUint16(8, 0, true); // STORE
-      lv.setUint32(14, crc, true);
-      lv.setUint32(18, size, true);
-      lv.setUint32(22, size, true);
-      lv.setUint16(26, nameBytes.length, true);
-      lh.set(nameBytes, 30);
-
-      parts.push(lh, dataBytes);
-
-      const ch = new Uint8Array(46 + nameBytes.length);
-      const cv = new DataView(ch.buffer);
-      cv.setUint32(0, 0x02014b50, true);
-      cv.setUint16(4, 20, true);
-      cv.setUint16(6, 20, true);
-      cv.setUint16(8, 0x0800, true);
-      cv.setUint16(10, 0, true);
-      cv.setUint32(16, crc, true);
-      cv.setUint32(20, size, true);
-      cv.setUint32(24, size, true);
-      cv.setUint16(28, nameBytes.length, true);
-      cv.setUint32(42, offset, true);
-      ch.set(nameBytes, 46);
-      central.push(ch);
-
-      offset += lh.length + dataBytes.length;
-    });
-
-    const centralOffset = offset;
-    let centralSize = 0;
-    central.forEach((c) => { parts.push(c); centralSize += c.length; });
-
-    const eocd = new Uint8Array(22);
-    const ev = new DataView(eocd.buffer);
-    ev.setUint32(0, 0x06054b50, true);
-    ev.setUint16(8, entries.length, true);
-    ev.setUint16(10, entries.length, true);
-    ev.setUint32(12, centralSize, true);
-    ev.setUint32(16, centralOffset, true);
-    parts.push(eocd);
-
-    const totalLen = parts.reduce((s, p) => s + p.length, 0);
-    const out = new Uint8Array(totalLen);
-    let pOff = 0;
-    parts.forEach((p) => { out.set(p, pOff); pOff += p.length; });
-    return out;
+    if (global.TGISNotam && typeof global.TGISNotam.buildZipBytes === 'function') {
+      return global.TGISNotam.buildZipBytes(entries);
+    }
+    throw new Error('TGISZip (zip-utils.js) is required to build XLSX ZIP.');
   }
 
   function buildStyledXlsxBytes(headers, rows, sheetName) {
@@ -843,11 +773,7 @@
   <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
 </Relationships>`;
 
-    const zipFn = (global.TGISNotam && typeof global.TGISNotam.buildZipBytes === 'function')
-      ? global.TGISNotam.buildZipBytes
-      : fallbackBuildZipBytes;
-
-    return zipFn([
+    return buildZipViaShared([
       { name: '[Content_Types].xml', data: contentTypesXml },
       { name: '_rels/.rels', data: relsXml },
       { name: 'xl/workbook.xml', data: workbookXml },

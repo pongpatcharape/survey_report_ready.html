@@ -7,7 +7,7 @@
  * ============================================================================ */
 self.TGIS_IS_WORKER = true;
 
-importScripts('./spatial-index.js', './geometry-core.js');
+importScripts('./spatial-index.js', './zip-utils.js', './geometry-core.js');
 try {
   importScripts('../vendor/polygon-clipping/polygon-clipping.umd.min.js');
 } catch (_) {

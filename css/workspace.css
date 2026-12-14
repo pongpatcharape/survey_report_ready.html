@@ -987,9 +987,7 @@ aside.left-dock .left-basemap-section .card-title {
   align-items: center;
   gap: 3px;
   padding: 4px;
-  background: rgba(255, 255, 255, 0.97);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(255, 255, 255, 0.98);
   border: 1px solid var(--ui-border-default);
   border-radius: 14px;
   box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
@@ -1100,9 +1098,7 @@ aside.left-dock .left-basemap-section .card-title {
   justify-content: center;
   gap: 3px;
   padding: 3px 6px;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.98);
   border: 1px solid var(--ui-border-default);
   border-radius: 10px;
   box-shadow: var(--ui-shadow-sm);
@@ -1142,9 +1138,7 @@ aside.left-dock .left-basemap-section .card-title {
 }
 
 .toolbar-card {
-  background: var(--ui-bg-glass-strong);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.98);
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-md);
   padding: 4px 6px;
@@ -1351,9 +1345,7 @@ aside.sidebar .panel-card {
 .hud-north-arrow {
   width: var(--ui-control-h-md);
   min-height: 44px;
-  background: var(--ui-bg-glass-strong);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(255, 255, 255, 0.97);
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-md);
   padding: 5px 4px;
@@ -1483,9 +1475,7 @@ aside.sidebar .panel-card {
 
 .hud-scale-bar {
   pointer-events: auto;
-  background: var(--ui-bg-glass-strong);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(255, 255, 255, 0.97);
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-sm);
   padding: 5px 10px;
@@ -1500,9 +1490,7 @@ aside.sidebar .panel-card {
 
 .active-layer-hud-pill {
   pointer-events: auto;
-  background: var(--ui-bg-glass-strong);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(255, 255, 255, 0.97);
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-sm);
   padding: 4px 8px;

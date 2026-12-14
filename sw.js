@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tgis-geostudio-pwa-v36';
+const CACHE_NAME = 'tgis-geostudio-pwa-v39';
 const APP_SHELL = [
   './',
   './index.html',
@@ -12,6 +12,9 @@ const APP_SHELL = [
   './css/flight-index.css',
   './js/platform-bridge.js',
   './js/spatial-index.js',
+  './js/zip-utils.js',
+  './js/storage-idb.js',
+  './js/basemap-tiles.js',
   './js/gis-worker.js',
   './js/geometry-core.js',
   './js/geoprocessing.js',
@@ -23,6 +26,17 @@ const APP_SHELL = [
   './js/field-tools.js',
   './js/flight-index.js',
   './js/layout-union.js',
+  './js/app/state-store.js',
+  './js/app/map-engine.js',
+  './js/app/layout-studio.js',
+  './js/app/attribute-panel.js',
+  './js/app/io-cloud-bridge.js',
+  './js/app/ui-controllers.js',
+  './js/flight/fi-state.js',
+  './js/flight/fi-map-renderer.js',
+  './js/flight/fi-layout-composer.js',
+  './js/flight/fi-export.js',
+  './js/flight/fi-ui.js',
   './cloud/TGIS_Drive_Bridge.gs',
   './manifest.json',
   './logo.png',

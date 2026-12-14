@@ -235,6 +235,9 @@
   // 4. Geodesic Interactive Measurement Engine (Distance, Azimuth, Area)
   // --------------------------------------------------------------------------
   function haversineDistanceMeters(p1, p2) {
+    if (global.TGISGeo && typeof global.TGISGeo.haversineMeters === 'function') {
+      return global.TGISGeo.haversineMeters(p1[0], p1[1], p2[0], p2[1]);
+    }
     const lon1 = p1[0] * DEG2RAD, lat1 = p1[1] * DEG2RAD;
     const lon2 = p2[0] * DEG2RAD, lat2 = p2[1] * DEG2RAD;
     const dLat = lat2 - lat1;

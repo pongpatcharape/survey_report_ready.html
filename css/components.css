@@ -22,9 +22,7 @@
   gap: 10px;
   border-radius: var(--ui-radius-md);
   border: 1px solid var(--ui-border-default);
-  background: var(--ui-bg-glass-strong);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.98);
   padding: 7px 12px;
   font-size: 12.5px;
   box-shadow: var(--ui-shadow-md);
@@ -107,8 +105,10 @@ input[data-lyr-name]:focus {
   border-color: var(--bd-hairline) !important;
 }
 
-/* --- Touch Buttons (Refined Grid Atlas Quiet Aesthetic) --- */
-.touch-btn {
+/* --- Unified Button System (.touch-btn & .btn — Shared across Map Studio & Flight Index) --- */
+.touch-btn,
+.btn {
+  appearance: none;
   min-height: var(--ui-control-h-md);
   padding: 5px 11px;
   border-radius: var(--ui-radius-sm);
@@ -123,6 +123,7 @@ input[data-lyr-name]:focus {
   justify-content: center;
   gap: 5px;
   white-space: nowrap;
+  text-decoration: none;
   cursor: pointer;
   touch-action: manipulation;
   user-select: none;
@@ -131,74 +132,126 @@ input[data-lyr-name]:focus {
   transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease, transform 0.08s ease;
 }
 
-.touch-btn:hover:not(:disabled) {
+.touch-btn:hover:not(:disabled),
+.btn:hover:not(:disabled) {
   background-color: var(--ui-bg-subtle);
   border-color: var(--ui-border-strong);
 }
 
-.touch-btn:active:not(:disabled) {
+.touch-btn:active:not(:disabled),
+.btn:active:not(:disabled) {
   transform: scale(0.985);
 }
 
-.touch-btn:disabled {
+.touch-btn:disabled,
+.btn:disabled {
   opacity: 0.42;
   cursor: not-allowed;
   box-shadow: none;
 }
 
-.touch-btn.ghost {
+.touch-btn.ghost,
+.btn.ghost {
   background-color: transparent;
   border-color: transparent;
   color: var(--ui-fg-secondary);
   box-shadow: none;
 }
 
-.touch-btn.ghost:hover:not(:disabled) {
+.touch-btn.ghost:hover:not(:disabled),
+.btn.ghost:hover:not(:disabled) {
   background-color: var(--ui-bg-muted);
   border-color: transparent;
   color: var(--ui-fg-primary);
 }
 
-.touch-btn.active {
+.touch-btn.primary,
+.btn.primary {
+  background-color: var(--ui-fg-primary);
+  border-color: var(--ui-fg-primary);
+  color: #ffffff;
+}
+
+.touch-btn.primary:hover:not(:disabled),
+.btn.primary:hover:not(:disabled) {
+  background-color: #1f2937;
+  border-color: #1f2937;
+}
+
+.touch-btn.active,
+.btn.active,
+.btn.accent,
+.btn.active-toggle {
   background-color: var(--ui-accent);
   border-color: var(--ui-accent);
   color: #ffffff;
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12);
 }
 
-.touch-btn.active:hover:not(:disabled) {
+.touch-btn.active:hover:not(:disabled),
+.btn.active:hover:not(:disabled),
+.btn.accent:hover:not(:disabled),
+.btn.active-toggle:hover:not(:disabled) {
   background-color: var(--ui-accent-hover);
   border-color: var(--ui-accent-hover);
 }
 
-.touch-btn.soft-active {
+.touch-btn.soft-active,
+.btn.soft,
+.btn.soft-active {
   background-color: var(--ui-accent-soft);
   border-color: rgba(36, 87, 167, 0.22);
   color: var(--ui-accent);
   box-shadow: none;
 }
 
-.touch-btn.soft-active:hover:not(:disabled) {
+.touch-btn.soft-active:hover:not(:disabled),
+.btn.soft:hover:not(:disabled),
+.btn.soft-active:hover:not(:disabled) {
   background-color: var(--ui-accent-soft-hover);
   border-color: rgba(36, 87, 167, 0.32);
 }
 
-.touch-btn.danger {
+.btn.ok {
+  background-color: var(--ui-success-soft, #ecfdf5);
+  border-color: rgba(11, 117, 92, 0.24);
+  color: var(--ui-success);
+  box-shadow: none;
+}
+
+.btn.warn {
+  background-color: var(--ui-warning-soft, #fffbeb);
+  border-color: rgba(180, 83, 9, 0.24);
+  color: var(--ui-warning);
+  box-shadow: none;
+}
+
+.touch-btn.danger,
+.btn.danger {
   color: var(--ui-danger);
   border-color: rgba(194, 65, 75, 0.26);
   background-color: var(--ui-bg-surface);
 }
 
-.touch-btn.danger:hover:not(:disabled) {
+.touch-btn.danger:hover:not(:disabled),
+.btn.danger:hover:not(:disabled) {
   background-color: var(--ui-danger-soft);
   border-color: rgba(194, 65, 75, 0.42);
 }
 
-.touch-btn.sm {
+.touch-btn.sm,
+.btn.sm {
   min-height: var(--ui-control-h-sm);
   padding: 4px 9px;
   font-size: var(--ui-text-xs);
   border-radius: var(--ui-radius-sm);
+}
+
+.btn.xs {
+  min-height: 24px;
+  padding: 2px 7px;
+  font-size: 10.5px;
+  border-radius: 6px;
 }
 
 .icon-btn {
@@ -206,11 +259,18 @@ input[data-lyr-name]:focus {
   padding: 4px 6px !important;
 }
 
+.btn.icon-only {
+  min-width: 26px;
+  padding: 2px;
+}
+
 @media (pointer: coarse) {
-  .touch-btn {
+  .touch-btn,
+  .btn {
     min-height: var(--ui-control-h-lg, 44px);
   }
-  .touch-btn.sm {
+  .touch-btn.sm,
+  .btn.sm {
     min-height: var(--ui-control-h-sm, 36px);
   }
   input[type="color"] {
@@ -368,104 +428,8 @@ input[data-lyr-name]:focus {
 }
 
 /* ============================================================================
-   v2 Design System Primitives (.ui-*) — Ready for ui-kit.html & Phase 2-4
+   v2 Design System Primitives (.ui-*) — Unified with .touch-btn / .btn above
    ============================================================================ */
-
-.ui-btn {
-  height: var(--ui-control-h-md);
-  padding: 0 11px;
-  border-radius: var(--ui-radius-sm);
-  border: 1px solid var(--ui-border-default);
-  background: var(--ui-bg-surface);
-  color: var(--ui-fg-primary);
-  font-family: var(--ui-font-sans);
-  font-size: var(--ui-text-sm);
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  white-space: nowrap;
-  cursor: pointer;
-  touch-action: manipulation;
-  user-select: none;
-  box-shadow: var(--ui-shadow-xs);
-  transition: background var(--ui-dur-fast) var(--ui-ease),
-              border-color var(--ui-dur-fast) var(--ui-ease),
-              color var(--ui-dur-fast) var(--ui-ease),
-              box-shadow var(--ui-dur-fast) var(--ui-ease),
-              transform 80ms ease;
-}
-.ui-btn:hover:not(:disabled) {
-  background: var(--ui-bg-subtle);
-  border-color: var(--ui-border-strong);
-}
-.ui-btn:active:not(:disabled) {
-  transform: scale(0.985);
-}
-.ui-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-  box-shadow: none;
-}
-
-.ui-btn.is-sm {
-  height: var(--ui-control-h-sm);
-  padding: 0 9px;
-  font-size: var(--ui-text-xs);
-  border-radius: var(--ui-radius-xs);
-  gap: 5px;
-}
-.ui-btn.is-icon {
-  width: var(--ui-control-h-md);
-  padding: 0;
-}
-.ui-btn.is-icon.is-sm {
-  width: var(--ui-control-h-sm);
-}
-
-.ui-btn.is-primary {
-  background: var(--ui-accent);
-  border-color: var(--ui-accent);
-  color: var(--ui-fg-on-accent);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.16);
-}
-.ui-btn.is-primary:hover:not(:disabled) {
-  background: var(--ui-accent-hover);
-  border-color: var(--ui-accent-hover);
-}
-
-.ui-btn.is-soft {
-  background: var(--ui-accent-soft);
-  border-color: rgba(36, 87, 167, 0.18);
-  color: var(--ui-accent);
-  box-shadow: none;
-}
-.ui-btn.is-soft:hover:not(:disabled) {
-  background: var(--ui-accent-soft-hover);
-  border-color: rgba(36, 87, 167, 0.28);
-}
-
-.ui-btn.is-ghost {
-  background: transparent;
-  border-color: transparent;
-  color: var(--ui-fg-secondary);
-  box-shadow: none;
-}
-.ui-btn.is-ghost:hover:not(:disabled) {
-  background: var(--ui-bg-muted);
-  color: var(--ui-fg-primary);
-}
-
-.ui-btn.is-danger {
-  background: var(--ui-bg-surface);
-  border-color: rgba(194, 65, 75, 0.28);
-  color: var(--ui-danger);
-}
-.ui-btn.is-danger:hover:not(:disabled) {
-  background: var(--ui-danger-soft);
-  border-color: rgba(194, 65, 75, 0.45);
-}
 
 /* Segmented Control */
 .ui-seg {
@@ -772,9 +736,7 @@ input[data-lyr-name]:focus {
 .ui-hud-stack {
   display: flex;
   flex-direction: column;
-  background: var(--ui-bg-glass-strong);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(255, 255, 255, 0.98);
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-md);
   box-shadow: var(--ui-shadow-sm);

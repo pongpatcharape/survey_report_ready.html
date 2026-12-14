@@ -1,0 +1,4065 @@
+/* ============================================================================
+ * TGIS App Module 2/6 — Symbology, Projection, Spatial Index, Map Canvas & Pointer Engine (js/app/map-engine.js)
+ * ============================================================================ */
+'use strict';
+
+// =====================================================================
+// LAYER SCHEMA & SYMBOLOGY HELPERS
+// =====================================================================
+const FIELD_TYPE_META = {
+  text:     { label: 'Text',           short: 'Aa',   gpkg: 'TEXT' },
+  integer:  { label: 'Integer (Long)', short: '123',  gpkg: 'INTEGER' },
+  float:    { label: 'Float (Double)', short: '1.2',  gpkg: 'REAL' },
+  date:     { label: 'Date',           short: 'Date', gpkg: 'DATE' },
+  dropdown: { label: 'Dropdown List',  short: 'List', gpkg: 'TEXT' }
+};
+
+function getLayerPropertyKeys(layer) {
+  const keys = new Set();
+  if (layer && layer.fieldSchema && typeof layer.fieldSchema === 'object') {
+    Object.keys(layer.fieldSchema).forEach((k) => {
+      if (k !== 'uid' && k !== 'deleted' && k !== 'updated') keys.add(k);
+    });
+  }
+  liveFeatures(layer).forEach((f) => {
+    const p = (f && f.properties) || {};
+    Object.keys(p).forEach((k) => {
+      if (k !== 'uid' && k !== 'deleted' && k !== 'updated') {
+        keys.add(k);
+      }
+    });
+  });
+  const all = Array.from(keys);
+  if (layer && Array.isArray(layer._columnOrder) && layer._columnOrder.length) {
+    const ordered = [];
+    const seen = new Set();
+    layer._columnOrder.forEach((k) => {
+      if (keys.has(k) && !seen.has(k)) {
+        ordered.push(k);
+        seen.add(k);
+      }
+    });
+    all.forEach((k) => {
+      if (!seen.has(k)) ordered.push(k);
+    });
+    return ordered;
+  }
+  return all;
+}
+
+function parseDropdownOptionsInput(rawStr) {
+  const parts = String(rawStr || '').split(/[,;\r\n]+/);
+  const seen = new Set();
+  const out = [];
+  parts.forEach((p) => {
+    const s = p.trim();
+    if (s && !seen.has(s)) {
+      seen.add(s);
+      out.push(s);
+    }
+  });
+  return out;
+}
+
+function getFieldSchema(layer, colName) {
+  const raw = layer && layer.fieldSchema && layer.fieldSchema[colName];
+  if (!raw || typeof raw !== 'object') {
+    return { type: 'text', options: [] };
+  }
+  const type = FIELD_TYPE_META[raw.type] ? raw.type : 'text';
+  const options = Array.isArray(raw.options)
+    ? raw.options.map((v) => String(v).trim()).filter(Boolean)
+    : [];
+  return { type, options };
+}
+
+function setFieldSchema(layer, colName, type, options) {
+  if (!layer || !colName) return;
+  if (!layer.fieldSchema || typeof layer.fieldSchema !== 'object') {
+    layer.fieldSchema = {};
+  }
+  const safeType = FIELD_TYPE_META[type] ? type : 'text';
+  const entry = { type: safeType };
+  if (safeType === 'dropdown') {
+    entry.options = Array.isArray(options)
+      ? options.map((v) => String(v).trim()).filter(Boolean)
+      : parseDropdownOptionsInput(options);
+  }
+  layer.fieldSchema[colName] = entry;
+}
+
+function coerceFieldValue(rawVal, schema) {
+  if (rawVal === undefined || rawVal === null) return '';
+  const s = String(rawVal).trim();
+  if (s === '') return '';
+  const type = (schema && schema.type) || 'text';
+  if (type === 'integer') {
+    const n = Number(s.replace(/,/g, ''));
+    return isFinite(n) ? Math.round(n) : '';
+  }
+  if (type === 'float') {
+    const n = Number(s.replace(/,/g, ''));
+    return isFinite(n) ? n : '';
+  }
+  if (type === 'date') {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const d = new Date(s);
+    if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+    return s;
+  }
+  return String(rawVal);
+}
+
+function inferFieldTypeFromFeatures(feats, colName) {
+  let hasVal = false;
+  let allInt = true;
+  let allNum = true;
+  let allDate = true;
+  for (let i = 0; i < feats.length; i++) {
+    const v = feats[i].properties ? feats[i].properties[colName] : undefined;
+    if (v === undefined || v === null || v === '') continue;
+    hasVal = true;
+    const s = String(v).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) allDate = false;
+    // Preserve leading-zero codes like "04844" as text
+    const hasLeadingZeroCode = typeof v === 'string' && /^0\d+$/.test(s);
+    const n = Number(s);
+    if (hasLeadingZeroCode || typeof v === 'boolean' || !isFinite(n)) {
+      allNum = false;
+      allInt = false;
+    } else if (!Number.isInteger(n) || s.includes('.')) {
+      allInt = false;
+    }
+  }
+  if (!hasVal) return 'text';
+  if (allDate) return 'date';
+  if (allInt) return 'integer';
+  if (allNum) return 'float';
+  return 'text';
+}
+
+function renderTypedFieldControlHtml(attrName, attrExtra, colName, val, schema, catField, catOptions) {
+  const s = schema || { type: 'text', options: [] };
+  const strVal = val === undefined || val === null ? '' : String(val);
+
+  if (s.type === 'dropdown') {
+    const opts = s.options || [];
+    const hasCur = strVal !== '' && opts.some((o) => String(o) === strVal);
+    return `<select ${attrName}="${escapeXml(colName)}" ${attrExtra}>
+      <option value="" ${strVal === '' ? 'selected' : ''}>— เลือก —</option>
+      ${opts.map((o) => `<option value="${escapeXml(o)}" ${strVal === String(o) ? 'selected' : ''}>${escapeXml(o)}</option>`).join('')}
+      ${strVal !== '' && !hasCur ? `<option value="${escapeXml(strVal)}" selected>${escapeXml(strVal)}</option>` : ''}
+    </select>`;
+  }
+
+  if (catField && colName === catField && catOptions && catOptions.length) {
+    return `<select ${attrName}="${escapeXml(colName)}" ${attrExtra}>
+      ${catOptions.map((c) => `<option value="${escapeXml(c.value)}" ${strVal === String(c.value) ? 'selected' : ''}>${escapeXml(c.label || c.value)} (${escapeXml(c.value)})</option>`).join('')}
+      ${!catOptions.some((c) => String(c.value) === strVal) ? `<option value="${escapeXml(strVal)}" selected>${escapeXml(strVal)}</option>` : ''}
+    </select>`;
+  }
+
+  if (s.type === 'date') {
+    const dateVal = /^\d{4}-\d{2}-\d{2}$/.test(strVal) ? strVal : '';
+    return `<input type="date" ${attrName}="${escapeXml(colName)}" ${attrExtra} value="${escapeXml(dateVal)}">`;
+  }
+
+  if (s.type === 'integer') {
+    return `<input type="number" step="1" inputmode="numeric" ${attrName}="${escapeXml(colName)}" ${attrExtra} value="${escapeXml(strVal)}">`;
+  }
+
+  if (s.type === 'float') {
+    return `<input type="number" step="any" inputmode="decimal" ${attrName}="${escapeXml(colName)}" ${attrExtra} value="${escapeXml(strVal)}">`;
+  }
+
+  return `<input type="text" ${attrName}="${escapeXml(colName)}" ${attrExtra} value="${escapeXml(strVal)}">`;
+}
+
+function classifyLayerValues(layer, fieldKey, replaceExisting) {
+  const field = fieldKey || layer.symbology.categorized.field;
+  if (!field) return 0;
+  const uniqueVals = new Set();
+  liveFeatures(layer).forEach((f) => {
+    const raw = f.properties ? f.properties[field] : undefined;
+    if (raw !== undefined && raw !== null && String(raw).trim() !== '') {
+      uniqueVals.add(String(raw).trim());
+    }
+  });
+
+  const existing = replaceExisting ? [] : [...(layer.symbology.categorized.categories || [])];
+  const seen = new Set(existing.map((c) => String(c.value)));
+  let idx = existing.length;
+
+  uniqueVals.forEach((val) => {
+    if (!seen.has(val)) {
+      seen.add(val);
+      existing.push({
+        value: val,
+        label: val,
+        visible: true,
+        fillColor: CATEGORY_PALETTE[idx % CATEGORY_PALETTE.length],
+        fillOpacity: 0.68,
+        strokeColor: '#0f172a'
+      });
+      idx += 1;
+    }
+  });
+
+  layer.symbology.categorized.categories = existing;
+  return uniqueVals.size;
+}
+
+function getFeatureRenderStyle(layer, feat) {
+  const sym = layer.symbology || { mode: 'single', single: {} };
+  if (sym.mode === 'categorized' && sym.categorized && sym.categorized.field) {
+    const field = sym.categorized.field;
+    const rawVal = feat.properties ? feat.properties[field] : '';
+    const valStr = rawVal === null || rawVal === undefined ? '' : String(rawVal).trim();
+    const cat = (sym.categorized.categories || []).find((c) => String(c.value) === valStr);
+    if (cat) {
+      if (cat.visible === false) return { hidden: true };
+      return {
+        hidden: false,
+        fillColor: cat.fillColor || '#2563eb',
+        fillOpacity: cat.fillOpacity !== undefined ? Number(cat.fillOpacity) : 0.68,
+        strokeColor: cat.strokeColor || '#0f172a',
+        strokeWidth: sym.categorized.strokeWidth !== undefined ? Number(sym.categorized.strokeWidth) : 1.5,
+        strokeDash: sym.categorized.strokeDash || 'solid'
+      };
+    }
+    // Unmatched feature in categorized mode
+    return {
+      hidden: false,
+      fillColor: '#94a3b8',
+      fillOpacity: 0.25,
+      strokeColor: '#475569',
+      strokeWidth: sym.categorized.strokeWidth !== undefined ? Number(sym.categorized.strokeWidth) : 1.5,
+      strokeDash: sym.categorized.strokeDash || 'solid'
+    };
+  }
+
+  const s = sym.single || {};
+  return {
+    hidden: false,
+    fillColor: s.fillColor || '#2563eb',
+    fillOpacity: s.fillOpacity !== undefined ? Number(s.fillOpacity) : 0.35,
+    strokeColor: s.strokeColor || '#1e3a8a',
+    strokeWidth: s.strokeWidth !== undefined ? Number(s.strokeWidth) : 1.6,
+    strokeDash: s.strokeDash || 'solid',
+    pointSize: s.pointSize !== undefined ? Number(s.pointSize) : 7,
+    pointShape: s.pointShape || 'circle'
+  };
+}
+
+function dashArrayAttr(dashMode, widthPx) {
+  const w = Math.max(1, widthPx);
+  if (dashMode === 'dashed') return `stroke-dasharray="${(w * 4).toFixed(1)} ${(w * 3).toFixed(1)}"`;
+  if (dashMode === 'dotted') return `stroke-dasharray="${w.toFixed(1)} ${(w * 2.2).toFixed(1)}" stroke-linecap="round"`;
+  return '';
+}
+
+// =====================================================================
+// PROJECTION & GEOMETRY HELPERS
+// =====================================================================
+function computeBoundsForLayers(layersList) {
+  let minLon = Infinity, minLat = Infinity, maxLon = -Infinity, maxLat = -Infinity;
+  (layersList || []).forEach((lyr) => {
+    const feats = liveFeatures(lyr);
+    for (let i = 0; i < feats.length; i++) {
+      const m = getFeatureMetrics(feats[i]);
+      if (isFinite(m.minLon)) {
+        if (m.minLon < minLon) minLon = m.minLon;
+        if (m.minLat < minLat) minLat = m.minLat;
+        if (m.maxLon > maxLon) maxLon = m.maxLon;
+        if (m.maxLat > maxLat) maxLat = m.maxLat;
+      }
+    }
+  });
+
+  if (!isFinite(minLon)) {
+    return { minLon: 97.5, minLat: 6.0, maxLon: 105.5, maxLat: 20.2 };
+  }
+  const padLon = Math.max((maxLon - minLon) * 0.1, 0.02);
+  const padLat = Math.max((maxLat - minLat) * 0.1, 0.02);
+  return {
+    minLon: minLon - padLon,
+    minLat: minLat - padLat,
+    maxLon: maxLon + padLon,
+    maxLat: maxLat + padLat
+  };
+}
+
+function getLockedProjectBaseBounds(projData) {
+  if (projData && projData.baseBounds && isFinite(projData.baseBounds.minLon) && isFinite(projData.baseBounds.maxLon) && isFinite(projData.baseBounds.minLat) && isFinite(projData.baseBounds.maxLat)) {
+    return projData.baseBounds;
+  }
+  const layers = (projData && projData.layers) || [];
+  let hasAnyFeat = false;
+  for (let i = 0; i < layers.length; i++) {
+    if (liveFeatures(layers[i]).length > 0) { hasAnyFeat = true; break; }
+  }
+  const b = computeBoundsForLayers(layers);
+  if (projData && hasAnyFeat) {
+    projData.baseBounds = { minLon: b.minLon, minLat: b.minLat, maxLon: b.maxLon, maxLat: b.maxLat };
+  }
+  return b;
+}
+
+function getEditorProjection(projData) {
+  const b = getLockedProjectBaseBounds(projData);
+  const midLat = (b.minLat + b.maxLat) / 2;
+  const cosLat = Math.cos(midLat * DEG2RAD);
+  const spanLon = Math.max(b.maxLon - b.minLon, 0.02);
+  const spanLat = Math.max(b.maxLat - b.minLat, 0.02);
+
+  const sy = Math.min((720 * 0.78) / spanLat, (900 * 0.78) / (spanLon * cosLat));
+  const sx = sy * cosLat;
+  const cx = (b.minLon + b.maxLon) / 2;
+  const cy = (b.minLat + b.maxLat) / 2;
+  const x0 = cx - 450 / sx;
+  const y0 = cy + 360 / sy;
+
+  return {
+    px: (lon) => (lon - x0) * sx,
+    py: (lat) => (y0 - lat) * sy,
+    toLon: (x) => x / sx + x0,
+    toLat: (y) => y0 - y / sy
+  };
+}
+
+function zoomToLayers(projData, layersList) {
+  const b = computeBoundsForLayers(layersList);
+  const proj = getEditorProjection(projData);
+  const x1 = proj.px(b.minLon);
+  const x2 = proj.px(b.maxLon);
+  const y1 = proj.py(b.maxLat);
+  const y2 = proj.py(b.minLat);
+  const w = Math.max(10, Math.abs(x2 - x1));
+  const h = Math.max(10, Math.abs(y2 - y1));
+  const k = Math.min(40, Math.max(0.3, Math.min(820 / w, 640 / h)));
+  const cx = (x1 + x2) / 2;
+  const cy = (y1 + y2) / 2;
+  mapView = {
+    k,
+    tx: 450 - cx * k,
+    ty: 360 - cy * k
+  };
+  syncMapViewToProject(false);
+  renderMapPage();
+}
+
+function zoomToSpecificLayer(projData, layer) {
+  zoomToLayers(projData, [layer]);
+}
+
+function getReportFrame(projData) {
+  const pc = projData.pageConfig || { preset: 'a4_portrait', w: 830, h: 1170, margin: 48 };
+  const pageW = Math.max(300, Number(pc.w) || 830);
+  const pageH = Math.max(300, Number(pc.h) || 1170);
+  const margin = Math.max(16, Math.min(240, Number(pc.margin) || 48));
+  const view = projData.reportMapView || { zoom: 1, panX: 0, panY: 0 };
+  const fX = view.customFrameX !== undefined ? Number(view.customFrameX) : margin;
+  const fY = view.customFrameY !== undefined ? Number(view.customFrameY) : margin;
+  const frameW = view.customFrameW !== undefined ? Math.max(50, Number(view.customFrameW)) : Math.max(200, pageW - margin * 2);
+  const frameH = view.customFrameH !== undefined ? Math.max(50, Number(view.customFrameH)) : Math.max(200, pageH - margin * 2);
+  return {
+    pageW,
+    pageH,
+    margin,
+    fX,
+    fY,
+    frameW,
+    frameH,
+    frameCx: fX + frameW / 2,
+    frameCy: fY + frameH / 2
+  };
+}
+
+// Base projection for Layout Canvas (independent of zoom/pan so Path2D cache stays hot at 60fps)
+function getReportBaseProjection(projData) {
+  const b = getLockedProjectBaseBounds(projData);
+  const fr = getReportFrame(projData);
+  const midLat = (b.minLat + b.maxLat) / 2;
+  const cosLat = Math.cos(midLat * DEG2RAD);
+  const spanLon = Math.max(b.maxLon - b.minLon, 0.02);
+  const spanLat = Math.max(b.maxLat - b.minLat, 0.02);
+
+  const baseSy = Math.min((fr.frameH * 0.84) / spanLat, (fr.frameW * 0.84) / (spanLon * cosLat));
+  const baseSx = baseSy * cosLat;
+  const cx = (b.minLon + b.maxLon) / 2;
+  const cy = (b.minLat + b.maxLat) / 2;
+
+  return {
+    px: (lon) => (lon - cx) * baseSx,
+    py: (lat) => (cy - lat) * baseSy,
+    toLon: (x) => x / baseSx + cx,
+    toLat: (y) => cy - y / baseSy,
+    sig: `rep_${cx.toFixed(5)}_${cy.toFixed(5)}_${baseSx.toFixed(4)}_${baseSy.toFixed(4)}`
+  };
+}
+
+function getReportProjection(projData) {
+  // Must share the EXACT same locked base bounds as getReportBaseProjection()
+  // so DMS grid ticks, Layout basemap, and geodesic scale bar stay 100% aligned with vector layers!
+  const b = getLockedProjectBaseBounds(projData);
+  const fr = getReportFrame(projData);
+  const view = projData.reportMapView || { zoom: 1, panX: 0, panY: 0 };
+  const zoom = Math.max(0.2, Math.min(25, Number(view.zoom) || 1));
+  const panX = Number(view.panX) || 0;
+  const panY = Number(view.panY) || 0;
+
+  const midLat = (b.minLat + b.maxLat) / 2;
+  const cosLat = Math.cos(midLat * DEG2RAD);
+  const spanLon = Math.max(b.maxLon - b.minLon, 0.02);
+  const spanLat = Math.max(b.maxLat - b.minLat, 0.02);
+
+  const baseSy = Math.min((fr.frameH * 0.84) / spanLat, (fr.frameW * 0.84) / (spanLon * cosLat));
+  const sy = baseSy * zoom;
+  const sx = sy * cosLat;
+
+  const cx = (b.minLon + b.maxLon) / 2;
+  const cy = (b.minLat + b.maxLat) / 2;
+  const centerX = fr.frameCx + panX;
+  const centerY = fr.frameCy + panY;
+
+  const x0 = cx - centerX / sx;
+  const y0 = cy + centerY / sy;
+
+  return {
+    px: (lon) => (lon - x0) * sx,
+    py: (lat) => (y0 - lat) * sy,
+    toLon: (x) => x / sx + x0,
+    toLat: (y) => y0 - y / sy
+  };
+}
+
+function geometryToSvgPath(geom, pxFn, pyFn) {
+  if (!geom || !Array.isArray(geom.coordinates)) return '';
+  const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
+  return polys.map((poly) =>
+    poly.map((ring) => {
+      if (!ring.length) return '';
+      const cmds = ring.map(([lon, lat], idx) =>
+        `${idx === 0 ? 'M' : 'L'}${pxFn(lon).toFixed(1)},${pyFn(lat).toFixed(1)}`
+      );
+      return cmds.join(' ') + 'Z';
+    }).join(' ')
+  ).join(' ');
+}
+
+function pointInRing(ring, lon, lat) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0], yi = ring[i][1];
+    const xj = ring[j][0], yj = ring[j][1];
+    const hit = ((yi > lat) !== (yj > lat)) &&
+      (lon < (xj - xi) * (lat - yi) / ((yj - yi) || 1e-12) + xi);
+    if (hit) inside = !inside;
+  }
+  return inside;
+}
+
+function pointInFeature(feat, lon, lat, projArg) {
+  if (!feat || !feat.geometry || !Array.isArray(feat.geometry.coordinates)) return false;
+  const kind = window.TGISGeo.geomKindOf(feat.geometry);
+  const m = getFeatureMetrics(feat);
+  const proj = projArg || getEditorProjection(currentProject());
+  const tolPx = (window.matchMedia('(pointer: coarse)').matches ? 22 : 13) / mapView.k;
+  const px = proj.px(lon), py = proj.py(lat);
+
+  if (kind === 'point') {
+    const pts = feat.geometry.type === 'Point' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
+    for (let i = 0; i < pts.length; i++) {
+      const d = Math.hypot(proj.px(pts[i][0]) - px, proj.py(pts[i][1]) - py);
+      if (d <= tolPx) return true;
+    }
+    return false;
+  }
+
+  if (kind === 'line') {
+    const tolLon = Math.abs(proj.toLon(px + tolPx) - proj.toLon(px));
+    const tolLat = Math.abs(proj.toLat(py - tolPx) - proj.toLat(py));
+    if (lon < m.minLon - tolLon || lon > m.maxLon + tolLon || lat < m.minLat - tolLat || lat > m.maxLat + tolLat) return false;
+    const lines = feat.geometry.type === 'LineString' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
+    const tolSq = tolPx * tolPx;
+    for (let li = 0; li < lines.length; li++) {
+      const line = lines[li];
+      for (let i = 1; i < line.length; i++) {
+        const ax = proj.px(line[i - 1][0]), ay = proj.py(line[i - 1][1]);
+        const bx = proj.px(line[i][0]), by = proj.py(line[i][1]);
+        if (window.TGISGeo.pointToSegmentDistSq(px, py, ax, ay, bx, by) <= tolSq) return true;
+      }
+    }
+    return false;
+  }
+
+  if (lon < m.minLon || lon > m.maxLon || lat < m.minLat || lat > m.maxLat) return false;
+  const polys = feat.geometry.type === 'Polygon' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
+  return polys.some((poly) => {
+    if (!poly.length) return false;
+    if (!pointInRing(poly[0], lon, lat)) return false;
+    for (let h = 1; h < poly.length; h++) {
+      if (pointInRing(poly[h], lon, lat)) return false;
+    }
+    return true;
+  });
+}
+
+function featureCentroidPx(feat, pxFn, pyFn) {
+  const c = featureCentroidWgs84(feat);
+  return [pxFn(c.lon), pyFn(c.lat)];
+}
+
+function featureScreenWidthPx(feat, pxFn) {
+  if (!feat || !feat.geometry) return 0;
+  if (window.TGISGeo.geomKindOf(feat.geometry) === 'point') return 999;
+  const m = getFeatureMetrics(feat);
+  if (!isFinite(m.minLon) || !isFinite(m.maxLon)) return 0;
+  return Math.abs(pxFn(m.maxLon) - pxFn(m.minLon));
+}
+
+const layerSpatialIndexCache = new WeakMap();
+
+function invalidateLayerSpatialIndex(lyr) {
+  if (!lyr || typeof lyr !== 'object') return;
+  lyr._spatialVer = (lyr._spatialVer || 0) + 1;
+  layerSpatialIndexCache.delete(lyr);
+}
+
+function getLayerSpatialIndex(lyr) {
+  if (!lyr || !window.TGISSpatialIndex) return null;
+  const feats = liveFeatures(lyr);
+  if (feats.length < 40) return null;
+  const ver = lyr._spatialVer || 0;
+  const cached = layerSpatialIndexCache.get(lyr);
+  if (cached && cached.featsRef === lyr.features && cached.liveLen === feats.length && cached.ver === ver) {
+    return cached;
+  }
+  const index = window.TGISSpatialIndex.createSpatialIndex(feats, (f) => getFeatureMetrics(f));
+  const entry = { featsRef: lyr.features, liveLen: feats.length, ver, feats, index };
+  layerSpatialIndexCache.set(lyr, entry);
+  return entry;
+}
+
+function findTopFeatureInLayerAt(lyr, lon, lat, proj) {
+  const sp = getLayerSpatialIndex(lyr);
+  if (sp) {
+    const tolPx = (window.matchMedia('(pointer: coarse)').matches ? 22 : 16) / Math.max(0.1, mapView.k);
+    const px = proj.px(lon), py = proj.py(lat);
+    const tolLon = Math.abs(proj.toLon(px + tolPx) - proj.toLon(px)) || 1e-4;
+    const tolLat = Math.abs(proj.toLat(py - tolPx) - proj.toLat(py)) || 1e-4;
+    const idxs = sp.index.queryIndices(lon - tolLon, lat - tolLat, lon + tolLon, lat + tolLat);
+    if (!idxs.length) return null;
+    idxs.sort((a, b) => b - a);
+    for (let i = 0; i < idxs.length; i++) {
+      const f = sp.feats[idxs[i]];
+      if (pointInFeature(f, lon, lat, proj)) return f;
+    }
+    return null;
+  }
+  const feats = liveFeatures(lyr);
+  for (let i = feats.length - 1; i >= 0; i--) {
+    if (pointInFeature(feats[i], lon, lat, proj)) return feats[i];
+  }
+  return null;
+}
+
+function snapCoordinate(proj, lonLat, skipUid) {
+  if (!snapEnabled) return { coord: lonLat, snapped: false };
+  const projData = currentProject();
+  const px = proj.px(lonLat[0]);
+  const py = proj.py(lonLat[1]);
+  const tol = (window.matchMedia('(pointer: coarse)').matches ? 22 : 14) / mapView.k;
+  const tolLon = Math.abs(proj.toLon(px + tol) - proj.toLon(px));
+  const tolLat = Math.abs(proj.toLat(py - tol) - proj.toLat(py));
+  const qMinLon = lonLat[0] - tolLon;
+  const qMaxLon = lonLat[0] + tolLon;
+  const qMinLat = lonLat[1] - tolLat;
+  const qMaxLat = lonLat[1] + tolLat;
+  let best = null;
+  let bestD = tol;
+
+  const rings = [];
+  const snapPts = [];
+  projData.layers.forEach((lyr) => {
+    if (lyr.visible === false) return;
+    const sp = getLayerSpatialIndex(lyr);
+    const feats = sp
+      ? sp.index.query(qMinLon, qMinLat, qMaxLon, qMaxLat)
+      : liveFeatures(lyr);
+    for (let fi = 0; fi < feats.length; fi++) {
+      const f = feats[fi];
+      if (f.properties && f.properties.uid === skipUid) continue;
+      if (!sp) {
+        const m = getFeatureMetrics(f);
+        if (m.maxLon < qMinLon || m.minLon > qMaxLon || m.maxLat < qMinLat || m.minLat > qMaxLat) continue;
+      }
+      const kind = window.TGISGeo.geomKindOf(f.geometry);
+      if (kind === 'point') {
+        const pts = f.geometry.type === 'Point' ? [f.geometry.coordinates] : f.geometry.coordinates;
+        for (let i = 0; i < pts.length; i++) snapPts.push(pts[i]);
+      } else if (kind === 'line') {
+        const lines = f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates;
+        for (let li = 0; li < lines.length; li++) rings.push(lines[li]);
+      } else {
+        const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+        for (let pi = 0; pi < polys.length; pi++) {
+          for (let ri = 0; ri < polys[pi].length; ri++) {
+            rings.push(polys[pi][ri]);
+          }
+        }
+      }
+    }
+  });
+  if (draftPoints.length) rings.push(draftPoints);
+
+  for (let i = 0; i < snapPts.length; i++) {
+    const d = Math.hypot(proj.px(snapPts[i][0]) - px, proj.py(snapPts[i][1]) - py);
+    if (d < bestD) {
+      bestD = d;
+      best = [snapPts[i][0], snapPts[i][1]];
+    }
+  }
+
+  for (let r = 0; r < rings.length; r++) {
+    const ring = rings[r];
+    for (let i = 0; i < ring.length; i++) {
+      const d = Math.hypot(proj.px(ring[i][0]) - px, proj.py(ring[i][1]) - py);
+      if (d < bestD) {
+        bestD = d;
+        best = [ring[i][0], ring[i][1]];
+      }
+    }
+  }
+
+  if (best) return { coord: best, snapped: true, kind: 'vertex' };
+
+  // ไม่มีจุดยอดใกล้ๆ -> ดูดเข้าแนวเส้นขอบ (edge snap) ที่ใกล้ที่สุด
+  let bestEdge = null;
+  let edgeD = tol;
+  for (let r = 0; r < rings.length; r++) {
+    const ring = rings[r];
+    for (let i = 0; i < ring.length - 1; i++) {
+      const ax = proj.px(ring[i][0]), ay = proj.py(ring[i][1]);
+      const bx = proj.px(ring[i + 1][0]), by = proj.py(ring[i + 1][1]);
+      if (Math.max(ax, bx) < px - edgeD || Math.min(ax, bx) > px + edgeD) continue;
+      if (Math.max(ay, by) < py - edgeD || Math.min(ay, by) > py + edgeD) continue;
+      const vx = bx - ax, vy = by - ay;
+      const len2 = vx * vx + vy * vy;
+      if (!len2) continue;
+      const t = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / len2));
+      const qx = ax + t * vx, qy = ay + t * vy;
+      const d = Math.hypot(qx - px, qy - py);
+      if (d < edgeD) {
+        edgeD = d;
+        bestEdge = [+proj.toLon(qx).toFixed(7), +proj.toLat(qy).toFixed(7)];
+      }
+    }
+  }
+  return bestEdge ? { coord: bestEdge, snapped: true, kind: 'edge' } : { coord: lonLat, snapped: false };
+}
+
+function buildDraftRing(pts, hoverPt, proj) {
+  if (drawShape === 'rect2' && pts.length >= 1) {
+    const a = pts[0];
+    const b = pts[1] || hoverPt;
+    if (!b) return null;
+    return [
+      [+a[0].toFixed(6), +a[1].toFixed(6)],
+      [+b[0].toFixed(6), +a[1].toFixed(6)],
+      [+b[0].toFixed(6), +b[1].toFixed(6)],
+      [+a[0].toFixed(6), +b[1].toFixed(6)],
+      [+a[0].toFixed(6), +a[1].toFixed(6)]
+    ];
+  }
+  if (drawShape === 'rect3' && pts.length >= 2) {
+    const c3 = pts[2] || hoverPt;
+    if (!c3) return null;
+    const ax = proj.px(pts[0][0]), ay = proj.py(pts[0][1]);
+    const bx = proj.px(pts[1][0]), by = proj.py(pts[1][1]);
+    const cx = proj.px(c3[0]), cy = proj.py(c3[1]);
+    const ux = bx - ax, uy = by - ay;
+    const len = Math.hypot(ux, uy);
+    if (len < 1e-6) return null;
+    const nx = -uy / len, ny = ux / len;
+    const w = (cx - ax) * nx + (cy - ay) * ny;
+    const corners = [
+      [ax, ay],
+      [bx, by],
+      [bx + nx * w, by + ny * w],
+      [ax + nx * w, ay + ny * w]
+    ].map(([x, y]) => [+proj.toLon(x).toFixed(6), +proj.toLat(y).toFixed(6)]);
+    corners.push(corners[0]);
+    return corners;
+  }
+  return null;
+}
+
+
+// =====================================================================
+// RENDER PAGE 1: MAP & LAYERS VIEW
+// =====================================================================
+
+// =====================================================================
+// ESRI WORLD IMAGERY TILE BASEMAP (CANVAS RENDERER WITH TILE CACHE)
+// =====================================================================
+const ESRI_TILE_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const sharedBasemapCache = (window.TGISBasemap && typeof window.TGISBasemap.createTileCache === 'function')
+  ? window.TGISBasemap.createTileCache({ maxTiles: 400, retryCooldownMs: 10000 })
+  : null;
+const basemapTileCache = {
+  get: (url) => (sharedBasemapCache ? sharedBasemapCache.peek(url) : null)
+};
+let mapTileRedrawRaf = 0;
+let layoutTileRedrawRaf = 0;
+
+function scheduleMapTileRedraw() {
+  if (mapTileRedrawRaf || store.activePage !== 'map') return;
+  mapTileRedrawRaf = requestAnimationFrame(() => {
+    mapTileRedrawRaf = 0;
+    if (store.activePage === 'map') {
+      const p = currentProject();
+      renderMapCanvas(p, getEditorProjection(p));
+    }
+  });
+}
+
+function scheduleLayoutTileRedraw() {
+  if (layoutTileRedrawRaf || store.activePage !== 'layout') return;
+  layoutTileRedrawRaf = requestAnimationFrame(() => {
+    layoutTileRedrawRaf = 0;
+    if (store.activePage === 'layout') {
+      renderLayoutMapCanvas(currentProject());
+    }
+  });
+}
+
+function lonLatToWebMercator(lon, lat) {
+  return window.TGISBasemap.lonLatToWebMercator(lon, lat);
+}
+
+function webMercatorToLonLat(mx, my) {
+  return window.TGISBasemap.webMercatorToLonLat(mx, my);
+}
+
+function getActiveBasemapStyleDef(projData) {
+  const sid = (projData && projData.basemap && projData.basemap.style) || 'esri_sat';
+  if (window.TGISField && typeof window.TGISField.getBasemapStyle === 'function') {
+    return window.TGISField.getBasemapStyle(sid);
+  }
+  return { id: 'esri_sat', urls: [ESRI_TILE_URL], attribution: 'Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community' };
+}
+
+function updateReportAttribution(projData) {
+  const t = document.getElementById('report-attrib');
+  const fr = document.getElementById('report-frame-rect');
+  if (!t || !fr) return;
+  const on = Boolean(projData.basemap && projData.basemap.enabled);
+  t.style.display = on ? '' : 'none';
+  if (on) {
+    t.textContent = getActiveBasemapStyleDef(projData).attribution;
+    t.setAttribute('x', String(Number(fr.getAttribute('x')) + Number(fr.getAttribute('width')) - 6));
+    t.setAttribute('y', String(Number(fr.getAttribute('y')) + Number(fr.getAttribute('height')) - 6));
+  }
+}
+
+function computeBasemapTileSpecs(proj, viewTransform, viewportBounds, opts) {
+  const vt = viewTransform || { tx: 0, ty: 0, k: 1 };
+  const sampleMeters = 1000;
+  const [m0x, m0y] = lonLatToWebMercator(100, 16);
+  const [m1x] = webMercatorToLonLat(m0x + sampleMeters, m0y);
+  const p0x = vt.tx + vt.k * proj.px(100);
+  const p1x = vt.tx + vt.k * proj.px(m1x);
+  const pxPerMeter = Math.max(1e-6, Math.abs(p1x - p0x) / sampleMeters);
+  const worldCircumferenceM = 2 * Math.PI * EARTH_R;
+  const idealRes = worldCircumferenceM / (256 * Math.pow(2, 12));
+  let z = Math.round(12 + Math.log2(pxPerMeter * idealRes));
+  z = Math.max(2, Math.min(18, z));
+
+  const rawVb = viewportBounds || { minLon: 97, minLat: 5, maxLon: 106, maxLat: 21 };
+  const vb = {
+    minLon: Math.max(-179.99, Math.min(179.99, Number(rawVb.minLon) || 97)),
+    maxLon: Math.max(-179.99, Math.min(179.99, Number(rawVb.maxLon) || 106)),
+    minLat: Math.max(-85.05, Math.min(85.05, Number(rawVb.minLat) || 5)),
+    maxLat: Math.max(-85.05, Math.min(85.05, Number(rawVb.maxLat) || 21))
+  };
+  if (vb.minLon > vb.maxLon) { const t = vb.minLon; vb.minLon = vb.maxLon; vb.maxLon = t; }
+  if (vb.minLat > vb.maxLat) { const t = vb.minLat; vb.minLat = vb.maxLat; vb.maxLat = t; }
+
+  const [nwMx, nwMy] = lonLatToWebMercator(vb.minLon, vb.maxLat);
+  const [seMx, seMy] = lonLatToWebMercator(vb.maxLon, vb.minLat);
+  const origin = -20037508.342789244;
+  const maxTiles = (opts && opts.maxTiles) || 180;
+
+  let nTiles = 1, tileSpanM = 1, minTx = 0, maxTx = 0, minTy = 0, maxTy = 0, totalTiles = 0;
+  while (z >= 2) {
+    nTiles = Math.pow(2, z);
+    tileSpanM = (2 * 20037508.342789244) / nTiles;
+    minTx = Math.max(0, Math.floor((nwMx - origin) / tileSpanM) - 1);
+    maxTx = Math.min(nTiles - 1, Math.floor((seMx - origin) / tileSpanM) + 1);
+    minTy = Math.max(0, Math.floor((20037508.342789244 - nwMy) / tileSpanM) - 1);
+    maxTy = Math.min(nTiles - 1, Math.floor((20037508.342789244 - seMy) / tileSpanM) + 1);
+    totalTiles = (maxTx - minTx + 1) * (maxTy - minTy + 1);
+    if (totalTiles > 0 && totalTiles <= maxTiles) break;
+    if (z === 2) break;
+    z--;
+  }
+  if (totalTiles <= 0 || totalTiles > maxTiles) {
+    return [];
+  }
+
+  const styleDef = (window.TGISField && opts && opts.styleId)
+    ? window.TGISField.getBasemapStyle(opts.styleId)
+    : { urls: [ESRI_TILE_URL] };
+  const urlTemplates = Array.isArray(styleDef.urls) && styleDef.urls.length ? styleDef.urls : [ESRI_TILE_URL];
+  const tiles = [];
+  const pad = (opts && opts.pad !== undefined) ? opts.pad : 0.6;
+  for (let ui = 0; ui < urlTemplates.length; ui++) {
+    const tpl = urlTemplates[ui];
+    for (let ty = minTy; ty <= maxTy; ty++) {
+      for (let tx = minTx; tx <= maxTx; tx++) {
+        const tMx1 = origin + tx * tileSpanM;
+        const tMx2 = tMx1 + tileSpanM;
+        const tMy1 = 20037508.342789244 - ty * tileSpanM;
+        const tMy2 = tMy1 - tileSpanM;
+
+        const [lo1, la1] = webMercatorToLonLat(tMx1, tMy1);
+        const [lo2, la2] = webMercatorToLonLat(tMx2, tMy2);
+
+        const x1 = proj.px(lo1);
+        const y1 = proj.py(la1);
+        const x2 = proj.px(lo2);
+        const y2 = proj.py(la2);
+
+        tiles.push({
+          url: tpl.replace('{z}', String(z)).replace('{y}', String(ty)).replace('{x}', String(tx)),
+          x: Math.min(x1, x2),
+          y: Math.min(y1, y2),
+          w: Math.abs(x2 - x1) + pad,
+          h: Math.abs(y2 - y1) + pad
+        });
+      }
+    }
+  }
+  return tiles;
+}
+
+function requestBasemapTile(url, onLoadCallback) {
+  return sharedBasemapCache.getTile(url, onLoadCallback);
+}
+
+function drawEsriBasemapToCanvas(ctx, projData, proj, viewTransform, viewportBounds, onTileLoaded, opts) {
+  const bm = projData.basemap || { enabled: false, opacity: 0.65, style: 'esri_sat' };
+  if (!bm.enabled) return;
+  const opacity = Math.max(0, Math.min(1, Number(bm.opacity ?? 0.65)));
+  if (opacity <= 0) return;
+
+  const tiles = computeBasemapTileSpecs(proj, viewTransform, viewportBounds, { ...(opts || {}), styleId: bm.style || 'esri_sat' });
+  if (!tiles.length) return;
+
+  ctx.save();
+  ctx.globalAlpha = 1;
+  const customMap = opts && opts.tileMap;
+  let minTileX = Infinity, minTileY = Infinity, maxTileX = -Infinity, maxTileY = -Infinity;
+  let drewAny = false;
+  for (let i = 0; i < tiles.length; i++) {
+    const t = tiles[i];
+    let img = null;
+    if (customMap) {
+      img = customMap.get(t.url) || null;
+    } else {
+      const entry = requestBasemapTile(t.url, onTileLoaded);
+      if (entry.status === 'loaded' && entry.img.naturalWidth > 0) img = entry.img;
+    }
+    if (img) {
+      ctx.drawImage(img, t.x, t.y, t.w, t.h);
+      drewAny = true;
+      if (t.x < minTileX) minTileX = t.x;
+      if (t.y < minTileY) minTileY = t.y;
+      if (t.x + t.w > maxTileX) maxTileX = t.x + t.w;
+      if (t.y + t.h > maxTileY) maxTileY = t.y + t.h;
+    }
+  }
+  // Single uniform white wash over drawn tiles = mathematically identical to compositing on #fff with ZERO tile-overlap seam lines
+  if (drewAny && opacity < 1) {
+    ctx.fillStyle = `rgba(255, 255, 255, ${(1 - opacity).toFixed(4)})`;
+    ctx.fillRect(minTileX - 1, minTileY - 1, (maxTileX - minTileX) + 2, (maxTileY - minTileY) + 2);
+  }
+  ctx.restore();
+}
+
+function syncBasemapControlsUI(projData) {
+  const bm = projData.basemap || { enabled: false, opacity: 0.65, style: 'esri_sat' };
+  const enabled = Boolean(bm.enabled);
+  const opVal = Math.max(0, Math.min(1, Number(bm.opacity ?? 0.65)));
+  const styleId = bm.style || 'esri_sat';
+  const pctText = `${Math.round(opVal * 100)}%`;
+
+  const mChk = document.getElementById('map-basemap-enabled');
+  const mStyle = document.getElementById('map-basemap-style');
+  const mRange = document.getElementById('map-basemap-opacity');
+  const mVal = document.getElementById('map-basemap-opacity-val');
+  if (mChk) mChk.checked = enabled;
+  if (mStyle) mStyle.value = styleId;
+  if (mRange && document.activeElement !== mRange) mRange.value = String(opVal);
+  if (mVal) mVal.textContent = pctText;
+
+  const rChk = document.getElementById('rep-basemap-enabled');
+  const rStyle = document.getElementById('rep-basemap-style');
+  const rRange = document.getElementById('rep-basemap-opacity');
+  const rVal = document.getElementById('rep-basemap-opacity-val');
+  if (rChk) rChk.checked = enabled;
+  if (rStyle) rStyle.value = styleId;
+  if (rRange && document.activeElement !== rRange) rRange.value = String(opVal);
+  if (rVal) rVal.textContent = pctText;
+
+  const railBm = document.getElementById('btn-rail-basemap');
+  if (railBm) {
+    railBm.classList.toggle('is-active', enabled);
+    railBm.setAttribute('aria-pressed', String(enabled));
+    railBm.title = enabled ? 'Basemap: ON (click to disable)' : 'Basemap: OFF (click to enable)';
+  }
+}
+
+// Safari/WebKit-safe aligned Canvas text renderer:
+// Always forces textAlign='left' and computes horizontal offset via measureText()
+// to bypass iPad/iOS Safari's bug where textAlign='center'/'right' fails on Thai text.
+function drawCanvasTextAligned(ctx, text, x, y, align, haloColor, haloWidth) {
+  const str = String(text ?? '');
+  if (!str) return;
+  ctx.textAlign = 'left';
+  let drawX = x;
+  if (align === 'center' || align === 'right') {
+    const m = ctx.measureText(str);
+    const w = (m && Number.isFinite(m.width)) ? m.width : 0;
+    drawX = align === 'center' ? (x - w / 2) : (x - w);
+  }
+  if (haloColor && haloWidth > 0) {
+    ctx.strokeStyle = haloColor;
+    ctx.lineWidth = haloWidth;
+    ctx.strokeText(str, drawX, y);
+  }
+  ctx.fillText(str, drawX, y);
+}
+
+function formatLayerLabelText(rawVal, lbl) {
+  let s = String(rawVal ?? '').trim();
+  if (!s) return '';
+  if (lbl && lbl.uppercase) s = s.toUpperCase();
+  const pre = (lbl && lbl.prefix) ? String(lbl.prefix) : '';
+  const suf = (lbl && lbl.suffix) ? String(lbl.suffix) : '';
+  return pre + s + suf;
+}
+
+function drawRoundedRectPath(ctx, x, y, w, h, r) {
+  const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.lineTo(x + w - rr, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+  ctx.lineTo(x + w, y + h - rr);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+  ctx.lineTo(x + rr, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+  ctx.lineTo(x, y + rr);
+  ctx.quadraticCurveTo(x, y, x + rr, y);
+  ctx.closePath();
+}
+
+function drawStyledCanvasLabel(ctx, item, placedBoxes) {
+  const str = String(item.text ?? '');
+  if (!str) return;
+  const fStyle = item.italic ? 'italic ' : '';
+  const fWeight = item.bold ? '700 ' : '400 ';
+  const fFamily = item.fontFamily || "'Inter', 'Sarabun', sans-serif";
+  ctx.font = `${fStyle}${fWeight}${item.fontSize.toFixed(2)}px ${fFamily}`;
+
+  const m = ctx.measureText(str);
+  const textW = (m && Number.isFinite(m.width)) ? m.width : (str.length * item.fontSize * 0.55);
+  const textH = item.fontSize * 1.18;
+  const pad = item.bgEnabled ? (Number(item.bgPadding) || 0) : 0;
+  const align = item.align || 'center';
+
+  const ax = item.x + (Number(item.offsetX) || 0);
+  const ay = item.y + (Number(item.offsetY) || 0);
+
+  let leftRel = -textW / 2;
+  if (align === 'left') leftRel = 0;
+  else if (align === 'right') leftRel = -textW;
+
+  // Overlap avoidance in current coordinate space
+  if (item.avoidOverlap && Array.isArray(placedBoxes)) {
+    const bMinX = ax + leftRel - pad - item.fontSize * 0.15;
+    const bMaxX = ax + leftRel + textW + pad + item.fontSize * 0.15;
+    const bMinY = ay - textH / 2 - pad - item.fontSize * 0.1;
+    const bMaxY = ay + textH / 2 + pad + item.fontSize * 0.1;
+    for (let bi = 0; bi < placedBoxes.length; bi++) {
+      const pb = placedBoxes[bi];
+      if (bMinX < pb.maxX && bMaxX > pb.minX && bMinY < pb.maxY && bMaxY > pb.minY) {
+        return;
+      }
+    }
+    placedBoxes.push({ minX: bMinX, maxX: bMaxX, minY: bMinY, maxY: bMaxY });
+  }
+
+  ctx.save();
+  ctx.globalAlpha = Math.max(0.05, Math.min(1, item.opacity !== undefined ? Number(item.opacity) : 1));
+  ctx.translate(ax, ay);
+  if (item.rotation) {
+    ctx.rotate((Number(item.rotation) * Math.PI) / 180);
+  }
+
+  if (item.bgEnabled) {
+    const bx = leftRel - pad;
+    const by = -textH / 2 - pad * 0.65;
+    const bw = textW + pad * 2;
+    const bh = textH + pad * 1.3;
+    ctx.save();
+    ctx.globalAlpha *= Math.max(0.05, Math.min(1, Number(item.bgOpacity ?? 0.88)));
+    drawRoundedRectPath(ctx, bx, by, bw, bh, Number(item.bgRadius) || 0);
+    ctx.fillStyle = item.bgColor || '#ffffff';
+    ctx.fill();
+    if (item.bgBorderColor) {
+      ctx.strokeStyle = item.bgBorderColor;
+      ctx.lineWidth = Math.max(0.6, item.fontSize * 0.08);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  if (item.haloColor && item.haloWidth > 0) {
+    ctx.strokeStyle = item.haloColor;
+    ctx.lineWidth = item.haloWidth;
+    ctx.strokeText(str, leftRel, 0);
+  }
+  ctx.fillStyle = item.color || '#0f172a';
+  ctx.fillText(str, leftRel, 0);
+  ctx.restore();
+}
+
+const canvasPathCache = new WeakMap();
+const reportCanvasPathCache = new WeakMap();
+
+function getFeaturePathCache(cacheMap, feat, proj, projSig) {
+  let entry = cacheMap.get(feat);
+  const updatedSig = `${projSig}|${(feat.properties && feat.properties.updated) || ''}`;
+  if (entry && entry.sig === updatedSig) return entry;
+
+  const kind = window.TGISGeo.geomKindOf(feat.geometry);
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  const trackXY = (x, y) => {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  };
+
+  if (kind === 'point') {
+    const rawPts = feat.geometry.type === 'Point' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
+    const pts = [];
+    for (let i = 0; i < rawPts.length; i++) {
+      const pt = rawPts[i];
+      if (!pt || !isFinite(pt[0]) || !isFinite(pt[1])) continue;
+      const x = proj.px(pt[0]), y = proj.py(pt[1]);
+      trackXY(x, y);
+      pts.push([x, y]);
+    }
+    entry = {
+      sig: updatedSig,
+      kind: 'point',
+      path: null,
+      points: pts,
+      minX, maxX, minY, maxY,
+      cx: pts.length ? (minX + maxX) / 2 : 0,
+      cy: pts.length ? (minY + maxY) / 2 : 0,
+      screenW: 999
+    };
+    cacheMap.set(feat, entry);
+    return entry;
+  }
+
+  const path = new Path2D();
+  if (kind === 'line') {
+    const lines = feat.geometry.type === 'LineString' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
+    for (let li = 0; li < lines.length; li++) {
+      const line = lines[li];
+      if (!line || line.length < 2) continue;
+      for (let i = 0; i < line.length; i++) {
+        const x = proj.px(line[i][0]), y = proj.py(line[i][1]);
+        trackXY(x, y);
+        if (i === 0) path.moveTo(x, y);
+        else path.lineTo(x, y);
+      }
+    }
+    const c = featureCentroidWgs84(feat);
+    entry = {
+      sig: updatedSig,
+      kind: 'line',
+      path,
+      points: null,
+      minX, maxX, minY, maxY,
+      cx: proj.px(c.lon),
+      cy: proj.py(c.lat),
+      screenW: Math.max(40, Math.abs(maxX - minX))
+    };
+    cacheMap.set(feat, entry);
+    return entry;
+  }
+
+  const polys = feat.geometry.type === 'Polygon' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
+  for (let pi = 0; pi < polys.length; pi++) {
+    const poly = polys[pi];
+    for (let ri = 0; ri < poly.length; ri++) {
+      const ring = poly[ri];
+      if (!ring || !ring.length) continue;
+      for (let i = 0; i < ring.length; i++) {
+        const x = proj.px(ring[i][0]);
+        const y = proj.py(ring[i][1]);
+        trackXY(x, y);
+        if (i === 0) path.moveTo(x, y);
+        else path.lineTo(x, y);
+      }
+      path.closePath();
+    }
+  }
+
+  entry = {
+    sig: updatedSig,
+    kind: 'polygon',
+    path,
+    points: null,
+    minX, maxX, minY, maxY,
+    cx: (minX + maxX) / 2,
+    cy: (minY + maxY) / 2,
+    screenW: Math.abs(maxX - minX)
+  };
+  cacheMap.set(feat, entry);
+  return entry;
+}
+
+function drawPointMarkerOnCanvas(ctx, x, y, radius, shape) {
+  ctx.beginPath();
+  if (shape === 'square') {
+    ctx.rect(x - radius, y - radius, radius * 2, radius * 2);
+  } else if (shape === 'triangle') {
+    ctx.moveTo(x, y - radius * 1.25);
+    ctx.lineTo(x + radius * 1.15, y + radius * 0.95);
+    ctx.lineTo(x - radius * 1.15, y + radius * 0.95);
+    ctx.closePath();
+  } else if (shape === 'diamond') {
+    ctx.moveTo(x, y - radius * 1.25);
+    ctx.lineTo(x + radius * 1.15, y);
+    ctx.lineTo(x, y + radius * 1.25);
+    ctx.lineTo(x - radius * 1.15, y);
+    ctx.closePath();
+  } else {
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+  }
+}
+
+function drawFeatureCacheOnCanvas(ctx, cache, st, unitMul, isSel) {
+  if (cache.kind === 'point') {
+    const pts = cache.points || [];
+    const r = (Number(st.pointSize) || 7) * unitMul;
+    const shape = st.pointShape || 'circle';
+    const sw = Math.max(1.2, Number(st.strokeWidth) || 1.6) * unitMul;
+    for (let i = 0; i < pts.length; i++) {
+      const [x, y] = pts[i];
+      if (isSel) {
+        ctx.globalAlpha = 0.95;
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 3 * unitMul;
+        ctx.beginPath();
+        ctx.arc(x, y, r + 4.5 * unitMul, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      drawPointMarkerOnCanvas(ctx, x, y, r, shape);
+      if (st.fillOpacity > 0) {
+        ctx.globalAlpha = Math.max(0, Math.min(1, Number(st.fillOpacity)));
+        ctx.fillStyle = st.fillColor || '#2563eb';
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = sw;
+      ctx.strokeStyle = isSel ? '#0f172a' : (st.strokeColor || '#ffffff');
+      ctx.stroke();
+    }
+    return;
+  }
+
+  if (cache.kind === 'line') {
+    const sw = (isSel ? Math.max(3.2, (st.strokeWidth || 2) + 1.4) : (st.strokeWidth || 2.2)) * unitMul;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (isSel) {
+      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = sw + 5 * unitMul;
+      ctx.strokeStyle = '#f59e0b';
+      ctx.setLineDash([]);
+      ctx.stroke(cache.path);
+    }
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = sw;
+    ctx.strokeStyle = isSel ? '#0f172a' : (st.strokeColor || st.fillColor || '#2563eb');
+    if (st.strokeDash === 'dashed') {
+      ctx.setLineDash([sw * 4, sw * 3]);
+    } else if (st.strokeDash === 'dotted') {
+      ctx.setLineDash([sw, sw * 2.2]);
+    } else {
+      ctx.setLineDash([]);
+    }
+    ctx.stroke(cache.path);
+    ctx.setLineDash([]);
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'miter';
+    return;
+  }
+
+  // Polygon
+  const sw = (isSel ? 2.8 : st.strokeWidth) * unitMul;
+  if (st.fillOpacity > 0) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, Number(st.fillOpacity)));
+    ctx.fillStyle = st.fillColor || '#2563eb';
+    ctx.fill(cache.path, 'evenodd');
+  }
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = sw;
+  ctx.strokeStyle = isSel ? '#0f172a' : (st.strokeColor || '#1e3a8a');
+  if (isSel) {
+    ctx.setLineDash([6 * unitMul, 4 * unitMul]);
+  } else if (st.strokeDash === 'dashed') {
+    ctx.setLineDash([sw * 4, sw * 3]);
+  } else if (st.strokeDash === 'dotted') {
+    ctx.setLineDash([sw, sw * 2.2]);
+    ctx.lineCap = 'round';
+  } else {
+    ctx.setLineDash([]);
+  }
+  ctx.stroke(cache.path);
+  ctx.setLineDash([]);
+  ctx.lineCap = 'butt';
+}
+
+function getFeatureCanvasCache(feat, proj, projSig) {
+  return getFeaturePathCache(canvasPathCache, feat, proj, projSig);
+}
+
+function renderMapCanvas(projData, proj) {
+  const canvas = document.getElementById('map-canvas');
+  const stage = document.getElementById('mapStage');
+  if (!canvas || !stage) return;
+
+  const rect = stage.getBoundingClientRect();
+  const cssW = Math.round(rect.width);
+  const cssH = Math.round(rect.height);
+  if (cssW < 2 || cssH < 2) return;
+  // Exact physical device pixels so 1px lines & Thai labels stay razor-sharp on both PC and iPad
+  const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  const targetW = Math.round(cssW * dpr);
+  const targetH = Math.round(cssH * dpr);
+
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, targetW, targetH);
+
+  const bmOn = Boolean(projData.basemap && projData.basemap.enabled);
+  // Always fill crisp white so lowering Basemap Opacity smoothly fades imagery to white (not black)
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, targetW, targetH);
+
+  // Match SVG viewBox="0 0 900 720" preserveAspectRatio="xMidYMid meet"
+  const fitScale = Math.min(cssW / 900, cssH / 720);
+  const offX = (cssW - 900 * fitScale) / 2;
+  const offY = (cssH - 720 * fitScale) / 2;
+
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  ctx.translate(offX + mapView.tx * fitScale, offY + mapView.ty * fitScale);
+  const worldScale = fitScale * mapView.k;
+  ctx.scale(worldScale, worldScale);
+
+  const invK = 1 / mapView.k;
+  const projSig = `${proj.px(100).toFixed(4)}_${proj.py(15).toFixed(4)}_${proj.px(101).toFixed(4)}`;
+
+  // Visible world bounds for fast frustum culling
+  const visMinX = (-offX) / worldScale - mapView.tx * invK - 20 * invK;
+  const visMaxX = (cssW - offX) / worldScale - mapView.tx * invK + 20 * invK;
+  const visMinY = (-offY) / worldScale - mapView.ty * invK - 20 * invK;
+  const visMaxY = (cssH - offY) / worldScale - mapView.ty * invK + 20 * invK;
+
+  // Draw Esri Satellite Basemap BEHIND vector polygons (isolated try/catch so vectors always draw)
+  if (bmOn) {
+    try {
+      const vpBounds = {
+        minLon: Math.min(proj.toLon(visMinX), proj.toLon(visMaxX)),
+        maxLon: Math.max(proj.toLon(visMinX), proj.toLon(visMaxX)),
+        minLat: Math.min(proj.toLat(visMaxY), proj.toLat(visMinY)),
+        maxLat: Math.max(proj.toLat(visMaxY), proj.toLat(visMinY))
+      };
+      const bmVt = { tx: offX + mapView.tx * fitScale, ty: offY + mapView.ty * fitScale, k: worldScale };
+      drawEsriBasemapToCanvas(ctx, projData, proj, bmVt, vpBounds, scheduleMapTileRedraw, { pad: 0.6 * invK });
+    } catch (bmErr) {
+      console.warn('Basemap render skipped:', bmErr);
+    }
+  }
+
+  const ordered = [...projData.layers].reverse();
+  const labelQueue = [];
+  const visMinLon = Math.min(proj.toLon(visMinX), proj.toLon(visMaxX));
+  const visMaxLon = Math.max(proj.toLon(visMinX), proj.toLon(visMaxX));
+  const visMinLat = Math.min(proj.toLat(visMaxY), proj.toLat(visMinY));
+  const visMaxLat = Math.max(proj.toLat(visMaxY), proj.toLat(visMinY));
+
+  ordered.forEach((lyr) => {
+    if (lyr.visible === false) return;
+    const sp = getLayerSpatialIndex(lyr);
+    let feats;
+    if (sp) {
+      const visIdxs = sp.index.queryIndices(visMinLon, visMinLat, visMaxLon, visMaxLat);
+      if (!visIdxs.length) return;
+      visIdxs.sort((a, b) => a - b);
+      feats = visIdxs.map((idx) => sp.feats[idx]);
+    } else {
+      feats = liveFeatures(lyr);
+      if (!feats.length) return;
+    }
+
+    const lbl = lyr.labels || {};
+    const wantLabels = Boolean(lbl.enabled && lbl.field);
+
+    for (let i = 0; i < feats.length; i++) {
+      const f = feats[i];
+      const st = getFeatureRenderStyle(lyr, f);
+      if (st.hidden) continue;
+
+      const cache = getFeatureCanvasCache(f, proj, projSig);
+      if (cache.maxX < visMinX || cache.minX > visMaxX || cache.maxY < visMinY || cache.minY > visMaxY) {
+        continue;
+      }
+
+      const uid = f.properties && f.properties.uid;
+      const isSel = isFeatureSelected(lyr.id, uid);
+      drawFeatureCacheOnCanvas(ctx, cache, st, invK, isSel);
+
+      if (wantLabels) {
+        const minZ = Number(lbl.minZoom) || 0;
+        const rawVal = (minZ <= 0 || mapView.k >= minZ) && f.properties ? f.properties[lbl.field] : '';
+        const textStr = formatLayerLabelText(rawVal, lbl);
+        if (textStr !== '') {
+          const rawFontSize = Number(lbl.fontSize) || 13;
+          let skip = false;
+          if (lbl.autoHide) {
+            const screenW = cache.screenW * mapView.k;
+            const estTextW = textStr.length * rawFontSize * 0.52;
+            if (screenW < Math.max(26, estTextW * 0.7)) skip = true;
+          }
+          if (!skip) {
+            let lx = cache.cx;
+            let ly = cache.cy;
+            if (f.properties && f.properties._lbl_lon !== undefined) {
+              lx = proj.px(f.properties._lbl_lon);
+              ly = proj.py(f.properties._lbl_lat);
+            }
+            // Convert to unscaled screen CSS pixels so Chromium/DirectWrite never quantizes tiny scaled fonts
+            const sx = offX + (mapView.tx + lx * mapView.k) * fitScale;
+            const sy = offY + (mapView.ty + ly * mapView.k) * fitScale;
+            const screenFs = rawFontSize * fitScale;
+            const isDraggingLabel = mapDrag && mapDrag.kind === 'move_label' && mapDrag.feat && mapDrag.feat.properties.uid === f.properties.uid;
+            labelQueue.push({
+              text: textStr,
+              x: sx,
+              y: sy,
+              fontFamily: lbl.fontFamily || "'Inter', 'Sarabun', sans-serif",
+              fontSize: isDraggingLabel ? screenFs * 1.15 : screenFs,
+              color: isDraggingLabel ? '#2563eb' : (lbl.color || '#0f172a'),
+              haloColor: isDraggingLabel ? '#ffffff' : (lbl.haloColor || '#ffffff'),
+              haloWidth: (isDraggingLabel ? 4 : (lbl.haloWidth !== undefined ? Number(lbl.haloWidth) : 2.5)) * fitScale,
+              bold: lbl.bold !== false,
+              italic: Boolean(lbl.italic),
+              opacity: lbl.opacity !== undefined ? Number(lbl.opacity) : 1,
+              bgEnabled: Boolean(lbl.bgEnabled),
+              bgColor: lbl.bgColor || '#ffffff',
+              bgBorderColor: lbl.bgBorderColor || '#cbd5e1',
+              bgOpacity: lbl.bgOpacity !== undefined ? Number(lbl.bgOpacity) : 0.88,
+              bgPadding: (Number(lbl.bgPadding ?? 4)) * fitScale,
+              bgRadius: (Number(lbl.bgRadius ?? 4)) * fitScale,
+              rotation: Number(lbl.rotation) || 0,
+              offsetX: (Number(lbl.offsetX) || 0) * fitScale,
+              offsetY: (Number(lbl.offsetY) || 0) * fitScale,
+              align: lbl.align || 'center',
+              avoidOverlap: Boolean(lbl.avoidOverlap) && !isDraggingLabel
+            });
+          }
+        }
+      }
+    }
+  });
+
+  ctx.restore();
+
+  // Draw labels crisply in unscaled screen pixel space (matching Layout canvas precision!)
+  if (labelQueue.length) {
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const placedBoxes = [];
+    for (let i = 0; i < labelQueue.length; i++) {
+      drawStyledCanvasLabel(ctx, labelQueue[i], placedBoxes);
+    }
+    ctx.restore();
+  }
+}
+
+function renderMapVisualsOnly(opts) {
+  const projData = currentProject();
+  const actLyr = activeLayer(projData);
+  const proj = getEditorProjection(projData);
+  const world = document.getElementById('map-world');
+  if (world) {
+    world.setAttribute('transform', `translate(${mapView.tx.toFixed(1)}, ${mapView.ty.toFixed(1)}) scale(${mapView.k.toFixed(3)})`);
+  }
+  const bmOn = Boolean(projData.basemap && projData.basemap.enabled);
+  const mapStageEl = document.getElementById('mapStage');
+  const mapBgRectEl = document.getElementById('map-bg-rect');
+  if (mapStageEl) mapStageEl.classList.toggle('has-basemap', bmOn);
+  if (mapBgRectEl) mapBgRectEl.setAttribute('fill', 'transparent');
+  const mapBmRoot = document.getElementById('map-basemap-root');
+  if (mapBmRoot && mapBmRoot.firstChild) mapBmRoot.innerHTML = '';
+  const mapLyrRoot = document.getElementById('map-layers-root');
+  if (mapLyrRoot && mapLyrRoot.firstChild) mapLyrRoot.innerHTML = '';
+  const mapLblRoot = document.getElementById('map-labels-root');
+  if (mapLblRoot && mapLblRoot.firstChild) mapLblRoot.innerHTML = '';
+
+  renderMapCanvas(projData, proj);
+  if (actLyr) {
+    const pillEl = document.getElementById('active-layer-pill');
+    if (pillEl && pillEl.textContent !== actLyr.name) pillEl.textContent = actLyr.name;
+    if (!(opts && opts.skipSummary)) {
+      renderAreaSummaryPanel(projData, actLyr);
+    }
+  }
+}
+
+let mapDragVisualRaf = 0;
+let mapDragVisualPending = { includeHandles: false, rawLl: null };
+let mapHoverReticleRaf = 0;
+let mapHoverPendingLl = null;
+
+function cancelPendingMapDragFrame() {
+  if (mapDragVisualRaf) {
+    cancelAnimationFrame(mapDragVisualRaf);
+    mapDragVisualRaf = 0;
+  }
+  mapDragVisualPending.includeHandles = false;
+  mapDragVisualPending.rawLl = null;
+}
+
+function scheduleMapDragVisualFrame(includeHandles, rawLl) {
+  if (includeHandles) mapDragVisualPending.includeHandles = true;
+  if (rawLl) mapDragVisualPending.rawLl = rawLl;
+  if (mapDragVisualRaf) return;
+  mapDragVisualRaf = requestAnimationFrame(() => {
+    mapDragVisualRaf = 0;
+    const incHandles = mapDragVisualPending.includeHandles;
+    const ll = mapDragVisualPending.rawLl;
+    mapDragVisualPending.includeHandles = false;
+    mapDragVisualPending.rawLl = null;
+    renderMapVisualsOnly({ skipSummary: true });
+    if (incHandles) {
+      const projData = currentProject();
+      const proj = getEditorProjection(projData);
+      renderMapHandlesOnly(projData, activeLayer(projData), proj);
+      renderMapReticleOnly(ll);
+    }
+  });
+}
+
+function scheduleMapHoverReticle(ll) {
+  mapHoverPendingLl = ll;
+  if (mapHoverReticleRaf) return;
+  mapHoverReticleRaf = requestAnimationFrame(() => {
+    mapHoverReticleRaf = 0;
+    const curLl = mapHoverPendingLl;
+    mapHoverPendingLl = null;
+    if (!curLl) return;
+    const projData = currentProject();
+    const proj = getEditorProjection(projData);
+    hoverPoint = snapCoordinate(proj, curLl, null);
+    renderMapHandlesOnly(projData, activeLayer(projData), proj);
+    renderMapReticleOnly(curLl);
+  });
+}
+
+
+function renderMapPage() {
+  const projData = currentProject();
+  const actLyr = activeLayer(projData);
+  const proj = getEditorProjection(projData);
+
+  const world = document.getElementById('map-world');
+  world.setAttribute('transform', `translate(${mapView.tx.toFixed(1)}, ${mapView.ty.toFixed(1)}) scale(${mapView.k.toFixed(3)})`);
+
+  syncBasemapControlsUI(projData);
+  const bmOn = Boolean(projData.basemap && projData.basemap.enabled);
+  const mapStageEl = document.getElementById('mapStage');
+  const mapBgRectEl = document.getElementById('map-bg-rect');
+  if (mapStageEl) mapStageEl.classList.toggle('has-basemap', bmOn);
+  if (mapBgRectEl) mapBgRectEl.setAttribute('fill', 'transparent');
+
+  const mapBmRoot = document.getElementById('map-basemap-root');
+  if (mapBmRoot && mapBmRoot.firstChild) mapBmRoot.innerHTML = '';
+  const mapLyrRoot = document.getElementById('map-layers-root');
+  if (mapLyrRoot && mapLyrRoot.firstChild) mapLyrRoot.innerHTML = '';
+  const mapLblRoot = document.getElementById('map-labels-root');
+  if (mapLblRoot && mapLblRoot.firstChild) mapLblRoot.innerHTML = '';
+
+  renderMapCanvas(projData, proj);
+
+  renderMapHandlesOnly(projData, actLyr, proj);
+  renderMapReticleOnly();
+  renderMapSidebar(projData, actLyr);
+}
+
+function renderMapHandlesOnly(projDataArg, actLyrArg, projArg) {
+  const projData = projDataArg || currentProject();
+  const actLyr = actLyrArg || activeLayer(projData);
+  const proj = projArg || getEditorProjection(projData);
+  const invK = 1 / mapView.k;
+
+  let handlesHtml = '';
+  // Vertex & midpoint handles ONLY appear in Edit -> Vertex mode (keeps Select mode 100% safe!)
+  if (selectedFeatureRef && mapMode === 'edit' && editTool === 'vertex') {
+    const selLyr = projData.layers.find((l) => l.id === selectedFeatureRef.layerId);
+    const selFeat = selLyr && liveFeatures(selLyr).find((f) => f.properties && f.properties.uid === selectedFeatureRef.uid);
+    if (selFeat && selFeat.geometry) {
+      const gKind = window.TGISGeo.geomKindOf(selFeat.geometry);
+      if (gKind === 'point') {
+        const pts = selFeat.geometry.type === 'Point' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
+        pts.forEach((pt, vi) => {
+          const vx = proj.px(pt[0]), vy = proj.py(pt[1]);
+          const isAct = selectedVertex && selectedVertex[0] === 0 && selectedVertex[1] === 0 && selectedVertex[2] === vi;
+          handlesHtml += `<circle data-vtx="0,0,${vi}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${20 * invK}" fill="transparent" stroke="none"/>`;
+          handlesHtml += `<circle data-vtx="0,0,${vi}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${(isAct ? 12 : 9.5) * invK}" fill="${isAct ? '#dc2626' : '#ffffff'}" stroke="#dc2626" stroke-width="${2.6 * invK}"/>`;
+        });
+      } else if (gKind === 'line') {
+        const lines = selFeat.geometry.type === 'LineString' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
+        lines.forEach((line, li) => {
+          for (let i = 0; i < line.length - 1; i++) {
+            const mx = (proj.px(line[i][0]) + proj.px(line[i + 1][0])) / 2;
+            const my = (proj.py(line[i][1]) + proj.py(line[i + 1][1])) / 2;
+            handlesHtml += `<circle data-mid="${li},0,${i}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${18 * invK}" fill="transparent" stroke="none"/>`;
+            handlesHtml += `<circle data-mid="${li},0,${i}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${8 * invK}" fill="#ffffff" stroke="#0f172a" stroke-width="${1.8 * invK}"/>`;
+          }
+          for (let i = 0; i < line.length; i++) {
+            const vx = proj.px(line[i][0]), vy = proj.py(line[i][1]);
+            const isAct = selectedVertex && selectedVertex[0] === li && selectedVertex[1] === 0 && selectedVertex[2] === i;
+            handlesHtml += `<circle data-vtx="${li},0,${i}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${18 * invK}" fill="transparent" stroke="none"/>`;
+            handlesHtml += `<circle data-vtx="${li},0,${i}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${(isAct ? 12 : 9.5) * invK}" fill="${isAct ? '#dc2626' : '#ffffff'}" stroke="#dc2626" stroke-width="${2.6 * invK}"/>`;
+          }
+        });
+      } else {
+        const polys = selFeat.geometry.type === 'Polygon' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
+        polys.forEach((poly, pi) => {
+          poly.forEach((ring, ri) => {
+            const segCount = (ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1])
+              ? ring.length - 1
+              : ring.length;
+            for (let i = 0; i < segCount; i++) {
+              const nextIdx = (i + 1) % ring.length;
+              const mx = (proj.px(ring[i][0]) + proj.px(ring[nextIdx][0])) / 2;
+              const my = (proj.py(ring[i][1]) + proj.py(ring[nextIdx][1])) / 2;
+              handlesHtml += `<circle data-mid="${pi},${ri},${i}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${18 * invK}" fill="transparent" stroke="none"/>`;
+              handlesHtml += `<circle data-mid="${pi},${ri},${i}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${8 * invK}" fill="#ffffff" stroke="#0f172a" stroke-width="${1.8 * invK}"/>`;
+            }
+            for (let i = 0; i < segCount; i++) {
+              const vx = proj.px(ring[i][0]);
+              const vy = proj.py(ring[i][1]);
+              const isAct = selectedVertex && selectedVertex[0] === pi && selectedVertex[1] === ri && selectedVertex[2] === i;
+              handlesHtml += `<circle data-vtx="${pi},${ri},${i}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${18 * invK}" fill="transparent" stroke="none"/>`;
+              handlesHtml += `<circle data-vtx="${pi},${ri},${i}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${(isAct ? 12 : 9.5) * invK}" fill="${isAct ? '#dc2626' : '#ffffff'}" stroke="#dc2626" stroke-width="${2.6 * invK}"/>`;
+            }
+          });
+        });
+      }
+    }
+  }
+
+  const isCreateDrawing = mapMode === 'create' && drawShape !== 'copy' && actLyr;
+  const isReshapeDrawing = mapMode === 'edit' && editTool === 'reshape';
+
+  if (isCreateDrawing) {
+    let previewColor = '#2563eb';
+    if (actLyr.symbology.mode === 'categorized' && projData.activeCategoryValue !== null) {
+      const cat = (actLyr.symbology.categorized.categories || []).find((c) => String(c.value) === String(projData.activeCategoryValue));
+      if (cat) previewColor = cat.fillColor;
+    } else {
+      previewColor = actLyr.symbology.single.fillColor || actLyr.symbology.single.strokeColor || '#2563eb';
+    }
+
+    if (drawShape === 'line') {
+      const previewPts = [...draftPoints, ...(hoverPoint ? [hoverPoint.coord] : [])];
+      if (previewPts.length >= 2) {
+        const polyStr = previewPts.map(([lo, la]) => `${proj.px(lo).toFixed(1)},${proj.py(la).toFixed(1)}`).join(' ');
+        handlesHtml += `<polyline points="${polyStr}" fill="none" stroke="${previewColor}" stroke-width="${3 * invK}" stroke-dasharray="${6 * invK} ${4 * invK}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      }
+    } else if (drawShape === 'poly' || drawShape === 'rect2' || drawShape === 'rect3') {
+      const rectRing = drawShape === 'poly' ? null : buildDraftRing(draftPoints, hoverPoint ? hoverPoint.coord : null, proj);
+      const previewPts = rectRing ? rectRing : [...draftPoints, ...(hoverPoint ? [hoverPoint.coord] : [])];
+      if (previewPts.length >= 2) {
+        const polyStr = previewPts.map(([lo, la]) => `${proj.px(lo).toFixed(1)},${proj.py(la).toFixed(1)}`).join(' ');
+        handlesHtml += `<polygon points="${polyStr}" fill="${previewColor}" fill-opacity="0.38" stroke="#0f172a" stroke-width="${2 * invK}" stroke-dasharray="${5 * invK} ${4 * invK}"/>`;
+      }
+    }
+    draftPoints.forEach(([lo, la], idx) => {
+      handlesHtml += `<circle cx="${proj.px(lo).toFixed(1)}" cy="${proj.py(la).toFixed(1)}" r="${(idx === 0 ? 10 : 7) * invK}" fill="${idx === 0 ? '#dc2626' : '#ffffff'}" stroke="#0f172a" stroke-width="${1.8 * invK}"/>`;
+    });
+  } else if (isReshapeDrawing) {
+    const previewPts = [...draftPoints, ...(hoverPoint ? [hoverPoint.coord] : [])];
+    if (previewPts.length >= 2) {
+      const polyStr = previewPts.map(([lo, la]) => `${proj.px(lo).toFixed(1)},${proj.py(la).toFixed(1)}`).join(' ');
+      handlesHtml += `<polyline points="${polyStr}" fill="none" stroke="#ea580c" stroke-width="${3 * invK}" stroke-dasharray="${6 * invK} ${4 * invK}" stroke-linecap="round"/>`;
+    }
+    draftPoints.forEach(([lo, la], idx) => {
+      handlesHtml += `<circle cx="${proj.px(lo).toFixed(1)}" cy="${proj.py(la).toFixed(1)}" r="${7.5 * invK}" fill="#ea580c" stroke="#ffffff" stroke-width="${2 * invK}"/>`;
+    });
+  }
+
+  // Interactive Measure Overlay (Distance / Azimuth / Area)
+  if (measureActive && measurePoints.length && window.TGISField) {
+    const pts = measurePoints;
+    const m = window.TGISField.computeMeasureMetrics(pts, measureMode);
+    const polyCoords = pts.map(([lo, la]) => `${proj.px(lo).toFixed(1)},${proj.py(la).toFixed(1)}`).join(' ');
+    if (measureMode === 'area' && pts.length >= 3) {
+      handlesHtml += `<polygon points="${polyCoords}" fill="#f97316" fill-opacity="0.22" stroke="#ea580c" stroke-width="${2.4 * invK}" stroke-dasharray="${7 * invK} ${4 * invK}" pointer-events="none"/>`;
+    } else if (pts.length >= 2) {
+      handlesHtml += `<polyline points="${polyCoords}" fill="none" stroke="#ea580c" stroke-width="${2.6 * invK}" stroke-dasharray="${7 * invK} ${4 * invK}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
+    }
+    // Segment midpoint distance + azimuth pills
+    m.segments.forEach((seg) => {
+      const mx = proj.px(seg.mid[0]);
+      const my = proj.py(seg.mid[1]);
+      const fs = 10.5 * invK;
+      const bw = (seg.label.length * 6.2 + 12) * invK;
+      const bh = 17 * invK;
+      handlesHtml += `<rect x="${(mx - bw / 2).toFixed(1)}" y="${(my - bh / 2).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="${4 * invK}" fill="#182536" fill-opacity="0.88" pointer-events="none"/>`;
+      handlesHtml += `<text x="${mx.toFixed(1)}" y="${(my + fs * 0.35).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="${fs.toFixed(1)}" font-weight="700" font-family="Inter, sans-serif" pointer-events="none">${escapeXml(seg.label)}</text>`;
+    });
+    pts.forEach(([lo, la], idx) => {
+      handlesHtml += `<circle cx="${proj.px(lo).toFixed(1)}" cy="${proj.py(la).toFixed(1)}" r="${5.5 * invK}" fill="${idx === 0 ? '#ea580c' : '#ffffff'}" stroke="#ea580c" stroke-width="${2 * invK}" pointer-events="none"/>`;
+    });
+  }
+
+  // Quick Search Coordinate Target Pin Overlay
+  if (searchTargetPin && isFinite(searchTargetPin.lon) && isFinite(searchTargetPin.lat)) {
+    const px = proj.px(searchTargetPin.lon);
+    const py = proj.py(searchTargetPin.lat);
+    handlesHtml += `
+      <g pointer-events="none">
+        <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${14 * invK}" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-width="${1.6 * invK}"/>
+        <line x1="${(px - 10 * invK).toFixed(1)}" y1="${py.toFixed(1)}" x2="${(px + 10 * invK).toFixed(1)}" y2="${py.toFixed(1)}" stroke="#dc2626" stroke-width="${1.6 * invK}"/>
+        <line x1="${px.toFixed(1)}" y1="${(py - 10 * invK).toFixed(1)}" x2="${px.toFixed(1)}" y2="${(py + 10 * invK).toFixed(1)}" stroke="#dc2626" stroke-width="${1.6 * invK}"/>
+        <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${4 * invK}" fill="#dc2626" stroke="#ffffff" stroke-width="${1.5 * invK}"/>
+      </g>
+    `;
+  }
+
+  document.getElementById('map-handles').innerHTML = handlesHtml;
+}
+
+function populateFieldSelect(selectEl, keys, currentVal, emptyOptionText) {
+  let html = '';
+  if (emptyOptionText) {
+    html += `<option value="">${escapeXml(emptyOptionText)}</option>`;
+  }
+  const set = new Set(keys);
+  if (currentVal && currentVal !== '') set.add(currentVal);
+  set.forEach((k) => {
+    html += `<option value="${escapeXml(k)}" ${String(currentVal) === String(k) ? 'selected' : ''}>${escapeXml(k)}</option>`;
+  });
+  selectEl.innerHTML = html;
+}
+
+// Layer Cloud Sync Fingerprint, Groups, Popover Menu & Touch/Mouse Drag Reorder Helpers
+function computeLayerCloudSig(lyr) {
+  const live = liveFeatures(lyr);
+  let latestUpd = '';
+  let uidHash = 0;
+  for (let i = 0; i < live.length; i++) {
+    const p = live[i].properties || {};
+    const u = String(p.updated || '');
+    if (u > latestUpd) latestUpd = u;
+    const idStr = String(p.uid || i);
+    for (let j = 0; j < idStr.length; j++) uidHash = ((uidHash << 5) - uidHash + idStr.charCodeAt(j)) | 0;
+  }
+  return `${lyr.name}|${lyr.group || ''}|${live.length}|${latestUpd}|${uidHash}|${JSON.stringify(lyr.symbology || {})}|${JSON.stringify(lyr.labels || {})}|${JSON.stringify(lyr.fieldSchema || {})}`;
+}
+
+function isLayerCloudDirty(lyr) {
+  if (!lyr || !lyr.cloud || !lyr.cloud.provider) return false;
+  return lyr.cloud.syncedSig !== computeLayerCloudSig(lyr);
+}
+
+function markLayerCloudSynced(lyr, patch) {
+  lyr.cloud = {
+    ...(lyr.cloud || {}),
+    ...(patch || {}),
+    syncedSig: computeLayerCloudSig(lyr)
+  };
+}
+
+function refreshLayerCloudBadges() {
+  const proj = currentProject();
+  if (!proj) return;
+  document.querySelectorAll('#layers-panel-list [data-lyr-cloud-save]').forEach((btn) => {
+    const id = btn.getAttribute('data-lyr-cloud-save');
+    const lyr = (proj.layers || []).find((l) => l.id === id);
+    if (!lyr || !lyr.cloud) return;
+    const dirty = isLayerCloudDirty(lyr);
+    btn.classList.toggle('is-dirty', dirty);
+    const icon = btn.querySelector('.ms-icon');
+    if (icon && lyr.cloud.provider === 'gdrive') {
+      icon.textContent = dirty ? 'cloud_upload' : 'cloud_done';
+    }
+    btn.title = dirty
+      ? 'Unsaved edits — tap to Save now'
+      : (lyr.cloud.provider === 'localfile' ? 'Local File — tap to Save' : 'Synced with Google Drive — tap to Save');
+  });
+}
+
+let pendingCloudConflict = null;
+let openCloudHubModal = () => {};
+
+function openCloudConflictModal(lyr, remoteUpdatedAt, onPull, onOverwrite, onCopy) {
+  pendingCloudConflict = { lyr, onPull, onOverwrite, onCopy };
+  const tStr = window.TGISCloud ? window.TGISCloud.formatCloudTime(remoteUpdatedAt) : remoteUpdatedAt;
+  document.getElementById('cloud-conflict-msg').innerHTML =
+    `ไฟล์ <b>${escapeXml((lyr.cloud && lyr.cloud.fileName) || lyr.name)}</b> บน Google Drive มีการอัปเดตใหม่กว่าเมื่อ <b>${escapeXml(tStr)}</b><br>เลือกวิธีจัดการเพื่อป้องกันข้อมูลทับกัน:`;
+  document.getElementById('cloud-conflict-modal').classList.remove('hidden');
+}
+
+function closeCloudConflictModal() {
+  pendingCloudConflict = null;
+  document.getElementById('cloud-conflict-modal').classList.add('hidden');
+}
+
+async function saveLayerToStorage(lyr, opts) {
+  const o = opts || {};
+  if (!lyr) return false;
+  if (lyr.cloud && lyr.cloud.provider === 'localfile' && !o.profile) {
+    try {
+      const res = await window.TGISCloud.saveLayerToLocalFile(lyr, triggerFileDownload);
+      if (!res.saved) return false;
+      markLayerCloudSynced(lyr, { provider: 'localfile', fileName: res.fileName, updatedAt: new Date().toISOString() });
+      saveStore();
+      renderMapPage();
+      showStatus(res.mode === 'direct' ? `Saved "${res.fileName}" directly to disk` : `Downloaded updated "${res.fileName}"`, false);
+      return true;
+    } catch (err) {
+      showStatus('Local file save failed: ' + err.message, true);
+      return false;
+    }
+  }
+
+  const profile = o.profile || (lyr.cloud && lyr.cloud.profileId ? window.TGISCloud.getProfileById(lyr.cloud.profileId) : window.TGISCloud.getActiveProfile());
+  if (!profile || !profile.url) {
+    showStatus('Cloud Hub not connected — opening Setup…', true);
+    openCloudHubModal('setup');
+    return false;
+  }
+
+  const isNewCopy = Boolean(o.saveAsNew);
+  const targetFolderId = o.folderId || (lyr.cloud && lyr.cloud.folderId) || profile.layersFolderId || profile.rootFolderId || '';
+  let fileName = o.fileName || (lyr.cloud && lyr.cloud.fileName) || `${window.TGISIO.sanitizeFilename(lyr.name, 'Layer')}.geojson`;
+  if (!/\.(geojson|json)$/i.test(fileName)) fileName += '.geojson';
+  if (isNewCopy) {
+    const stamp = new Date().toISOString().slice(11, 16).replace(':', '');
+    fileName = fileName.replace(/\.(geojson|json)$/i, `_copy_${stamp}.geojson`);
+  }
+  let existingFileId = '';
+  if (!isNewCopy) {
+    const sameFolder = !o.folderId || (lyr.cloud && lyr.cloud.folderId === targetFolderId);
+    const sameProfile = !o.profile || (lyr.cloud && lyr.cloud.profileId === profile.id);
+    if (lyr.cloud && lyr.cloud.provider === 'gdrive' && lyr.cloud.fileId && sameFolder && sameProfile) {
+      existingFileId = lyr.cloud.fileId;
+    } else if (Array.isArray(o.folderFiles)) {
+      const nameLower = fileName.toLowerCase();
+      const match = o.folderFiles.find((f) => String(f.name || '').toLowerCase() === nameLower);
+      if (match && match.id) existingFileId = match.id;
+    }
+  }
+
+  showStatus(`Saving "${lyr.name}" to Google Drive…`, false);
+  try {
+    const content = window.TGISCloud.serializeLayerForCloud(lyr);
+    const res = await window.TGISCloud.saveTextFile(profile, {
+      fileId: existingFileId,
+      folderId: targetFolderId,
+      fileName,
+      mimeType: 'application/geo+json',
+      content,
+      expectedUpdatedAt: (!isNewCopy && lyr.cloud) ? (lyr.cloud.updatedAt || '') : '',
+      force: Boolean(o.force)
+    });
+
+    if (res && res.conflict) {
+      openCloudConflictModal(
+        lyr,
+        res.remoteUpdatedAt,
+        () => pullLayerFromCloud(lyr),
+        () => saveLayerToStorage(lyr, { ...o, force: true }),
+        () => saveLayerToStorage(lyr, { ...o, folderId: targetFolderId, saveAsNew: true })
+      );
+      return false;
+    }
+
+    markLayerCloudSynced(lyr, {
+      provider: 'gdrive',
+      profileId: profile.id,
+      fileId: res.file.id,
+      folderId: targetFolderId,
+      fileName: res.file.name,
+      updatedAt: res.file.updatedAt
+    });
+    saveStore();
+    renderMapPage();
+    showStatus(`Saved "${res.file.name}" to ${profile.name}`, false);
+    return true;
+  } catch (err) {
+    showStatus('Cloud save failed: ' + err.message, true);
+    return false;
+  }
+}
+
+async function pullLayerFromCloud(lyr) {
+  if (!lyr || !lyr.cloud || lyr.cloud.provider !== 'gdrive' || !lyr.cloud.fileId) {
+    showStatus('This layer is not linked to Google Drive.', true);
+    return false;
+  }
+  const profile = window.TGISCloud.getProfileById(lyr.cloud.profileId) || window.TGISCloud.getActiveProfile();
+  if (!profile || !profile.url) {
+    showStatus('Cloud Hub profile missing — open Setup to reconnect.', true);
+    return false;
+  }
+  showStatus(`Pulling latest "${lyr.name}" from Google Drive…`, false);
+  try {
+    const res = await window.TGISCloud.readFile(profile, lyr.cloud.fileId);
+    const parsed = JSON.parse(res.file.content);
+    const rawFeats = Array.isArray(parsed.features) ? parsed.features : [];
+    const nextFeats = [];
+    rawFeats.forEach((f, idx) => {
+      if (!f || !f.geometry) return;
+      const norm = normalizeGeometry(f.geometry, store.utmZone);
+      if (!norm) return;
+      nextFeats.push({
+        type: 'Feature',
+        properties: {
+          uid: (f.properties && f.properties.uid) || `cloud_${Date.now().toString(36)}_${idx}`,
+          deleted: false,
+          updated: (f.properties && f.properties.updated) || res.file.updatedAt,
+          ...(f.properties || {})
+        },
+        geometry: norm
+      });
+    });
+    pushUndo({ kind: 'layer-edit', layer: lyr });
+    lyr.features = nextFeats;
+    const meta = parsed.tgisLayerMeta;
+    if (meta && typeof meta === 'object') {
+      if (meta.symbology) lyr.symbology = meta.symbology;
+      if (meta.labels) lyr.labels = meta.labels;
+      if (meta.fieldSchema) lyr.fieldSchema = meta.fieldSchema;
+      if (meta.group !== undefined) lyr.group = String(meta.group || '').trim();
+    }
+    markLayerCloudSynced(lyr, {
+      provider: 'gdrive',
+      profileId: profile.id,
+      fileId: res.file.id,
+      fileName: res.file.name,
+      updatedAt: res.file.updatedAt
+    });
+    saveStore();
+    syncMapToolbarUI();
+    renderMapPage();
+    markLayoutDirty();
+    showStatus(`Pulled latest "${res.file.name}" (${nextFeats.length} features)`, false);
+    return true;
+  } catch (err) {
+    showStatus('Pull from Cloud failed: ' + err.message, true);
+    return false;
+  }
+}
+
+function getProjectGroupNames(projData) {
+  const set = new Set();
+  (projData.layerGroups || []).forEach((g) => {
+    const s = String(g || '').trim();
+    if (s) set.add(s);
+  });
+  (projData.layers || []).forEach((l) => {
+    const s = String(l.group || '').trim();
+    if (s) set.add(s);
+  });
+  return Array.from(set);
+}
+
+function closeLayerPopover() {
+  const pop = document.getElementById('layer-action-popover');
+  if (pop) pop.classList.add('hidden');
+}
+
+function positionPopover(pop, anchorEl) {
+  pop.classList.remove('hidden');
+  const aRect = anchorEl.getBoundingClientRect();
+  const pRect = pop.getBoundingClientRect();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  let left = aRect.right - pRect.width;
+  if (left < 8) left = aRect.left;
+  if (left + pRect.width > vw - 8) left = Math.max(8, vw - pRect.width - 8);
+  let top = aRect.bottom + 4;
+  if (top + pRect.height > vh - 12) top = Math.max(8, aRect.top - pRect.height - 4);
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(top)}px`;
+}
+
+function moveLayerInProject(projData, srcId, targetId, position, targetGroup) {
+  const srcIdx = projData.layers.findIndex((l) => l.id === srcId);
+  if (srcIdx < 0) return;
+  const srcLyr = projData.layers[srcIdx];
+  const nextGroup = String(targetGroup || '').trim();
+  if (srcId === targetId && String(srcLyr.group || '') === nextGroup) return;
+
+  pushUndo({ kind: 'layer-meta' });
+  projData.layers.splice(srcIdx, 1);
+  srcLyr.group = nextGroup;
+  if (nextGroup && !(projData.layerGroups || []).includes(nextGroup)) {
+    projData.layerGroups = projData.layerGroups || [];
+    projData.layerGroups.push(nextGroup);
+  }
+
+  if (position === 'into-group') {
+    const firstInGrp = projData.layers.findIndex((l) => String(l.group || '') === nextGroup);
+    if (firstInGrp >= 0) projData.layers.splice(firstInGrp, 0, srcLyr);
+    else projData.layers.unshift(srcLyr);
+    if (projData.groupStates && projData.groupStates[nextGroup]) {
+      projData.groupStates[nextGroup].collapsed = false;
+    }
+  } else if (targetId) {
+    const tIdx = projData.layers.findIndex((l) => l.id === targetId);
+    if (tIdx >= 0) {
+      projData.layers.splice(position === 'after' ? tIdx + 1 : tIdx, 0, srcLyr);
+    } else {
+      projData.layers.push(srcLyr);
+    }
+  } else {
+    projData.layers.push(srcLyr);
+  }
+
+  saveStore();
+  renderMapPage();
+  markLayoutDirty();
+}
+
+function openLayerActionPopover(anchorEl, projData, lyr) {
+  const pop = document.getElementById('layer-action-popover');
+  if (!pop) return;
+  const groups = getProjectGroupNames(projData);
+  const curGrp = String(lyr.group || '').trim();
+  const groupButtons = groups.map((g) => `
+    <button type="button" class="layer-popover-item" data-pop-setgrp="${escapeXml(g)}">
+      <span aria-hidden="true" class="ms-icon" style="font-size:15px;color:var(--accent);">${g === curGrp ? 'check' : 'folder'}</span>
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeXml(g)}</span>
+    </button>
+  `).join('');
+
+  const isCloudLinked = Boolean(lyr.cloud && lyr.cloud.provider);
+  const isGdrive = Boolean(lyr.cloud && lyr.cloud.provider === 'gdrive');
+  const dirty = isLayerCloudDirty(lyr);
+  const cloudSection = isCloudLinked ? `
+    <div class="layer-popover-sep"></div>
+    <div class="layer-popover-lbl">${isGdrive ? 'Google Drive Sync' : 'Local File'}</div>
+    <button type="button" class="layer-popover-item" data-pop-act="cloud-save">
+      <span aria-hidden="true" class="ms-icon" style="font-size:16px;color:${dirty ? '#d97706' : 'var(--accent)'};">${isGdrive ? 'cloud_upload' : 'save'}</span>
+      <span>${isGdrive ? (dirty ? 'Save to Drive (Unsaved)' : 'Save to Drive') : 'Save Local File'}</span>
+    </button>
+    ${isGdrive ? `
+      <button type="button" class="layer-popover-item" data-pop-act="cloud-pull">
+        <span aria-hidden="true" class="ms-icon" style="font-size:16px;">cloud_download</span>
+        <span>Pull Latest from Drive</span>
+      </button>
+    ` : ''}
+    <button type="button" class="layer-popover-item" data-pop-act="cloud-unlink">
+      <span aria-hidden="true" class="ms-icon" style="font-size:15px;">cloud_off</span>
+      <span>Unlink Storage</span>
+    </button>
+  ` : `
+    <div class="layer-popover-sep"></div>
+    <button type="button" class="layer-popover-item" data-pop-act="cloud-push-new">
+      <span aria-hidden="true" class="ms-icon" style="font-size:16px;color:var(--accent);">cloud_upload</span>
+      <span>Save to Cloud Hub…</span>
+    </button>
+  `;
+
+  pop.innerHTML = `
+    <button type="button" class="layer-popover-item" data-pop-act="attr">
+      <span aria-hidden="true" class="ms-icon" style="font-size:16px;color:var(--accent);">table_chart</span>
+      <span>Attribute Table</span>
+    </button>
+    <button type="button" class="layer-popover-item" data-pop-act="zoom">
+      <span aria-hidden="true" class="ms-icon" style="font-size:16px;">zoom_in</span>
+      <span>Zoom to Layer</span>
+    </button>
+    <button type="button" class="layer-popover-item" data-pop-act="rename">
+      <span aria-hidden="true" class="ms-icon" style="font-size:16px;">edit</span>
+      <span>Rename Layer</span>
+    </button>
+    <button type="button" class="layer-popover-item" data-pop-act="dup">
+      <span aria-hidden="true" class="ms-icon" style="font-size:16px;">content_copy</span>
+      <span>Duplicate Layer</span>
+    </button>
+    <button type="button" class="layer-popover-item" data-pop-act="export">
+      <span aria-hidden="true" class="ms-icon" style="font-size:16px;color:var(--accent);">download</span>
+      <span>Export Layer…</span>
+    </button>
+    ${lyr.geometryType === 'line' && window.TGISBridge ? `
+      <button type="button" class="layer-popover-item" data-pop-act="send-flight-index">
+        <span aria-hidden="true" class="ms-icon" style="font-size:16px;color:var(--accent);">flight</span>
+        <span>Send to Flight Index</span>
+      </button>
+    ` : ''}
+    ${cloudSection}
+    <div class="layer-popover-sep"></div>
+    <div class="layer-popover-lbl">Group</div>
+    ${groupButtons}
+    <button type="button" class="layer-popover-item" data-pop-act="newgrp">
+      <span aria-hidden="true" class="ms-icon" style="font-size:15px;">create_new_folder</span>
+      <span>+ New Group…</span>
+    </button>
+    ${curGrp ? `
+      <button type="button" class="layer-popover-item" data-pop-act="ungroup">
+        <span aria-hidden="true" class="ms-icon" style="font-size:15px;">folder_off</span>
+        <span>Remove from Group</span>
+      </button>
+    ` : ''}
+    <div class="layer-popover-sep"></div>
+    <button type="button" class="layer-popover-item danger" data-pop-act="delete">
+      <span aria-hidden="true" class="ms-icon" style="font-size:16px;">delete</span>
+      <span>Delete Layer</span>
+    </button>
+  `;
+  positionPopover(pop, anchorEl);
+
+  pop.querySelectorAll('[data-pop-setgrp]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const grp = b.getAttribute('data-pop-setgrp') || '';
+      closeLayerPopover();
+      moveLayerInProject(projData, lyr.id, null, 'into-group', grp);
+      showStatus(`Moved "${lyr.name}" to group "${grp}"`, false);
+    });
+  });
+
+  pop.querySelectorAll('[data-pop-act]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      const act = b.getAttribute('data-pop-act');
+      closeLayerPopover();
+      if (act === 'attr') {
+        openAttrModal(lyr.id);
+      } else if (act === 'zoom') {
+        zoomToSpecificLayer(projData, lyr);
+      } else if (act === 'rename') {
+        const next = (window.TGISPlatform && window.TGISPlatform.promptText)
+          ? await window.TGISPlatform.promptText('Rename layer:', lyr.name)
+          : prompt('Rename layer:', lyr.name);
+        if (next && next.trim()) {
+          lyr.name = next.trim();
+          saveStore();
+          renderMapPage();
+          markLayoutDirty();
+        }
+      } else if (act === 'dup') {
+        const prevActive = projData.activeLayerId;
+        const copy = JSON.parse(JSON.stringify(lyr));
+        copy.id = 'lyr_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+        copy.name = `${lyr.name} (Copy)`;
+        pushUndo({ kind: 'layer-add', layerId: copy.id, prevActiveLayerId: prevActive });
+        const srcIdx = projData.layers.findIndex((x) => x.id === lyr.id);
+        projData.layers.splice(Math.max(0, srcIdx), 0, copy);
+        projData.activeLayerId = copy.id;
+        saveStore();
+        renderMapPage();
+        markLayoutDirty();
+        showStatus(`Duplicated layer "${copy.name}"`, false);
+      } else if (act === 'export') {
+        openExportModal(lyr.id);
+      } else if (act === 'send-flight-index') {
+        sendLineLayerToFlightIndex(projData, lyr);
+      } else if (act === 'cloud-save') {
+        saveLayerToStorage(lyr);
+      } else if (act === 'cloud-pull') {
+        pullLayerFromCloud(lyr);
+      } else if (act === 'cloud-unlink') {
+        delete lyr.cloud;
+        saveStore();
+        renderMapPage();
+        showStatus(`Unlinked "${lyr.name}" from storage (kept in app)`, false);
+      } else if (act === 'cloud-push-new') {
+        projData.activeLayerId = lyr.id;
+        saveStore();
+        renderMapPage();
+        openCloudHubModal('browser');
+      } else if (act === 'newgrp') {
+        const name = (window.TGISPlatform && window.TGISPlatform.promptText)
+          ? await window.TGISPlatform.promptText('New group name:', '')
+          : prompt('New group name:');
+        if (name && name.trim()) {
+          const grp = name.trim();
+          moveLayerInProject(projData, lyr.id, null, 'into-group', grp);
+          showStatus(`Moved "${lyr.name}" into new group "${grp}"`, false);
+        }
+      } else if (act === 'ungroup') {
+        pushUndo({ kind: 'layer-meta' });
+        lyr.group = '';
+        saveStore();
+        renderMapPage();
+        showStatus(`Removed "${lyr.name}" from group`, false);
+      } else if (act === 'delete') {
+        const idx = projData.layers.findIndex((l) => l.id === lyr.id);
+        if (idx < 0) return;
+        pushUndo({ kind: 'layer-del', index: idx, layer: lyr, prevActiveLayerId: projData.activeLayerId });
+        projData.layers = projData.layers.filter((l) => l.id !== lyr.id);
+        if (projData.activeLayerId === lyr.id) {
+          projData.activeLayerId = projData.layers[0] ? projData.layers[0].id : null;
+        }
+        if (selectedFeatureRef && selectedFeatureRef.layerId === lyr.id) {
+          clearAllMapSelection();
+        }
+        saveStore();
+        renderMapPage();
+        markLayoutDirty();
+        showStatus(`Deleted layer "${lyr.name}"`, false);
+      }
+    });
+  });
+}
+
+function openGroupActionPopover(anchorEl, projData, grpName) {
+  const pop = document.getElementById('layer-action-popover');
+  if (!pop) return;
+  pop.innerHTML = `
+    <button type="button" class="layer-popover-item" data-gpop="rename">
+      <span aria-hidden="true" class="ms-icon" style="font-size:16px;">edit</span>
+      <span>Rename Group</span>
+    </button>
+    <button type="button" class="layer-popover-item" data-gpop="ungroup">
+      <span aria-hidden="true" class="ms-icon" style="font-size:16px;">folder_off</span>
+      <span>Ungroup All Layers</span>
+    </button>
+    <div class="layer-popover-sep"></div>
+    <button type="button" class="layer-popover-item danger" data-gpop="delete">
+      <span aria-hidden="true" class="ms-icon" style="font-size:16px;">delete</span>
+      <span>Delete Group &amp; Layers</span>
+    </button>
+  `;
+  positionPopover(pop, anchorEl);
+
+  pop.querySelectorAll('[data-gpop]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      const act = b.getAttribute('data-gpop');
+      closeLayerPopover();
+      if (act === 'rename') {
+        const next = (window.TGISPlatform && window.TGISPlatform.promptText)
+          ? await window.TGISPlatform.promptText('Rename group:', grpName)
+          : prompt('Rename group:', grpName);
+        if (!next || !next.trim() || next.trim() === grpName) return;
+        const newName = next.trim();
+        pushUndo({ kind: 'layer-meta' });
+        projData.layers.forEach((l) => { if (l.group === grpName) l.group = newName; });
+        projData.layerGroups = (projData.layerGroups || []).map((g) => (g === grpName ? newName : g));
+        if (projData.groupStates && projData.groupStates[grpName]) {
+          projData.groupStates[newName] = projData.groupStates[grpName];
+          delete projData.groupStates[grpName];
+        }
+        saveStore();
+        renderMapPage();
+      } else if (act === 'ungroup') {
+        pushUndo({ kind: 'layer-meta' });
+        projData.layers.forEach((l) => { if (l.group === grpName) l.group = ''; });
+        projData.layerGroups = (projData.layerGroups || []).filter((g) => g !== grpName);
+        if (projData.groupStates) delete projData.groupStates[grpName];
+        saveStore();
+        renderMapPage();
+        showStatus(`Ungrouped "${grpName}"`, false);
+      } else if (act === 'delete') {
+        const inGrp = projData.layers.filter((l) => l.group === grpName);
+        if (inGrp.length && !confirm(`Delete group "${grpName}" and its ${inGrp.length} layer(s)?`)) return;
+        const removed = [];
+        for (let i = 0; i < projData.layers.length; i++) {
+          if (projData.layers[i].group === grpName) {
+            removed.push({ index: i, layer: projData.layers[i] });
+          }
+        }
+        pushUndo({ kind: 'group-del', removed, prevActiveLayerId: projData.activeLayerId });
+        const delIds = new Set(inGrp.map((l) => l.id));
+        projData.layers = projData.layers.filter((l) => !delIds.has(l.id));
+        projData.layerGroups = (projData.layerGroups || []).filter((g) => g !== grpName);
+        if (projData.groupStates) delete projData.groupStates[grpName];
+        if (delIds.has(projData.activeLayerId)) {
+          projData.activeLayerId = projData.layers[0] ? projData.layers[0].id : null;
+        }
+        saveStore();
+        renderMapPage();
+        markLayoutDirty();
+        showStatus(`Deleted group "${grpName}"`, false);
+      }
+    });
+  });
+}
+
+document.addEventListener('pointerdown', (e) => {
+  const pop = document.getElementById('layer-action-popover');
+  if (pop && !pop.classList.contains('hidden')) {
+    if (!e.target.closest('#layer-action-popover') && !e.target.closest('[data-lyr-menu]') && !e.target.closest('[data-grp-menu]')) {
+      closeLayerPopover();
+    }
+  }
+});
+
+let suppressLayerRowClickUntil = 0;
+
+function attachLayerListDrag(layersListEl, projData) {
+  let dragState = null;
+
+  function clearIndicators() {
+    layersListEl.querySelectorAll('.drop-before,.drop-after,.drop-into').forEach((el) => {
+      el.classList.remove('drop-before', 'drop-after', 'drop-into');
+    });
+  }
+
+  function cleanupDrag() {
+    if (!dragState) return;
+    if (dragState.timer) clearTimeout(dragState.timer);
+    if (dragState.ghost) dragState.ghost.remove();
+    if (dragState.srcEl) dragState.srcEl.classList.remove('is-dragging');
+    clearIndicators();
+    window.removeEventListener('pointermove', onMove, { passive: false });
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+    dragState = null;
+  }
+
+  function activateDrag(x, y) {
+    if (!dragState || dragState.active) return;
+    dragState.active = true;
+    closeLayerPopover();
+    dragState.srcEl.classList.add('is-dragging');
+    const ghost = document.createElement('div');
+    ghost.className = 'layer-drag-ghost';
+    ghost.textContent = dragState.layerName;
+    ghost.style.left = `${x + 12}px`;
+    ghost.style.top = `${y - 18}px`;
+    document.body.appendChild(ghost);
+    dragState.ghost = ghost;
+  }
+
+  function onMove(e) {
+    if (!dragState) return;
+    const dx = e.clientX - dragState.startX;
+    const dy = e.clientY - dragState.startY;
+    if (!dragState.active) {
+      if (dragState.isTouch) {
+        if (Math.hypot(dx, dy) > 8) cleanupDrag();
+        return;
+      }
+      if (Math.hypot(dx, dy) > 6) activateDrag(e.clientX, e.clientY);
+      else return;
+    }
+    e.preventDefault();
+    if (dragState.ghost) {
+      dragState.ghost.style.left = `${e.clientX + 12}px`;
+      dragState.ghost.style.top = `${e.clientY - 18}px`;
+    }
+    clearIndicators();
+    dragState.dropTarget = null;
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    if (!under) return;
+    const grpEl = under.closest && under.closest('.layer-group-hdr');
+    if (grpEl && layersListEl.contains(grpEl)) {
+      grpEl.classList.add('drop-into');
+      dragState.dropTarget = {
+        position: 'into-group',
+        targetId: null,
+        targetGroup: grpEl.getAttribute('data-grp-hdr') || ''
+      };
+      return;
+    }
+    const rowEl = under.closest && under.closest('.layer-row');
+    if (rowEl && layersListEl.contains(rowEl)) {
+      const targetId = rowEl.getAttribute('data-lyr-row');
+      if (targetId === dragState.srcId) return;
+      const rect = rowEl.getBoundingClientRect();
+      const pos = (e.clientY < rect.top + rect.height / 2) ? 'before' : 'after';
+      rowEl.classList.add(pos === 'before' ? 'drop-before' : 'drop-after');
+      dragState.dropTarget = {
+        position: pos,
+        targetId,
+        targetGroup: rowEl.getAttribute('data-lyr-group') || ''
+      };
+    }
+  }
+
+  function onUp() {
+    if (!dragState) return;
+    const wasActive = dragState.active;
+    const srcId = dragState.srcId;
+    const dt = dragState.dropTarget;
+    cleanupDrag();
+    if (wasActive) {
+      suppressLayerRowClickUntil = Date.now() + 250;
+      if (dt) {
+        moveLayerInProject(projData, srcId, dt.targetId, dt.position, dt.targetGroup);
+      }
+    }
+  }
+
+  layersListEl.querySelectorAll('.layer-row').forEach((rowEl) => {
+    rowEl.addEventListener('pointerdown', (e) => {
+      if (e.button && e.button !== 0) return;
+      if (e.target.closest('input, button')) return;
+      const srcId = rowEl.getAttribute('data-lyr-row');
+      const lyr = projData.layers.find((l) => l.id === srcId);
+      if (!lyr) return;
+      const isTouch = e.pointerType === 'touch';
+      dragState = {
+        srcId,
+        srcEl: rowEl,
+        layerName: lyr.name,
+        startX: e.clientX,
+        startY: e.clientY,
+        isTouch,
+        active: false,
+        ghost: null,
+        dropTarget: null,
+        timer: isTouch ? setTimeout(() => activateDrag(e.clientX, e.clientY), 210) : null
+      };
+      window.addEventListener('pointermove', onMove, { passive: false });
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    });
+  });
+}
+
+function renderMapSidebar(projData, actLyr) {
+  // Active Layer Pill & Category Quick-Chips on Top Map Bar
+  const pillEl = document.getElementById('active-layer-pill');
+  const chipsEl = document.getElementById('active-category-chips');
+  if (!actLyr) {
+    pillEl.textContent = 'No layer';
+    chipsEl.innerHTML = '';
+  } else {
+    pillEl.textContent = actLyr.name;
+    if (actLyr.symbology.mode === 'categorized' && (actLyr.symbology.categorized.categories || []).length) {
+      const cats = actLyr.symbology.categorized.categories;
+      if (!projData.activeCategoryValue || !cats.some((c) => String(c.value) === String(projData.activeCategoryValue))) {
+        projData.activeCategoryValue = cats[0].value;
+      }
+      chipsEl.innerHTML = cats.map((c) => {
+        const isAct = String(c.value) === String(projData.activeCategoryValue);
+        return `
+          <button type="button" data-pick-cat="${escapeXml(c.value)}" class="touch-btn sm ${isAct ? 'active' : ''}">
+            <span style="width:11px;height:11px;border-radius:3px;display:inline-block;border:1px solid #0004;background:${sanitizeCssColor(c.fillColor, '#2563eb')};"></span>
+            <span>${escapeXml(c.label || c.value)}</span>
+          </button>
+        `;
+      }).join('');
+      chipsEl.querySelectorAll('[data-pick-cat]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          projData.activeCategoryValue = btn.getAttribute('data-pick-cat');
+          saveStore();
+          renderMapPage();
+        });
+      });
+    } else {
+      chipsEl.innerHTML = `<span class="single-sym-muted" style="font-size:11.5px;color:var(--fg-muted);">Single Symbol</span>`;
+    }
+  }
+
+  // 1. Layers Panel List (Ultra-clean 1-Row Tree + 1-Level Groups + Press-and-Hold Drag)
+  document.getElementById('layers-total-count').textContent = String(projData.layers.length);
+  const layersListEl = document.getElementById('layers-panel-list');
+  const emptyGroups = (projData.layerGroups || []).filter((g) => g && !projData.layers.some((l) => l.group === g));
+
+  const buildGeomIconSvg = (gKind, color) => {
+    const c = sanitizeCssColor(color, '#2457a7');
+    if (gKind === 'point') {
+      return `<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="4.8" fill="${c}" fill-opacity="0.18" stroke="${c}" stroke-width="1.55"/><circle cx="8" cy="8" r="1.9" fill="${c}"/></svg>`;
+    }
+    if (gKind === 'line') {
+      return `<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.5 12 6.5 6.5 10 9.5 13.5 3.8" stroke="${c}" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/><circle cx="2.5" cy="12" r="1.35" fill="${c}"/><circle cx="13.5" cy="3.8" r="1.35" fill="${c}"/></svg>`;
+    }
+    return `<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 4.8 9.6 2.6 13.4 6.6 11.4 13 3.9 11.9Z" fill="${c}" fill-opacity="0.18" stroke="${c}" stroke-width="1.55" stroke-linejoin="round"/></svg>`;
+  };
+  const MORE_DOTS_SVG = `<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.2" cy="8" r="1.15"/><circle cx="8" cy="8" r="1.15"/><circle cx="12.8" cy="8" r="1.15"/></svg>`;
+
+  if (!projData.layers.length && !emptyGroups.length) {
+    layersListEl.innerHTML = `
+      <div style="padding:14px 8px;text-align:center;color:var(--ui-fg-subtle);font-size:11.5px;">
+        No layers
+      </div>
+    `;
+  } else {
+    const buildLayerRowHtml = (lyr, inGroup) => {
+      const isAct = actLyr && lyr.id === actLyr.id;
+      const isVis = lyr.visible !== false;
+      const count = liveFeatures(lyr).length;
+      const gKind = layerGeomType(lyr);
+      const swatchColor = lyr.symbology.mode === 'categorized'
+        ? ((lyr.symbology.categorized.categories[0] && lyr.symbology.categorized.categories[0].fillColor) || '#2563eb')
+        : (gKind === 'line' ? (lyr.symbology.single.strokeColor || '#2563eb') : (lyr.symbology.single.fillOpacity > 0 ? lyr.symbology.single.fillColor : lyr.symbology.single.strokeColor));
+
+      const hasCloud = Boolean(lyr.cloud && lyr.cloud.provider);
+      const cloudDirty = hasCloud && isLayerCloudDirty(lyr);
+      const cloudIcon = hasCloud
+        ? (lyr.cloud.provider === 'localfile' ? 'save' : (cloudDirty ? 'cloud_upload' : 'cloud_done'))
+        : '';
+      const cloudTitle = hasCloud
+        ? (cloudDirty ? 'Unsaved edits — tap to Save now' : (lyr.cloud.provider === 'localfile' ? 'Local File — tap to Save' : 'Synced with Google Drive — tap to Save'))
+        : '';
+
+      return `
+        <div class="layer-row ${isAct ? 'is-active' : ''} ${inGroup ? 'in-group' : ''} ${isVis ? '' : 'is-hidden-lyr'}" data-lyr-row="${escapeXml(lyr.id)}" data-lyr-group="${escapeXml(lyr.group || '')}">
+          <input type="checkbox" class="lyr-vis-chk" data-lyr-vis="${escapeXml(lyr.id)}" ${isVis ? 'checked' : ''} title="Toggle Visibility">
+          <span class="layer-geom-icon" title="${escapeXml(gKind)} layer">${buildGeomIconSvg(gKind, swatchColor)}</span>
+          <span class="layer-row-name" title="${escapeXml(lyr.name)}">${escapeXml(lyr.name)}</span>
+          ${hasCloud ? `<button type="button" class="layer-cloud-btn ${cloudDirty ? 'is-dirty' : ''}" data-lyr-cloud-save="${escapeXml(lyr.id)}" title="${escapeXml(cloudTitle)}" aria-label="Save Layer"><span aria-hidden="true" class="ms-icon" style="font-size:14px;">${cloudIcon}</span></button>` : ''}
+          <span class="layer-row-cnt tabular-stat">${count}</span>
+          <button type="button" class="layer-more-btn" data-lyr-menu="${escapeXml(lyr.id)}" title="Layer Options" aria-label="Layer Options">${MORE_DOTS_SVG}</button>
+        </div>
+      `;
+    };
+
+    const buildGroupHtml = (grpName, members) => {
+      const collapsed = Boolean(projData.groupStates && projData.groupStates[grpName] && projData.groupStates[grpName].collapsed);
+      const visCnt = members.filter((m) => m.visible !== false).length;
+      const allVis = members.length > 0 && visCnt === members.length;
+      const someVis = visCnt > 0 && visCnt < members.length;
+      const chevSvg = collapsed
+        ? `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>`
+        : `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>`;
+      const folderSvg = collapsed
+        ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>`
+        : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg>`;
+      const header = `
+        <div class="layer-group-hdr" data-grp-hdr="${escapeXml(grpName)}">
+          <button type="button" class="layer-group-toggle" data-grp-toggle="${escapeXml(grpName)}" title="${collapsed ? 'Expand Group' : 'Collapse Group'}">${chevSvg}</button>
+          <input type="checkbox" class="lyr-vis-chk" data-grp-vis="${escapeXml(grpName)}" ${allVis ? 'checked' : ''} data-indeterminate="${someVis ? '1' : '0'}" title="Toggle Group Visibility">
+          <span class="layer-group-folder">${folderSvg}</span>
+          <span class="layer-group-title" data-grp-toggle="${escapeXml(grpName)}" title="${escapeXml(grpName)}">${escapeXml(grpName)}</span>
+          <span class="layer-row-cnt tabular-stat">${members.length}</span>
+          <button type="button" class="layer-more-btn" data-grp-menu="${escapeXml(grpName)}" title="Group Options" aria-label="Group Options">${MORE_DOTS_SVG}</button>
+        </div>
+      `;
+      if (collapsed) return header;
+      if (!members.length) {
+        return header + `<div style="margin-left:16px;padding:5px 8px;border:1px dashed var(--bd-hairline);border-radius:7px;font-size:10.5px;color:var(--ui-fg-subtle);">Empty group</div>`;
+      }
+      return header + members.map((m) => buildLayerRowHtml(m, true)).join('');
+    };
+
+    const chunks = [];
+    emptyGroups.forEach((g) => chunks.push(buildGroupHtml(g, [])));
+
+    const emittedGroups = new Set();
+    projData.layers.forEach((lyr) => {
+      const g = String(lyr.group || '').trim();
+      if (!g) {
+        chunks.push(buildLayerRowHtml(lyr, false));
+      } else if (!emittedGroups.has(g)) {
+        emittedGroups.add(g);
+        const members = projData.layers.filter((x) => String(x.group || '').trim() === g);
+        chunks.push(buildGroupHtml(g, members));
+      }
+    });
+
+    layersListEl.innerHTML = chunks.join('');
+
+    // Apply indeterminate checkbox state for mixed-visibility groups
+    layersListEl.querySelectorAll('input[data-grp-vis][data-indeterminate="1"]').forEach((chk) => {
+      chk.indeterminate = true;
+    });
+
+    // Toggle single layer visibility
+    layersListEl.querySelectorAll('[data-lyr-vis]').forEach((chk) => {
+      chk.addEventListener('change', (e) => {
+        e.stopPropagation();
+        const id = e.target.getAttribute('data-lyr-vis');
+        const lyr = projData.layers.find((l) => l.id === id);
+        if (lyr) {
+          lyr.visible = e.target.checked;
+          saveStore();
+          renderMapPage();
+          markLayoutDirty();
+        }
+      });
+    });
+
+    // Toggle entire group visibility
+    layersListEl.querySelectorAll('[data-grp-vis]').forEach((chk) => {
+      chk.addEventListener('change', (e) => {
+        e.stopPropagation();
+        const grp = e.target.getAttribute('data-grp-vis');
+        const nextVis = e.target.checked;
+        projData.layers.forEach((l) => {
+          if (String(l.group || '').trim() === grp) l.visible = nextVis;
+        });
+        saveStore();
+        renderMapPage();
+        markLayoutDirty();
+      });
+    });
+
+    // Collapse / expand group
+    layersListEl.querySelectorAll('[data-grp-toggle]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const grp = el.getAttribute('data-grp-toggle');
+        projData.groupStates = projData.groupStates || {};
+        const prev = Boolean(projData.groupStates[grp] && projData.groupStates[grp].collapsed);
+        projData.groupStates[grp] = { collapsed: !prev };
+        saveStore();
+        renderMapSidebar(projData, actLyr);
+      });
+    });
+
+    // Tap row to select Active Layer
+    layersListEl.querySelectorAll('[data-lyr-row]').forEach((rowEl) => {
+      rowEl.addEventListener('click', (e) => {
+        if (Date.now() < suppressLayerRowClickUntil) return;
+        if (e.target.closest('input, button')) return;
+        const id = rowEl.getAttribute('data-lyr-row');
+        if (projData.activeLayerId !== id) {
+          projData.activeLayerId = id;
+          selectedVertex = null;
+          draftPoints = [];
+          saveStore();
+          syncMapToolbarUI();
+          renderMapPage();
+        }
+      });
+    });
+
+    // Quick Save click on Cloud / Local File badge icon
+    layersListEl.querySelectorAll('[data-lyr-cloud-save]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.getAttribute('data-lyr-cloud-save');
+        const lyr = projData.layers.find((l) => l.id === id);
+        if (lyr) saveLayerToStorage(lyr);
+      });
+    });
+
+    // Layer ⋯ menu
+    layersListEl.querySelectorAll('[data-lyr-menu]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.getAttribute('data-lyr-menu');
+        const lyr = projData.layers.find((l) => l.id === id);
+        if (lyr) openLayerActionPopover(btn, projData, lyr);
+      });
+    });
+
+    // Group ⋯ menu
+    layersListEl.querySelectorAll('[data-grp-menu]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const grp = btn.getAttribute('data-grp-menu');
+        if (grp) openGroupActionPopover(btn, projData, grp);
+      });
+    });
+
+    attachLayerListDrag(layersListEl, projData);
+  }
+
+  // 2. Per-Layer Symbology & Labels Card
+  const styleCard = document.getElementById('layer-style-card');
+  if (!actLyr) {
+    styleCard.classList.add('hidden');
+  } else {
+    styleCard.classList.remove('hidden');
+    document.getElementById('style-target-layer-badge').textContent = actLyr.name;
+
+    const sym = actLyr.symbology;
+    document.getElementById('layer-sym-mode').value = sym.mode || 'single';
+    document.getElementById('sym-single-panel').classList.toggle('hidden', sym.mode === 'categorized');
+    document.getElementById('sym-cat-panel').classList.toggle('hidden', sym.mode !== 'categorized');
+
+    // Single controls (adapt cleanly for Point / Line / Polygon)
+    const actKind = layerGeomType(actLyr);
+    const fillWrap = document.getElementById('sym-fill-color-wrap');
+    const opWrap = document.getElementById('sym-fill-opacity-wrap');
+    const ptRow = document.getElementById('sym-point-row');
+    if (fillWrap) fillWrap.classList.toggle('hidden', actKind === 'line');
+    if (opWrap) opWrap.classList.toggle('hidden', actKind === 'line');
+    if (ptRow) ptRow.classList.toggle('hidden', actKind !== 'point');
+
+    document.getElementById('single-fill-color').value = sym.single.fillColor || '#2563eb';
+    const sfo = document.getElementById('single-fill-opacity');
+    if (document.activeElement !== sfo) sfo.value = String(sym.single.fillOpacity ?? 0.35);
+    document.getElementById('single-stroke-color').value = sym.single.strokeColor || '#1e3a8a';
+    const ssw = document.getElementById('single-stroke-width');
+    if (document.activeElement !== ssw) ssw.value = String(sym.single.strokeWidth ?? 1.6);
+    document.getElementById('single-stroke-dash').value = sym.single.strokeDash || 'solid';
+    const sps = document.getElementById('single-point-shape');
+    if (sps) sps.value = sym.single.pointShape || 'circle';
+    const spz = document.getElementById('single-point-size');
+    if (spz && document.activeElement !== spz) spz.value = String(sym.single.pointSize ?? 7);
+
+    // Categorized controls
+    const keys = getLayerPropertyKeys(actLyr);
+    populateFieldSelect(document.getElementById('cat-field-select'), keys, sym.categorized.field, '-- Select Field --');
+    const csw = document.getElementById('cat-stroke-width');
+    if (document.activeElement !== csw) csw.value = String(sym.categorized.strokeWidth ?? 1.5);
+    document.getElementById('cat-stroke-dash').value = sym.categorized.strokeDash || 'solid';
+
+    const catListEl = document.getElementById('cat-list-container');
+    const cats = sym.categorized.categories || [];
+    if (!cats.length) {
+      catListEl.innerHTML = `<div style="font-size:12.5px;color:var(--fg-muted);text-align:center;padding:6px;">Select a field above and click <b>"Classify Values"</b></div>`;
+    } else {
+      catListEl.innerHTML = cats.map((c, idx) => `
+        <div style="padding:6px;border-radius:8px;border:1px solid var(--bd-hairline);background:var(--bg-panel);display:flex;flex-direction:column;gap:5px;">
+          <div style="display:flex;align-items:center;gap:5px;">
+            <input type="checkbox" data-cat-vis="${idx}" ${c.visible !== false ? 'checked' : ''} style="width:17px;height:17px;accent-color:var(--accent);flex-shrink:0;">
+            <input type="color" data-cat-fill="${idx}" value="${escapeXml(c.fillColor || '#2563eb')}" style="width:34px;height:34px;flex-shrink:0;">
+            <input type="text" data-cat-lbl="${idx}" value="${escapeXml(c.label || c.value)}" placeholder="Display label" style="flex:1;min-width:0;padding:5px 7px;font-size:15px;">
+            <button type="button" data-cat-up="${idx}" class="touch-btn sm" ${idx === 0 ? 'disabled' : ''}><span aria-hidden="true" class="ms-icon" style="font-size:15px;">arrow_upward</span></button>
+            <button type="button" data-cat-down="${idx}" class="touch-btn sm" ${idx === cats.length - 1 ? 'disabled' : ''}><span aria-hidden="true" class="ms-icon" style="font-size:15px;">arrow_downward</span></button>
+            <button type="button" data-cat-del="${idx}" class="touch-btn danger sm"><span aria-hidden="true" class="ms-icon" style="font-size:15px;">close</span></button>
+          </div>
+          <div style="display:grid;grid-template-columns:5fr 4fr 3fr;gap:5px;align-items:center;">
+            <input type="text" data-cat-val="${idx}" value="${escapeXml(c.value)}" placeholder="Field value" style="padding:4px 7px;font-size:14px;">
+            <input type="number" data-cat-op="${idx}" step="0.05" min="0" max="1" value="${c.fillOpacity ?? 0.68}" title="Fill opacity" style="padding:4px 7px;font-size:14px;">
+            <input type="color" data-cat-sc="${idx}" value="${escapeXml(c.strokeColor || '#0f172a')}" title="Stroke color" style="height:32px;">
+          </div>
+        </div>
+      `).join('');
+
+      catListEl.querySelectorAll('[data-cat-vis]').forEach((el) => {
+        el.addEventListener('change', (e) => {
+          cats[Number(e.target.getAttribute('data-cat-vis'))].visible = e.target.checked;
+          saveStore();
+          renderMapPage();
+          markLayoutDirty();
+        });
+      });
+      catListEl.querySelectorAll('[data-cat-fill]').forEach((el) => {
+        el.addEventListener('input', (e) => {
+          cats[Number(e.target.getAttribute('data-cat-fill'))].fillColor = e.target.value;
+          saveStore();
+          renderMapVisualsOnly();
+          markLayoutDirty();
+        });
+      });
+      catListEl.querySelectorAll('[data-cat-lbl]').forEach((el) => {
+        el.addEventListener('input', (e) => {
+          cats[Number(e.target.getAttribute('data-cat-lbl'))].label = e.target.value;
+          saveStore();
+          renderMapVisualsOnly();
+          markLayoutDirty();
+        });
+      });
+      catListEl.querySelectorAll('[data-cat-val]').forEach((el) => {
+        el.addEventListener('change', (e) => {
+          cats[Number(e.target.getAttribute('data-cat-val'))].value = e.target.value;
+          saveStore();
+          renderMapPage();
+          markLayoutDirty();
+        });
+      });
+      catListEl.querySelectorAll('[data-cat-op]').forEach((el) => {
+        el.addEventListener('input', (e) => {
+          const v = Number(e.target.value);
+          if (!Number.isNaN(v)) {
+            cats[Number(e.target.getAttribute('data-cat-op'))].fillOpacity = Math.max(0, Math.min(1, v));
+            saveStore();
+            renderMapVisualsOnly();
+            markLayoutDirty();
+          }
+        });
+      });
+      catListEl.querySelectorAll('[data-cat-sc]').forEach((el) => {
+        el.addEventListener('input', (e) => {
+          cats[Number(e.target.getAttribute('data-cat-sc'))].strokeColor = e.target.value;
+          saveStore();
+          renderMapVisualsOnly();
+          markLayoutDirty();
+        });
+      });
+      catListEl.querySelectorAll('[data-cat-up]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.getAttribute('data-cat-up'));
+          if (i > 0) {
+            [cats[i - 1], cats[i]] = [cats[i], cats[i - 1]];
+            saveStore();
+            renderMapPage();
+            markLayoutDirty();
+          }
+        });
+      });
+      catListEl.querySelectorAll('[data-cat-down]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.getAttribute('data-cat-down'));
+          if (i < cats.length - 1) {
+            [cats[i + 1], cats[i]] = [cats[i], cats[i + 1]];
+            saveStore();
+            renderMapPage();
+            markLayoutDirty();
+          }
+        });
+      });
+      catListEl.querySelectorAll('[data-cat-del]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.getAttribute('data-cat-del'));
+          cats.splice(i, 1);
+          saveStore();
+          renderMapPage();
+          markLayoutDirty();
+        });
+      });
+    }
+
+    // Labels controls (full per-layer label properties)
+    const lbl = actLyr.labels || (actLyr.labels = {});
+    const syncVal = (id, val) => {
+      const el = document.getElementById(id);
+      if (el && document.activeElement !== el) el.value = String(val);
+    };
+    const syncChk = (id, checked) => {
+      const el = document.getElementById(id);
+      if (el) el.checked = Boolean(checked);
+    };
+    syncChk('lbl-enabled-chk', lbl.enabled);
+    populateFieldSelect(document.getElementById('lbl-field-select'), keys, lbl.field, '-- Select Label Field --');
+    syncVal('lbl-prefix-input', lbl.prefix || '');
+    syncVal('lbl-suffix-input', lbl.suffix || '');
+    syncVal('lbl-font-select', lbl.fontFamily || "'Inter', 'Sarabun', sans-serif");
+    syncVal('lbl-size-input', lbl.fontSize || 13);
+    syncVal('lbl-color-input', lbl.color || '#0f172a');
+    syncVal('lbl-halo-color', lbl.haloColor || '#ffffff');
+    syncVal('lbl-halo-width', lbl.haloWidth ?? 2.5);
+    const opPct = Math.round((lbl.opacity !== undefined ? Number(lbl.opacity) : 1) * 100);
+    syncVal('lbl-opacity-input', opPct);
+    const opValEl = document.getElementById('lbl-opacity-val');
+    if (opValEl) opValEl.textContent = String(opPct);
+    syncChk('lbl-bold-chk', lbl.bold !== false);
+    syncChk('lbl-italic-chk', lbl.italic);
+    syncChk('lbl-upper-chk', lbl.uppercase);
+    syncChk('lbl-bg-enabled-chk', lbl.bgEnabled);
+    syncVal('lbl-bg-color', lbl.bgColor || '#ffffff');
+    syncVal('lbl-bg-border', lbl.bgBorderColor || '#cbd5e1');
+    syncVal('lbl-bg-opacity', lbl.bgOpacity ?? 0.88);
+    syncVal('lbl-bg-padding', lbl.bgPadding ?? 4);
+    syncVal('lbl-bg-radius', lbl.bgRadius ?? 4);
+    syncVal('lbl-offset-x', lbl.offsetX ?? 0);
+    syncVal('lbl-offset-y', lbl.offsetY ?? 0);
+    syncVal('lbl-rotation', lbl.rotation ?? 0);
+    syncVal('lbl-align-select', lbl.align || 'center');
+    syncVal('lbl-minzoom', lbl.minZoom ?? 0);
+    syncChk('lbl-autohide-chk', lbl.autoHide !== false);
+    syncChk('lbl-overlap-chk', lbl.avoidOverlap);
+
+    // Schema table
+    const schemaBox = document.getElementById('layer-attr-schema');
+    const feats = liveFeatures(actLyr);
+    if (!feats.length) {
+      schemaBox.innerHTML = `<div style="color:var(--fg-muted);">No features in this layer</div>`;
+    } else if (!keys.length) {
+      schemaBox.innerHTML = `<div style="color:var(--fg-muted);">No attribute fields found</div>`;
+    } else {
+      const sample = feats[0].properties || {};
+      schemaBox.innerHTML = `
+        <table style="width:100%;border-collapse:collapse;font-size:12px;">
+          <thead>
+            <tr style="border-bottom:1px solid var(--bd-hairline);text-align:left;color:var(--fg-muted);">
+              <th style="padding:4px;">Field</th>
+              <th style="padding:4px;">Type</th>
+              <th style="padding:4px;">Sample</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${keys.map((k) => {
+              const sch = (actLyr.fieldSchema && actLyr.fieldSchema[k])
+                ? getFieldSchema(actLyr, k)
+                : { type: inferFieldTypeFromFeatures(feats, k), options: [] };
+              const meta = FIELD_TYPE_META[sch.type] || FIELD_TYPE_META.text;
+              const pillCls = sch.type === 'dropdown' ? 'is-dropdown' : (sch.type === 'date' ? 'is-date' : ((sch.type === 'integer' || sch.type === 'float') ? 'is-num' : ''));
+              return `
+              <tr style="border-bottom:1px solid var(--bd-hairline);">
+                <td style="padding:4px;font-weight:700;color:var(--accent);">${escapeXml(k)}</td>
+                <td style="padding:4px;white-space:nowrap;"><span class="field-type-pill ${pillCls}" style="margin:0;">${escapeXml(meta.short)}</span></td>
+                <td style="padding:4px;word-break:break-word;">${escapeXml(String(sample[k] ?? ''))}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+  }
+
+  // 3. Selected Feature Dynamic Attribute Editor
+  const selCard = document.getElementById('selected-feature-card');
+  let selLyr = null;
+  let selFeat = null;
+  if (selectedFeatureRef) {
+    selLyr = projData.layers.find((l) => l.id === selectedFeatureRef.layerId);
+    selFeat = selLyr && liveFeatures(selLyr).find((f) => f.properties && f.properties.uid === selectedFeatureRef.uid);
+  }
+
+  if (!selFeat || !selLyr) {
+    selCard.classList.add('hidden');
+  } else {
+    selCard.classList.remove('hidden');
+    const selKind = window.TGISGeo.geomKindOf(selFeat.geometry);
+    const badgeEl = document.getElementById('sel-feat-area-badge');
+    if (selKind === 'point') {
+      const c = featureCentroidWgs84(selFeat);
+      badgeEl.textContent = `${c.lat.toFixed(5)}, ${c.lon.toFixed(5)}`;
+    } else if (selKind === 'line') {
+      const km = featureLengthKm(selFeat);
+      badgeEl.textContent = km >= 1 ? `${formatNum(km)} km` : `${formatNum(km * 1000, 1)} m`;
+    } else {
+      const sqkm = featureAreaSqKm(selFeat);
+      const dec = getAreaDecimals(projData);
+      badgeEl.textContent = `${formatNum(sqkm, dec)} km² (${formatNum(sqKmToRai(sqkm), dec)} Rai)`;
+    }
+    document.getElementById('sel-feat-layer-info').textContent = `Layer: ${selLyr.name} (${selKind})`;
+
+    const props = selFeat.properties || {};
+    const schemaKeys = getLayerPropertyKeys(selLyr);
+    const ownKeys = Object.keys(props).filter((k) => k !== 'uid' && k !== 'deleted' && k !== 'updated' && !k.startsWith('_lbl_'));
+    const editableKeys = Array.from(new Set([...schemaKeys.filter((k) => !k.startsWith('_lbl_')), ...ownKeys]));
+    const catField = selLyr.symbology.mode === 'categorized' ? selLyr.symbology.categorized.field : '';
+    const catOptions = selLyr.symbology.mode === 'categorized' ? (selLyr.symbology.categorized.categories || []) : [];
+
+    const propsListEl = document.getElementById('sel-feat-props-list');
+    if (!editableKeys.length) {
+      propsListEl.innerHTML = `<div style="font-size:12.5px;color:var(--fg-muted);">No attribute fields yet — add one below.</div>`;
+    } else {
+      propsListEl.innerHTML = editableKeys.map((k) => {
+        const val = props[k] ?? '';
+        const sch = getFieldSchema(selLyr, k);
+        const hasExplicit = !!(selLyr.fieldSchema && selLyr.fieldSchema[k]);
+        const meta = FIELD_TYPE_META[sch.type] || FIELD_TYPE_META.text;
+        const pillCls = sch.type === 'dropdown' ? 'is-dropdown' : (sch.type === 'date' ? 'is-date' : ((sch.type === 'integer' || sch.type === 'float') ? 'is-num' : ''));
+        const badgeHtml = hasExplicit
+          ? `<span class="field-type-pill ${pillCls}">${escapeXml(meta.short)}</span>`
+          : ((catField && k === catField && catOptions.length) ? `<span class="field-type-pill is-dropdown">Category</span>` : '');
+        return `
+          <div>
+            <label class="field-label">${escapeXml(k)}${badgeHtml}</label>
+            ${renderTypedFieldControlHtml('data-edit-prop', '', k, val, sch, catField, catOptions)}
+          </div>
+        `;
+      }).join('');
+
+      propsListEl.querySelectorAll('[data-edit-prop]').forEach((inp) => {
+        const isDiscrete = inp.tagName === 'SELECT' || inp.type === 'date';
+        const applyPropEdit = (e, shouldCoerce) => {
+          const k = e.target.getAttribute('data-edit-prop');
+          const sch = getFieldSchema(selLyr, k);
+          selFeat.properties[k] = shouldCoerce ? coerceFieldValue(e.target.value, sch) : e.target.value;
+          selFeat.properties.updated = new Date().toISOString();
+          saveStore();
+          if (isDiscrete || shouldCoerce) {
+            if (isDiscrete) renderMapPage();
+            else renderMapVisualsOnly();
+          } else {
+            renderMapVisualsOnly();
+          }
+          markLayoutDirty();
+        };
+        if (isDiscrete) {
+          inp.addEventListener('change', (e) => applyPropEdit(e, true));
+        } else {
+          inp.addEventListener('input', (e) => applyPropEdit(e, false));
+          inp.addEventListener('change', (e) => applyPropEdit(e, true));
+        }
+      });
+    }
+  }
+
+  // 4. Dynamic Geodetic Area Summary
+  renderAreaSummaryPanel(projData, actLyr);
+
+  // 5. Project Name & Active Layer Features List
+  const projInp = document.getElementById('project-name-input');
+  if (document.activeElement !== projInp) projInp.value = projData.name || '';
+
+  const featListEl = document.getElementById('active-layer-feature-list');
+  if (!actLyr) {
+    featListEl.innerHTML = '';
+  } else {
+    const feats = liveFeatures(actLyr);
+    const lblKey = actLyr.labels.field || getLayerPropertyKeys(actLyr)[0] || '';
+    if (!feats.length) {
+      featListEl.innerHTML = `<div style="font-size:11.5px;color:var(--ui-fg-subtle);text-align:center;padding:8px;">No features</div>`;
+    } else {
+      featListEl.innerHTML = feats.slice(0, 120).map((f, idx) => {
+        const uid = f.properties.uid;
+        const isSel = selectedFeatureRef && selectedFeatureRef.layerId === actLyr.id && selectedFeatureRef.uid === uid;
+        const titleText = (lblKey && f.properties[lblKey]) ? String(f.properties[lblKey]) : `Feature ${idx + 1}`;
+        const st = getFeatureRenderStyle(actLyr, f);
+        const sqkm = featureAreaSqKm(f);
+        return `
+          <button type="button" class="feat-list-btn ${isSel ? 'is-selected' : ''}" data-pick-feat="${escapeXml(uid)}">
+            <span style="display:flex;align-items:center;gap:7px;min-width:0;">
+              <span style="width:10px;height:10px;border-radius:3px;border:1px solid rgba(15,23,42,0.16);background:${sanitizeCssColor(st.fillColor, '#2563eb')};flex-shrink:0;"></span>
+              <span class="feat-list-title">${escapeXml(titleText)}</span>
+            </span>
+            <span class="feat-list-area tabular-stat">${formatNum(sqkm, getAreaDecimals(projData))} km²</span>
+          </button>
+        `;
+      }).join('') + (feats.length > 120 ? `<div style="font-size:11px;color:var(--ui-fg-subtle);text-align:center;padding:4px;">Showing 120 of ${feats.length}</div>` : '');
+
+      featListEl.querySelectorAll('[data-pick-feat]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedFeatureRef = { layerId: actLyr.id, uid: btn.getAttribute('data-pick-feat') };
+          selectedVertex = null;
+          mapMode = 'select';
+          syncMapToolbarUI();
+          renderMapPage();
+        });
+      });
+    }
+  }
+
+  // 6. Sync Starline Collapsed Left & Right Icon Rails
+  const leftRailLayers = document.getElementById('left-rail-layers');
+  if (leftRailLayers) {
+    leftRailLayers.innerHTML = projData.layers.map((lyr) => {
+      const isAct = actLyr && lyr.id === actLyr.id;
+      const gKind = layerGeomType(lyr);
+      const swatchColor = lyr.symbology.mode === 'categorized'
+        ? ((lyr.symbology.categorized.categories[0] && lyr.symbology.categorized.categories[0].fillColor) || '#2563eb')
+        : (gKind === 'line' ? (lyr.symbology.single.strokeColor || '#2563eb') : (lyr.symbology.single.fillOpacity > 0 ? lyr.symbology.single.fillColor : lyr.symbology.single.strokeColor));
+      const count = liveFeatures(lyr).length;
+      const hiddenCls = lyr.visible === false ? 'is-hidden-lyr' : '';
+      return `
+        <button type="button" class="rail-layer-btn ${isAct ? 'is-active' : ''} ${hiddenCls}" data-rail-lyr="${escapeXml(lyr.id)}" title="${escapeXml(lyr.name)} (${count})${lyr.visible === false ? ' · Hidden' : ''}" aria-label="${escapeXml(lyr.name)}">
+          <span class="rail-layer-swatch">${buildGeomIconSvg(gKind, swatchColor)}</span>
+        </button>
+      `;
+    }).join('');
+    leftRailLayers.querySelectorAll('[data-rail-lyr]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-rail-lyr');
+        if (!id || projData.activeLayerId === id) return;
+        projData.activeLayerId = id;
+        saveStore();
+        renderMapPage();
+      });
+    });
+  }
+
+  const rightRailStrip = document.getElementById('right-rail-strip');
+  if (rightRailStrip) {
+    const hasLyr = Boolean(actLyr);
+    const hasSel = Boolean(selectedFeatureRef && !document.getElementById('selected-feature-card').classList.contains('hidden'));
+    rightRailStrip.querySelectorAll('[data-rail-section]').forEach((btn) => {
+      const sec = btn.getAttribute('data-rail-section');
+      if (sec === 'symbology' || sec === 'labels') {
+        btn.classList.toggle('is-dimmed', !hasLyr);
+      } else if (sec === 'inspector') {
+        btn.classList.toggle('is-dimmed', !hasSel);
+        btn.classList.toggle('has-dot', hasSel);
+      }
+    });
+  }
+}
+
+function computeDynamicStats(projData) {
+  const targetId = (projData.statsTargetLayerId && projData.layers.some((l) => l.id === projData.statsTargetLayerId))
+    ? projData.statsTargetLayerId
+    : (projData.activeLayerId || (projData.layers[0] && projData.layers[0].id));
+  const targetLyr = projData.layers.find((l) => l.id === targetId) || null;
+  const refLyr = projData.statsRefLayerId ? projData.layers.find((l) => l.id === projData.statsRefLayerId) : null;
+
+  const targetTotal = targetLyr ? layerTotalSqKm(targetLyr) : 0;
+  const refTotal = refLyr ? layerTotalSqKm(refLyr) : 0;
+  const denom = refTotal > 0 ? refTotal : targetTotal;
+
+  const breakdown = [];
+  if (targetLyr && targetLyr.symbology.mode === 'categorized' && targetLyr.symbology.categorized.field) {
+    const field = targetLyr.symbology.categorized.field;
+    const feats = liveFeatures(targetLyr);
+    (targetLyr.symbology.categorized.categories || []).forEach((c) => {
+      const area = feats
+        .filter((f) => String((f.properties && f.properties[field]) ?? '').trim() === String(c.value))
+        .reduce((s, f) => s + featureAreaSqKm(f), 0);
+      breakdown.push({
+        value: c.value,
+        label: c.label || c.value,
+        color: c.fillColor,
+        sqkm: area,
+        rai: sqKmToRai(area),
+        pct: denom > 0 ? (area / denom) * 100 : 0
+      });
+    });
+  }
+
+  return {
+    targetLyr,
+    refLyr,
+    targetTotal,
+    targetTotalRai: sqKmToRai(targetTotal),
+    refTotal,
+    refTotalRai: sqKmToRai(refTotal),
+    overallPct: denom > 0 ? (targetTotal / denom) * 100 : 0,
+    breakdown
+  };
+}
+
+function renderAreaSummaryPanel(projData, actLyr) {
+  const targetSel = document.getElementById('stats-target-layer');
+  const refSel = document.getElementById('stats-ref-layer');
+  const decSel = document.getElementById('stats-area-decimals');
+  const dec = getAreaDecimals(projData);
+  if (decSel && decSel.value !== String(dec)) decSel.value = String(dec);
+
+  if (!projData.layers.length) {
+    targetSel.innerHTML = `<option value="">None</option>`;
+    refSel.innerHTML = `<option value="">None (100%)</option>`;
+    document.getElementById('area-summary-output').innerHTML = `<div style="color:var(--ui-fg-subtle);font-size:11.5px;text-align:center;padding:6px 0;">No layers</div>`;
+    return;
+  }
+
+  if (!projData.statsTargetLayerId || !projData.layers.some((l) => l.id === projData.statsTargetLayerId)) {
+    projData.statsTargetLayerId = actLyr ? actLyr.id : projData.layers[0].id;
+  }
+
+  targetSel.innerHTML = projData.layers.map((l) =>
+    `<option value="${escapeXml(l.id)}" ${l.id === projData.statsTargetLayerId ? 'selected' : ''}>${escapeXml(l.name)}</option>`
+  ).join('');
+
+  refSel.innerHTML = `<option value="">None (100%)</option>` +
+    projData.layers.map((l) =>
+      `<option value="${escapeXml(l.id)}" ${l.id === projData.statsRefLayerId ? 'selected' : ''}>${escapeXml(l.name)}</option>`
+    ).join('');
+
+  const st = computeDynamicStats(projData);
+  const outEl = document.getElementById('area-summary-output');
+
+  let html = `
+    <div class="ui-kpi-strip">
+      <div class="ui-kpi-cell ${st.refLyr ? '' : 'is-full'}">
+        <span class="ui-kpi-label">Total Area</span>
+        <span class="ui-kpi-value" style="color:var(--ui-accent);">${formatNum(st.targetTotal, dec)} km²</span>
+        <span class="ui-kpi-sub">${formatNum(st.targetTotalRai, dec)} ไร่</span>
+      </div>
+      ${st.refLyr ? `
+        <div class="ui-kpi-cell">
+          <span class="ui-kpi-label">vs ${escapeXml(st.refLyr.name)}</span>
+          <span class="ui-kpi-value">${st.overallPct.toFixed(dec)}%</span>
+          <span class="ui-kpi-sub">Ref: ${formatNum(st.refTotal, dec)} km²</span>
+        </div>
+      ` : ''}
+    </div>
+  `;
+
+  if (st.breakdown.length) {
+    html += `<div style="display:flex;flex-direction:column;margin-top:4px;">` + st.breakdown.map((b) => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--ui-border-subtle);font-size:12px;">
+        <span style="display:inline-flex;align-items:center;gap:7px;min-width:0;">
+          <span style="width:8px;height:8px;border-radius:50%;background:${sanitizeCssColor(b.color, '#2563eb')};flex-shrink:0;"></span>
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ui-fg-secondary);">${escapeXml(b.label)}</span>
+        </span>
+        <span style="font-weight:600;color:var(--ui-fg-primary);flex-shrink:0;">${formatNum(b.sqkm, dec)} km² <small style="color:var(--ui-fg-muted);">(${b.pct.toFixed(dec)}%)</small></span>
+      </div>
+    `).join('') + `</div>`;
+  }
+
+  outEl.innerHTML = html;
+}
+
+
+// MAP & REPORT POINTER INTERACTIONS
+// =====================================================================
+function svgPoint(svgEl, clientX, clientY) {
+  const pt = svgEl.createSVGPoint();
+  pt.x = clientX;
+  pt.y = clientY;
+  const ctm = svgEl.getScreenCTM();
+  if (!ctm) return [0, 0];
+  const t = pt.matrixTransform(ctm.inverse());
+  return [t.x, t.y];
+}
+
+function mapScreenToLonLat(projData, svgX, svgY) {
+  const proj = getEditorProjection(projData);
+  const worldX = (svgX - mapView.tx) / mapView.k;
+  const worldY = (svgY - mapView.ty) / mapView.k;
+  return [proj.toLon(worldX), proj.toLat(worldY)];
+}
+
+
+let mapTransformRaf = 0;
+
+function renderMapTransformOnly() {
+  if (mapTransformRaf) return;
+  mapTransformRaf = requestAnimationFrame(() => {
+    mapTransformRaf = 0;
+    const projData = currentProject();
+    const world = document.getElementById('map-world');
+    if (world) {
+      world.setAttribute('transform', `translate(${mapView.tx.toFixed(1)}, ${mapView.ty.toFixed(1)}) scale(${mapView.k.toFixed(3)})`);
+    }
+    renderMapCanvas(projData, getEditorProjection(projData));
+  });
+}
+
+function buildReticleSvgMarkup(proj, invK, ptInfo, rawTouchLl) {
+  if (!ptInfo || !ptInfo.coord) return '';
+  const cx = proj.px(ptInfo.coord[0]);
+  const cy = proj.py(ptInfo.coord[1]);
+  const isSnapped = Boolean(ptInfo.snapped);
+  const isVertex = ptInfo.kind === 'vertex';
+  const col = isSnapped ? (isVertex ? '#16a34a' : '#ea580c') : '#2563eb';
+  const arm = 22 * invK;
+  const gap = 6 * invK;
+  const rOuter = (isSnapped ? 14 : 11) * invK;
+  const rInner = 3.2 * invK;
+  const sw = 2.2 * invK;
+  const haloSw = 4.2 * invK;
+
+  let out = '';
+  // If finger position differs from snapped position, draw a crisp magnetic tether line
+  if (rawTouchLl && isSnapped) {
+    const rx = proj.px(rawTouchLl[0]);
+    const ry = proj.py(rawTouchLl[1]);
+    if (Math.hypot(rx - cx, ry - cy) > 2 * invK) {
+      out += `<line x1="${rx.toFixed(1)}" y1="${ry.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="${col}" stroke-width="${(1.8 * invK).toFixed(2)}" stroke-dasharray="${(4 * invK).toFixed(1)} ${(3 * invK).toFixed(1)}"/>`;
+      out += `<circle cx="${rx.toFixed(1)}" cy="${ry.toFixed(1)}" r="${(3.5 * invK).toFixed(2)}" fill="#64748b" fill-opacity="0.65"/>`;
+    }
+  }
+
+  // White contrast halo behind crosshair + ring so it stands out on both satellite imagery & white background
+  out += `<g stroke="#ffffff" stroke-width="${haloSw.toFixed(2)}" stroke-linecap="round" opacity="0.92">`;
+  out += `<line x1="${(cx - arm).toFixed(1)}" y1="${cy.toFixed(1)}" x2="${(cx - gap).toFixed(1)}" y2="${cy.toFixed(1)}"/>`;
+  out += `<line x1="${(cx + gap).toFixed(1)}" y1="${cy.toFixed(1)}" x2="${(cx + arm).toFixed(1)}" y2="${cy.toFixed(1)}"/>`;
+  out += `<line x1="${cx.toFixed(1)}" y1="${(cy - arm).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${(cy - gap).toFixed(1)}"/>`;
+  out += `<line x1="${cx.toFixed(1)}" y1="${(cy + gap).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${(cy + arm).toFixed(1)}"/>`;
+  out += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rOuter.toFixed(2)}" fill="none"/>`;
+  out += `</g>`;
+
+  // Colored foreground crosshair + snap ring + center dot
+  out += `<g stroke="${col}" stroke-width="${sw.toFixed(2)}" stroke-linecap="round">`;
+  out += `<line x1="${(cx - arm).toFixed(1)}" y1="${cy.toFixed(1)}" x2="${(cx - gap).toFixed(1)}" y2="${cy.toFixed(1)}"/>`;
+  out += `<line x1="${(cx + gap).toFixed(1)}" y1="${cy.toFixed(1)}" x2="${(cx + arm).toFixed(1)}" y2="${cy.toFixed(1)}"/>`;
+  out += `<line x1="${cx.toFixed(1)}" y1="${(cy - arm).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${(cy - gap).toFixed(1)}"/>`;
+  out += `<line x1="${cx.toFixed(1)}" y1="${(cy + gap).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${(cy + arm).toFixed(1)}"/>`;
+  out += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rOuter.toFixed(2)}" fill="${col}" fill-opacity="${isSnapped ? '0.18' : '0.06'}"/>`;
+  out += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rInner.toFixed(2)}" fill="${col}" stroke="none"/>`;
+  out += `</g>`;
+
+  // Offset status pill above finger so iPad user sees SNAP state clearly above their fingertip
+  const badgeText = isSnapped ? (isVertex ? 'SNAP VERTEX' : 'SNAP EDGE') : 'AIM';
+  const pillW = (isSnapped ? 116 : 96) * invK;
+  const pillH = 22 * invK;
+  const pillY = cy - arm - 28 * invK;
+  out += `<g transform="translate(${(cx - pillW / 2).toFixed(1)}, ${pillY.toFixed(1)})">`;
+  out += `<rect x="0" y="0" width="${pillW.toFixed(1)}" height="${pillH.toFixed(1)}" rx="${(6 * invK).toFixed(1)}" fill="${col}" stroke="#ffffff" stroke-width="${(1.4 * invK).toFixed(2)}"/>`;
+  out += `<text x="${(pillW / 2).toFixed(1)}" y="${(15 * invK).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="${(11.5 * invK).toFixed(2)}" font-weight="700" font-family="Sarabun, Inter, sans-serif">${badgeText}</text>`;
+  out += `</g>`;
+  return out;
+}
+
+function renderMapReticleOnly(rawTouchLl) {
+  const retEl = document.getElementById('map-reticle');
+  if (!retEl) return;
+  const projData = currentProject();
+  const proj = getEditorProjection(projData);
+  const invK = 1 / mapView.k;
+  if (hoverPoint && ((mapMode === 'create' && drawShape !== 'copy') || (mapMode === 'edit' && editTool === 'reshape') || (mapDrag && mapDrag.kind === 'vertex'))) {
+    retEl.innerHTML = buildReticleSvgMarkup(proj, invK, hoverPoint, rawTouchLl);
+  } else {
+    retEl.innerHTML = '';
+  }
+}
+
+let mapWheelHandlesTimer = null;
+
+function updateZoomHudReadout() {
+  const hud = document.getElementById('map-coords-hud');
+  if (!hud) return;
+  const txt = hud.textContent || '';
+  if (txt.includes('Zoom ')) {
+    hud.textContent = txt.replace(/Zoom\s+[0-9.]+x/, `Zoom ${mapView.k.toFixed(1)}x`);
+  }
+}
+
+function zoomMapAround(svgX, svgY, factor, fastMode) {
+  const nextK = Math.min(50, Math.max(0.25, mapView.k * factor));
+  mapView.tx = svgX - (svgX - mapView.tx) * (nextK / mapView.k);
+  mapView.ty = svgY - (svgY - mapView.ty) * (nextK / mapView.k);
+  mapView.k = nextK;
+  syncMapViewToProject(false);
+  updateZoomHudReadout();
+  if (fastMode) {
+    renderMapTransformOnly();
+    if (mapWheelHandlesTimer) clearTimeout(mapWheelHandlesTimer);
+    mapWheelHandlesTimer = setTimeout(() => {
+      mapWheelHandlesTimer = null;
+      const projData = currentProject();
+      renderMapHandlesOnly(projData, activeLayer(projData), getEditorProjection(projData));
+      renderMapReticleOnly();
+    }, 90);
+  } else {
+    renderMapTransformOnly();
+    const projData = currentProject();
+    renderMapHandlesOnly(projData, activeLayer(projData), getEditorProjection(projData));
+    renderMapReticleOnly();
+  }
+}
+
+const mapSvg = document.getElementById('map-svg');
+
+let drawTouchAiming = false;
+
+mapSvg.addEventListener('pointerdown', (e) => {
+  const projData = currentProject();
+  const [sx, sy] = svgPoint(mapSvg, e.clientX, e.clientY);
+  const vtxAttr = e.target && e.target.getAttribute && e.target.getAttribute('data-vtx');
+
+  mapPointers.set(e.pointerId, {
+    sx,
+    sy,
+    clientX: e.clientX,
+    clientY: e.clientY,
+    moved: false,
+    pinched: false,
+    target: e.target
+  });
+
+  mapDrag = null;
+
+  if (mapPointers.size >= 2) {
+    // 2 fingers on screen -> switch to pinch/pan even in draw mode
+    drawTouchAiming = false;
+    hoverPoint = null;
+    renderMapReticleOnly();
+    return;
+  }
+
+  const isDrawingSketch = (mapMode === 'create' && drawShape !== 'copy') || (mapMode === 'edit' && editTool === 'reshape');
+  if (mapPointers.size === 1 && isDrawingSketch) {
+    drawTouchAiming = true;
+    try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {}
+    const ll = mapScreenToLonLat(projData, sx, sy);
+    const proj = getEditorProjection(projData);
+    hoverPoint = snapCoordinate(proj, ll, null);
+    renderMapHandlesOnly(projData, activeLayer(projData), proj);
+    renderMapReticleOnly(ll);
+    return;
+  }
+
+  if (mapPointers.size === 1 && mapMode === 'edit' && editTool === 'move_label') {
+    // Find if we clicked near a label of the active layer
+    const actLyr = activeLayer(projData);
+    if (actLyr && actLyr.labels && actLyr.labels.enabled && actLyr.labels.field) {
+      const proj = getEditorProjection(projData);
+      const feats = liveFeatures(actLyr);
+      let bestFeat = null;
+      let bestDist = 40; // 40 SCREEN pixels touch tolerance
+      let bestOrigLon = 0;
+      let bestOrigLat = 0;
+
+      for (let i = feats.length - 1; i >= 0; i--) {
+        const f = feats[i];
+        const rawVal = f.properties ? f.properties[actLyr.labels.field] : '';
+        if (rawVal === undefined || rawVal === null || String(rawVal).trim() === '') continue;
+
+        const [cx, cy] = featureCentroidPx(f, proj.px, proj.py);
+        let fx = cx;
+        let fy = cy;
+        if (f.properties && f.properties._lbl_lon !== undefined) {
+          fx = proj.px(f.properties._lbl_lon);
+          fy = proj.py(f.properties._lbl_lat);
+        }
+        let screenFx = fx * mapView.k + mapView.tx;
+        let screenFy = fy * mapView.k + mapView.ty;
+
+        const dist = Math.hypot(sx - screenFx, sy - screenFy);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestFeat = f;
+          bestOrigLon = f.properties._lbl_lon !== undefined ? f.properties._lbl_lon : proj.toLon(cx);
+          bestOrigLat = f.properties._lbl_lat !== undefined ? f.properties._lbl_lat : proj.toLat(cy);
+        }
+      }
+
+      if (bestFeat) {
+        try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {}
+        mapSvg.style.cursor = 'grabbing';
+        mapDrag = {
+          kind: 'move_label',
+          projectId: projData.id,
+          layer: actLyr,
+          layerId: actLyr.id,
+          feat: bestFeat,
+          startX: sx,
+          startY: sy,
+          origLon: bestOrigLon,
+          origLat: bestOrigLat,
+          snapshot: null,
+          moved: false
+        };
+        scheduleMapDragVisualFrame(false, null);
+        return;
+      }
+    }
+  }
+
+  // Edit -> Move entire feature drag
+  if (mapPointers.size === 1 && mapMode === 'edit' && editTool === 'move') {
+    const ll = mapScreenToLonLat(projData, sx, sy);
+    const proj = getEditorProjection(projData);
+    let targetLyr = null;
+    let targetFeat = null;
+    if (selectedFeatureRef) {
+      const sl = projData.layers.find((l) => l.id === selectedFeatureRef.layerId);
+      const sf = sl && liveFeatures(sl).find((f) => f.properties && f.properties.uid === selectedFeatureRef.uid);
+      if (sf && pointInFeature(sf, ll[0], ll[1], proj)) {
+        targetLyr = sl;
+        targetFeat = sf;
+      }
+    }
+    if (!targetFeat) {
+      const actLyr = activeLayer(projData);
+      if (actLyr && actLyr.visible !== false) {
+        const found = findTopFeatureInLayerAt(actLyr, ll[0], ll[1], proj);
+        if (found) {
+          targetLyr = actLyr;
+          targetFeat = found;
+          setSingleSelection(actLyr.id, found.properties.uid);
+        }
+      }
+    }
+    if (targetFeat && targetLyr) {
+      try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {}
+      mapSvg.style.cursor = 'grabbing';
+      mapDrag = {
+        kind: 'move_feature',
+        projectId: projData.id,
+        layer: targetLyr,
+        feat: targetFeat,
+        lastLl: ll,
+        snapshot: null,
+        moved: false
+      };
+      scheduleMapDragVisualFrame(false, null);
+      return;
+    }
+  }
+
+  if (mapPointers.size === 1 && mapMode === 'edit' && editTool === 'vertex' && vtxAttr && selectedFeatureRef) {
+    const selLyr = projData.layers.find((l) => l.id === selectedFeatureRef.layerId);
+    try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {}
+    mapDrag = {
+      kind: 'vertex',
+      projectId: projData.id,
+      layer: selLyr || null,
+      vtx: vtxAttr.split(',').map(Number),
+      snapshot: null,
+      moved: false
+    };
+  }
+});
+
+mapSvg.addEventListener('pointermove', (e) => {
+  const projData = currentProject();
+  const [sx, sy] = svgPoint(mapSvg, e.clientX, e.clientY);
+  const ll = mapScreenToLonLat(projData, sx, sy);
+  document.getElementById('map-coord-readout').textContent =
+    `Coords: ${formatDms(ll[1], 'lat')} · ${formatDms(ll[0], 'lon')}`;
+
+  const isDrawingSketch = (mapMode === 'create' && drawShape !== 'copy') || (mapMode === 'edit' && editTool === 'reshape');
+  const p = mapPointers.get(e.pointerId);
+  if (!p) {
+    if (isDrawingSketch && e.pointerType === 'mouse') {
+      scheduleMapHoverReticle(ll);
+    }
+    return;
+  }
+
+  if (mapPointers.size === 2) {
+    drawTouchAiming = false;
+    const others = [...mapPointers.entries()].filter(([id]) => id !== e.pointerId);
+    if (others.length === 1) {
+      const [, o] = others[0];
+      const dist0 = Math.hypot(p.sx - o.sx, p.sy - o.sy);
+      const dist1 = Math.hypot(sx - o.sx, sy - o.sy);
+      if (dist0 > 2) {
+        const mid0X = (p.sx + o.sx) / 2;
+        const mid0Y = (p.sy + o.sy) / 2;
+        const mid1X = (sx + o.sx) / 2;
+        const mid1Y = (sy + o.sy) / 2;
+        const nextK = Math.min(50, Math.max(0.25, mapView.k * (dist1 / dist0)));
+        mapView.tx = mid1X - (mid0X - mapView.tx) * (nextK / mapView.k);
+        mapView.ty = mid1Y - (mid0Y - mapView.ty) * (nextK / mapView.k);
+        mapView.k = nextK;
+        p.moved = true;
+        o.moved = true;
+        p.pinched = true;
+        o.pinched = true;
+        renderMapTransformOnly();
+      }
+    }
+  } else if (isDrawingSketch && drawTouchAiming && mapPointers.size === 1) {
+    scheduleMapHoverReticle(ll);
+  } else if (mapDrag && mapDrag.kind === 'move_feature') {
+    if (mapDrag.moved || Math.hypot(e.clientX - p.clientX, e.clientY - p.clientY) >= 4) {
+      if (!mapDrag.moved) {
+        // Capture lightweight single-feature delta only once drag threshold is crossed
+        const uid = mapDrag.feat && mapDrag.feat.properties && mapDrag.feat.properties.uid;
+        if (mapDrag.layer && uid) {
+          if (mapDrag.layer._repoPreset) mapDrag.layer._repoPresetDirty = true;
+          mapDrag.snapshot = {
+            projectId: mapDrag.projectId || projData.id,
+            kind: 'feature-edit',
+            layerId: mapDrag.layer.id,
+            uid,
+            featureJson: JSON.stringify(mapDrag.feat)
+          };
+        }
+      }
+      mapDrag.moved = true;
+      p.moved = true;
+      const dLon = ll[0] - mapDrag.lastLl[0];
+      const dLat = ll[1] - mapDrag.lastLl[1];
+      mapDrag.lastLl = ll;
+      window.TGISGeo.translateGeometry(mapDrag.feat.geometry, dLon, dLat);
+      if (mapDrag.feat.properties) {
+        if (mapDrag.feat.properties._lbl_lon !== undefined) mapDrag.feat.properties._lbl_lon += dLon;
+        if (mapDrag.feat.properties._lbl_lat !== undefined) mapDrag.feat.properties._lbl_lat += dLat;
+        mapDrag.feat.properties.updated = new Date().toISOString();
+      }
+      invalidateLayerSpatialIndex(mapDrag.layer);
+      scheduleMapDragVisualFrame(false, null);
+    }
+  } else if (mapDrag && mapDrag.kind === 'move_label') {
+    if (mapDrag.moved || Math.hypot(e.clientX - p.clientX, e.clientY - p.clientY) >= 3) {
+      if (!mapDrag.moved) {
+        const uid = mapDrag.feat && mapDrag.feat.properties && mapDrag.feat.properties.uid;
+        if (mapDrag.layerId && uid) {
+          if (mapDrag.layer && mapDrag.layer._repoPreset) mapDrag.layer._repoPresetDirty = true;
+          mapDrag.snapshot = {
+            projectId: mapDrag.projectId || projData.id,
+            kind: 'feature-edit',
+            layerId: mapDrag.layerId,
+            uid,
+            featureJson: JSON.stringify(mapDrag.feat)
+          };
+        }
+      }
+      mapDrag.moved = true;
+      p.moved = true;
+      const startLl = mapScreenToLonLat(projData, mapDrag.startX, mapDrag.startY);
+      const dLon = ll[0] - startLl[0];
+      const dLat = ll[1] - startLl[1];
+      mapDrag.feat.properties._lbl_lon = mapDrag.origLon + dLon;
+      mapDrag.feat.properties._lbl_lat = mapDrag.origLat + dLat;
+      scheduleMapDragVisualFrame(false, null);
+    }
+  } else if (mapDrag && mapDrag.kind === 'vertex' && selectedFeatureRef) {
+    const dragThresh = e.pointerType !== 'mouse' ? 8 : 3;
+    if (mapDrag.moved || Math.hypot(e.clientX - p.clientX, e.clientY - p.clientY) >= dragThresh) {
+      const selLyr = projData.layers.find((l) => l.id === selectedFeatureRef.layerId);
+      const selFeat = selLyr && liveFeatures(selLyr).find((f) => f.properties && f.properties.uid === selectedFeatureRef.uid);
+      if (!mapDrag.moved && selLyr && selFeat) {
+        if (selLyr._repoPreset) selLyr._repoPresetDirty = true;
+        mapDrag.snapshot = {
+          projectId: mapDrag.projectId || projData.id,
+          kind: 'feature-edit',
+          layerId: selLyr.id,
+          uid: selectedFeatureRef.uid,
+          featureJson: JSON.stringify(selFeat)
+        };
+      }
+      mapDrag.moved = true;
+      p.moved = true;
+      if (selFeat && selFeat.geometry) {
+        const proj = getEditorProjection(projData);
+        const snapped = snapCoordinate(proj, ll, selectedFeatureRef.uid);
+        hoverPoint = snapped;
+        const [pi, ri, vi] = mapDrag.vtx;
+        const gKind = window.TGISGeo.geomKindOf(selFeat.geometry);
+        const newPt = [+snapped.coord[0].toFixed(6), +snapped.coord[1].toFixed(6)];
+        let mutated = false;
+        if (gKind === 'point') {
+          if (selFeat.geometry.type === 'Point') {
+            selFeat.geometry.coordinates = newPt;
+            mutated = true;
+          } else if (selFeat.geometry.coordinates[vi]) {
+            selFeat.geometry.coordinates[vi] = newPt;
+            mutated = true;
+          }
+        } else if (gKind === 'line') {
+          const lines = selFeat.geometry.type === 'LineString' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
+          const line = lines[pi];
+          if (line && line[vi]) {
+            line[vi] = newPt;
+            mutated = true;
+          }
+        } else {
+          const polys = selFeat.geometry.type === 'Polygon' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
+          const ring = polys[pi] && polys[pi][ri];
+          if (ring && ring[vi]) {
+            const isClosed = ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1];
+            ring[vi] = newPt;
+            if (vi === 0 && isClosed) ring[ring.length - 1] = [...newPt];
+            mutated = true;
+          }
+        }
+        if (mutated) {
+          selFeat.properties.updated = new Date().toISOString();
+          invalidateLayerSpatialIndex(selLyr);
+          scheduleMapDragVisualFrame(true, ll);
+        }
+      }
+    }
+  } else {
+    if (!p.moved && Math.hypot(e.clientX - p.clientX, e.clientY - p.clientY) >= 9) {
+      p.moved = true;
+    }
+    if (p.moved) {
+      if (mapMode === 'edit' && editTool === 'move_label') {
+        return;
+      }
+      mapView.tx += sx - p.sx;
+      mapView.ty += sy - p.sy;
+      renderMapTransformOnly();
+    }
+  }
+
+  p.sx = sx;
+  p.sy = sy;
+});
+
+function handleMapPointerEnd(e) {
+  const p = mapPointers.get(e.pointerId);
+  mapPointers.delete(e.pointerId);
+  try {
+    if (mapSvg.hasPointerCapture && mapSvg.hasPointerCapture(e.pointerId)) {
+      mapSvg.releasePointerCapture(e.pointerId);
+    }
+  } catch (_) {}
+
+  if (!p) return;
+
+  if (mapDrag && mapDrag.kind === 'move_feature') {
+    cancelPendingMapDragFrame();
+    const ds = mapDrag;
+    mapDrag = null;
+    syncMapToolbarUI();
+    if (ds.moved) {
+      if (ds.snapshot) {
+        undoStack.push(ds.snapshot);
+        if (undoStack.length > 25) undoStack.shift();
+      }
+      saveStore();
+      renderMapPage();
+      markLayoutDirty();
+    } else {
+      renderMapPage();
+    }
+    return;
+  }
+
+  if (mapDrag && mapDrag.kind === 'move_label') {
+    cancelPendingMapDragFrame();
+    const ds = mapDrag;
+    mapDrag = null;
+    if (mapMode === 'edit' && editTool === 'move_label') mapSvg.style.cursor = 'grab';
+    if (ds.moved) {
+      if (ds.snapshot) {
+        undoStack.push(ds.snapshot);
+        if (undoStack.length > 25) undoStack.shift();
+      }
+      saveStore();
+      renderMapPage();
+      markLayoutDirty();
+    } else {
+      renderMapVisualsOnly();
+    }
+    return;
+  }
+
+  if (mapDrag && mapDrag.kind === 'vertex') {
+    cancelPendingMapDragFrame();
+    const ds = mapDrag;
+    mapDrag = null;
+    hoverPoint = null;
+    renderMapReticleOnly();
+    if (ds.moved) {
+      if (ds.snapshot) {
+        undoStack.push(ds.snapshot);
+        if (undoStack.length > 25) undoStack.shift();
+      }
+      saveStore();
+      renderMapPage();
+      markLayoutDirty();
+    } else {
+      selectedVertex = ds.vtx;
+      renderMapPage();
+    }
+    return;
+  }
+
+  const isDrawingSketch = (mapMode === 'create' && drawShape !== 'copy') || (mapMode === 'edit' && editTool === 'reshape');
+  if (isDrawingSketch && drawTouchAiming && !p.pinched && e.type === 'pointerup') {
+    drawTouchAiming = false;
+    const aimX = p.sx;
+    const aimY = p.sy;
+    if (e.pointerType !== 'mouse') {
+      hoverPoint = null;
+      renderMapReticleOnly();
+    }
+    handleMapTap(aimX, aimY, p.target);
+    return;
+  }
+
+  if (mapPointers.size === 0) {
+    drawTouchAiming = false;
+  }
+
+  if (mapPointers.size === 0 && p.moved) {
+    syncMapViewToProject(false);
+    updateZoomHudReadout();
+    const projData = currentProject();
+    renderMapTransformOnly();
+    renderMapHandlesOnly(projData, activeLayer(projData), getEditorProjection(projData));
+    renderMapReticleOnly();
+  }
+  if (!p.moved && !p.pinched && (e.type === 'pointerup' || e.pointerType === 'touch')) {
+    handleMapTap(p.sx, p.sy, p.target);
+  }
+}
+
+mapSvg.addEventListener('pointerup', handleMapPointerEnd);
+mapSvg.addEventListener('pointercancel', handleMapPointerEnd);
+mapSvg.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const [sx, sy] = svgPoint(mapSvg, e.clientX, e.clientY);
+  // Smooth exponential wheel zoom (supports both discrete PC mouse wheel & smooth trackpad)
+  const rawDelta = e.deltaMode === 1 ? e.deltaY * 28 : (e.deltaMode === 2 ? e.deltaY * 120 : e.deltaY);
+  const clamped = Math.max(-180, Math.min(180, rawDelta));
+  const factor = Math.exp(-clamped * 0.0018);
+  zoomMapAround(sx, sy, factor, true);
+}, { passive: false });
+
+function buildDefaultPropsForLayer(projData, layer, baseProps) {
+  const uid = 'feat_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+  const props = { ...(baseProps || {}), uid, deleted: false, updated: new Date().toISOString() };
+  if (layer.fieldSchema && typeof layer.fieldSchema === 'object') {
+    Object.keys(layer.fieldSchema).forEach((k) => {
+      if (!(k in props)) props[k] = '';
+    });
+  }
+  if (layer.symbology.mode === 'categorized' && layer.symbology.categorized.field) {
+    const field = layer.symbology.categorized.field;
+    const cats = layer.symbology.categorized.categories || [];
+    const val = projData.activeCategoryValue || (cats[0] && cats[0].value) || '';
+    props[field] = val;
+  }
+  return props;
+}
+
+function handleMapTap(sx, sy, target) {
+  const projData = currentProject();
+  const actLyr = activeLayer(projData);
+  const proj = getEditorProjection(projData);
+  const ll = mapScreenToLonLat(projData, sx, sy);
+
+  // Measure Mode tap: add snapped measurement vertex without selecting/editing layers
+  if (measureActive) {
+    const snapped = snapCoordinate(proj, ll, null);
+    measurePoints.push(snapped.coord);
+    if (typeof updateMeasureBarUI === 'function') updateMeasureBarUI();
+    renderMapHandlesOnly(projData, actLyr, proj);
+    return;
+  }
+
+  // Insert midpoint vertex (Edit -> Vertex only)
+  const midAttr = target && target.getAttribute && target.getAttribute('data-mid');
+  if (midAttr && mapMode === 'edit' && editTool === 'vertex' && selectedFeatureRef) {
+    const selLyr = projData.layers.find((l) => l.id === selectedFeatureRef.layerId);
+    const selFeat = selLyr && liveFeatures(selLyr).find((f) => f.properties && f.properties.uid === selectedFeatureRef.uid);
+    if (selFeat && selFeat.geometry) {
+      const [pi, ri, idx] = midAttr.split(',').map(Number);
+      const gKind = window.TGISGeo.geomKindOf(selFeat.geometry);
+      let arr = null;
+      if (gKind === 'line') {
+        const lines = selFeat.geometry.type === 'LineString' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
+        arr = lines[pi];
+      } else if (gKind === 'polygon') {
+        const polys = selFeat.geometry.type === 'Polygon' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
+        arr = polys[pi] && polys[pi][ri];
+      }
+      if (arr && arr[idx] && arr[idx + 1]) {
+        pushUndo({ kind: 'layer-edit', layer: selLyr });
+        const midPt = [
+          +((arr[idx][0] + arr[idx + 1][0]) / 2).toFixed(6),
+          +((arr[idx][1] + arr[idx + 1][1]) / 2).toFixed(6)
+        ];
+        arr.splice(idx + 1, 0, midPt);
+        selFeat.properties.updated = new Date().toISOString();
+        saveStore();
+        renderMapPage();
+        markLayoutDirty();
+        return;
+      }
+    }
+  }
+
+  // Edit -> Reshape sketch point placement
+  if (mapMode === 'edit' && editTool === 'reshape') {
+    if (!selectedFeatureRef) {
+      // Allow tapping a feature first to select it for reshaping
+      if (actLyr && actLyr.visible !== false) {
+        const found = findTopFeatureInLayerAt(actLyr, ll[0], ll[1], proj);
+        if (found) {
+          setSingleSelection(actLyr.id, found.properties.uid);
+          syncMapToolbarUI();
+          renderMapPage();
+          showStatus('Selected feature — sketch a line crossing its boundary, then click "Apply Reshape".', false);
+          return;
+        }
+      }
+      showStatus('Select a Polygon or Line feature first before reshaping.', true);
+      return;
+    }
+    const snapped = snapCoordinate(proj, ll, null);
+    draftPoints.push([+snapped.coord[0].toFixed(6), +snapped.coord[1].toFixed(6)]);
+    syncMapToolbarUI();
+    renderMapPage();
+    return;
+  }
+
+  // Create Mode (Point / Line / Polygon / Rect / Copy Feature)
+  if (mapMode === 'create') {
+    if (!actLyr) {
+      showStatus('Select or create an active layer before creating features.', true);
+      return;
+    }
+    const actKind = layerGeomType(actLyr);
+
+    if (drawShape === 'copy') {
+      let sourceLyr = null;
+      let hitFeat = null;
+      for (const lyr of projData.layers) {
+        if (lyr.visible === false) continue;
+        if (lyr.id === actLyr.id && projData.layers.length > 1) continue;
+        const found = findTopFeatureInLayerAt(lyr, ll[0], ll[1], proj);
+        if (found) {
+          sourceLyr = lyr;
+          hitFeat = found;
+          break;
+        }
+      }
+      if (!hitFeat) {
+        showStatus('Tap on a visible feature to copy it into the active layer.', true);
+        return;
+      }
+      const srcKind = window.TGISGeo.geomKindOf(hitFeat.geometry);
+      if (srcKind !== actKind) {
+        showStatus(`Cannot copy ${srcKind} into ${actKind} layer "${actLyr.name}".`, true);
+        return;
+      }
+      pushUndo({ kind: 'layer-edit', layer: actLyr });
+      const geomCopy = JSON.parse(JSON.stringify(normalizeGeometry(hitFeat.geometry, store.utmZone || 47)));
+      const props = buildDefaultPropsForLayer(projData, actLyr, hitFeat.properties || {});
+      actLyr.features.push({ type: 'Feature', properties: props, geometry: geomCopy });
+      setSingleSelection(actLyr.id, props.uid);
+      saveStore();
+      renderMapPage();
+      markLayoutDirty();
+      showStatus(`Copied feature from "${sourceLyr.name}" to "${actLyr.name}"`, false);
+      return;
+    }
+
+    const snapped = snapCoordinate(proj, ll, null);
+    const pt = [+snapped.coord[0].toFixed(6), +snapped.coord[1].toFixed(6)];
+
+    // Point creation (1 tap!)
+    if (actKind === 'point' || drawShape === 'point') {
+      pushUndo({ kind: 'layer-edit', layer: actLyr });
+      const props = buildDefaultPropsForLayer(projData, actLyr, {});
+      actLyr.features.push({
+        type: 'Feature',
+        properties: props,
+        geometry: { type: 'MultiPoint', coordinates: [pt] }
+      });
+      setSingleSelection(actLyr.id, props.uid);
+      saveStore();
+      syncMapToolbarUI();
+      renderMapPage();
+      markLayoutDirty();
+      showStatus(`Added point (${pt[1].toFixed(5)}, ${pt[0].toFixed(5)}) to "${actLyr.name}"`, false);
+      return;
+    }
+
+    // Line creation
+    if (actKind === 'line' || drawShape === 'line') {
+      if (draftPoints.length >= 2) {
+        const lastPt = draftPoints[draftPoints.length - 1];
+        const dLast = Math.hypot(proj.px(ll[0]) - proj.px(lastPt[0]), proj.py(ll[1]) - proj.py(lastPt[1])) * mapView.k;
+        if (dLast < 16) {
+          finishDraftPolygon();
+          return;
+        }
+      }
+      draftPoints.push(pt);
+      syncMapToolbarUI();
+      renderMapPage();
+      return;
+    }
+
+    // Polygon / Rectangle creation
+    if (drawShape === 'poly' && draftPoints.length >= 3) {
+      const dFirst = Math.hypot(
+        proj.px(ll[0]) - proj.px(draftPoints[0][0]),
+        proj.py(ll[1]) - proj.py(draftPoints[0][1])
+      ) * mapView.k;
+      if (dFirst < 18) {
+        finishDraftPolygon();
+        return;
+      }
+    }
+
+    draftPoints.push(pt);
+    const reqPts = drawShape === 'rect2' ? 2 : (drawShape === 'rect3' ? 3 : 0);
+    if (reqPts > 0 && draftPoints.length === reqPts) {
+      const ring = buildDraftRing(draftPoints, null, proj);
+      draftPoints = [];
+      hoverPoint = null;
+      if (ring && ringAreaSqKm(ring) > 1e-6) {
+        pushUndo({ kind: 'layer-edit', layer: actLyr });
+        const props = buildDefaultPropsForLayer(projData, actLyr, {});
+        actLyr.features.push({
+          type: 'Feature',
+          properties: props,
+          geometry: { type: 'MultiPolygon', coordinates: [[ring]] }
+        });
+        setSingleSelection(actLyr.id, props.uid);
+        saveStore();
+        syncMapToolbarUI();
+        renderMapPage();
+        markLayoutDirty();
+        showStatus(`Added new feature to "${actLyr.name}"`, false);
+      } else {
+        showStatus('Polygon area is too small. Please draw again.', true);
+        renderMapPage();
+      }
+      return;
+    }
+
+    syncMapToolbarUI();
+    renderMapPage();
+    return;
+  }
+
+  // Select Feature (Select mode or Edit->Vertex/Move tap to switch selection)
+  const searchOrder = actLyr
+    ? [actLyr, ...projData.layers.filter((l) => l.id !== actLyr.id)]
+    : projData.layers;
+
+  let hitLyr = null;
+  let hitFeat = null;
+  for (const lyr of searchOrder) {
+    if (lyr.visible === false) continue;
+    const found = findTopFeatureInLayerAt(lyr, ll[0], ll[1], proj);
+    if (found) {
+      hitLyr = lyr;
+      hitFeat = found;
+      break;
+    }
+  }
+
+  if (hitFeat && hitLyr) {
+    if (mapMode === 'select' && multiSelectEnabled) {
+      toggleMultiSelection(hitLyr.id, hitFeat.properties.uid);
+    } else {
+      setSingleSelection(hitLyr.id, hitFeat.properties.uid);
+    }
+    projData.activeLayerId = hitLyr.id;
+    saveStore();
+    syncMapToolbarUI();
+    renderMapPage();
+    return;
+  }
+
+  if (!(mapMode === 'select' && multiSelectEnabled)) {
+    clearAllMapSelection();
+  }
+  syncMapToolbarUI();
+  renderMapPage();
+}
+
+function finishDraftPolygon() {
+  const projData = currentProject();
+  const actLyr = activeLayer(projData);
+  if (!actLyr) return;
+  const actKind = layerGeomType(actLyr);
+
+  if (actKind === 'line' || drawShape === 'line') {
+    if (draftPoints.length < 2) {
+      showStatus('Place at least 2 points to create a line.', true);
+      return;
+    }
+    pushUndo({ kind: 'layer-edit', layer: actLyr });
+    const props = buildDefaultPropsForLayer(projData, actLyr, {});
+    const feat = {
+      type: 'Feature',
+      properties: props,
+      geometry: { type: 'MultiLineString', coordinates: [draftPoints.map((p) => [...p])] }
+    };
+    actLyr.features.push(feat);
+    setSingleSelection(actLyr.id, props.uid);
+    draftPoints = [];
+    hoverPoint = null;
+    syncMapToolbarUI();
+    saveStore();
+    renderMapPage();
+    markLayoutDirty();
+    showStatus(`Saved line (${featureLengthKm(feat).toFixed(2)} km) to "${actLyr.name}"`, false);
+    return;
+  }
+
+  if (draftPoints.length < 3) {
+    showStatus('Place at least 3 vertices to close a polygon.', true);
+    return;
+  }
+  const closed = [...draftPoints, [...draftPoints[0]]];
+  if (ringAreaSqKm(closed) <= 1e-6) {
+    showStatus('Polygon area is too small. Please draw again.', true);
+    return;
+  }
+  pushUndo({ kind: 'layer-edit', layer: actLyr });
+  const props = buildDefaultPropsForLayer(projData, actLyr, {});
+  actLyr.features.push({
+    type: 'Feature',
+    properties: props,
+    geometry: { type: 'MultiPolygon', coordinates: [[closed]] }
+  });
+  setSingleSelection(actLyr.id, props.uid);
+  draftPoints = [];
+  hoverPoint = null;
+  mapMode = 'select';
+  syncMapToolbarUI();
+  saveStore();
+  renderMapPage();
+  markLayoutDirty();
+  showStatus(`Saved feature to "${actLyr.name}"`, false);
+}
+
+function applyReshapeSketch() {
+  const projData = currentProject();
+  if (!selectedFeatureRef) {
+    showStatus('Select a Polygon or Line feature first.', true);
+    return;
+  }
+  if (draftPoints.length < 2) {
+    showStatus('Sketch a line with at least 2 points crossing the feature boundary.', true);
+    return;
+  }
+  const selLyr = projData.layers.find((l) => l.id === selectedFeatureRef.layerId);
+  const selFeat = selLyr && liveFeatures(selLyr).find((f) => f.properties && f.properties.uid === selectedFeatureRef.uid);
+  if (!selFeat || !selFeat.geometry) return;
+
+  const gKind = window.TGISGeo.geomKindOf(selFeat.geometry);
+  let nextGeom = null;
+  if (gKind === 'polygon') {
+    nextGeom = window.TGISGeo.reshapePolygonByLine(selFeat.geometry, draftPoints);
+  } else if (gKind === 'line') {
+    nextGeom = window.TGISGeo.reshapeLineByLine(selFeat.geometry, draftPoints);
+  } else {
+    showStatus('Reshape applies to Polygon or Line features only.', true);
+    return;
+  }
+  if (!nextGeom) {
+    showStatus('Reshape line must cross the feature boundary at least twice.', true);
+    return;
+  }
+  pushUndo({ kind: 'layer-edit', layer: selLyr });
+  selFeat.geometry = nextGeom;
+  selFeat.properties.updated = new Date().toISOString();
+  draftPoints = [];
+  hoverPoint = null;
+  saveStore();
+  syncMapToolbarUI();
+  renderMapPage();
+  markLayoutDirty();
+  showStatus(`Reshaped feature in "${selLyr.name}"`, false);
+}
+
+async function mergeSelectedFeaturesInActiveLayer() {
+  const projData = currentProject();
+  const actLyr = activeLayer(projData);
+  if (!actLyr) return;
+  const activeSelUids = selectedFeatureRefs
+    .filter((r) => r.layerId === actLyr.id)
+    .map((r) => r.uid);
+  const targetFeats = liveFeatures(actLyr).filter((f) => f.properties && activeSelUids.includes(f.properties.uid));
+  if (targetFeats.length < 2) {
+    showStatus('Select at least 2 features in the active layer (use Multi-Select) to merge.', true);
+    return;
+  }
+  const gKind = layerGeomType(actLyr);
+  pushUndo({ kind: 'layer-edit', layer: actLyr });
+  const keep = targetFeats[0];
+
+  if (gKind === 'polygon' && window.TGISGeoprocessing && typeof window.TGISGeoprocessing.polyUnion === 'function') {
+    const mpList = targetFeats
+      .map((f) => {
+        const norm = normalizeGeometry(f.geometry, store.utmZone || 47);
+        return norm && norm.type === 'MultiPolygon' ? norm.coordinates : [];
+      })
+      .filter((m) => m.length > 0);
+    const unioned = await window.TGISGeoprocessing.polyUnion(mpList);
+    if (unioned && unioned.length) {
+      keep.geometry = { type: 'MultiPolygon', coordinates: unioned };
+    }
+  } else {
+    const mergedCoords = [];
+    targetFeats.forEach((f) => {
+      const norm = normalizeGeometry(f.geometry, store.utmZone || 47);
+      if (norm && Array.isArray(norm.coordinates)) {
+        norm.coordinates.forEach((part) => mergedCoords.push(JSON.parse(JSON.stringify(part))));
+      }
+    });
+    const geomTypeName = gKind === 'point' ? 'MultiPoint' : (gKind === 'line' ? 'MultiLineString' : 'MultiPolygon');
+    keep.geometry = { type: geomTypeName, coordinates: mergedCoords };
+  }
+
+  keep.properties.updated = new Date().toISOString();
+  for (let i = 1; i < targetFeats.length; i++) {
+    targetFeats[i].properties.deleted = true;
+    targetFeats[i].properties.updated = new Date().toISOString();
+  }
+  setSingleSelection(actLyr.id, keep.properties.uid);
+  saveStore();
+  syncMapToolbarUI();
+  renderMapPage();
+  markLayoutDirty();
+  showStatus(`Merged & fused ${targetFeats.length} features in "${actLyr.name}"`, false);
+}
+
+// Report SVG Pointer Handlers

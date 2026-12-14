@@ -30,6 +30,9 @@
   }
 
   function haversineM(lon1, lat1, lon2, lat2) {
+    if (global.TGISGeo && typeof global.TGISGeo.haversineMeters === 'function') {
+      return global.TGISGeo.haversineMeters(lon1, lat1, lon2, lat2);
+    }
     const R = 6371000;
     const rad = Math.PI / 180;
     const dLat = (lat2 - lat1) * rad;

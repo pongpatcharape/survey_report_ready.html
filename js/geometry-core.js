@@ -808,6 +808,7 @@
     normalizeGeometry,
     inferLayerGeomType,
     haversineKm,
+    haversineMeters: (lon1, lat1, lon2, lat2) => haversineKm(lon1, lat1, lon2, lat2) * 1000,
     ringAreaSqKm,
     polylineLengthKm,
     computeFeatureMetrics,

@@ -245,6 +245,13 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15Z"/><path d="m5 8 4 4"/><path d="m12 15 4 4"/></svg>
           </button>
 
+          <span id="cap-input-sep" class="cap-sep touch-pen-only hidden" aria-hidden="true"></span>
+          <button id="btn-input-mode" type="button" class="cap-tool-btn cap-input-pill touch-pen-only hidden" data-tip="Input Mode: Pencil / Touch" aria-label="Switch Apple Pencil or Touch Draw Mode" aria-pressed="true">
+            <svg class="icon-input-pencil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+            <svg class="icon-input-touch hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M6 14a2 2 0 0 0-2 2v1a6 6 0 0 0 6 6h2a6 6 0 0 0 6-6v-5a2 2 0 0 0-4 0"/></svg>
+            <span id="input-mode-lbl" class="cap-input-lbl">Pencil</span>
+          </button>
+
           <span class="cap-sep" aria-hidden="true"></span>
 
           <button id="btn-open-toolbox" type="button" class="cap-tool-btn" data-tip="Toolbox" aria-label="Open TGIS Toolbox">
@@ -265,6 +272,10 @@
           <button type="button" class="touch-btn sm hidden" data-draw-shape="extend" title="Continue drawing an existing line from Start or End">Continue Line</button>
           <button type="button" class="touch-btn sm hidden" data-draw-shape="point">Add Point</button>
           <button type="button" class="touch-btn sm" data-draw-shape="copy" title="Copy feature into Active Layer">Copy</button>
+          <button id="btn-draw-freehand" type="button" class="touch-btn sm touch-pen-only hidden" aria-pressed="false" title="Freehand continuous stroke with Apple Pencil">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17c3.5-8 6.5-8 9 0s5.5 8 9-4"/></svg>
+            <span>Freehand</span>
+          </button>
 
           <span id="extend-end-controls" class="sub-capsule-inline hidden">
             <span class="cap-sep"></span>
@@ -293,6 +304,10 @@
           <button type="button" class="touch-btn soft-active sm" data-edit-tool="vertex" title="Drag vertices or tap midpoints">Vertex</button>
           <button type="button" class="touch-btn sm" data-edit-tool="move" title="Move feature">Move</button>
           <button type="button" class="touch-btn sm" data-edit-tool="reshape" title="Reshape edge">Reshape</button>
+          <button id="btn-reshape-freehand" type="button" class="touch-btn sm touch-pen-only hidden" aria-pressed="false" title="Freehand reshape stroke with Apple Pencil">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17c3.5-8 6.5-8 9 0s5.5 8 9-4"/></svg>
+            <span>Freehand</span>
+          </button>
           <button type="button" class="touch-btn sm" data-edit-tool="move_label" title="Move label">Label</button>
           <span id="edit-actions-sep" class="cap-sep hidden"></span>
           <button id="btn-edit-merge-sel" type="button" class="touch-btn sm hidden" title="Merge 2+ selected features">Merge</button>
@@ -366,6 +381,32 @@
         </div>
       </div>
 
+      <!-- Floating iPad / Touch Drawing Action Dock (Strictly Hidden on Non-Touch PC) -->
+      <div id="map-draw-dock" class="map-draw-dock touch-pen-only hidden" role="toolbar" aria-label="Drawing Actions">
+        <span id="dock-draw-status" class="draw-dock-status tabular-stat">Pencil</span>
+        <span class="draw-dock-sep" aria-hidden="true"></span>
+        <button id="btn-dock-add-pt" type="button" class="touch-btn sm dock-btn-confirm hidden" title="ยืนยันปักจุดที่เป้าเล็ง">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>
+          <span>ปักจุด</span>
+        </button>
+        <button id="btn-dock-undo-pt" type="button" class="touch-btn sm dock-btn-undo hidden" title="ย้อนกลับจุดล่าสุด (Undo Vertex)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+          <span>ย้อนจุด</span>
+        </button>
+        <button id="btn-dock-finish" type="button" class="touch-btn sm active dock-btn-finish hidden" title="จบการวาด / บันทึก">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+          <span id="dock-finish-lbl">จบการวาด</span>
+        </button>
+        <button id="btn-dock-del-vtx" type="button" class="touch-btn sm danger dock-btn-del hidden" title="ลบจุด Vertex ที่เลือก">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+          <span>ลบจุด</span>
+        </button>
+        <button id="btn-dock-cancel" type="button" class="touch-btn sm danger dock-btn-cancel hidden" title="ยกเลิกเส้นร่าง">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          <span>ยกเลิก</span>
+        </button>
+      </div>
+
       <!-- Bottom-Left Quiet HUD: Scale Bar + Active Layer Pill & Categorized Quick-Chips -->
       <div class="hud-bottom-left">
         <div class="hud-scale-bar" aria-hidden="true">
@@ -389,6 +430,7 @@
             <g id="map-layers-root"></g>
             <g id="map-labels-root"></g>
             <g id="map-handles"></g>
+            <g id="map-draft-preview" pointer-events="none"></g>
             <g id="map-reticle" pointer-events="none"></g>
           </g>
           <g id="map-hud" transform="translate(14, 686)">

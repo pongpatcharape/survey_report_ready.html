@@ -541,12 +541,30 @@ function pointInRing(ring, lon, lat) {
   return inside;
 }
 
-function pointInFeature(feat, lon, lat, projArg) {
+function getPointerHitTolerancePx(pointerType, kind) {
+  const pt = pointerType || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse');
+  if (kind === 'snap_vertex') {
+    if (pt === 'pen') return 14;
+    if (pt === 'touch') return 24;
+    return 14;
+  }
+  if (kind === 'snap_edge') {
+    if (pt === 'pen') return 11;
+    if (pt === 'touch') return 20;
+    return 14;
+  }
+  // Feature hit-test tolerance
+  if (pt === 'pen') return 14;
+  if (pt === 'touch') return 24;
+  return 13;
+}
+
+function pointInFeature(feat, lon, lat, projArg, pointerType) {
   if (!feat || !feat.geometry || !Array.isArray(feat.geometry.coordinates)) return false;
   const kind = window.TGISGeo.geomKindOf(feat.geometry);
   const m = getFeatureMetrics(feat);
   const proj = projArg || getEditorProjection(currentProject());
-  const tolPx = (window.matchMedia('(pointer: coarse)').matches ? 22 : 13) / mapView.k;
+  const tolPx = getPointerHitTolerancePx(pointerType, 'hit') / mapView.k;
   const px = proj.px(lon), py = proj.py(lat);
 
   if (kind === 'point') {
@@ -623,10 +641,11 @@ function getLayerSpatialIndex(lyr) {
   return entry;
 }
 
-function findTopFeatureInLayerAt(lyr, lon, lat, proj) {
+function findTopFeatureInLayerAt(lyr, lon, lat, proj, pointerType) {
   const sp = getLayerSpatialIndex(lyr);
   if (sp) {
-    const tolPx = (window.matchMedia('(pointer: coarse)').matches ? 22 : 16) / Math.max(0.1, mapView.k);
+    const baseTol = pointerType ? Math.max(16, getPointerHitTolerancePx(pointerType, 'hit')) : (window.matchMedia('(pointer: coarse)').matches ? 22 : 16);
+    const tolPx = baseTol / Math.max(0.1, mapView.k);
     const px = proj.px(lon), py = proj.py(lat);
     const tolLon = Math.abs(proj.toLon(px + tolPx) - proj.toLon(px)) || 1e-4;
     const tolLat = Math.abs(proj.toLat(py - tolPx) - proj.toLat(py)) || 1e-4;
@@ -635,23 +654,25 @@ function findTopFeatureInLayerAt(lyr, lon, lat, proj) {
     idxs.sort((a, b) => b - a);
     for (let i = 0; i < idxs.length; i++) {
       const f = sp.feats[idxs[i]];
-      if (pointInFeature(f, lon, lat, proj)) return f;
+      if (pointInFeature(f, lon, lat, proj, pointerType)) return f;
     }
     return null;
   }
   const feats = liveFeatures(lyr);
   for (let i = feats.length - 1; i >= 0; i--) {
-    if (pointInFeature(feats[i], lon, lat, proj)) return feats[i];
+    if (pointInFeature(feats[i], lon, lat, proj, pointerType)) return feats[i];
   }
   return null;
 }
 
-function snapCoordinate(proj, lonLat, skipUid) {
+function snapCoordinate(proj, lonLat, skipUid, pointerType) {
   if (!snapEnabled) return { coord: lonLat, snapped: false };
   const projData = currentProject();
   const px = proj.px(lonLat[0]);
   const py = proj.py(lonLat[1]);
-  const tol = (window.matchMedia('(pointer: coarse)').matches ? 22 : 14) / mapView.k;
+  const vtxTol = getPointerHitTolerancePx(pointerType, 'snap_vertex') / mapView.k;
+  const edgeTol = getPointerHitTolerancePx(pointerType, 'snap_edge') / mapView.k;
+  const tol = Math.max(vtxTol, edgeTol);
   const tolLon = Math.abs(proj.toLon(px + tol) - proj.toLon(px));
   const tolLat = Math.abs(proj.toLat(py - tol) - proj.toLat(py));
   const qMinLon = lonLat[0] - tolLon;
@@ -659,7 +680,7 @@ function snapCoordinate(proj, lonLat, skipUid) {
   const qMinLat = lonLat[1] - tolLat;
   const qMaxLat = lonLat[1] + tolLat;
   let best = null;
-  let bestD = tol;
+  let bestD = vtxTol;
 
   const rings = [];
   const snapPts = [];
@@ -718,7 +739,7 @@ function snapCoordinate(proj, lonLat, skipUid) {
 
   // ไม่มีจุดยอดใกล้ๆ -> ดูดเข้าแนวเส้นขอบ (edge snap) ที่ใกล้ที่สุด
   let bestEdge = null;
-  let edgeD = tol;
+  let edgeD = edgeTol;
   for (let r = 0; r < rings.length; r++) {
     const ring = rings[r];
     for (let i = 0; i < ring.length - 1; i++) {
@@ -820,19 +841,21 @@ function setLineExtendEnd(end, partIdx) {
     lineExtendTarget.partIdx = Math.max(0, Math.min(ctx.lines.length - 1, Number(partIdx)));
   }
   syncMapToolbarUI();
-  renderMapHandlesOnly(projData, ctx.layer, getEditorProjection(projData));
+  const proj = getEditorProjection(projData);
+  renderMapHandlesOnly(projData, ctx.layer, proj);
+  renderMapDraftPreviewOnly(projData, ctx.layer, proj);
   showStatus(`Continue Line: extending from ${lineExtendTarget.end === 'start' ? 'START (จุดเริ่มต้น)' : 'END (จุดสิ้นสุด)'}`, false);
   return true;
 }
 
-function buildDraftRing(pts, hoverPt, proj) {
+function buildDraftRing(pts, hoverPt, proj, circleSteps) {
   if (drawShape === 'circle' && pts.length >= 1) {
     const center = pts[0];
     const edge = pts[1] || hoverPt;
     if (!edge) return null;
     const radiusM = window.TGISGeo.haversineKm(center[0], center[1], edge[0], edge[1]) * 1000;
     if (!isFinite(radiusM) || radiusM <= 0.01) return null;
-    return buildGeodesicCircleRing(center, radiusM, 72);
+    return buildGeodesicCircleRing(center, radiusM, circleSteps || 72);
   }
   if (drawShape === 'rect2' && pts.length >= 1) {
     const a = pts[0];
@@ -1926,9 +1949,53 @@ function renderMapVisualsOnly(opts) {
 }
 
 let mapDragVisualRaf = 0;
-let mapDragVisualPending = { includeHandles: false, rawLl: null };
+let mapDragVisualPending = { includeHandles: false, rawLl: null, pointerType: 'mouse' };
 let mapHoverReticleRaf = 0;
-let mapHoverPendingLl = null;
+let mapHoverPending = null; // { ll, pointerType, rawSvgPt }
+let mapFreehandRaf = 0;
+let freehandActive = false;
+let freehandPoints = [];
+
+// Lightweight caches so rubber-band rAF preview never recalculates full polyline or polygon area every frame
+let _draftLenCacheSig = '';
+let _draftLenCacheKm = 0;
+let _draftAreaLastAt = 0;
+let _draftAreaCacheText = '';
+
+function getCachedCommittedDraftLengthKm(pts) {
+  if (!pts || pts.length < 2) return 0;
+  const last = pts[pts.length - 1];
+  const sig = `${pts.length}|${pts[0][0]},${pts[0][1]}|${last[0]},${last[1]}`;
+  if (sig === _draftLenCacheSig) return _draftLenCacheKm;
+  _draftLenCacheSig = sig;
+  _draftLenCacheKm = window.TGISGeo.polylineLengthKm(pts);
+  return _draftLenCacheKm;
+}
+
+function getActiveDraftPreviewColor(projData, actLyr) {
+  let previewColor = '#2563eb';
+  if (!actLyr || !actLyr.symbology) return previewColor;
+  if (actLyr.symbology.mode === 'categorized' && projData.activeCategoryValue !== null) {
+    const cat = (actLyr.symbology.categorized.categories || []).find((c) => String(c.value) === String(projData.activeCategoryValue));
+    if (cat) previewColor = cat.fillColor;
+  } else if (actLyr.symbology.single) {
+    previewColor = actLyr.symbology.single.fillColor || actLyr.symbology.single.strokeColor || '#2563eb';
+  }
+  return previewColor;
+}
+
+function renderDraftBadgePillSvg(cx, cy, text, bgColor) {
+  if (!text) return '';
+  const bw = Math.max(52, text.length * 6.4 + 14);
+  const bh = 19;
+  const clampedX = Math.max(bw / 2 + 8, Math.min(900 - bw / 2 - 8, cx));
+  const clampedY = Math.max(bh / 2 + 8, Math.min(720 - bh / 2 - 8, cy));
+  return `
+    <g pointer-events="none">
+      <rect x="${(clampedX - bw / 2).toFixed(1)}" y="${(clampedY - bh / 2).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh}" rx="5" fill="${bgColor || '#182536'}" fill-opacity="0.9" stroke="#ffffff" stroke-width="1.2"/>
+      <text x="${clampedX.toFixed(1)}" y="${(clampedY + 3.8).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="10.8" font-weight="700" font-family="Inter, Sarabun, sans-serif">${escapeXml(text)}</text>
+    </g>`;
+}
 
 function cancelPendingMapDragFrame() {
   if (mapDragVisualRaf) {
@@ -1939,14 +2006,28 @@ function cancelPendingMapDragFrame() {
   mapDragVisualPending.rawLl = null;
 }
 
-function scheduleMapDragVisualFrame(includeHandles, rawLl) {
+function cancelPendingHoverReticle() {
+  if (mapHoverReticleRaf) {
+    cancelAnimationFrame(mapHoverReticleRaf);
+    mapHoverReticleRaf = 0;
+  }
+  mapHoverPending = null;
+  if (mapFreehandRaf) {
+    cancelAnimationFrame(mapFreehandRaf);
+    mapFreehandRaf = 0;
+  }
+}
+
+function scheduleMapDragVisualFrame(includeHandles, rawLl, pointerType) {
   if (includeHandles) mapDragVisualPending.includeHandles = true;
   if (rawLl) mapDragVisualPending.rawLl = rawLl;
+  if (pointerType) mapDragVisualPending.pointerType = pointerType;
   if (mapDragVisualRaf) return;
   mapDragVisualRaf = requestAnimationFrame(() => {
     mapDragVisualRaf = 0;
     const incHandles = mapDragVisualPending.includeHandles;
     const ll = mapDragVisualPending.rawLl;
+    const ptrType = mapDragVisualPending.pointerType || lastMapPointerType;
     mapDragVisualPending.includeHandles = false;
     mapDragVisualPending.rawLl = null;
     renderMapVisualsOnly({ skipSummary: true });
@@ -1954,25 +2035,171 @@ function scheduleMapDragVisualFrame(includeHandles, rawLl) {
       const projData = currentProject();
       const proj = getEditorProjection(projData);
       renderMapHandlesOnly(projData, activeLayer(projData), proj);
-      renderMapReticleOnly(ll);
+      renderMapReticleOnly(ll, { pointerType: ptrType });
     }
   });
 }
 
-function scheduleMapHoverReticle(ll) {
-  mapHoverPendingLl = ll;
+function scheduleMapHoverReticle(ll, opts) {
+  const o = opts || {};
+  mapHoverPending = {
+    ll,
+    pointerType: o.pointerType || lastMapPointerType || 'mouse',
+    rawSvgPt: o.rawSvgPt || null
+  };
   if (mapHoverReticleRaf) return;
   mapHoverReticleRaf = requestAnimationFrame(() => {
     mapHoverReticleRaf = 0;
-    const curLl = mapHoverPendingLl;
-    mapHoverPendingLl = null;
-    if (!curLl) return;
+    const pending = mapHoverPending;
+    mapHoverPending = null;
+    if (!pending || !pending.ll) return;
     const projData = currentProject();
     const proj = getEditorProjection(projData);
-    hoverPoint = snapCoordinate(proj, curLl, null);
-    renderMapHandlesOnly(projData, activeLayer(projData), proj);
-    renderMapReticleOnly(curLl);
+    hoverPoint = snapCoordinate(proj, pending.ll, null, pending.pointerType);
+    // Lightweight rAF pass: update ONLY temporary rubber-band preview & reticle (no canvas or static handles rebuild!)
+    renderMapDraftPreviewOnly(projData, activeLayer(projData), proj);
+    renderMapReticleOnly(pending.ll, {
+      pointerType: pending.pointerType,
+      rawSvgPt: pending.rawSvgPt,
+      parked: false
+    });
   });
+}
+
+function scheduleMapFreehandFrame() {
+  if (mapFreehandRaf) return;
+  mapFreehandRaf = requestAnimationFrame(() => {
+    mapFreehandRaf = 0;
+    const projData = currentProject();
+    const proj = getEditorProjection(projData);
+    renderMapDraftPreviewOnly(projData, activeLayer(projData), proj);
+  });
+}
+
+function renderMapDraftPreviewOnly(projDataArg, actLyrArg, projArg) {
+  const previewEl = document.getElementById('map-draft-preview');
+  if (!previewEl) return;
+  const projData = projDataArg || currentProject();
+  const actLyr = actLyrArg || activeLayer(projData);
+  const proj = projArg || getEditorProjection(projData);
+  const hx = (lon) => mapView.tx + proj.px(lon) * mapView.k;
+  const hy = (lat) => mapView.ty + proj.py(lat) * mapView.k;
+
+  const isCreateDrawing = mapMode === 'create' && drawShape !== 'copy' && actLyr;
+  const isReshapeDrawing = mapMode === 'edit' && editTool === 'reshape';
+  const activeHover = hoverPoint || touchAimPoint;
+
+  if (!isCreateDrawing && !isReshapeDrawing) {
+    if (previewEl.firstChild) previewEl.innerHTML = '';
+    return;
+  }
+
+  let html = '';
+
+  // Active Apple Pencil Freehand continuous stroke preview (zero heavy area calc per frame)
+  if (freehandActive && freehandPoints.length >= 2) {
+    const strokeCol = isReshapeDrawing ? '#ea580c' : getActiveDraftPreviewColor(projData, actLyr);
+    const polyStr = freehandPoints.map(([lo, la]) => `${hx(lo).toFixed(1)},${hy(la).toFixed(1)}`).join(' ');
+    if (isCreateDrawing && drawShape === 'poly' && freehandPoints.length >= 3) {
+      html += `<polygon points="${polyStr}" fill="${strokeCol}" fill-opacity="0.24" stroke="${strokeCol}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+    } else {
+      html += `<polyline points="${polyStr}" fill="none" stroke="${strokeCol}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }
+    const tip = freehandPoints[freehandPoints.length - 1];
+    html += `<circle cx="${hx(tip[0]).toFixed(1)}" cy="${hy(tip[1]).toFixed(1)}" r="4.5" fill="${strokeCol}" stroke="#ffffff" stroke-width="1.6"/>`;
+    previewEl.innerHTML = html;
+    return;
+  }
+
+  if (isCreateDrawing) {
+    const previewColor = getActiveDraftPreviewColor(projData, actLyr);
+
+    if (drawShape === 'extend') {
+      const extCtx = getResolvedLineExtendContext(projData);
+      if (extCtx) {
+        const basePts = [extCtx.anchorPt, ...draftPoints];
+        const previewPts = activeHover ? [...basePts, activeHover.coord] : basePts;
+        if (previewPts.length >= 2) {
+          const polyStr = previewPts.map(([lo, la]) => `${hx(lo).toFixed(1)},${hy(la).toFixed(1)}`).join(' ');
+          html += `<polyline points="${polyStr}" fill="none" stroke="${previewColor}" stroke-width="3.2" stroke-dasharray="7 4" stroke-linecap="round" stroke-linejoin="round"/>`;
+          let addKm = getCachedCommittedDraftLengthKm(basePts);
+          if (activeHover && basePts.length >= 1) {
+            const tail = basePts[basePts.length - 1];
+            addKm += window.TGISGeo.haversineKm(tail[0], tail[1], activeHover.coord[0], activeHover.coord[1]);
+          }
+          if (addKm > 0) {
+            const lastP = previewPts[previewPts.length - 1];
+            html += renderDraftBadgePillSvg(hx(lastP[0]), hy(lastP[1]) - 22, `+${formatDraftDistanceLabel(addKm * 1000)}`, '#0f172a');
+          }
+        }
+      }
+    } else if (drawShape === 'line') {
+      const previewPts = activeHover ? [...draftPoints, activeHover.coord] : draftPoints;
+      if (previewPts.length >= 2) {
+        const polyStr = previewPts.map(([lo, la]) => `${hx(lo).toFixed(1)},${hy(la).toFixed(1)}`).join(' ');
+        html += `<polyline points="${polyStr}" fill="none" stroke="${previewColor}" stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round" stroke-linejoin="round"/>`;
+        let totalKm = getCachedCommittedDraftLengthKm(draftPoints);
+        if (activeHover && draftPoints.length >= 1) {
+          const tail = draftPoints[draftPoints.length - 1];
+          totalKm += window.TGISGeo.haversineKm(tail[0], tail[1], activeHover.coord[0], activeHover.coord[1]);
+        }
+        if (totalKm > 0) {
+          const lastP = previewPts[previewPts.length - 1];
+          html += renderDraftBadgePillSvg(hx(lastP[0]), hy(lastP[1]) - 22, formatDraftDistanceLabel(totalKm * 1000), '#0f172a');
+        }
+      }
+    } else if (drawShape === 'circle') {
+      const edgePt = draftPoints[1] || (activeHover ? activeHover.coord : null);
+      if (draftPoints.length >= 1 && edgePt) {
+        // Use lighter 36-segment ring during interactive preview (72-segment geodesic ring on commit)
+        const circleRing = buildDraftRing(draftPoints, edgePt, proj, 36);
+        if (circleRing && circleRing.length >= 4) {
+          const polyStr = circleRing.map(([lo, la]) => `${hx(lo).toFixed(1)},${hy(la).toFixed(1)}`).join(' ');
+          html += `<polygon points="${polyStr}" fill="${previewColor}" fill-opacity="0.34" stroke="#0f172a" stroke-width="2" stroke-dasharray="5 4"/>`;
+        }
+        const cx = hx(draftPoints[0][0]), cy = hy(draftPoints[0][1]);
+        const ex = hx(edgePt[0]), ey = hy(edgePt[1]);
+        html += `<line x1="${cx.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="4 3"/>`;
+        const radiusM = window.TGISGeo.haversineKm(draftPoints[0][0], draftPoints[0][1], edgePt[0], edgePt[1]) * 1000;
+        if (radiusM > 0) {
+          html += renderDraftBadgePillSvg((cx + ex) / 2, (cy + ey) / 2 - 14, `R = ${formatDraftDistanceLabel(radiusM)}`, '#1e3a8a');
+        }
+      }
+    } else if (drawShape === 'poly' || drawShape === 'rect2' || drawShape === 'rect3') {
+      const rectRing = drawShape === 'poly' ? null : buildDraftRing(draftPoints, activeHover ? activeHover.coord : null, proj);
+      const previewPts = rectRing ? rectRing : (activeHover ? [...draftPoints, activeHover.coord] : draftPoints);
+      if (previewPts.length >= 2) {
+        const polyStr = previewPts.map(([lo, la]) => `${hx(lo).toFixed(1)},${hy(la).toFixed(1)}`).join(' ');
+        html += `<polygon points="${polyStr}" fill="${previewColor}" fill-opacity="0.38" stroke="#0f172a" stroke-width="2" stroke-dasharray="5 4"/>`;
+        if (previewPts.length >= 3) {
+          const now = performance.now();
+          if (now - _draftAreaLastAt >= 65 || !_draftAreaCacheText) {
+            _draftAreaLastAt = now;
+            const closedPreview = [...previewPts, previewPts[0]];
+            const aKm = ringAreaSqKm(closedPreview);
+            _draftAreaCacheText = aKm > 1e-8 ? formatDraftAreaLabel(aKm) : '';
+          }
+          if (_draftAreaCacheText) {
+            let sumX = 0, sumY = 0;
+            const cnt = rectRing ? rectRing.length - 1 : previewPts.length;
+            for (let i = 0; i < cnt; i++) {
+              sumX += hx(previewPts[i][0]);
+              sumY += hy(previewPts[i][1]);
+            }
+            html += renderDraftBadgePillSvg(sumX / cnt, sumY / cnt, _draftAreaCacheText, '#0f172a');
+          }
+        }
+      }
+    }
+  } else if (isReshapeDrawing) {
+    const previewPts = activeHover ? [...draftPoints, activeHover.coord] : draftPoints;
+    if (previewPts.length >= 2) {
+      const polyStr = previewPts.map(([lo, la]) => `${hx(lo).toFixed(1)},${hy(la).toFixed(1)}`).join(' ');
+      html += `<polyline points="${polyStr}" fill="none" stroke="#ea580c" stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round"/>`;
+    }
+  }
+
+  previewEl.innerHTML = html;
 }
 
 
@@ -2004,6 +2231,7 @@ function renderMapPage() {
   updateMapScaleBarHud(projData, proj);
 
   renderMapHandlesOnly(projData, actLyr, proj);
+  renderMapDraftPreviewOnly(projData, actLyr, proj);
   renderMapReticleOnly();
   renderMapSidebar(projData, actLyr);
 }
@@ -2014,17 +2242,6 @@ function renderMapHandlesOnly(projDataArg, actLyrArg, projArg) {
   const proj = projArg || getEditorProjection(projData);
   const hx = (lon) => mapView.tx + proj.px(lon) * mapView.k;
   const hy = (lat) => mapView.ty + proj.py(lat) * mapView.k;
-
-  const renderBadgePill = (cx, cy, text, bgColor) => {
-    if (!text) return '';
-    const bw = Math.max(52, text.length * 6.4 + 14);
-    const bh = 19;
-    return `
-      <g pointer-events="none">
-        <rect x="${(cx - bw / 2).toFixed(1)}" y="${(cy - bh / 2).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh}" rx="5" fill="${bgColor || '#182536'}" fill-opacity="0.9" stroke="#ffffff" stroke-width="1.2"/>
-        <text x="${cx.toFixed(1)}" y="${(cy + 3.8).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="10.8" font-weight="700" font-family="Inter, Sarabun, sans-serif">${escapeXml(text)}</text>
-      </g>`;
-  };
 
   let handlesHtml = '';
   // Vertex & midpoint handles ONLY appear in Edit -> Vertex mode (keeps Select mode 100% safe!)
@@ -2088,28 +2305,9 @@ function renderMapHandlesOnly(projDataArg, actLyrArg, projArg) {
   const isReshapeDrawing = mapMode === 'edit' && editTool === 'reshape';
 
   if (isCreateDrawing) {
-    let previewColor = '#2563eb';
-    if (actLyr.symbology.mode === 'categorized' && projData.activeCategoryValue !== null) {
-      const cat = (actLyr.symbology.categorized.categories || []).find((c) => String(c.value) === String(projData.activeCategoryValue));
-      if (cat) previewColor = cat.fillColor;
-    } else {
-      previewColor = actLyr.symbology.single.fillColor || actLyr.symbology.single.strokeColor || '#2563eb';
-    }
-
     if (drawShape === 'extend') {
       const extCtx = getResolvedLineExtendContext(projData);
       if (extCtx) {
-        // Draw extension preview connected to active anchor endpoint
-        const previewPts = [extCtx.anchorPt, ...draftPoints, ...(hoverPoint ? [hoverPoint.coord] : [])];
-        if (previewPts.length >= 2) {
-          const polyStr = previewPts.map(([lo, la]) => `${hx(lo).toFixed(1)},${hy(la).toFixed(1)}`).join(' ');
-          handlesHtml += `<polyline points="${polyStr}" fill="none" stroke="${previewColor}" stroke-width="3.2" stroke-dasharray="7 4" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
-          const addKm = window.TGISGeo.polylineLengthKm(previewPts);
-          if (addKm > 0) {
-            const lastP = previewPts[previewPts.length - 1];
-            handlesHtml += renderBadgePill(hx(lastP[0]), hy(lastP[1]) - 22, `+${formatDraftDistanceLabel(addKm * 1000)}`, '#0f172a');
-          }
-        }
         // Draw clickable Start (S) & End (E) endpoint handles for every part of the selected line
         extCtx.lines.forEach((ln, li) => {
           if (!ln || !ln.length) return;
@@ -2136,68 +2334,19 @@ function renderMapHandlesOnly(projDataArg, actLyrArg, projArg) {
         handlesHtml += `<circle cx="${hx(lo).toFixed(1)}" cy="${hy(la).toFixed(1)}" r="${idx === draftPoints.length - 1 ? 8.5 : 6.5}" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>`;
       });
     } else if (drawShape === 'line') {
-      const previewPts = [...draftPoints, ...(hoverPoint ? [hoverPoint.coord] : [])];
-      if (previewPts.length >= 2) {
-        const polyStr = previewPts.map(([lo, la]) => `${hx(lo).toFixed(1)},${hy(la).toFixed(1)}`).join(' ');
-        handlesHtml += `<polyline points="${polyStr}" fill="none" stroke="${previewColor}" stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
-        const totalKm = window.TGISGeo.polylineLengthKm(previewPts);
-        if (totalKm > 0) {
-          const lastP = previewPts[previewPts.length - 1];
-          handlesHtml += renderBadgePill(hx(lastP[0]), hy(lastP[1]) - 22, formatDraftDistanceLabel(totalKm * 1000), '#0f172a');
-        }
-      }
       draftPoints.forEach(([lo, la], idx) => {
         handlesHtml += `<circle cx="${hx(lo).toFixed(1)}" cy="${hy(la).toFixed(1)}" r="${idx === 0 ? 9.5 : 6.8}" fill="${idx === 0 ? '#16a34a' : '#ffffff'}" stroke="#0f172a" stroke-width="1.8"/>`;
       });
     } else if (drawShape === 'circle') {
-      const edgePt = draftPoints[1] || (hoverPoint ? hoverPoint.coord : null);
-      if (draftPoints.length >= 1 && edgePt) {
-        const circleRing = buildDraftRing(draftPoints, edgePt, proj);
-        if (circleRing && circleRing.length >= 4) {
-          const polyStr = circleRing.map(([lo, la]) => `${hx(lo).toFixed(1)},${hy(la).toFixed(1)}`).join(' ');
-          handlesHtml += `<polygon points="${polyStr}" fill="${previewColor}" fill-opacity="0.34" stroke="#0f172a" stroke-width="2" stroke-dasharray="5 4" pointer-events="none"/>`;
-        }
-        const cx = hx(draftPoints[0][0]), cy = hy(draftPoints[0][1]);
-        const ex = hx(edgePt[0]), ey = hy(edgePt[1]);
-        handlesHtml += `<line x1="${cx.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="4 3" pointer-events="none"/>`;
-        const radiusM = window.TGISGeo.haversineKm(draftPoints[0][0], draftPoints[0][1], edgePt[0], edgePt[1]) * 1000;
-        if (radiusM > 0) {
-          handlesHtml += renderBadgePill((cx + ex) / 2, (cy + ey) / 2 - 14, `R = ${formatDraftDistanceLabel(radiusM)}`, '#1e3a8a');
-        }
-      }
       draftPoints.forEach(([lo, la], idx) => {
         handlesHtml += `<circle cx="${hx(lo).toFixed(1)}" cy="${hy(la).toFixed(1)}" r="${idx === 0 ? 9 : 6.5}" fill="${idx === 0 ? '#dc2626' : '#ffffff'}" stroke="#0f172a" stroke-width="2"/>`;
       });
     } else if (drawShape === 'poly' || drawShape === 'rect2' || drawShape === 'rect3') {
-      const rectRing = drawShape === 'poly' ? null : buildDraftRing(draftPoints, hoverPoint ? hoverPoint.coord : null, proj);
-      const previewPts = rectRing ? rectRing : [...draftPoints, ...(hoverPoint ? [hoverPoint.coord] : [])];
-      if (previewPts.length >= 2) {
-        const polyStr = previewPts.map(([lo, la]) => `${hx(lo).toFixed(1)},${hy(la).toFixed(1)}`).join(' ');
-        handlesHtml += `<polygon points="${polyStr}" fill="${previewColor}" fill-opacity="0.38" stroke="#0f172a" stroke-width="2" stroke-dasharray="5 4" pointer-events="none"/>`;
-        if (previewPts.length >= 3) {
-          const closedPreview = [...previewPts, previewPts[0]];
-          const aKm = ringAreaSqKm(closedPreview);
-          if (aKm > 1e-8) {
-            let sumX = 0, sumY = 0;
-            const cnt = rectRing ? rectRing.length - 1 : previewPts.length;
-            for (let i = 0; i < cnt; i++) {
-              sumX += hx(previewPts[i][0]);
-              sumY += hy(previewPts[i][1]);
-            }
-            handlesHtml += renderBadgePill(sumX / cnt, sumY / cnt, formatDraftAreaLabel(aKm), '#0f172a');
-          }
-        }
-      }
       draftPoints.forEach(([lo, la], idx) => {
         handlesHtml += `<circle cx="${hx(lo).toFixed(1)}" cy="${hy(la).toFixed(1)}" r="${idx === 0 ? 9.5 : 6.8}" fill="${idx === 0 ? '#dc2626' : '#ffffff'}" stroke="#0f172a" stroke-width="1.8"/>`;
       });
     }
   } else if (isReshapeDrawing) {
-    const previewPts = [...draftPoints, ...(hoverPoint ? [hoverPoint.coord] : [])];
-    if (previewPts.length >= 2) {
-      const polyStr = previewPts.map(([lo, la]) => `${hx(lo).toFixed(1)},${hy(la).toFixed(1)}`).join(' ');
-      handlesHtml += `<polyline points="${polyStr}" fill="none" stroke="#ea580c" stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round" pointer-events="none"/>`;
-    }
     draftPoints.forEach(([lo, la]) => {
       handlesHtml += `<circle cx="${hx(lo).toFixed(1)}" cy="${hy(la).toFixed(1)}" r="7.5" fill="#ea580c" stroke="#ffffff" stroke-width="2"/>`;
     });
@@ -3717,6 +3866,7 @@ function renderMapTransformOnly() {
     mapTransformRaf = 0;
     const projData = currentProject();
     const proj = getEditorProjection(projData);
+    const actLyr = activeLayer(projData);
     const world = document.getElementById('map-world');
     if (world && world.hasAttribute('transform')) {
       world.removeAttribute('transform');
@@ -3725,7 +3875,11 @@ function renderMapTransformOnly() {
     updateMapScaleBarHud(projData, proj);
     const handlesEl = document.getElementById('map-handles');
     if (handlesEl && handlesEl.firstChild) {
-      renderMapHandlesOnly(projData, activeLayer(projData), proj);
+      renderMapHandlesOnly(projData, actLyr, proj);
+    }
+    const previewEl = document.getElementById('map-draft-preview');
+    if (previewEl && previewEl.firstChild) {
+      renderMapDraftPreviewOnly(projData, actLyr, proj);
     }
     const retEl = document.getElementById('map-reticle');
     if (retEl && retEl.firstChild) {
@@ -3734,28 +3888,47 @@ function renderMapTransformOnly() {
   });
 }
 
-function buildReticleSvgMarkup(proj, _invK, ptInfo, rawTouchLl) {
+function buildReticleSvgMarkup(proj, _invK, ptInfo, rawTouchLl, opts) {
   if (!ptInfo || !ptInfo.coord) return '';
+  const o = opts || {};
+  const ptrType = o.pointerType || lastMapPointerType || 'mouse';
+  const isPen = ptrType === 'pen';
+  const isTouch = ptrType === 'touch';
+  const isParked = Boolean(o.parked);
+
   const cx = mapView.tx + proj.px(ptInfo.coord[0]) * mapView.k;
   const cy = mapView.ty + proj.py(ptInfo.coord[1]) * mapView.k;
   const isSnapped = Boolean(ptInfo.snapped);
   const isVertex = ptInfo.kind === 'vertex';
-  const col = isSnapped ? (isVertex ? '#16a34a' : '#ea580c') : '#2563eb';
-  const arm = 22;
-  const gap = 6;
-  const rOuter = isSnapped ? 14 : 11;
-  const rInner = 3.2;
-  const sw = 2.2;
-  const haloSw = 4.2;
+  const col = isSnapped ? (isVertex ? '#16a34a' : '#ea580c') : (isParked ? '#0b755c' : '#2563eb');
+
+  // Slender crisp crosshair for Apple Pencil nib; slightly larger high-visibility ring for touch/mouse
+  const arm = isPen ? 18 : (isTouch ? 24 : 22);
+  const gap = isPen ? 5 : 6;
+  const rOuter = isPen ? (isSnapped ? 11.5 : 8.5) : (isTouch ? (isSnapped ? 15.5 : 12.5) : (isSnapped ? 14 : 11));
+  const rInner = isPen ? 2.6 : 3.2;
+  const sw = isPen ? 1.9 : 2.2;
+  const haloSw = isPen ? 3.5 : 4.2;
 
   let out = '';
-  // If finger position differs from snapped position, draw a crisp magnetic tether line
+
+  // For Touch Draw offset aiming, show subtle guide stem from fingertip up to offset reticle
+  if (isTouch && o.rawSvgPt && Array.isArray(o.rawSvgPt)) {
+    const fx = o.rawSvgPt[0];
+    const fy = o.rawSvgPt[1];
+    if (Math.hypot(fx - cx, fy - cy) > 10) {
+      out += `<line x1="${fx.toFixed(1)}" y1="${fy.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${(cy + rOuter).toFixed(1)}" stroke="#475569" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.65"/>`;
+      out += `<circle cx="${fx.toFixed(1)}" cy="${fy.toFixed(1)}" r="4.5" fill="#475569" fill-opacity="0.28" stroke="#ffffff" stroke-width="1.2"/>`;
+    }
+  }
+
+  // Magnetic tether line when snapped away from raw aim coordinate
   if (rawTouchLl && isSnapped) {
     const rx = mapView.tx + proj.px(rawTouchLl[0]) * mapView.k;
     const ry = mapView.ty + proj.py(rawTouchLl[1]) * mapView.k;
     if (Math.hypot(rx - cx, ry - cy) > 2) {
       out += `<line x1="${rx.toFixed(1)}" y1="${ry.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="${col}" stroke-width="1.8" stroke-dasharray="4 3"/>`;
-      out += `<circle cx="${rx.toFixed(1)}" cy="${ry.toFixed(1)}" r="3.5" fill="#64748b" fill-opacity="0.65"/>`;
+      out += `<circle cx="${rx.toFixed(1)}" cy="${ry.toFixed(1)}" r="3.2" fill="#64748b" fill-opacity="0.65"/>`;
     }
   }
 
@@ -3774,32 +3947,44 @@ function buildReticleSvgMarkup(proj, _invK, ptInfo, rawTouchLl) {
   out += `<line x1="${(cx + gap).toFixed(1)}" y1="${cy.toFixed(1)}" x2="${(cx + arm).toFixed(1)}" y2="${cy.toFixed(1)}"/>`;
   out += `<line x1="${cx.toFixed(1)}" y1="${(cy - arm).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${(cy - gap).toFixed(1)}"/>`;
   out += `<line x1="${cx.toFixed(1)}" y1="${(cy + gap).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${(cy + arm).toFixed(1)}"/>`;
-  out += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rOuter}" fill="${col}" fill-opacity="${isSnapped ? '0.18' : '0.06'}"/>`;
+  out += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rOuter}" fill="${col}" fill-opacity="${isSnapped ? '0.18' : (isParked ? '0.14' : '0.06')}"/>`;
   out += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rInner}" fill="${col}" stroke="none"/>`;
   out += `</g>`;
 
-  // Offset status pill above finger so iPad user sees SNAP state clearly above their fingertip
-  const badgeText = isSnapped ? (isVertex ? 'SNAP VERTEX' : 'SNAP EDGE') : 'AIM';
-  const pillW = isSnapped ? 116 : 96;
+  // Smart edge-clamped status pill (flips below reticle if near top edge so it is never clipped)
+  const badgeText = isParked
+    ? (isSnapped ? (isVertex ? 'LOCK VERTEX' : 'LOCK EDGE') : 'AIM LOCKED')
+    : (isSnapped ? (isVertex ? 'SNAP VERTEX' : 'SNAP EDGE') : 'AIM');
+  const pillW = isSnapped || isParked ? 114 : 76;
   const pillH = 22;
-  const pillY = cy - arm - 28;
-  out += `<g transform="translate(${(cx - pillW / 2).toFixed(1)}, ${pillY.toFixed(1)})">`;
+  const pillX = Math.max(10, Math.min(900 - pillW - 10, cx - pillW / 2));
+  let pillY = cy - arm - 28;
+  if (pillY < 10) pillY = Math.min(688, cy + arm + 8);
+  out += `<g transform="translate(${pillX.toFixed(1)}, ${pillY.toFixed(1)})">`;
   out += `<rect x="0" y="0" width="${pillW}" height="${pillH}" rx="6" fill="${col}" stroke="#ffffff" stroke-width="1.4"/>`;
-  out += `<text x="${(pillW / 2).toFixed(1)}" y="15" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="700" font-family="Sarabun, Inter, sans-serif">${badgeText}</text>`;
+  out += `<text x="${(pillW / 2).toFixed(1)}" y="15" text-anchor="middle" fill="#ffffff" font-size="11.2" font-weight="700" font-family="Sarabun, Inter, sans-serif">${badgeText}</text>`;
   out += `</g>`;
   return out;
 }
 
-function renderMapReticleOnly(rawTouchLl) {
+function renderMapReticleOnly(rawTouchLl, opts) {
   const retEl = document.getElementById('map-reticle');
   if (!retEl) return;
   const projData = currentProject();
   const proj = getEditorProjection(projData);
   const invK = 1 / mapView.k;
-  if (hoverPoint && ((mapMode === 'create' && drawShape !== 'copy') || (mapMode === 'edit' && editTool === 'reshape') || (mapDrag && mapDrag.kind === 'vertex'))) {
-    retEl.innerHTML = buildReticleSvgMarkup(proj, invK, hoverPoint, rawTouchLl);
+  const inSketchMode = (mapMode === 'create' && drawShape !== 'copy') || (mapMode === 'edit' && editTool === 'reshape');
+  const inVertexDrag = Boolean(mapDrag && mapDrag.kind === 'vertex');
+
+  if (hoverPoint && (inSketchMode || inVertexDrag)) {
+    retEl.innerHTML = buildReticleSvgMarkup(proj, invK, hoverPoint, rawTouchLl, opts);
+  } else if (touchAimPoint && inSketchMode && stylusInputMode === 'touch') {
+    retEl.innerHTML = buildReticleSvgMarkup(proj, invK, touchAimPoint, touchAimPoint.rawLl, {
+      pointerType: 'touch',
+      parked: true
+    });
   } else {
-    retEl.innerHTML = '';
+    if (retEl.firstChild) retEl.innerHTML = '';
   }
 }
 
@@ -3831,13 +4016,19 @@ function zoomMapAround(svgX, svgY, factor, fastMode) {
     mapWheelHandlesTimer = setTimeout(() => {
       mapWheelHandlesTimer = null;
       const projData = currentProject();
-      renderMapHandlesOnly(projData, activeLayer(projData), getEditorProjection(projData));
+      const proj = getEditorProjection(projData);
+      const actLyr = activeLayer(projData);
+      renderMapHandlesOnly(projData, actLyr, proj);
+      renderMapDraftPreviewOnly(projData, actLyr, proj);
       renderMapReticleOnly();
     }, 90);
   } else {
     renderMapTransformOnly();
     const projData = currentProject();
-    renderMapHandlesOnly(projData, activeLayer(projData), getEditorProjection(projData));
+    const proj = getEditorProjection(projData);
+    const actLyr = activeLayer(projData);
+    renderMapHandlesOnly(projData, actLyr, proj);
+    renderMapDraftPreviewOnly(projData, actLyr, proj);
     renderMapReticleOnly();
   }
 }
@@ -3846,61 +4037,232 @@ const mapSvg = document.getElementById('map-svg');
 
 let drawTouchAiming = false;
 
-mapSvg.addEventListener('pointerdown', (e) => {
+function isMapDrawingSketchMode() {
+  return (mapMode === 'create' && drawShape !== 'copy') || (mapMode === 'edit' && editTool === 'reshape');
+}
+
+function isFreehandEligibleMode() {
+  if (!penFreehandEnabled) return false;
+  if (mapMode === 'create') {
+    return drawShape === 'line' || drawShape === 'extend' || drawShape === 'poly';
+  }
+  if (mapMode === 'edit' && editTool === 'reshape' && selectedFeatureRef) {
+    return true;
+  }
+  return false;
+}
+
+function noteMapPointerType(e) {
+  const pt = (e && e.pointerType) || 'mouse';
+  lastMapPointerType = pt;
+  if (pt === 'pen' || pt === 'touch') {
+    if (!hasSeenTouchOrPen) {
+      hasSeenTouchOrPen = true;
+      document.body.classList.add('has-touch-pen');
+      if (typeof syncMapToolbarUI === 'function') syncMapToolbarUI();
+    }
+  }
+  if (pt === 'pen') {
+    lastPenSeenAt = performance.now();
+    if (stylusInputMode !== 'pencil') {
+      stylusInputMode = 'pencil';
+      touchAimPoint = null;
+      if (typeof syncMapToolbarUI === 'function') syncMapToolbarUI();
+      renderMapDraftPreviewOnly();
+      renderMapReticleOnly();
+    }
+  }
+}
+
+function isLikelyPalmTouch(e) {
+  if (!e || e.pointerType !== 'touch') return false;
+  if (activePenPointerId !== null) return true;
+  if (lastPenSeenAt > 0 && (performance.now() - lastPenSeenAt) < PALM_REJECT_MS) return true;
+  // Large broad contact patch on iPadOS Safari while no multi-touch pinch is active -> reject as palm
+  const w = Number(e.width) || 0;
+  const h = Number(e.height) || 0;
+  if ((w > 48 || h > 48) && mapTouchPointers.size === 0) return true;
+  return false;
+}
+
+function getTouchAimOffsetSvgY(pointerType) {
+  if (pointerType !== 'touch' || stylusInputMode !== 'touch') return 0;
+  if (!isMapDrawingSketchMode()) return 0;
+  const ctm = mapSvg.getScreenCTM();
+  const invScaleY = (ctm && ctm.d && Math.abs(ctm.d) > 1e-4) ? (1 / Math.abs(ctm.d)) : 1;
+  return 52 * invScaleY;
+}
+
+function simplifyScreenPolyline(pts, proj, tolSvgPx) {
+  if (!Array.isArray(pts) || pts.length <= 2) return pts ? [...pts] : [];
+  const tolSq = tolSvgPx * tolSvgPx;
+  const sxArr = new Float64Array(pts.length);
+  const syArr = new Float64Array(pts.length);
+  for (let i = 0; i < pts.length; i++) {
+    sxArr[i] = mapView.tx + proj.px(pts[i][0]) * mapView.k;
+    syArr[i] = mapView.ty + proj.py(pts[i][1]) * mapView.k;
+  }
+  const keep = new Uint8Array(pts.length);
+  keep[0] = 1;
+  keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    if (b - a <= 1) continue;
+    const ax = sxArr[a], ay = syArr[a];
+    const bx = sxArr[b], by = syArr[b];
+    const vx = bx - ax, vy = by - ay;
+    const len2 = vx * vx + vy * vy;
+    let maxD2 = -1;
+    let maxIdx = -1;
+    for (let i = a + 1; i < b; i++) {
+      let d2;
+      if (len2 < 1e-9) {
+        const dx = sxArr[i] - ax, dy = syArr[i] - ay;
+        d2 = dx * dx + dy * dy;
+      } else {
+        const t = Math.max(0, Math.min(1, ((sxArr[i] - ax) * vx + (syArr[i] - ay) * vy) / len2));
+        const qx = ax + t * vx, qy = ay + t * vy;
+        const dx = sxArr[i] - qx, dy = syArr[i] - qy;
+        d2 = dx * dx + dy * dy;
+      }
+      if (d2 > maxD2) {
+        maxD2 = d2;
+        maxIdx = i;
+      }
+    }
+    if (maxD2 > tolSq && maxIdx > a && maxIdx < b) {
+      keep[maxIdx] = 1;
+      stack.push([a, maxIdx], [maxIdx, b]);
+    }
+  }
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    if (keep[i]) out.push([+pts[i][0].toFixed(7), +pts[i][1].toFixed(7)]);
+  }
+  return out;
+}
+
+function commitFreehandStroke(rawPts) {
   const projData = currentProject();
-  const [sx, sy] = svgPoint(mapSvg, e.clientX, e.clientY);
-  const vtxAttr = e.target && e.target.getAttribute && e.target.getAttribute('data-vtx');
-
-  mapPointers.set(e.pointerId, {
-    sx,
-    sy,
-    clientX: e.clientX,
-    clientY: e.clientY,
-    moved: false,
-    pinched: false,
-    target: e.target
-  });
-
-  mapDrag = null;
-
-  if (mapPointers.size >= 2) {
-    // 2 fingers on screen -> switch to pinch/pan even in draw mode
-    drawTouchAiming = false;
-    hoverPoint = null;
+  const actLyr = activeLayer(projData);
+  const proj = getEditorProjection(projData);
+  if (!rawPts || rawPts.length < 2) {
+    renderMapDraftPreviewOnly(projData, actLyr, proj);
     renderMapReticleOnly();
     return;
   }
+  const simplified = simplifyScreenPolyline(rawPts, proj, 2.4);
+  if (simplified.length < 2) {
+    renderMapDraftPreviewOnly(projData, actLyr, proj);
+    renderMapReticleOnly();
+    return;
+  }
+  // Snap stroke start and end endpoints cleanly when snap is active
+  if (snapEnabled) {
+    const s0 = snapCoordinate(proj, simplified[0], null, 'pen');
+    if (s0.snapped) simplified[0] = [+s0.coord[0].toFixed(7), +s0.coord[1].toFixed(7)];
+    const sLast = snapCoordinate(proj, simplified[simplified.length - 1], null, 'pen');
+    if (sLast.snapped) simplified[simplified.length - 1] = [+sLast.coord[0].toFixed(7), +sLast.coord[1].toFixed(7)];
+  }
 
-  const extEndEl = (mapPointers.size === 1 && mapMode === 'create' && drawShape === 'extend' && e.target && e.target.closest)
-    ? e.target.closest('[data-extend-end]')
-    : null;
-  if (extEndEl) {
-    const [pIdxStr, endKind] = String(extEndEl.getAttribute('data-extend-end') || '0,end').split(',');
-    mapPointers.delete(e.pointerId);
-    setLineExtendEnd(endKind === 'start' ? 'start' : 'end', parseInt(pIdxStr, 10) || 0);
+  if (mapMode === 'edit' && editTool === 'reshape') {
+    draftPoints = simplified;
+    renderMapHandlesOnly(projData, actLyr, proj);
+    renderMapDraftPreviewOnly(projData, actLyr, proj);
+    syncMapToolbarUI();
+    applyReshapeSketch();
     return;
   }
 
-  const isDrawingSketch = (mapMode === 'create' && drawShape !== 'copy') || (mapMode === 'edit' && editTool === 'reshape');
-  if (mapPointers.size === 1 && isDrawingSketch) {
-    drawTouchAiming = true;
-    try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {}
-    const ll = mapScreenToLonLat(projData, sx, sy);
-    const proj = getEditorProjection(projData);
-    hoverPoint = snapCoordinate(proj, ll, null);
-    renderMapHandlesOnly(projData, activeLayer(projData), proj);
-    renderMapReticleOnly(ll);
-    return;
+  if (mapMode === 'create' && actLyr) {
+    if (drawShape === 'poly') {
+      if (simplified.length < 3) {
+        showStatus('ลากเส้นให้ยาวขึ้นอีกเล็กน้อยเพื่อสร้างรูปหลายเหลี่ยม (อย่างน้อย 3 จุด)', true);
+        renderMapDraftPreviewOnly(projData, actLyr, proj);
+        return;
+      }
+      draftPoints = simplified;
+      finishDraftPolygon();
+      return;
+    }
+    if (drawShape === 'line' || drawShape === 'extend') {
+      draftPoints = simplified;
+      finishDraftPolygon();
+      return;
+    }
+  }
+}
+
+function resetMapGestureState(opts) {
+  const o = opts || {};
+  cancelPendingHoverReticle();
+  cancelPendingMapDragFrame();
+  if (mapTransformRaf) {
+    cancelAnimationFrame(mapTransformRaf);
+    mapTransformRaf = 0;
   }
 
-  if (mapPointers.size === 1 && mapMode === 'edit' && editTool === 'move_label') {
-    // Find if we clicked near a label of the active layer
+  const idsToRelease = [];
+  if (activeMapPointer && activeMapPointer.id !== undefined) idsToRelease.push(activeMapPointer.id);
+  mapTouchPointers.forEach((_, id) => idsToRelease.push(id));
+  idsToRelease.forEach((id) => {
+    try {
+      if (mapSvg.hasPointerCapture && mapSvg.hasPointerCapture(id)) {
+        mapSvg.releasePointerCapture(id);
+      }
+    } catch (_) {}
+  });
+
+  if (mapDrag) {
+    const ds = mapDrag;
+    mapDrag = null;
+    if (o.rollbackDrag && ds.moved && ds.snapshot && ds.snapshot.kind === 'feature-edit') {
+      const proj = currentProject();
+      const lyr = proj && (proj.layers || []).find((l) => l.id === ds.snapshot.layerId);
+      if (lyr && Array.isArray(lyr.features)) {
+        const fi = lyr.features.findIndex((f) => f && f.properties && f.properties.uid === ds.snapshot.uid);
+        if (fi >= 0) {
+          try {
+            lyr.features[fi] = JSON.parse(ds.snapshot.featureJson);
+            invalidateLayerSpatialIndex(lyr);
+          } catch (_) {}
+        }
+      }
+      renderMapVisualsOnly({ skipSummary: true });
+    }
+  }
+
+  mapTouchPointers.clear();
+  mapPointers.clear();
+  activeMapPointer = null;
+  activePenPointerId = null;
+  drawTouchAiming = false;
+  freehandActive = false;
+  freehandPoints = [];
+  hoverPoint = null;
+  if (o.clearTouchAim) {
+    touchAimPoint = null;
+  }
+
+  const projData = currentProject();
+  const actLyr = activeLayer(projData);
+  const proj = getEditorProjection(projData);
+  if (typeof syncMapToolbarUI === 'function') syncMapToolbarUI();
+  renderMapHandlesOnly(projData, actLyr, proj);
+  renderMapDraftPreviewOnly(projData, actLyr, proj);
+  renderMapReticleOnly();
+}
+
+function tryStartMapFeatureDrag(e, projData, sx, sy, vtxAttr) {
+  const ptrType = e.pointerType || 'mouse';
+  if (mapMode === 'edit' && editTool === 'move_label') {
     const actLyr = activeLayer(projData);
     if (actLyr && actLyr.labels && actLyr.labels.enabled && actLyr.labels.field) {
       const proj = getEditorProjection(projData);
       const feats = liveFeatures(actLyr);
       let bestFeat = null;
-      let bestDist = 40; // 40 SCREEN pixels touch tolerance
+      let bestDist = ptrType === 'touch' ? 46 : 40;
       let bestOrigLon = 0;
       let bestOrigLat = 0;
 
@@ -3916,9 +4278,8 @@ mapSvg.addEventListener('pointerdown', (e) => {
           fx = proj.px(f.properties._lbl_lon);
           fy = proj.py(f.properties._lbl_lat);
         }
-        let screenFx = fx * mapView.k + mapView.tx;
-        let screenFy = fy * mapView.k + mapView.ty;
-
+        const screenFx = fx * mapView.k + mapView.tx;
+        const screenFy = fy * mapView.k + mapView.ty;
         const dist = Math.hypot(sx - screenFx, sy - screenFy);
         if (dist < bestDist) {
           bestDist = dist;
@@ -3933,6 +4294,8 @@ mapSvg.addEventListener('pointerdown', (e) => {
         mapSvg.style.cursor = 'grabbing';
         mapDrag = {
           kind: 'move_label',
+          pointerId: e.pointerId,
+          pointerType: ptrType,
           projectId: projData.id,
           layer: actLyr,
           layerId: actLyr.id,
@@ -3944,14 +4307,13 @@ mapSvg.addEventListener('pointerdown', (e) => {
           snapshot: null,
           moved: false
         };
-        scheduleMapDragVisualFrame(false, null);
-        return;
+        scheduleMapDragVisualFrame(false, null, ptrType);
+        return true;
       }
     }
   }
 
-  // Edit -> Move entire feature drag
-  if (mapPointers.size === 1 && mapMode === 'edit' && editTool === 'move') {
+  if (mapMode === 'edit' && editTool === 'move') {
     const ll = mapScreenToLonLat(projData, sx, sy);
     const proj = getEditorProjection(projData);
     let targetLyr = null;
@@ -3959,7 +4321,7 @@ mapSvg.addEventListener('pointerdown', (e) => {
     if (selectedFeatureRef) {
       const sl = projData.layers.find((l) => l.id === selectedFeatureRef.layerId);
       const sf = sl && liveFeatures(sl).find((f) => f.properties && f.properties.uid === selectedFeatureRef.uid);
-      if (sf && pointInFeature(sf, ll[0], ll[1], proj)) {
+      if (sf && pointInFeature(sf, ll[0], ll[1], proj, ptrType)) {
         targetLyr = sl;
         targetFeat = sf;
       }
@@ -3967,7 +4329,7 @@ mapSvg.addEventListener('pointerdown', (e) => {
     if (!targetFeat) {
       const actLyr = activeLayer(projData);
       if (actLyr && actLyr.visible !== false) {
-        const found = findTopFeatureInLayerAt(actLyr, ll[0], ll[1], proj);
+        const found = findTopFeatureInLayerAt(actLyr, ll[0], ll[1], proj, ptrType);
         if (found) {
           targetLyr = actLyr;
           targetFeat = found;
@@ -3980,6 +4342,8 @@ mapSvg.addEventListener('pointerdown', (e) => {
       mapSvg.style.cursor = 'grabbing';
       mapDrag = {
         kind: 'move_feature',
+        pointerId: e.pointerId,
+        pointerType: ptrType,
         projectId: projData.id,
         layer: targetLyr,
         feat: targetFeat,
@@ -3987,71 +4351,35 @@ mapSvg.addEventListener('pointerdown', (e) => {
         snapshot: null,
         moved: false
       };
-      scheduleMapDragVisualFrame(false, null);
-      return;
+      scheduleMapDragVisualFrame(false, null, ptrType);
+      return true;
     }
   }
 
-  if (mapPointers.size === 1 && mapMode === 'edit' && editTool === 'vertex' && vtxAttr && selectedFeatureRef) {
+  if (mapMode === 'edit' && editTool === 'vertex' && vtxAttr && selectedFeatureRef) {
     const selLyr = projData.layers.find((l) => l.id === selectedFeatureRef.layerId);
     try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {}
     mapDrag = {
       kind: 'vertex',
+      pointerId: e.pointerId,
+      pointerType: ptrType,
       projectId: projData.id,
       layer: selLyr || null,
       vtx: vtxAttr.split(',').map(Number),
       snapshot: null,
       moved: false
     };
-  }
-});
-
-mapSvg.addEventListener('pointermove', (e) => {
-  const projData = currentProject();
-  const [sx, sy] = svgPoint(mapSvg, e.clientX, e.clientY);
-  const ll = mapScreenToLonLat(projData, sx, sy);
-  document.getElementById('map-coord-readout').textContent =
-    `Coords: ${formatDms(ll[1], 'lat')} · ${formatDms(ll[0], 'lon')}`;
-
-  const isDrawingSketch = (mapMode === 'create' && drawShape !== 'copy') || (mapMode === 'edit' && editTool === 'reshape');
-  const p = mapPointers.get(e.pointerId);
-  if (!p) {
-    if (isDrawingSketch && e.pointerType === 'mouse') {
-      scheduleMapHoverReticle(ll);
-    }
-    return;
+    return true;
   }
 
-  if (mapPointers.size === 2) {
-    drawTouchAiming = false;
-    const others = [...mapPointers.entries()].filter(([id]) => id !== e.pointerId);
-    if (others.length === 1) {
-      const [, o] = others[0];
-      const dist0 = Math.hypot(p.sx - o.sx, p.sy - o.sy);
-      const dist1 = Math.hypot(sx - o.sx, sy - o.sy);
-      if (dist0 > 2) {
-        const mid0X = (p.sx + o.sx) / 2;
-        const mid0Y = (p.sy + o.sy) / 2;
-        const mid1X = (sx + o.sx) / 2;
-        const mid1Y = (sy + o.sy) / 2;
-        const maxK = getMaxMapK(projData);
-        const nextK = Math.min(maxK, Math.max(0.25, mapView.k * (dist1 / dist0)));
-        mapView.tx = mid1X - (mid0X - mapView.tx) * (nextK / mapView.k);
-        mapView.ty = mid1Y - (mid0Y - mapView.ty) * (nextK / mapView.k);
-        mapView.k = nextK;
-        p.moved = true;
-        o.moved = true;
-        p.pinched = true;
-        o.pinched = true;
-        renderMapTransformOnly();
-      }
-    }
-  } else if (isDrawingSketch && drawTouchAiming && mapPointers.size === 1) {
-    scheduleMapHoverReticle(ll);
-  } else if (mapDrag && mapDrag.kind === 'move_feature') {
+  return false;
+}
+
+function handleActiveMapDragMove(e, projData, p, ll) {
+  const ptrType = e.pointerType || 'mouse';
+  if (mapDrag.kind === 'move_feature') {
     if (mapDrag.moved || Math.hypot(e.clientX - p.clientX, e.clientY - p.clientY) >= 4) {
       if (!mapDrag.moved) {
-        // Capture lightweight single-feature delta only once drag threshold is crossed
         const uid = mapDrag.feat && mapDrag.feat.properties && mapDrag.feat.properties.uid;
         if (mapDrag.layer && uid) {
           if (mapDrag.layer._repoPreset) mapDrag.layer._repoPresetDirty = true;
@@ -4076,9 +4404,12 @@ mapSvg.addEventListener('pointermove', (e) => {
         mapDrag.feat.properties.updated = new Date().toISOString();
       }
       invalidateLayerSpatialIndex(mapDrag.layer);
-      scheduleMapDragVisualFrame(false, null);
+      scheduleMapDragVisualFrame(false, null, ptrType);
     }
-  } else if (mapDrag && mapDrag.kind === 'move_label') {
+    return true;
+  }
+
+  if (mapDrag.kind === 'move_label') {
     if (mapDrag.moved || Math.hypot(e.clientX - p.clientX, e.clientY - p.clientY) >= 3) {
       if (!mapDrag.moved) {
         const uid = mapDrag.feat && mapDrag.feat.properties && mapDrag.feat.properties.uid;
@@ -4100,10 +4431,13 @@ mapSvg.addEventListener('pointermove', (e) => {
       const dLat = ll[1] - startLl[1];
       mapDrag.feat.properties._lbl_lon = mapDrag.origLon + dLon;
       mapDrag.feat.properties._lbl_lat = mapDrag.origLat + dLat;
-      scheduleMapDragVisualFrame(false, null);
+      scheduleMapDragVisualFrame(false, null, ptrType);
     }
-  } else if (mapDrag && mapDrag.kind === 'vertex' && selectedFeatureRef) {
-    const dragThresh = e.pointerType !== 'mouse' ? 8 : 3;
+    return true;
+  }
+
+  if (mapDrag.kind === 'vertex' && selectedFeatureRef) {
+    const dragThresh = ptrType === 'touch' ? 8 : (ptrType === 'pen' ? 4 : 3);
     if (mapDrag.moved || Math.hypot(e.clientX - p.clientX, e.clientY - p.clientY) >= dragThresh) {
       const selLyr = projData.layers.find((l) => l.id === selectedFeatureRef.layerId);
       const selFeat = selLyr && liveFeatures(selLyr).find((f) => f.properties && f.properties.uid === selectedFeatureRef.uid);
@@ -4121,7 +4455,7 @@ mapSvg.addEventListener('pointermove', (e) => {
       p.moved = true;
       if (selFeat && selFeat.geometry) {
         const proj = getEditorProjection(projData);
-        const snapped = snapCoordinate(proj, ll, selectedFeatureRef.uid);
+        const snapped = snapCoordinate(proj, ll, selectedFeatureRef.uid, ptrType);
         hoverPoint = snapped;
         const [pi, ri, vi] = mapDrag.vtx;
         const gKind = window.TGISGeo.geomKindOf(selFeat.geometry);
@@ -4155,43 +4489,23 @@ mapSvg.addEventListener('pointermove', (e) => {
         if (mutated) {
           selFeat.properties.updated = new Date().toISOString();
           invalidateLayerSpatialIndex(selLyr);
-          scheduleMapDragVisualFrame(true, ll);
+          scheduleMapDragVisualFrame(true, ll, ptrType);
         }
       }
     }
-  } else {
-    if (!p.moved && Math.hypot(e.clientX - p.clientX, e.clientY - p.clientY) >= 9) {
-      p.moved = true;
-    }
-    if (p.moved) {
-      if (mapMode === 'edit' && editTool === 'move_label') {
-        return;
-      }
-      mapView.tx += sx - p.sx;
-      mapView.ty += sy - p.sy;
-      renderMapTransformOnly();
-    }
+    return true;
   }
 
-  p.sx = sx;
-  p.sy = sy;
-});
+  return false;
+}
 
-function handleMapPointerEnd(e) {
-  const p = mapPointers.get(e.pointerId);
-  mapPointers.delete(e.pointerId);
-  try {
-    if (mapSvg.hasPointerCapture && mapSvg.hasPointerCapture(e.pointerId)) {
-      mapSvg.releasePointerCapture(e.pointerId);
-    }
-  } catch (_) {}
+function finalizeMapDragCommit() {
+  cancelPendingMapDragFrame();
+  const ds = mapDrag;
+  mapDrag = null;
+  if (!ds) return;
 
-  if (!p) return;
-
-  if (mapDrag && mapDrag.kind === 'move_feature') {
-    cancelPendingMapDragFrame();
-    const ds = mapDrag;
-    mapDrag = null;
+  if (ds.kind === 'move_feature') {
     syncMapToolbarUI();
     if (ds.moved) {
       if (ds.snapshot) {
@@ -4207,10 +4521,7 @@ function handleMapPointerEnd(e) {
     return;
   }
 
-  if (mapDrag && mapDrag.kind === 'move_label') {
-    cancelPendingMapDragFrame();
-    const ds = mapDrag;
-    mapDrag = null;
+  if (ds.kind === 'move_label') {
     if (mapMode === 'edit' && editTool === 'move_label') mapSvg.style.cursor = 'grab';
     if (ds.moved) {
       if (ds.snapshot) {
@@ -4226,10 +4537,7 @@ function handleMapPointerEnd(e) {
     return;
   }
 
-  if (mapDrag && mapDrag.kind === 'vertex') {
-    cancelPendingMapDragFrame();
-    const ds = mapDrag;
-    mapDrag = null;
+  if (ds.kind === 'vertex') {
     hoverPoint = null;
     renderMapReticleOnly();
     if (ds.moved) {
@@ -4237,48 +4545,576 @@ function handleMapPointerEnd(e) {
         undoStack.push(ds.snapshot);
         if (undoStack.length > 25) undoStack.shift();
       }
+      selectedVertex = ds.vtx;
       saveStore();
+      syncMapToolbarUI();
       renderMapPage();
       markLayoutDirty();
     } else {
       selectedVertex = ds.vtx;
+      syncMapToolbarUI();
       renderMapPage();
+    }
+  }
+}
+
+mapSvg.addEventListener('pointerdown', (e) => {
+  const ptrType = e.pointerType || 'mouse';
+  noteMapPointerType(e);
+
+  // Guard PC mouse right/middle buttons so right-click NEVER places a stray vertex
+  if (ptrType === 'mouse' && e.button !== 0) {
+    return;
+  }
+
+  const projData = currentProject();
+  const [sx, sy] = svgPoint(mapSvg, e.clientX, e.clientY);
+  const vtxAttr = e.target && e.target.getAttribute && e.target.getAttribute('data-vtx');
+  const isDrawingSketch = isMapDrawingSketchMode();
+
+  // ---- TOUCH PATH (Isolated from Pen/Mouse for rock-solid Palm Rejection & Pinch-Zoom) ----
+  if (ptrType === 'touch') {
+    if (isLikelyPalmTouch(e)) {
+      return;
+    }
+
+    mapTouchPointers.set(e.pointerId, {
+      id: e.pointerId,
+      pointerType: 'touch',
+      sx,
+      sy,
+      clientX: e.clientX,
+      clientY: e.clientY,
+      moved: false,
+      pinched: false,
+      target: e.target
+    });
+
+    if (mapTouchPointers.size >= 2) {
+      // 2+ fingers -> immediately switch to clean North-Up Pinch-Zoom + Pan in ALL modes
+      cancelPendingHoverReticle();
+      drawTouchAiming = false;
+      hoverPoint = null;
+      if (mapDrag && mapDrag.pointerType === 'touch') {
+        const ds = mapDrag;
+        mapDrag = null;
+        if (ds.moved && ds.snapshot && ds.snapshot.kind === 'feature-edit') {
+          const lyr = (projData.layers || []).find((l) => l.id === ds.snapshot.layerId);
+          if (lyr && Array.isArray(lyr.features)) {
+            const fi = lyr.features.findIndex((f) => f && f.properties && f.properties.uid === ds.snapshot.uid);
+            if (fi >= 0) {
+              try {
+                lyr.features[fi] = JSON.parse(ds.snapshot.featureJson);
+                invalidateLayerSpatialIndex(lyr);
+              } catch (_) {}
+            }
+          }
+          renderMapVisualsOnly({ skipSummary: true });
+        }
+      }
+      if (activeMapPointer && activeMapPointer.pointerType === 'touch') {
+        activeMapPointer = null;
+      }
+      mapTouchPointers.forEach((tp) => {
+        tp.pinched = true;
+        tp.moved = true;
+      });
+      renderMapDraftPreviewOnly(projData, activeLayer(projData), getEditorProjection(projData));
+      renderMapReticleOnly();
+      return;
+    }
+
+    // 1-Finger Touch in Pencil-First Mode -> Safe Pan ONLY in Create/Edit (no accidental points/vertex pulls)
+    if (stylusInputMode === 'pencil') {
+      return;
+    }
+
+    // 1-Finger Touch in explicit Finger Draw Mode ('touch')
+    const extEndEl = (mapMode === 'create' && drawShape === 'extend' && e.target && e.target.closest)
+      ? e.target.closest('[data-extend-end]')
+      : null;
+    if (extEndEl) {
+      const [pIdxStr, endKind] = String(extEndEl.getAttribute('data-extend-end') || '0,end').split(',');
+      mapTouchPointers.delete(e.pointerId);
+      setLineExtendEnd(endKind === 'start' ? 'start' : 'end', parseInt(pIdxStr, 10) || 0);
+      return;
+    }
+
+    if (isDrawingSketch) {
+      drawTouchAiming = true;
+      activeMapPointer = mapTouchPointers.get(e.pointerId);
+      const aimSy = sy - getTouchAimOffsetSvgY('touch');
+      const aimLl = mapScreenToLonLat(projData, sx, aimSy);
+      const proj = getEditorProjection(projData);
+      hoverPoint = snapCoordinate(proj, aimLl, null, 'touch');
+      renderMapDraftPreviewOnly(projData, activeLayer(projData), proj);
+      renderMapReticleOnly(aimLl, { pointerType: 'touch', rawSvgPt: [sx, sy], parked: false });
+      return;
+    }
+
+    if (tryStartMapFeatureDrag(e, projData, sx, sy, vtxAttr)) {
+      activeMapPointer = mapTouchPointers.get(e.pointerId);
     }
     return;
   }
 
-  const isDrawingSketch = (mapMode === 'create' && drawShape !== 'copy') || (mapMode === 'edit' && editTool === 'reshape');
-  if (isDrawingSketch && drawTouchAiming && !p.pinched && e.type === 'pointerup') {
+  // ---- APPLE PENCIL ('pen') & PC MOUSE ('mouse') PATH ----
+  if (ptrType === 'pen') {
+    activePenPointerId = e.pointerId;
+    lastPenSeenAt = performance.now();
+    // Clear any stray palm touches that may have landed just before the Pencil tip
+    if (mapTouchPointers.size > 0) {
+      mapTouchPointers.clear();
+    }
+  }
+
+  const extEndEl = (mapMode === 'create' && drawShape === 'extend' && e.target && e.target.closest)
+    ? e.target.closest('[data-extend-end]')
+    : null;
+  if (extEndEl) {
+    const [pIdxStr, endKind] = String(extEndEl.getAttribute('data-extend-end') || '0,end').split(',');
+    if (ptrType === 'pen') activePenPointerId = null;
+    setLineExtendEnd(endKind === 'start' ? 'start' : 'end', parseInt(pIdxStr, 10) || 0);
+    return;
+  }
+
+  mapDrag = null;
+  activeMapPointer = {
+    id: e.pointerId,
+    pointerType: ptrType,
+    sx,
+    sy,
+    clientX: e.clientX,
+    clientY: e.clientY,
+    moved: false,
+    target: e.target
+  };
+
+  if (isDrawingSketch) {
+    try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {}
+    const ll = mapScreenToLonLat(projData, sx, sy);
+    const proj = getEditorProjection(projData);
+
+    // Apple Pencil Freehand Mode (only when explicitly enabled on pen/touch UI)
+    if (ptrType === 'pen' && isFreehandEligibleMode()) {
+      freehandActive = true;
+      const startSnap = snapCoordinate(proj, ll, null, 'pen');
+      freehandPoints = [[+startSnap.coord[0].toFixed(7), +startSnap.coord[1].toFixed(7)]];
+      hoverPoint = null;
+      renderMapReticleOnly();
+      scheduleMapFreehandFrame();
+      return;
+    }
+
+    drawTouchAiming = true;
+    hoverPoint = snapCoordinate(proj, ll, null, ptrType);
+    renderMapDraftPreviewOnly(projData, activeLayer(projData), proj);
+    renderMapReticleOnly(ll, { pointerType: ptrType, parked: false });
+    return;
+  }
+
+  tryStartMapFeatureDrag(e, projData, sx, sy, vtxAttr);
+});
+
+mapSvg.addEventListener('pointermove', (e) => {
+  const ptrType = e.pointerType || 'mouse';
+  const projData = currentProject();
+  const [sx, sy] = svgPoint(mapSvg, e.clientX, e.clientY);
+  const ll = mapScreenToLonLat(projData, sx, sy);
+  const coordReadout = document.getElementById('map-coord-readout');
+  if (coordReadout) {
+    coordReadout.textContent = `Coords: ${formatDms(ll[1], 'lat')} · ${formatDms(ll[0], 'lon')}`;
+  }
+
+  const isDrawingSketch = isMapDrawingSketchMode();
+
+  // ---- TOUCH MOVE ----
+  if (ptrType === 'touch') {
+    const tp = mapTouchPointers.get(e.pointerId);
+    if (!tp) return; // Ignored palm touch
+
+    if (mapTouchPointers.size >= 2) {
+      drawTouchAiming = false;
+      const entries = [...mapTouchPointers.entries()];
+      const pair = entries.slice(0, 2);
+      const otherEntry = pair.find(([id]) => id !== e.pointerId);
+      if (otherEntry) {
+        const [, o] = otherEntry;
+        const dist0 = Math.hypot(tp.sx - o.sx, tp.sy - o.sy);
+        const dist1 = Math.hypot(sx - o.sx, sy - o.sy);
+        if (dist0 > 2) {
+          const mid0X = (tp.sx + o.sx) / 2;
+          const mid0Y = (tp.sy + o.sy) / 2;
+          const mid1X = (sx + o.sx) / 2;
+          const mid1Y = (sy + o.sy) / 2;
+          const maxK = getMaxMapK(projData);
+          const nextK = Math.min(maxK, Math.max(0.25, mapView.k * (dist1 / dist0)));
+          mapView.tx = mid1X - (mid0X - mapView.tx) * (nextK / mapView.k);
+          mapView.ty = mid1Y - (mid0Y - mapView.ty) * (nextK / mapView.k);
+          mapView.k = nextK;
+          tp.moved = true;
+          o.moved = true;
+          tp.pinched = true;
+          o.pinched = true;
+          renderMapTransformOnly();
+        }
+      }
+      tp.sx = sx;
+      tp.sy = sy;
+      return;
+    }
+
+    if (isDrawingSketch && drawTouchAiming && activeMapPointer && activeMapPointer.id === e.pointerId) {
+      if (!tp.moved && Math.hypot(e.clientX - tp.clientX, e.clientY - tp.clientY) >= 6) {
+        tp.moved = true;
+      }
+      const aimSy = sy - getTouchAimOffsetSvgY('touch');
+      const aimLl = mapScreenToLonLat(projData, sx, aimSy);
+      scheduleMapHoverReticle(aimLl, { pointerType: 'touch', rawSvgPt: [sx, sy] });
+      tp.sx = sx;
+      tp.sy = sy;
+      return;
+    }
+
+    if (mapDrag && mapDrag.pointerId === e.pointerId) {
+      handleActiveMapDragMove(e, projData, tp, ll);
+      tp.sx = sx;
+      tp.sy = sy;
+      return;
+    }
+
+    // 1-Finger Touch Pan (safe in Pencil mode & Select mode)
+    if (!tp.moved && Math.hypot(e.clientX - tp.clientX, e.clientY - tp.clientY) >= 8) {
+      tp.moved = true;
+    }
+    if (tp.moved) {
+      if (stylusInputMode === 'touch' && mapMode === 'edit' && editTool === 'move_label') {
+        tp.sx = sx;
+        tp.sy = sy;
+        return;
+      }
+      mapView.tx += sx - tp.sx;
+      mapView.ty += sy - tp.sy;
+      renderMapTransformOnly();
+    }
+    tp.sx = sx;
+    tp.sy = sy;
+    return;
+  }
+
+  // ---- HOVER (PC Mouse Hover OR Apple Pencil Hover on iPad Pro/Air) ----
+  if (!activeMapPointer || activeMapPointer.id !== e.pointerId) {
+    if (ptrType === 'pen' && activePenPointerId === null && e.buttons === 0) {
+      noteMapPointerType(e);
+      if (isDrawingSketch && !isFreehandEligibleMode()) {
+        scheduleMapHoverReticle(ll, { pointerType: 'pen' });
+      }
+    } else if (ptrType === 'mouse' && e.buttons === 0) {
+      if (isDrawingSketch) {
+        scheduleMapHoverReticle(ll, { pointerType: 'mouse' });
+      }
+    }
+    return;
+  }
+
+  const ap = activeMapPointer;
+
+  // ---- APPLE PENCIL FREEHAND STREAMING (rAF preview only, zero full redraws) ----
+  if (freehandActive && ptrType === 'pen') {
+    const proj = getEditorProjection(projData);
+    const lastPt = freehandPoints[freehandPoints.length - 1];
+    const lastSx = mapView.tx + proj.px(lastPt[0]) * mapView.k;
+    const lastSy = mapView.ty + proj.py(lastPt[1]) * mapView.k;
+    if (Math.hypot(sx - lastSx, sy - lastSy) >= 5) {
+      freehandPoints.push([+ll[0].toFixed(7), +ll[1].toFixed(7)]);
+      ap.moved = true;
+      scheduleMapFreehandFrame();
+    }
+    ap.sx = sx;
+    ap.sy = sy;
+    return;
+  }
+
+  if (isDrawingSketch && drawTouchAiming) {
+    if (!ap.moved && Math.hypot(e.clientX - ap.clientX, e.clientY - ap.clientY) >= 4) {
+      ap.moved = true;
+    }
+    scheduleMapHoverReticle(ll, { pointerType: ptrType });
+    ap.sx = sx;
+    ap.sy = sy;
+    return;
+  }
+
+  if (mapDrag && mapDrag.pointerId === e.pointerId) {
+    handleActiveMapDragMove(e, projData, ap, ll);
+    ap.sx = sx;
+    ap.sy = sy;
+    return;
+  }
+
+  // Mouse / Pen Pan in non-drawing modes
+  if (!ap.moved && Math.hypot(e.clientX - ap.clientX, e.clientY - ap.clientY) >= 6) {
+    ap.moved = true;
+  }
+  if (ap.moved) {
+    if (mapMode === 'edit' && editTool === 'move_label') {
+      ap.sx = sx;
+      ap.sy = sy;
+      return;
+    }
+    mapView.tx += sx - ap.sx;
+    mapView.ty += sy - ap.sy;
+    renderMapTransformOnly();
+  }
+  ap.sx = sx;
+  ap.sy = sy;
+});
+
+function handleMapPointerEnd(e) {
+  const ptrType = e.pointerType || 'mouse';
+  const isCancel = e.type === 'pointercancel' || e.type === 'lostpointercapture';
+
+  try {
+    if (mapSvg.hasPointerCapture && mapSvg.hasPointerCapture(e.pointerId)) {
+      mapSvg.releasePointerCapture(e.pointerId);
+    }
+  } catch (_) {}
+
+  if (ptrType === 'pen' && activePenPointerId === e.pointerId) {
+    activePenPointerId = null;
+    lastPenSeenAt = performance.now();
+  }
+
+  // ---- HARDENED INTERRUPT / CANCEL CLEANUP (NEVER drops a stray vertex!) ----
+  if (isCancel) {
+    if (activeMapPointer && activeMapPointer.id === e.pointerId) {
+      resetMapGestureState({ rollbackDrag: true });
+      return;
+    }
+    if (mapTouchPointers.has(e.pointerId)) {
+      mapTouchPointers.delete(e.pointerId);
+      if (mapTouchPointers.size === 0) {
+        cancelPendingHoverReticle();
+        drawTouchAiming = false;
+        hoverPoint = null;
+        renderMapDraftPreviewOnly();
+        renderMapReticleOnly();
+      }
+    }
+    return;
+  }
+
+  // ---- TOUCH POINTERUP ----
+  if (ptrType === 'touch') {
+    const tp = mapTouchPointers.get(e.pointerId);
+    mapTouchPointers.delete(e.pointerId);
+    if (!tp) return;
+
+    if (tp.pinched) {
+      if (mapTouchPointers.size === 0) {
+        syncMapViewToProject(false);
+        updateZoomHudReadout();
+        const projData = currentProject();
+        const proj = getEditorProjection(projData);
+        const actLyr = activeLayer(projData);
+        renderMapTransformOnly();
+        renderMapHandlesOnly(projData, actLyr, proj);
+        renderMapDraftPreviewOnly(projData, actLyr, proj);
+        renderMapReticleOnly();
+      }
+      return;
+    }
+
+    if (mapDrag && mapDrag.pointerId === e.pointerId) {
+      if (activeMapPointer && activeMapPointer.id === e.pointerId) activeMapPointer = null;
+      finalizeMapDragCommit();
+      return;
+    }
+
+    if (isMapDrawingSketchMode() && drawTouchAiming && activeMapPointer && activeMapPointer.id === e.pointerId) {
+      cancelPendingHoverReticle();
+      drawTouchAiming = false;
+      activeMapPointer = null;
+      const aimSy = tp.sy - getTouchAimOffsetSvgY('touch');
+      const projData = currentProject();
+      const proj = getEditorProjection(projData);
+      const aimLl = mapScreenToLonLat(projData, tp.sx, aimSy);
+      const snapped = snapCoordinate(proj, aimLl, null, 'touch');
+
+      if (tp.moved) {
+        // User slid finger to aim with -52px offset -> park crosshair for zero-drift "ปักจุด" confirmation!
+        touchAimPoint = { ...snapped, rawLl: aimLl };
+        hoverPoint = null;
+        if (typeof syncMapToolbarUI === 'function') syncMapToolbarUI();
+        renderMapDraftPreviewOnly(projData, activeLayer(projData), proj);
+        renderMapReticleOnly();
+      } else {
+        // Quick stationary tap in Finger Draw mode -> place point directly
+        touchAimPoint = null;
+        hoverPoint = null;
+        renderMapReticleOnly();
+        handleMapTap(tp.sx, aimSy, tp.target, 'touch');
+      }
+      return;
+    }
+
+    if (mapTouchPointers.size === 0 && tp.moved) {
+      syncMapViewToProject(false);
+      updateZoomHudReadout();
+      const projData = currentProject();
+      const proj = getEditorProjection(projData);
+      const actLyr = activeLayer(projData);
+      renderMapTransformOnly();
+      renderMapHandlesOnly(projData, actLyr, proj);
+      renderMapDraftPreviewOnly(projData, actLyr, proj);
+      renderMapReticleOnly();
+      return;
+    }
+
+    // Stationary 1-finger tap:
+    if (!tp.moved && !tp.pinched && e.type === 'pointerup') {
+      // In Pencil-First mode, block accidental finger taps during Create/Edit so fingers only pan/zoom safely
+      if (stylusInputMode === 'pencil' && (mapMode === 'create' || mapMode === 'edit')) {
+        return;
+      }
+      handleMapTap(tp.sx, tp.sy, tp.target, 'touch');
+    }
+    return;
+  }
+
+  // ---- APPLE PENCIL ('pen') & PC MOUSE ('mouse') POINTERUP ----
+  if (!activeMapPointer || activeMapPointer.id !== e.pointerId) return;
+  const ap = activeMapPointer;
+  activeMapPointer = null;
+
+  if (freehandActive) {
+    const pts = freehandPoints;
+    freehandActive = false;
+    freehandPoints = [];
+    cancelPendingHoverReticle();
+    commitFreehandStroke(pts);
+    return;
+  }
+
+  if (mapDrag && mapDrag.pointerId === e.pointerId) {
+    finalizeMapDragCommit();
+    return;
+  }
+
+  if (isMapDrawingSketchMode() && drawTouchAiming) {
+    cancelPendingHoverReticle();
     drawTouchAiming = false;
-    const aimX = p.sx;
-    const aimY = p.sy;
-    if (e.pointerType !== 'mouse') {
+    const [endSx, endSy] = svgPoint(mapSvg, e.clientX, e.clientY);
+    const aimX = Number.isFinite(endSx) ? endSx : ap.sx;
+    const aimY = Number.isFinite(endSy) ? endSy : ap.sy;
+    if (ap.pointerType !== 'mouse') {
       hoverPoint = null;
       renderMapReticleOnly();
     }
-    handleMapTap(aimX, aimY, p.target);
+    handleMapTap(aimX, aimY, ap.target, ap.pointerType);
     return;
   }
 
-  if (mapPointers.size === 0) {
-    drawTouchAiming = false;
-  }
-
-  if (mapPointers.size === 0 && p.moved) {
+  if (ap.moved) {
     syncMapViewToProject(false);
     updateZoomHudReadout();
     const projData = currentProject();
+    const proj = getEditorProjection(projData);
+    const actLyr = activeLayer(projData);
     renderMapTransformOnly();
-    renderMapHandlesOnly(projData, activeLayer(projData), getEditorProjection(projData));
+    renderMapHandlesOnly(projData, actLyr, proj);
+    renderMapDraftPreviewOnly(projData, actLyr, proj);
     renderMapReticleOnly();
+    return;
   }
-  if (!p.moved && !p.pinched && (e.type === 'pointerup' || e.pointerType === 'touch')) {
-    handleMapTap(p.sx, p.sy, p.target);
+
+  if (!ap.moved && e.type === 'pointerup') {
+    handleMapTap(ap.sx, ap.sy, ap.target, ap.pointerType);
   }
 }
 
 mapSvg.addEventListener('pointerup', handleMapPointerEnd);
 mapSvg.addEventListener('pointercancel', handleMapPointerEnd);
+mapSvg.addEventListener('lostpointercapture', handleMapPointerEnd);
+mapSvg.addEventListener('pointerleave', (e) => {
+  if (!activeMapPointer && (e.pointerType === 'mouse' || e.pointerType === 'pen')) {
+    cancelPendingHoverReticle();
+    hoverPoint = null;
+    renderMapDraftPreviewOnly();
+    renderMapReticleOnly();
+  }
+});
+
+// Prevent iPadOS Safari native callout / double-tap zoom / Scribble interception on map stage
+mapSvg.addEventListener('touchstart', (e) => {
+  if (e.cancelable) e.preventDefault();
+}, { passive: false });
+mapSvg.addEventListener('touchmove', (e) => {
+  if (e.cancelable) e.preventDefault();
+}, { passive: false });
+
+// PC Mouse Right-Click to cleanly finish Line / Continue Line / Polygon / Reshape (no stray vertex or browser menu)
+mapSvg.addEventListener('contextmenu', (e) => {
+  if (!isMapDrawingSketchMode() || draftPoints.length === 0) return;
+  if (mapMode === 'edit' && editTool === 'reshape') {
+    e.preventDefault();
+    if (draftPoints.length >= 2) applyReshapeSketch();
+    return;
+  }
+  const actLyr = activeLayer(currentProject());
+  const actKind = layerGeomType(actLyr);
+  if (actKind === 'line' && drawShape === 'extend' && draftPoints.length >= 1) {
+    e.preventDefault();
+    finishDraftPolygon();
+  } else if ((actKind === 'line' || drawShape === 'line') && draftPoints.length >= 2) {
+    e.preventDefault();
+    finishDraftPolygon();
+  } else if (drawShape === 'poly' && draftPoints.length >= 3) {
+    e.preventDefault();
+    finishDraftPolygon();
+  }
+});
+
+// PC Mouse Double-Click to cleanly finish Line / Continue Line / Polygon / Reshape (deduplicating 2nd click vertex)
+mapSvg.addEventListener('dblclick', (e) => {
+  if (lastMapPointerType !== 'mouse') return;
+  if (!isMapDrawingSketchMode() || draftPoints.length === 0) return;
+  e.preventDefault();
+  const projData = currentProject();
+  const proj = getEditorProjection(projData);
+  if (draftPoints.length >= 2) {
+    const a = draftPoints[draftPoints.length - 2];
+    const b = draftPoints[draftPoints.length - 1];
+    const dSvg = Math.hypot(proj.px(a[0]) - proj.px(b[0]), proj.py(a[1]) - proj.py(b[1])) * mapView.k;
+    if (dSvg < 10) draftPoints.pop();
+  }
+  if (mapMode === 'edit' && editTool === 'reshape') {
+    if (draftPoints.length >= 2) applyReshapeSketch();
+    return;
+  }
+  const actLyr = activeLayer(projData);
+  const actKind = layerGeomType(actLyr);
+  if (actKind === 'line' && drawShape === 'extend' && draftPoints.length >= 1) {
+    finishDraftPolygon();
+  } else if ((actKind === 'line' || drawShape === 'line') && draftPoints.length >= 2) {
+    finishDraftPolygon();
+  } else if (drawShape === 'poly' && draftPoints.length >= 3) {
+    finishDraftPolygon();
+  }
+});
+
+// Reset pointer state cleanly if app loses focus or switches background tab mid-drag
+window.addEventListener('blur', () => {
+  if (activeMapPointer || mapTouchPointers.size > 0 || mapDrag || drawTouchAiming || freehandActive) {
+    resetMapGestureState({ rollbackDrag: true });
+  }
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && (activeMapPointer || mapTouchPointers.size > 0 || mapDrag || drawTouchAiming || freehandActive)) {
+    resetMapGestureState({ rollbackDrag: true });
+  }
+});
+
 mapSvg.addEventListener('wheel', (e) => {
   e.preventDefault();
   const [sx, sy] = svgPoint(mapSvg, e.clientX, e.clientY);
@@ -4306,7 +5142,8 @@ function buildDefaultPropsForLayer(projData, layer, baseProps) {
   return props;
 }
 
-function handleMapTap(sx, sy, target) {
+function handleMapTap(sx, sy, target, pointerType) {
+  const ptrType = pointerType || lastMapPointerType || 'mouse';
   const projData = currentProject();
   const actLyr = activeLayer(projData);
   const proj = getEditorProjection(projData);
@@ -4314,7 +5151,7 @@ function handleMapTap(sx, sy, target) {
 
   // Measure Mode tap: add snapped measurement vertex without selecting/editing layers
   if (measureActive) {
-    const snapped = snapCoordinate(proj, ll, null);
+    const snapped = snapCoordinate(proj, ll, null, ptrType);
     measurePoints.push(snapped.coord);
     if (typeof updateMeasureBarUI === 'function') updateMeasureBarUI();
     renderMapHandlesOnly(projData, actLyr, proj);
@@ -4358,7 +5195,7 @@ function handleMapTap(sx, sy, target) {
     if (!selectedFeatureRef) {
       // Allow tapping a feature first to select it for reshaping
       if (actLyr && actLyr.visible !== false) {
-        const found = findTopFeatureInLayerAt(actLyr, ll[0], ll[1], proj);
+        const found = findTopFeatureInLayerAt(actLyr, ll[0], ll[1], proj, ptrType);
         if (found) {
           setSingleSelection(actLyr.id, found.properties.uid);
           syncMapToolbarUI();
@@ -4370,10 +5207,13 @@ function handleMapTap(sx, sy, target) {
       showStatus('Select a Polygon or Line feature first before reshaping.', true);
       return;
     }
-    const snapped = snapCoordinate(proj, ll, null);
+    const snapped = snapCoordinate(proj, ll, null, ptrType);
     draftPoints.push([+snapped.coord[0].toFixed(7), +snapped.coord[1].toFixed(7)]);
+    touchAimPoint = null;
     syncMapToolbarUI();
-    renderMapPage();
+    renderMapHandlesOnly(projData, actLyr, proj);
+    renderMapDraftPreviewOnly(projData, actLyr, proj);
+    renderMapReticleOnly();
     return;
   }
 
@@ -4391,7 +5231,7 @@ function handleMapTap(sx, sy, target) {
       for (const lyr of projData.layers) {
         if (lyr.visible === false) continue;
         if (lyr.id === actLyr.id && projData.layers.length > 1) continue;
-        const found = findTopFeatureInLayerAt(lyr, ll[0], ll[1], proj);
+        const found = findTopFeatureInLayerAt(lyr, ll[0], ll[1], proj, ptrType);
         if (found) {
           sourceLyr = lyr;
           hitFeat = found;
@@ -4419,7 +5259,7 @@ function handleMapTap(sx, sy, target) {
       return;
     }
 
-    const snapped = snapCoordinate(proj, ll, null);
+    const snapped = snapCoordinate(proj, ll, null, ptrType);
     const pt = [+snapped.coord[0].toFixed(7), +snapped.coord[1].toFixed(7)];
 
     // Point creation (1 tap!)
@@ -4432,6 +5272,7 @@ function handleMapTap(sx, sy, target) {
         geometry: { type: 'MultiPoint', coordinates: [pt] }
       });
       setSingleSelection(actLyr.id, props.uid);
+      touchAimPoint = null;
       saveStore();
       syncMapToolbarUI();
       renderMapPage();
@@ -4451,7 +5292,7 @@ function handleMapTap(sx, sy, target) {
 
       let extCtx = getResolvedLineExtendContext(projData);
       if (!extCtx) {
-        const found = findTopFeatureInLayerAt(actLyr, ll[0], ll[1], proj);
+        const found = findTopFeatureInLayerAt(actLyr, ll[0], ll[1], proj, ptrType);
         if (!found || window.TGISGeo.geomKindOf(found.geometry) !== 'line') {
           showStatus('Tap an existing line in the active layer to continue drawing from Start or End.', true);
           return;
@@ -4471,6 +5312,7 @@ function handleMapTap(sx, sy, target) {
         });
         lineExtendTarget = { layerId: actLyr.id, uid: found.properties.uid, partIdx: bestPart, end: bestEnd };
         draftPoints = [];
+        touchAimPoint = null;
         syncMapToolbarUI();
         renderMapPage();
         showStatus(`Selected line — extending from ${bestEnd === 'start' ? 'START (S)' : 'END (E)'}. Tap S/E handle or toggle to switch side.`, false);
@@ -4486,8 +5328,11 @@ function handleMapTap(sx, sy, target) {
         }
       }
       draftPoints.push(pt);
+      touchAimPoint = null;
       syncMapToolbarUI();
       renderMapHandlesOnly(projData, actLyr, proj);
+      renderMapDraftPreviewOnly(projData, actLyr, proj);
+      renderMapReticleOnly();
       return;
     }
 
@@ -4502,8 +5347,11 @@ function handleMapTap(sx, sy, target) {
         }
       }
       draftPoints.push(pt);
+      touchAimPoint = null;
       syncMapToolbarUI();
       renderMapHandlesOnly(projData, actLyr, proj);
+      renderMapDraftPreviewOnly(projData, actLyr, proj);
+      renderMapReticleOnly();
       return;
     }
 
@@ -4511,8 +5359,11 @@ function handleMapTap(sx, sy, target) {
     if (drawShape === 'circle') {
       if (draftPoints.length === 0) {
         draftPoints.push(pt);
+        touchAimPoint = null;
         syncMapToolbarUI();
         renderMapHandlesOnly(projData, actLyr, proj);
+        renderMapDraftPreviewOnly(projData, actLyr, proj);
+        renderMapReticleOnly();
         showStatus('Center placed — tap edge to set radius, or enter exact radius in the toolbar.', false);
         return;
       }
@@ -4535,6 +5386,8 @@ function handleMapTap(sx, sy, target) {
     }
 
     draftPoints.push(pt);
+    touchAimPoint = null;
+    _draftAreaLastAt = 0;
     const reqPts = drawShape === 'rect2' ? 2 : (drawShape === 'rect3' ? 3 : 0);
     if (reqPts > 0 && draftPoints.length === reqPts) {
       const ring = buildDraftRing(draftPoints, null, proj);
@@ -4563,6 +5416,8 @@ function handleMapTap(sx, sy, target) {
 
     syncMapToolbarUI();
     renderMapHandlesOnly(projData, actLyr, proj);
+    renderMapDraftPreviewOnly(projData, actLyr, proj);
+    renderMapReticleOnly();
     return;
   }
 
@@ -4575,7 +5430,7 @@ function handleMapTap(sx, sy, target) {
   let hitFeat = null;
   for (const lyr of searchOrder) {
     if (lyr.visible === false) continue;
-    const found = findTopFeatureInLayerAt(lyr, ll[0], ll[1], proj);
+    const found = findTopFeatureInLayerAt(lyr, ll[0], ll[1], proj, ptrType);
     if (found) {
       hitLyr = lyr;
       hitFeat = found;
@@ -4601,6 +5456,24 @@ function handleMapTap(sx, sy, target) {
   }
   syncMapToolbarUI();
   renderMapPage();
+}
+
+function commitTouchAimPoint() {
+  if (!isMapDrawingSketchMode()) return false;
+  const projData = currentProject();
+  const proj = getEditorProjection(projData);
+  let targetSx = 450;
+  let targetSy = 360;
+  if (touchAimPoint && touchAimPoint.coord) {
+    targetSx = mapView.tx + proj.px(touchAimPoint.coord[0]) * mapView.k;
+    targetSy = mapView.ty + proj.py(touchAimPoint.coord[1]) * mapView.k;
+  } else if (hoverPoint && hoverPoint.coord) {
+    targetSx = mapView.tx + proj.px(hoverPoint.coord[0]) * mapView.k;
+    targetSy = mapView.ty + proj.py(hoverPoint.coord[1]) * mapView.k;
+  }
+  touchAimPoint = null;
+  handleMapTap(targetSx, targetSy, null, stylusInputMode === 'touch' ? 'touch' : 'pen');
+  return true;
 }
 
 function commitCircleWithExactRadius(radiusMeters) {
@@ -4632,6 +5505,7 @@ function commitCircleWithExactRadius(radiusMeters) {
   setSingleSelection(actLyr.id, props.uid);
   draftPoints = [];
   hoverPoint = null;
+  touchAimPoint = null;
   saveStore();
   syncMapToolbarUI();
   renderMapPage();
@@ -4643,11 +5517,14 @@ function commitCircleWithExactRadius(radiusMeters) {
 function undoLastDraftPoint() {
   if (!draftPoints.length) return false;
   draftPoints.pop();
+  _draftAreaLastAt = 0;
+  _draftAreaCacheText = '';
   const projData = currentProject();
   const actLyr = activeLayer(projData);
   const proj = getEditorProjection(projData);
   syncMapToolbarUI();
   renderMapHandlesOnly(projData, actLyr, proj);
+  renderMapDraftPreviewOnly(projData, actLyr, proj);
   renderMapReticleOnly();
   showStatus(
     draftPoints.length
@@ -4663,6 +5540,7 @@ function finishDraftPolygon() {
   const actLyr = activeLayer(projData);
   if (!actLyr) return;
   const actKind = layerGeomType(actLyr);
+  touchAimPoint = null;
 
   if (actKind === 'line' && drawShape === 'extend') {
     const extCtx = getResolvedLineExtendContext(projData);
@@ -4799,6 +5677,7 @@ function applyReshapeSketch() {
   selFeat.properties.updated = new Date().toISOString();
   draftPoints = [];
   hoverPoint = null;
+  touchAimPoint = null;
   saveStore();
   syncMapToolbarUI();
   renderMapPage();

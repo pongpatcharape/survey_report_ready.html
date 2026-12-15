@@ -7,6 +7,9 @@
 function setActivePage(pageName) {
   // Lock current map zoom/pan on the active project before switching tabs
   syncMapViewToProject(false);
+  if (pageName === 'layout' && typeof resetMapGestureState === 'function') {
+    resetMapGestureState({ rollbackDrag: true, clearTouchAim: true });
+  }
   store.activePage = pageName === 'layout' ? 'layout' : 'map';
   const isMap = store.activePage === 'map';
   document.getElementById('page-map').classList.toggle('hidden', !isMap);
@@ -154,6 +157,127 @@ function syncMapToolbarUI() {
       else svg.style.cursor = 'default';
     } else {
       svg.style.cursor = 'default';
+    }
+  }
+
+  // ---- iPad / Touch & Apple Pencil Controls (Strictly Hidden on Non-Touch PC!) ----
+  const touchPenUi = typeof isTouchPenUiActive === 'function' ? isTouchPenUiActive() : false;
+  const inputSep = document.getElementById('cap-input-sep');
+  const btnInputMode = document.getElementById('btn-input-mode');
+  const btnDrawFreehand = document.getElementById('btn-draw-freehand');
+  const btnReshapeFreehand = document.getElementById('btn-reshape-freehand');
+  const drawDock = document.getElementById('map-draw-dock');
+
+  if (!touchPenUi) {
+    if (inputSep) inputSep.classList.add('hidden');
+    if (btnInputMode) btnInputMode.classList.add('hidden');
+    if (btnDrawFreehand) btnDrawFreehand.classList.add('hidden');
+    if (btnReshapeFreehand) btnReshapeFreehand.classList.add('hidden');
+    if (drawDock) drawDock.classList.add('hidden');
+    document.body.classList.remove('has-draw-dock');
+    return;
+  }
+
+  const isPencilMode = stylusInputMode === 'pencil';
+  if (inputSep) inputSep.classList.remove('hidden');
+  if (btnInputMode) {
+    btnInputMode.classList.remove('hidden');
+    btnInputMode.classList.toggle('is-pencil', isPencilMode);
+    btnInputMode.classList.toggle('is-touch', !isPencilMode);
+    btnInputMode.setAttribute('aria-pressed', String(isPencilMode));
+    const icPen = btnInputMode.querySelector('.icon-input-pencil');
+    const icTouch = btnInputMode.querySelector('.icon-input-touch');
+    const lbl = document.getElementById('input-mode-lbl');
+    if (icPen) icPen.classList.toggle('hidden', !isPencilMode);
+    if (icTouch) icTouch.classList.toggle('hidden', isPencilMode);
+    if (lbl) lbl.textContent = isPencilMode ? 'Pencil' : 'Touch';
+  }
+
+  const canCreateFreehand = mapMode === 'create' && (drawShape === 'poly' || drawShape === 'line' || drawShape === 'extend');
+  if (btnDrawFreehand) {
+    btnDrawFreehand.classList.toggle('hidden', !canCreateFreehand);
+    btnDrawFreehand.classList.toggle('soft-active', Boolean(penFreehandEnabled));
+    btnDrawFreehand.setAttribute('aria-pressed', String(Boolean(penFreehandEnabled)));
+  }
+
+  const canReshapeFreehand = mapMode === 'edit' && editTool === 'reshape';
+  if (btnReshapeFreehand) {
+    btnReshapeFreehand.classList.toggle('hidden', !canReshapeFreehand);
+    btnReshapeFreehand.classList.toggle('soft-active', Boolean(penFreehandEnabled));
+    btnReshapeFreehand.setAttribute('aria-pressed', String(Boolean(penFreehandEnabled)));
+  }
+
+  // Floating Bottom Drawing Action Dock (44px+ thumb-reachable on iPad)
+  const isCreateSketch = mapMode === 'create' && drawShape !== 'copy';
+  const isReshapeSketch = mapMode === 'edit' && editTool === 'reshape';
+  const isVertexSelected = mapMode === 'edit' && editTool === 'vertex' && Boolean(selectedFeatureRef && selectedVertex);
+  const showDrawDock = isCreateSketch || isReshapeSketch || isVertexSelected;
+
+  if (drawDock) {
+    drawDock.classList.toggle('hidden', !showDrawDock);
+    document.body.classList.toggle('has-draw-dock', showDrawDock);
+
+    if (showDrawDock) {
+      const statusEl = document.getElementById('dock-draw-status');
+      const btnAddPt = document.getElementById('btn-dock-add-pt');
+      const btnUndoPt = document.getElementById('btn-dock-undo-pt');
+      const btnFinish = document.getElementById('btn-dock-finish');
+      const finishLbl = document.getElementById('dock-finish-lbl');
+      const btnDelVtx = document.getElementById('btn-dock-del-vtx');
+      const btnCancel = document.getElementById('btn-dock-cancel');
+
+      const isMultiPtSketch = (isCreateSketch && drawShape !== 'point') || isReshapeSketch;
+      const ptCount = draftPoints.length;
+      const hasAim = Boolean(touchAimPoint);
+
+      if (statusEl) {
+        if (isVertexSelected) {
+          statusEl.textContent = 'Vertex · พร้อมแก้ไข';
+        } else if (penFreehandEnabled && isPencilMode && (canCreateFreehand || canReshapeFreehand)) {
+          statusEl.textContent = 'Freehand · ลากปากกา';
+        } else if (!isPencilMode) {
+          statusEl.textContent = hasAim
+            ? `เล็งพร้อม · ${ptCount} จุด`
+            : `Touch · ${ptCount} จุด`;
+        } else {
+          statusEl.textContent = drawShape === 'point' && isCreateSketch
+            ? 'Pencil · แตะปักจุด'
+            : `Pencil · ${ptCount} จุด`;
+        }
+      }
+
+      // Show "ปักจุด" button in Touch Draw mode (or whenever touchAimPoint is parked)
+      const showAddPt = (isCreateSketch || isReshapeSketch) && (!isPencilMode || hasAim);
+      if (btnAddPt) {
+        btnAddPt.classList.toggle('hidden', !showAddPt);
+        btnAddPt.classList.toggle('active', hasAim);
+        btnAddPt.classList.toggle('soft-active', !hasAim);
+      }
+
+      if (btnUndoPt) {
+        btnUndoPt.classList.toggle('hidden', !(isMultiPtSketch && ptCount > 0));
+      }
+
+      const showFinish = (isCreateSketch && drawShape !== 'point' && drawShape !== 'circle' && ptCount > 0) || (isReshapeSketch && ptCount > 0);
+      if (btnFinish) {
+        btnFinish.classList.toggle('hidden', !showFinish);
+        let minReq = 2;
+        if (isReshapeSketch) minReq = 2;
+        else if (drawShape === 'extend') minReq = 1;
+        else if (drawShape === 'poly') minReq = 3;
+        else if (drawShape === 'rect2') minReq = 2;
+        else if (drawShape === 'rect3') minReq = 3;
+        btnFinish.disabled = ptCount < minReq;
+        if (finishLbl) finishLbl.textContent = isReshapeSketch ? 'ปรับรูป' : 'จบการวาด';
+      }
+
+      if (btnDelVtx) {
+        btnDelVtx.classList.toggle('hidden', !isVertexSelected);
+      }
+
+      if (btnCancel) {
+        btnCancel.classList.toggle('hidden', !(ptCount > 0 || hasAim));
+      }
     }
   }
 }
@@ -2759,8 +2883,10 @@ function bindEvents() {
       mapMode = btn.getAttribute('data-map-mode');
       draftPoints = [];
       hoverPoint = null;
+      touchAimPoint = null;
       selectedVertex = null;
       if (mapMode !== 'create') lineExtendTarget = null;
+      if (typeof resetMapGestureState === 'function') resetMapGestureState({ clearTouchAim: true });
       syncMapToolbarUI();
       renderMapPage();
     });
@@ -2771,6 +2897,7 @@ function bindEvents() {
       drawShape = btn.getAttribute('data-draw-shape');
       draftPoints = [];
       hoverPoint = null;
+      touchAimPoint = null;
       if (drawShape !== 'extend') {
         lineExtendTarget = null;
       } else {
@@ -2781,10 +2908,83 @@ function bindEvents() {
           showStatus(`Continue Line ready (${ctx.end === 'start' ? 'START' : 'END'}) — tap S/E handle or toggle to switch side.`, false);
         }
       }
+      if (typeof resetMapGestureState === 'function') resetMapGestureState({ clearTouchAim: true });
       syncMapToolbarUI();
       renderMapPage();
     });
   });
+
+  // Apple Pencil / Touch Input Mode Toggle (iPad / Touch only)
+  const btnInputMode = document.getElementById('btn-input-mode');
+  if (btnInputMode) {
+    btnInputMode.addEventListener('click', () => {
+      stylusInputMode = stylusInputMode === 'pencil' ? 'touch' : 'pencil';
+      touchAimPoint = null;
+      hoverPoint = null;
+      if (typeof resetMapGestureState === 'function') resetMapGestureState({ clearTouchAim: true });
+      syncMapToolbarUI();
+      showStatus(
+        stylusInputMode === 'pencil'
+          ? 'โหมด Apple Pencil: ปากกาวาด/แก้ไข · นิ้ว 1-2 นิ้วแพน/ซูม'
+          : 'โหมดนิ้ววาด (Touch): ลากเล็งเป้าเยื้องแล้วกด "ปักจุด" · 2 นิ้วซูม',
+        false
+      );
+    });
+  }
+
+  // Freehand Mode Toggle (Apple Pencil continuous stroke)
+  const toggleFreehandMode = () => {
+    penFreehandEnabled = !penFreehandEnabled;
+    touchAimPoint = null;
+    hoverPoint = null;
+    syncMapToolbarUI();
+    renderMapDraftPreviewOnly();
+    renderMapReticleOnly();
+    showStatus(
+      penFreehandEnabled
+        ? 'เปิดโหมด Freehand — ลากเส้น/รูปต่อเนื่องด้วย Apple Pencil แล้วปล่อยเพื่อบันทึก'
+        : 'ปิดโหมด Freehand — กลับสู่การปักจุดทีละจุด',
+      false
+    );
+  };
+  const btnDrawFreehand = document.getElementById('btn-draw-freehand');
+  const btnReshapeFreehand = document.getElementById('btn-reshape-freehand');
+  if (btnDrawFreehand) btnDrawFreehand.addEventListener('click', toggleFreehandMode);
+  if (btnReshapeFreehand) btnReshapeFreehand.addEventListener('click', toggleFreehandMode);
+
+  // Floating iPad Bottom Drawing Dock Actions
+  const btnDockAddPt = document.getElementById('btn-dock-add-pt');
+  const btnDockUndoPt = document.getElementById('btn-dock-undo-pt');
+  const btnDockFinish = document.getElementById('btn-dock-finish');
+  const btnDockDelVtx = document.getElementById('btn-dock-del-vtx');
+  const btnDockCancel = document.getElementById('btn-dock-cancel');
+  if (btnDockAddPt) {
+    btnDockAddPt.addEventListener('click', () => {
+      if (typeof commitTouchAimPoint === 'function') commitTouchAimPoint();
+    });
+  }
+  if (btnDockUndoPt) btnDockUndoPt.addEventListener('click', undoLastDraftPoint);
+  if (btnDockFinish) {
+    btnDockFinish.addEventListener('click', () => {
+      if (mapMode === 'edit' && editTool === 'reshape') applyReshapeSketch();
+      else finishDraftPolygon();
+    });
+  }
+  if (btnDockDelVtx) {
+    btnDockDelVtx.addEventListener('click', () => {
+      deleteSelectedVertex();
+    });
+  }
+  if (btnDockCancel) {
+    btnDockCancel.addEventListener('click', () => {
+      draftPoints = [];
+      hoverPoint = null;
+      touchAimPoint = null;
+      if (typeof resetMapGestureState === 'function') resetMapGestureState({ clearTouchAim: true });
+      syncMapToolbarUI();
+      renderMapPage();
+    });
+  }
 
   // Continue Line Start/End/Pick controls
   const btnExtStart = document.getElementById('btn-extend-start');
@@ -2842,7 +3042,9 @@ function bindEvents() {
       editTool = btn.getAttribute('data-edit-tool') || 'vertex';
       draftPoints = [];
       hoverPoint = null;
+      touchAimPoint = null;
       selectedVertex = null;
+      if (typeof resetMapGestureState === 'function') resetMapGestureState({ clearTouchAim: true });
       syncMapToolbarUI();
       renderMapPage();
     });
@@ -2865,6 +3067,7 @@ function bindEvents() {
   document.getElementById('btn-cancel-reshape').addEventListener('click', () => {
     draftPoints = [];
     hoverPoint = null;
+    touchAimPoint = null;
     syncMapToolbarUI();
     renderMapPage();
   });
@@ -2873,6 +3076,7 @@ function bindEvents() {
   document.getElementById('btn-cancel-poly').addEventListener('click', () => {
     draftPoints = [];
     hoverPoint = null;
+    touchAimPoint = null;
     syncMapToolbarUI();
     renderMapPage();
   });
@@ -3230,6 +3434,8 @@ function bindEvents() {
           e.preventDefault();
           draftPoints = [];
           hoverPoint = null;
+          touchAimPoint = null;
+          if (typeof resetMapGestureState === 'function') resetMapGestureState({ clearTouchAim: true });
           syncMapToolbarUI();
           renderMapPage();
           showStatus('Draft cancelled', false);
@@ -3837,7 +4043,7 @@ function bindEvents() {
   });
 
   // Delete Selected Vertex / Feature
-  document.getElementById('btn-del-vertex').addEventListener('click', () => {
+  function deleteSelectedVertex() {
     const proj = currentProject();
     if (!selectedFeatureRef || !selectedVertex) {
       showStatus('Switch to Edit → Vertex and tap a red vertex node first.', true);
@@ -3879,10 +4085,14 @@ function bindEvents() {
     }
     selectedVertex = null;
     selFeat.properties.updated = new Date().toISOString();
+    invalidateLayerSpatialIndex(selLyr);
     saveStore();
+    syncMapToolbarUI();
     renderMapPage();
     markLayoutDirty();
-  });
+  }
+
+  document.getElementById('btn-del-vertex').addEventListener('click', deleteSelectedVertex);
 
   document.getElementById('btn-del-feature').addEventListener('click', () => {
     const proj = currentProject();

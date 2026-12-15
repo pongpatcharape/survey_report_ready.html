@@ -429,6 +429,25 @@ let lineExtendTarget = null; // { layerId, uid, partIdx, end: 'start' | 'end' }
 let draftPoints = [];
 let hoverPoint = null;
 let snapEnabled = true;
+// iPad / Apple Pencil adaptive input state (PC mouse stays 100% unchanged)
+let stylusInputMode = 'pencil'; // 'pencil' (Pencil draws, Touch pans/zooms) | 'touch' (Finger Draw enabled)
+let penFreehandEnabled = false;
+let hasSeenTouchOrPen = false;
+let lastMapPointerType = 'mouse'; // 'mouse' | 'pen' | 'touch'
+let touchAimPoint = null; // Parked aim { coord, snapped, kind, rawLl } for Touch Draw "Add Pt"
+let activePenPointerId = null;
+let lastPenSeenAt = 0;
+const PALM_REJECT_MS = 280;
+
+function isTouchPenUiActive() {
+  if (hasSeenTouchOrPen) return true;
+  try {
+    return Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  } catch (_) {
+    return false;
+  }
+}
+
 let mapView = { tx: 60, ty: 50, k: 1 };
 let mapViewSaveTimer = null;
 function loadMapViewMapFromLs() {
@@ -533,8 +552,10 @@ let attrSortDir = 1;
 let attrCheckedUids = new Set();
 let attrCheckedOnly = false;
 
-// Pointer tracking
+// Pointer tracking (touch pointers isolated from pen/mouse to prevent palm-induced pinch)
 const mapPointers = new Map();
+const mapTouchPointers = new Map();
+let activeMapPointer = null;
 let mapDrag = null;
 const repPointers = new Map();
 let repDrag = null;

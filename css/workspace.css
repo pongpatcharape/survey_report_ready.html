@@ -1570,7 +1570,7 @@ aside.sidebar .panel-card {
     --ui-dock-right-w: 282px;
   }
   .topbar {
-    padding: 0 10px;
+    padding: env(safe-area-inset-top, 0px) max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px));
     gap: 6px;
   }
   .topbar .crs-pill { display: none; }
@@ -1623,7 +1623,8 @@ aside.sidebar .panel-card {
     bottom: calc(var(--nav-h) + 12px + env(safe-area-inset-bottom, 0px));
   }
   .dock-toggle-btn,
-  .dock-head,
+  .dock-head #btn-toggle-left-dock,
+  .dock-head .dock-head-sep,
   .right-dock-head,
   .icon-rail-strip {
     display: none !important;
@@ -1633,29 +1634,21 @@ aside.sidebar .panel-card {
     display: flex !important;
   }
   .topbar {
-    min-height: 48px;
+    min-height: calc(var(--ui-topbar-h) + env(safe-area-inset-top, 0px));
     height: auto;
-    padding: 5px max(8px, env(safe-area-inset-right, 0px)) 5px max(8px, env(safe-area-inset-left, 0px));
+    padding: max(5px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 5px max(10px, env(safe-area-inset-left, 0px));
+    gap: 6px;
   }
   .topbar .lbl-long { display: none; }
   .topbar .lbl-short { display: inline; }
   .topbar .ui-search-pill { display: none; }
   .crs-pill { display: none; }
-  #btn-menu { display: inline-flex; }
-  .topbar-divider,
-  .topbar > .topbar-group:last-child { display: none; }
-  .topbar.open {
-    flex-wrap: wrap;
-    overflow: visible;
-  }
-  .topbar.open .topbar-divider,
-  .topbar.open > .topbar-group:last-child {
-    display: flex;
-    flex-wrap: wrap;
-    width: 100%;
-    border-left: 0;
-    padding-left: 0;
-    padding-top: 6px;
+  .topbar-group { gap: 5px; }
+  .topbar-divider { gap: 4px; padding-left: 6px; }
+  .brand-link { padding-right: 7px; }
+  .project-cluster select {
+    min-width: 90px;
+    max-width: 134px;
   }
 
   .app,
@@ -1673,14 +1666,30 @@ aside.sidebar .panel-card {
     border: 0;
   }
 
+  .map-floating-top {
+    top: 10px;
+    max-width: calc(100% - 104px);
+  }
+  .hud-right-rail {
+    top: 10px;
+    right: max(10px, env(safe-area-inset-right, 0px));
+  }
+  .map-search-panel {
+    top: 62px;
+    right: max(56px, calc(env(safe-area-inset-right, 0px) + 52px));
+    width: min(350px, calc(100% - 72px));
+  }
+
   .sheet-mobile-bar {
     display: flex !important;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 8px 14px;
+    padding: 6px 14px 8px;
     border-bottom: 1px solid var(--ui-border-default);
-    flex-shrink: 0;
+    background: var(--ui-bg-canvas);
+    flex: 0 0 auto;
+    z-index: 4;
   }
   .sheet-mobile-actions {
     display: inline-flex;
@@ -1697,9 +1706,11 @@ aside.sidebar .panel-card {
     right: 0;
     bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
     height: auto;
-    max-height: 48dvh;
-    overflow-y: auto;
-    padding: 0 10px calc(24px + env(safe-area-inset-bottom, 0px));
+    max-height: 52dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
     background: var(--ui-bg-canvas);
     border: 1px solid var(--ui-border-default);
     border-bottom: 0;
@@ -1711,17 +1722,55 @@ aside.sidebar .panel-card {
     transition: transform 0.22s ease, max-height 0.2s ease, visibility 0s linear 0.22s;
   }
   aside.left-dock {
-    max-height: 54dvh;
+    max-height: 56dvh;
   }
   body.sheet-expanded aside.left-dock,
   body.sheet-expanded aside.sidebar,
   body.sheet-expanded #map-right-dock {
-    max-height: 76dvh;
+    max-height: 80dvh;
   }
-  .left-dock-expanded,
-  .right-dock-expanded,
-  .right-dock-cards {
+  .left-dock-expanded {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: 0 8px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  aside.left-dock .dock-head {
+    padding: 6px 4px 6px 6px;
+    background: var(--ui-bg-canvas);
+  }
+  aside.left-dock .left-layers-section {
+    flex: 0 0 auto;
     overflow: visible;
+  }
+  #layers-panel-list {
+    overflow: visible;
+    flex: 0 0 auto;
+    padding: 4px 2px 8px;
+  }
+  aside.left-dock .left-basemap-section {
+    margin-top: 8px;
+    border: 1px solid var(--ui-border-default);
+    border-radius: var(--ui-radius-md);
+    padding: 10px 12px;
+  }
+  .right-dock-expanded {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    padding: 8px 10px 0;
+  }
+  .right-dock-cards {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: 0 2px calc(18px + env(safe-area-inset-bottom, 0px)) 0;
   }
 
   aside.left-dock::before,
@@ -1729,11 +1778,11 @@ aside.sidebar .panel-card {
     content: '';
     flex: 0 0 auto;
     align-self: center;
-    width: 40px;
+    width: 36px;
     height: 4px;
     border-radius: 999px;
     background: var(--ui-border-strong);
-    margin: 8px 0 2px;
+    margin: 7px 0 2px;
   }
 
   body.sheet-left #page-map aside.left-dock,
@@ -1759,7 +1808,7 @@ aside.sidebar .panel-card {
     background: none;
     color: var(--ui-fg-muted);
     font: inherit;
-    font-size: 11.5px;
+    font-size: 11px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1776,12 +1825,33 @@ aside.sidebar .panel-card {
   }
 }
 
+/* Narrow Phone / iPad Split-View Topbar Collapse (<= 739px) */
+@media (max-width: 739px) {
+  #btn-menu { display: inline-flex; }
+  .topbar-divider,
+  .topbar > .topbar-group:last-child { display: none; }
+  .topbar.open {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  .topbar.open .topbar-divider,
+  .topbar.open > .topbar-group:last-child {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    border-left: 0;
+    padding-left: 0;
+    padding-top: 6px;
+  }
+}
+
+/* iPad Portrait Centered Floating Sheet (600px - 980px) */
 @media (min-width: 600px) and (max-width: 980px) {
   aside.left-dock,
   aside.sidebar {
     left: 50%;
     right: auto;
-    width: min(680px, 94vw);
+    width: min(700px, 94vw);
     transform: translate(-50%, 115%);
   }
   body.sheet-left #page-map aside.left-dock,
@@ -1790,57 +1860,104 @@ aside.sidebar .panel-card {
   }
 }
 
-/* Authoritative Touch Ergonomics Cascade (iPad / Touchscreen — placed after width queries so coarse targets are never shrunk) */
+/* Authoritative Balanced Touch Ergonomics Cascade (iPad / Touchscreen — Clean & Refined) */
 @media (pointer: coarse) {
   :root {
-    --ui-topbar-h: 54px;
-    --ui-control-h-sm: 38px;
-    --ui-control-h-md: 42px;
-    --ui-control-h-lg: 44px;
+    --ui-topbar-h: 50px;
+    --ui-control-h-sm: 34px;
+    --ui-control-h-md: 38px;
+    --ui-control-h-lg: 40px;
+    --ui-dock-left-rail-w: 50px;
+    --ui-dock-right-rail-w: 50px;
+  }
+  .map-capsule-bar {
+    padding: 4px;
+    gap: 3px;
   }
   .cap-tool-btn {
-    width: 42px;
-    height: 42px;
+    width: 38px;
+    height: 38px;
+  }
+  .cap-tool-btn svg {
+    width: 17px;
+    height: 17px;
+  }
+  .hud-north-arrow {
+    width: var(--ui-control-h-md);
   }
   .hud-tool-btn {
-    width: var(--ui-control-h-lg);
-    height: var(--ui-control-h-lg);
+    width: var(--ui-control-h-md);
+    height: var(--ui-control-h-md);
   }
   .rail-icon-btn,
   .rail-layer-btn {
-    width: 42px;
-    height: 42px;
+    width: 38px;
+    height: 38px;
   }
+  /* Crisp 32px visual icon buttons with expanded invisible touch hit-area */
   .project-cluster .touch-btn.sm.icon-btn,
   .dock-collapse-btn,
   .left-sec-icon-btn,
   .layer-cloud-btn,
   .layer-group-toggle,
   .layer-more-btn {
-    min-width: 36px;
-    min-height: 36px;
-    width: 36px;
-    height: 36px;
+    position: relative;
+    min-width: 32px;
+    min-height: 32px;
+    width: 32px;
+    height: 32px;
+  }
+  .project-cluster .touch-btn.sm.icon-btn::before,
+  .dock-collapse-btn::before,
+  .left-sec-icon-btn::before,
+  .layer-cloud-btn::before,
+  .layer-group-toggle::before,
+  .layer-more-btn::before {
+    content: '';
+    position: absolute;
+    inset: -4px;
   }
   .layer-more-btn {
-    opacity: 0.85;
+    opacity: 0.92;
+  }
+  .layer-row,
+  .layer-group-hdr {
+    min-height: 36px;
+    padding: 3px 7px;
+  }
+  .layer-row-name,
+  .layer-group-title {
+    font-size: 12.5px;
+  }
+  .feat-list-btn {
+    min-height: 36px;
+    padding: 6px 8px;
+  }
+  .feat-list-title {
+    font-size: 12.5px;
+  }
+  .nested-details > summary {
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    font-size: 12.5px;
   }
   .lyr-vis-chk {
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
   }
   .lyr-vis-chk::before {
-    inset: -13px;
+    inset: -11px;
   }
   .lyr-vis-chk:checked::after {
-    left: 5px;
-    top: 2px;
-    width: 4.5px;
-    height: 8.5px;
+    left: 4.5px;
+    top: 1.5px;
+    width: 4px;
+    height: 7.5px;
   }
   .dock-toggle-btn {
-    width: 28px;
-    height: 54px;
+    width: 24px;
+    height: 50px;
   }
   .dock-toggle-btn::before {
     content: '';
@@ -1853,12 +1970,85 @@ aside.sidebar .panel-card {
   .toolbar-seg .touch-btn.sm,
   aside.sidebar .touch-btn.sm,
   .map-search-panel .touch-btn.sm,
+  .map-measure-bar .touch-btn.sm,
   #layout-right-dock .touch-btn.sm {
-    min-height: 36px !important;
+    min-height: 34px !important;
     height: auto;
   }
+  .map-sub-capsule {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+  .map-sub-capsule .touch-btn.sm {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  .map-measure-bar .touch-btn.sm {
+    padding: 3px 10px !important;
+    font-size: 12px !important;
+  }
   .project-cluster select {
-    min-height: 36px;
+    min-height: 34px;
+    font-size: 12.5px;
+  }
+  aside.left-dock select,
+  aside.left-dock input[type="text"],
+  aside.left-dock input[type="number"],
+  aside.sidebar select,
+  aside.sidebar input[type="text"],
+  aside.sidebar input[type="number"],
+  aside.sidebar textarea {
     font-size: 13px;
+    min-height: 34px;
+    padding: 5px 8px;
+  }
+  .hud-bottom-left {
+    bottom: 10px;
+    left: 10px;
+    right: 10px;
+  }
+  #map-search-input {
+    font-size: 14px !important;
+    min-height: 36px;
+    padding: 6px 10px !important;
+  }
+  .search-hit-item {
+    min-height: 38px;
+    padding: 8px 10px;
+  }
+}
+
+/* iPad Landscape Coarse Dock Widths (1 dock open at a time -> balanced breathing room) */
+@media (pointer: coarse) and (min-width: 981px) and (max-width: 1260px) {
+  :root {
+    --ui-dock-left-w: 252px;
+    --ui-dock-right-w: 296px;
+  }
+}
+
+/* iPad Portrait Coarse Map HUD & Toolbar Refinement */
+@media (pointer: coarse) and (max-width: 980px) {
+  #page-map .map-capsule-bar {
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  #page-map .map-capsule-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .active-layer-hud-pill {
+    flex-wrap: nowrap;
+    max-width: calc(100% - 132px);
+    overflow: hidden;
+  }
+  #active-category-chips {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+  }
+  #active-category-chips::-webkit-scrollbar {
+    display: none;
   }
 }

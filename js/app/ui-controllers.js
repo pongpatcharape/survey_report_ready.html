@@ -4472,12 +4472,31 @@ window.__TGIS_OVERVIEW_BRIDGE__ = {
   if (isCompactLandscape() && !dockState.mapLeft && !dockState.mapRight) {
     dockState.mapRight = true;
   }
-  window.addEventListener('resize', () => {
+  let dockResizeTimer = null;
+  const handleViewportChange = () => {
+    let changed = false;
     if (isCompactLandscape() && !dockState.mapLeft && !dockState.mapRight) {
       dockState.mapRight = true;
-      applyDockState(true);
+      changed = true;
     }
-  });
+    if (changed) {
+      applyDockState(true);
+      return;
+    }
+    if (dockResizeTimer) clearTimeout(dockResizeTimer);
+    dockResizeTimer = setTimeout(() => {
+      dockResizeTimer = null;
+      const p = currentProject();
+      if (!p) return;
+      if (store.activePage === 'map') {
+        renderMapCanvas(p, getEditorProjection(p));
+      } else {
+        renderLayoutMapCanvas(p);
+      }
+    }, 120);
+  };
+  window.addEventListener('resize', handleViewportChange);
+  window.addEventListener('orientationchange', handleViewportChange);
 
   applyDockState(false);
 })();
@@ -4561,6 +4580,19 @@ window.__TGIS_OVERVIEW_BRIDGE__ = {
     if (e.target.closest('#btn-topbar-export-menu')) return;
     if (e.target.closest('.topbar-group:last-child button, #btn-new-project, #btn-manage-project')) {
       setTimeout(() => topbar.classList.remove('open'), 0);
+    }
+  });
+  // Clean up Portrait bottom-sheet & menu state when rotating iPad to Landscape (> 980px)
+  window.addEventListener('resize', () => {
+    if (window.innerWidth > 980) {
+      if (cur() !== 'none') setSheet('none');
+      if (topbar.classList.contains('open')) {
+        topbar.classList.remove('open');
+        if (menu) menu.setAttribute('aria-expanded', 'false');
+      }
+    } else if (window.innerWidth >= 740 && topbar.classList.contains('open')) {
+      topbar.classList.remove('open');
+      if (menu) menu.setAttribute('aria-expanded', 'false');
     }
   });
   syncNav();

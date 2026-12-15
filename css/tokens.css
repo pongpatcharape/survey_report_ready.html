@@ -126,15 +126,18 @@
   --ui-z-drag: 9999;
 }
 
-/* Adaptive Dual-Mode: Automatic Touch Ergonomics on iPad / Touchscreens */
+/* Adaptive Dual-Mode: Balanced & Clean Touch Ergonomics on iPad / Touchscreens */
 @media (pointer: coarse) {
   :root {
-    --ui-topbar-h: 54px;
-    --ui-control-h-sm: 36px;
-    --ui-control-h-md: 40px;
-    --ui-control-h-lg: 44px;
-    --ui-icon-sm: 17px;
-    --ui-icon-md: 20px;
+    --ui-topbar-h: 50px;
+    --ui-control-h-sm: 34px;
+    --ui-control-h-md: 38px;
+    --ui-control-h-lg: 40px;
+    --ui-dock-left-rail-w: 50px;
+    --ui-dock-right-rail-w: 50px;
+    --ui-icon-sm: 16px;
+    --ui-icon-md: 18px;
+    --nav-h: 52px;
   }
 }
 

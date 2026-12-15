@@ -614,10 +614,19 @@ function fillPlaceholders(text, vars) {
 
 function syncReportModeButtons() {
   const isMap = reportInteractionMode === 'map';
-  document.getElementById('btn-rep-mode-map').classList.toggle('active', isMap);
-  document.getElementById('btn-rep-mode-box').classList.toggle('active', !isMap);
+  const isBox = reportInteractionMode === 'box';
+  const isPaper = reportInteractionMode === 'paper';
+  const mapBtn = document.getElementById('btn-rep-mode-map');
+  const boxBtn = document.getElementById('btn-rep-mode-box');
+  const paperBtn = document.getElementById('btn-paper-pan');
+  if (mapBtn) mapBtn.classList.toggle('active', isMap);
+  if (boxBtn) boxBtn.classList.toggle('active', isBox);
+  if (paperBtn) {
+    paperBtn.classList.toggle('active', isPaper);
+    paperBtn.setAttribute('aria-pressed', String(isPaper));
+  }
   const repSvg = document.getElementById('report-svg');
-  if (repSvg) repSvg.style.cursor = isMap ? 'grab' : 'default';
+  if (repSvg) repSvg.style.cursor = (isMap || isPaper) ? 'grab' : 'default';
 }
 
 function syncLayoutViewInputs(projData) {
@@ -1494,18 +1503,135 @@ function renderLayoutSidebar(projData, vars) {
 
 const reportSvg = document.getElementById('report-svg');
 let repPinched = false;
+let repPinchTarget = 'map';
 let repWheelSaveTimer = null;
+
+// Independent Document Paper View state (Zoom & Pan whole sheet without moving map frame)
+const paperView = { scale: 1, tx: 0, ty: 0 };
+let paperRedrawTimer = null;
+let lastNonPaperReportMode = 'map';
+
+function clampPaperView() {
+  paperView.scale = Math.max(0.5, Math.min(4, Number(paperView.scale) || 1));
+  const stage = document.getElementById('repStage');
+  if (stage && paperView.scale > 1.005) {
+    const maxX = Math.round((stage.clientWidth * (paperView.scale - 1)) / 2 + stage.clientWidth * 0.35);
+    const maxY = Math.round((stage.clientHeight * (paperView.scale - 1)) / 2 + stage.clientHeight * 0.35);
+    paperView.tx = Math.max(-maxX, Math.min(maxX, paperView.tx));
+    paperView.ty = Math.max(-maxY, Math.min(maxY, paperView.ty));
+  } else {
+    paperView.tx = 0;
+    paperView.ty = 0;
+  }
+}
+
+function syncPaperZoomHudUI() {
+  const readout = document.getElementById('btn-paper-zoom-reset');
+  if (readout) {
+    const isFit = Math.abs(paperView.scale - 1) < 0.01 && Math.abs(paperView.tx) < 2 && Math.abs(paperView.ty) < 2;
+    readout.textContent = isFit ? 'Fit' : `${Math.round(paperView.scale * 100)}%`;
+  }
+  document.querySelectorAll('.paper-zoom-btn[data-paper-zoom]').forEach((b) => {
+    const match = Math.abs(Number(b.getAttribute('data-paper-zoom')) - paperView.scale) < 0.05;
+    b.classList.toggle('active', match);
+    b.setAttribute('aria-pressed', String(match));
+  });
+}
+
+function applyPaperViewTransform(redrawDelayMs) {
+  const stage = document.getElementById('repStage');
+  const wrap = document.getElementById('report-paper-wrap');
+  if (!stage || !wrap) return;
+  clampPaperView();
+  const isTransformed = Math.abs(paperView.scale - 1) > 0.005 || Math.abs(paperView.tx) > 0.5 || Math.abs(paperView.ty) > 0.5;
+  stage.classList.toggle('is-paper-zoomed', paperView.scale > 1.01);
+  wrap.style.width = '100%';
+  wrap.style.height = '100%';
+  wrap.style.flexShrink = '';
+  wrap.style.transformOrigin = 'center center';
+  wrap.style.transform = isTransformed
+    ? `translate3d(${paperView.tx.toFixed(1)}px, ${paperView.ty.toFixed(1)}px, 0) scale(${paperView.scale.toFixed(4)})`
+    : '';
+  syncPaperZoomHudUI();
+
+  if (redrawDelayMs === false) return;
+  if (paperRedrawTimer) clearTimeout(paperRedrawTimer);
+  const doRedraw = () => {
+    paperRedrawTimer = null;
+    if (typeof currentProject === 'function') {
+      const proj = currentProject();
+      if (proj && store.activePage === 'layout') renderLayoutMapCanvas(proj);
+    }
+  };
+  if (!redrawDelayMs) {
+    requestAnimationFrame(doRedraw);
+  } else {
+    paperRedrawTimer = setTimeout(doRedraw, redrawDelayMs);
+  }
+}
+
+function zoomPaperAround(clientX, clientY, nextScale, redrawDelayMs) {
+  const wrap = document.getElementById('report-paper-wrap');
+  const prevScale = paperView.scale || 1;
+  const clamped = Math.max(0.5, Math.min(4, Number(nextScale) || 1));
+  if (wrap && clamped > 1.005) {
+    const wRect = wrap.getBoundingClientRect();
+    const cx = wRect.left + wRect.width / 2;
+    const cy = wRect.top + wRect.height / 2;
+    const fx = clientX - cx;
+    const fy = clientY - cy;
+    const ratio = clamped / prevScale;
+    paperView.tx += fx * (1 - ratio);
+    paperView.ty += fy * (1 - ratio);
+  } else if (clamped <= 1.005) {
+    paperView.tx = 0;
+    paperView.ty = 0;
+  }
+  paperView.scale = clamped;
+  applyPaperViewTransform(redrawDelayMs);
+}
+
+function enterPaperViewMode() {
+  if (reportInteractionMode !== 'paper') {
+    lastNonPaperReportMode = reportInteractionMode === 'box' ? 'box' : 'map';
+    reportInteractionMode = 'paper';
+    activeSnapGuides = { cx: false, cy: false, frameCx: false, badge: '' };
+    syncReportModeButtons();
+    const p = currentProject();
+    if (p) {
+      renderLayoutElementsOnly(p);
+      renderLayoutFrameHandles(p);
+      renderLayoutGuides(p);
+    }
+  }
+}
 
 reportSvg.addEventListener('pointerdown', (e) => {
   const projData = currentProject();
   const [sx, sy] = svgPoint(reportSvg, e.clientX, e.clientY);
 
-  repPointers.set(e.pointerId, { sx, sy });
+  repPointers.set(e.pointerId, { sx, sy, clientX: e.clientX, clientY: e.clientY });
 
-  // 2 fingers -> switch cleanly to pinch-to-zoom map
+  // 2 fingers -> pinch-to-zoom Paper (in Paper/Box mode) or Map (in Pan Map mode)
   if (repPointers.size >= 2) {
     repDrag = null;
     repPinched = true;
+    repPinchTarget = reportInteractionMode === 'map' ? 'map' : 'paper';
+    return;
+  }
+
+  // Dedicated Document Paper Pan mode (never moves map frame)
+  if (reportInteractionMode === 'paper') {
+    try { reportSvg.setPointerCapture(e.pointerId); } catch (_) {}
+    reportSvg.style.cursor = 'grabbing';
+    repDrag = {
+      kind: 'pan-paper',
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      origTx: paperView.tx,
+      origTy: paperView.ty,
+      moved: false
+    };
     return;
   }
 
@@ -1579,6 +1705,21 @@ reportSvg.addEventListener('pointerdown', (e) => {
       renderLayoutGuides(projData);
       return;
     }
+
+    // Empty paper area in Edit Boxes mode: pan paper if zoomed, never accidentally move map
+    if (paperView.scale > 1.01) {
+      try { reportSvg.setPointerCapture(e.pointerId); } catch (_) {}
+      reportSvg.style.cursor = 'grabbing';
+      repDrag = {
+        kind: 'pan-paper',
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        origTx: paperView.tx,
+        origTy: paperView.ty,
+        moved: false
+      };
+    }
+    return;
   }
 
   if (repPointers.size === 1) {
@@ -1604,20 +1745,52 @@ reportSvg.addEventListener('pointermove', (e) => {
     const others = [...repPointers.entries()].filter(([id]) => id !== e.pointerId);
     if (others.length === 1) {
       const [, o] = others[0];
-      const dist0 = Math.hypot(p.sx - o.sx, p.sy - o.sy);
-      const dist1 = Math.hypot(sx - o.sx, sy - o.sy);
-      if (dist0 > 2) {
-        zoomReportMapAround(projData, (sx + o.sx) / 2, (sy + o.sy) / 2, dist1 / dist0, true);
+      if (repPinchTarget === 'paper') {
+        const dist0 = Math.hypot(p.clientX - o.clientX, p.clientY - o.clientY);
+        const dist1 = Math.hypot(e.clientX - o.clientX, e.clientY - o.clientY);
+        const mid0X = (p.clientX + o.clientX) / 2;
+        const mid0Y = (p.clientY + o.clientY) / 2;
+        const mid1X = (e.clientX + o.clientX) / 2;
+        const mid1Y = (e.clientY + o.clientY) / 2;
+        paperView.tx += (mid1X - mid0X);
+        paperView.ty += (mid1Y - mid0Y);
+        if (dist0 > 2) {
+          zoomPaperAround(mid1X, mid1Y, paperView.scale * (dist1 / dist0), 160);
+        } else {
+          applyPaperViewTransform(160);
+        }
+      } else {
+        const dist0 = Math.hypot(p.sx - o.sx, p.sy - o.sy);
+        const dist1 = Math.hypot(sx - o.sx, sy - o.sy);
+        if (dist0 > 2) {
+          zoomReportMapAround(projData, (sx + o.sx) / 2, (sy + o.sy) / 2, dist1 / dist0, true);
+        }
       }
     }
     p.sx = sx;
     p.sy = sy;
+    p.clientX = e.clientX;
+    p.clientY = e.clientY;
     return;
   }
 
   if (!repDrag) {
     p.sx = sx;
     p.sy = sy;
+    p.clientX = e.clientX;
+    p.clientY = e.clientY;
+    return;
+  }
+
+  if (repDrag.kind === 'pan-paper') {
+    const cdx = e.clientX - repDrag.startClientX;
+    const cdy = e.clientY - repDrag.startClientY;
+    if (!repDrag.moved && Math.hypot(cdx, cdy) >= 2) repDrag.moved = true;
+    paperView.tx = repDrag.origTx + cdx;
+    paperView.ty = repDrag.origTy + cdy;
+    applyPaperViewTransform(false);
+    p.clientX = e.clientX;
+    p.clientY = e.clientY;
     return;
   }
 
@@ -1729,6 +1902,8 @@ reportSvg.addEventListener('pointermove', (e) => {
 
   p.sx = sx;
   p.sy = sy;
+  p.clientX = e.clientX;
+  p.clientY = e.clientY;
 });
 
 function handleReportPointerEnd(e) {
@@ -1739,13 +1914,17 @@ function handleReportPointerEnd(e) {
     }
   } catch (_) {}
 
-  if (reportInteractionMode === 'map') reportSvg.style.cursor = 'grab';
+  reportSvg.style.cursor = (reportInteractionMode === 'map' || reportInteractionMode === 'paper') ? 'grab' : 'default';
 
   if (repPointers.size === 0 && repPinched) {
     repPinched = false;
-    const projData = currentProject();
-    saveStore();
-    syncLayoutViewInputs(projData);
+    if (repPinchTarget === 'paper') {
+      applyPaperViewTransform(0);
+    } else {
+      const projData = currentProject();
+      saveStore();
+      syncLayoutViewInputs(projData);
+    }
     return;
   }
 
@@ -1753,6 +1932,10 @@ function handleReportPointerEnd(e) {
     const ds = repDrag;
     repDrag = null;
     activeSnapGuides = { cx: false, cy: false, frameCx: false, badge: '' };
+    if (ds.kind === 'pan-paper') {
+      if (ds.moved) applyPaperViewTransform(0);
+      return;
+    }
     const projData = currentProject();
     if (ds.kind === 'pan-map') {
       if (ds.moved) {
@@ -1794,6 +1977,11 @@ reportSvg.addEventListener('pointerup', handleReportPointerEnd);
 reportSvg.addEventListener('pointercancel', handleReportPointerEnd);
 reportSvg.addEventListener('wheel', (e) => {
   e.preventDefault();
+  if (reportInteractionMode === 'paper' || reportInteractionMode === 'box' || e.ctrlKey || e.metaKey) {
+    const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+    zoomPaperAround(e.clientX, e.clientY, paperView.scale * factor, 160);
+    return;
+  }
   const projData = currentProject();
   const [sx, sy] = svgPoint(reportSvg, e.clientX, e.clientY);
   zoomReportMapAround(projData, sx, sy, e.deltaY < 0 ? 1.15 : 1 / 1.15, true);
@@ -2344,42 +2532,101 @@ async function exportReportPdf() {
 }
 window.__tgisExportReportPdf = exportReportPdf;
 
-// Paper Preview Zoom (Fit / 150% / 200%) — Inspect TH Sarabun New & DMS grid crisply without affecting Export
+// Independent Document Paper Preview Zoom & Pan (50% - 400%, synced with Sidebar presets & Floating HUD)
 (function initLayoutPaperZoom() {
   const stage = document.getElementById('repStage');
   const wrap = document.getElementById('report-paper-wrap');
   const btns = Array.from(document.querySelectorAll('.paper-zoom-btn[data-paper-zoom]'));
-  if (!stage || !wrap || !btns.length) return;
+  const panBtn = document.getElementById('btn-paper-pan');
+  const zoomInBtn = document.getElementById('btn-paper-zoom-in');
+  const zoomOutBtn = document.getElementById('btn-paper-zoom-out');
+  const resetBtn = document.getElementById('btn-paper-zoom-reset');
+  if (!stage || !wrap) return;
 
-  function setLayoutPaperZoom(scaleVal) {
-    const s = Math.max(1, Math.min(2.5, Number(scaleVal) || 1));
-    const zoomed = s > 1.01;
-    stage.classList.toggle('is-paper-zoomed', zoomed);
-    wrap.style.width = zoomed ? `${Math.round(s * 100)}%` : '100%';
-    wrap.style.height = zoomed ? `${Math.round(s * 100)}%` : '100%';
-    wrap.style.flexShrink = zoomed ? '0' : '';
-    btns.forEach((b) => {
-      const match = Math.abs(Number(b.getAttribute('data-paper-zoom')) - s) < 0.05;
-      b.classList.toggle('active', match);
-      b.setAttribute('aria-pressed', String(match));
-    });
-    requestAnimationFrame(() => {
-      if (zoomed) {
-        stage.scrollLeft = Math.max(0, Math.round((stage.scrollWidth - stage.clientWidth) / 2));
-        stage.scrollTop = Math.max(0, Math.round((stage.scrollHeight - stage.clientHeight) / 3));
-      } else {
-        stage.scrollLeft = 0;
-        stage.scrollTop = 0;
+  const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4];
+
+  function setLayoutPaperZoom(scaleVal, opts) {
+    const s = Math.max(0.5, Math.min(4, Number(scaleVal) || 1));
+    const isReset = Math.abs(s - 1) < 0.01;
+    if (isReset) {
+      paperView.scale = 1;
+      paperView.tx = 0;
+      paperView.ty = 0;
+      applyPaperViewTransform(0);
+    } else {
+      const stRect = stage.getBoundingClientRect();
+      zoomPaperAround(stRect.left + stRect.width / 2, stRect.top + stRect.height / 2, s, 0);
+      if ((!opts || opts.autoEnterPaper !== false) && reportInteractionMode === 'map' && s > 1.01) {
+        enterPaperViewMode();
       }
-      if (typeof currentProject === 'function') {
-        const proj = currentProject();
-        if (proj) renderLayoutMapCanvas(proj);
-      }
-    });
+    }
+  }
+
+  function stepPaperZoom(dir) {
+    const cur = paperView.scale || 1;
+    let target = cur;
+    if (dir > 0) {
+      target = ZOOM_STEPS.find((v) => v > cur + 0.04) || ZOOM_STEPS[ZOOM_STEPS.length - 1];
+    } else {
+      const rev = [...ZOOM_STEPS].reverse();
+      target = rev.find((v) => v < cur - 0.04) || ZOOM_STEPS[0];
+    }
+    setLayoutPaperZoom(target);
   }
 
   btns.forEach((btn) => {
     btn.addEventListener('click', () => setLayoutPaperZoom(btn.getAttribute('data-paper-zoom')));
   });
+
+  if (panBtn) {
+    panBtn.addEventListener('click', () => {
+      if (reportInteractionMode === 'paper') {
+        reportInteractionMode = lastNonPaperReportMode === 'box' ? 'box' : 'map';
+        syncReportModeButtons();
+        const p = currentProject();
+        if (p) {
+          renderLayoutElementsOnly(p);
+          renderLayoutFrameHandles(p);
+          renderLayoutGuides(p);
+        }
+      } else {
+        enterPaperViewMode();
+      }
+    });
+  }
+  if (zoomInBtn) zoomInBtn.addEventListener('click', () => stepPaperZoom(1));
+  if (zoomOutBtn) zoomOutBtn.addEventListener('click', () => stepPaperZoom(-1));
+  if (resetBtn) resetBtn.addEventListener('click', () => setLayoutPaperZoom(1, { autoEnterPaper: false }));
+
+  // Allow dragging from gray stage backdrop outside SVG when in Paper mode
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.target !== stage || reportInteractionMode !== 'paper') return;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const origTx = paperView.tx;
+    const origTy = paperView.ty;
+    let moved = false;
+    try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+    const onMove = (ev) => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (!moved && Math.hypot(dx, dy) >= 2) moved = true;
+      paperView.tx = origTx + dx;
+      paperView.ty = origTy + dy;
+      applyPaperViewTransform(false);
+    };
+    const onUp = (ev) => {
+      stage.removeEventListener('pointermove', onMove);
+      stage.removeEventListener('pointerup', onUp);
+      stage.removeEventListener('pointercancel', onUp);
+      try { if (stage.hasPointerCapture(ev.pointerId)) stage.releasePointerCapture(ev.pointerId); } catch (_) {}
+      if (moved) applyPaperViewTransform(0);
+    };
+    stage.addEventListener('pointermove', onMove);
+    stage.addEventListener('pointerup', onUp);
+    stage.addEventListener('pointercancel', onUp);
+  });
+
+  syncPaperZoomHudUI();
   window.__tgisSetLayoutPaperZoom = setLayoutPaperZoom;
 })();

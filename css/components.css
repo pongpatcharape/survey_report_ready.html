@@ -267,14 +267,20 @@ input[data-lyr-name]:focus {
 @media (pointer: coarse) {
   .touch-btn,
   .btn {
-    min-height: var(--ui-control-h-lg, 44px);
+    min-height: var(--ui-control-h-md, 38px);
   }
   .touch-btn.sm,
   .btn.sm {
-    min-height: var(--ui-control-h-sm, 36px);
+    min-height: var(--ui-control-h-sm, 34px);
   }
   input[type="color"] {
     height: 36px;
+  }
+  input[type="range"] {
+    height: 32px;
+  }
+  .status-banner {
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -986,4 +992,55 @@ table.ui-table tbody tr.is-selected {
 }
 .ui-collapse.is-collapsed .ui-collapse-body {
   display: none;
+}
+
+/* Balanced Touch Overrides (placed last so cascade wins over base rules) */
+@media (pointer: coarse) {
+  .ui-menu-item,
+  .layer-popover-item {
+    min-height: 38px;
+    padding: 8px 11px;
+    font-size: 13px;
+  }
+  .cloud-item-row {
+    min-height: 40px;
+    padding: 8px 10px;
+  }
+  .cloud-crumb-btn {
+    min-height: 32px;
+    padding: 4px 7px;
+  }
+  .ui-collapse-trigger {
+    min-height: 40px;
+    padding: 8px 11px;
+  }
+  .ui-collapse-title {
+    font-size: 12.5px;
+  }
+}
+
+@media (hover: none) {
+  .touch-btn:hover:not(:disabled),
+  .btn:hover:not(:disabled) {
+    background-color: var(--ui-bg-surface);
+    border-color: var(--ui-border-default);
+  }
+  .touch-btn.ghost:hover:not(:disabled),
+  .btn.ghost:hover:not(:disabled) {
+    background-color: transparent;
+    color: var(--ui-fg-secondary);
+  }
+  .touch-btn.active:hover:not(:disabled),
+  .btn.active:hover:not(:disabled) {
+    background-color: var(--ui-accent);
+    border-color: var(--ui-accent);
+  }
+  .touch-btn.soft-active:hover:not(:disabled),
+  .btn.soft-active:hover:not(:disabled) {
+    background-color: var(--ui-accent-soft);
+    border-color: rgba(36, 87, 167, 0.22);
+  }
+  .ui-collapse:hover {
+    border-color: var(--ui-border-default);
+  }
 }

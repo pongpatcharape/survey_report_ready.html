@@ -28,13 +28,102 @@
   background-color: #eaedf1;
   padding: 62px 16px 16px;
   box-shadow: inset 0 1px 3px rgba(16, 24, 40, 0.04);
+  overflow: hidden;
 }
 #page-layout .canvas-stage.is-paper-zoomed {
-  overflow: auto;
-  align-items: flex-start;
-  justify-content: flex-start;
-  -webkit-overflow-scrolling: touch;
-  touch-action: pan-x pan-y;
+  overflow: hidden;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+#report-paper-wrap {
+  transform-origin: center center;
+  will-change: transform;
+}
+
+/* Floating Compact Document Paper Zoom & Pan HUD (Bottom-Right of Layout Stage) */
+.layout-paper-zoom-hud {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right, 0px));
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  z-index: 22;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--ui-border-default);
+  border-radius: 11px;
+  box-shadow: var(--ui-shadow-sm);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.paper-hud-btn {
+  height: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ui-fg-secondary);
+  font-family: var(--ui-font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+  transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+}
+.paper-hud-btn.is-icon {
+  width: 30px;
+  padding: 0;
+}
+.paper-hud-btn svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+.paper-hud-btn:hover {
+  background: var(--ui-bg-muted);
+  color: var(--ui-fg-primary);
+}
+.paper-hud-btn.active {
+  background: var(--ui-accent);
+  color: #ffffff;
+  box-shadow: 0 1px 4px rgba(36, 87, 167, 0.25);
+}
+.paper-hud-btn.active:hover {
+  background: var(--ui-accent-hover);
+  color: #ffffff;
+}
+.paper-hud-readout {
+  min-width: 44px;
+  height: 30px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ui-fg-primary);
+  font-family: var(--ui-font-sans);
+  font-size: 11.5px;
+  font-weight: 650;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.paper-hud-readout:hover {
+  background: var(--ui-bg-muted);
+  color: var(--ui-accent);
+}
+.paper-hud-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--ui-border-default);
+  margin: 0 2px;
+  flex-shrink: 0;
 }
 
 /* Inline Paper Preview Zoom inside Page & Grid Panel (Zero paper overlap) */
@@ -321,16 +410,60 @@
 @media (pointer: coarse) {
   .layout-dock-tab,
   .insp-seg-btn {
-    min-height: 36px;
-    height: 36px;
+    min-height: 34px;
+    height: 34px;
+    font-size: 12px;
   }
   .insp-color-chip {
-    height: 38px;
+    height: 36px;
   }
   .insp-color-chip input[type="color"] {
-    width: 30px !important;
-    height: 30px !important;
-    min-height: 30px !important;
+    width: 28px !important;
+    height: 28px !important;
+    min-height: 28px !important;
+  }
+  .cap-add-trigger {
+    height: 38px;
+    padding: 0 11px 0 10px;
+    font-size: 12.5px;
+  }
+  .layout-add-popover .ui-menu-item {
+    min-height: 38px;
+    padding: 8px 11px;
+    font-size: 13px;
+  }
+  .el-quick-actions {
+    gap: 5px;
+  }
+  .el-quick-actions .touch-btn.sm {
+    min-height: 34px !important;
+    padding: 3px 9px;
+    font-size: 11.5px;
+  }
+  .layout-paper-zoom-hud {
+    padding: 4px;
+    gap: 3px;
+    border-radius: 12px;
+  }
+  .paper-hud-btn,
+  .paper-hud-readout {
+    height: 34px;
+    font-size: 12px;
+  }
+  .paper-hud-btn.is-icon {
+    width: 34px;
+  }
+  .paper-hud-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+  #page-layout .canvas-stage {
+    padding-top: 66px;
+  }
+}
+@media (pointer: coarse) and (min-width: 981px) and (max-width: 1260px) {
+  #page-layout.app {
+    --ui-dock-right-w: 300px;
   }
 }
 .insp-color-hex {
@@ -377,14 +510,31 @@
   #page-layout.app {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
-    padding: 8px;
+    padding: 0;
     gap: 0;
     flex: 1 1 0;
     height: auto;
   }
+  #page-layout .canvas-stage {
+    border-radius: 0;
+    border: 0;
+    padding: 64px 10px 56px;
+  }
+  .layout-paper-zoom-hud {
+    right: max(10px, env(safe-area-inset-right, 0px));
+    bottom: 10px;
+  }
   #layout-right-dock {
-    overflow-y: auto;
+    background: var(--ui-bg-canvas);
+    border: 1px solid var(--ui-border-default);
+    border-bottom: 0;
     border-radius: 16px 16px 0 0;
+    box-shadow: 0 -10px 28px rgba(16, 24, 40, 0.14);
+    padding: 0;
+    overflow: hidden;
+  }
+  #layout-right-dock .layout-dock-tabs {
+    margin-bottom: 6px;
   }
 }
 

@@ -772,34 +772,83 @@ td.sheet-cell.has-formula::before {
 }
 @media (pointer: coarse) {
   .sheet-th-drag-bar {
-    min-height: 32px;
-    padding: 5px 7px;
+    min-height: 30px;
+    padding: 4px 6px;
+  }
+  table.attr-grid .col-gutter {
+    width: 92px;
+    min-width: 92px;
+    max-width: 92px;
+  }
+  .gutter-cell-flex {
+    min-height: 36px;
+    height: auto;
   }
   .row-drag-handle {
-    width: 36px;
-    height: 36px;
+    width: 32px;
+    height: 32px;
+  }
+  .sheet-cell-display {
+    min-height: 36px;
+    padding: 6px 8px;
+    font-size: 12.5px;
+  }
+  .sheet-cell-editor {
+    font-size: 13px !important;
   }
   .attr-pager-btn {
-    height: 36px;
-    min-width: 36px;
-    padding: 0 10px;
+    height: 34px;
+    min-width: 34px;
+    padding: 0 9px;
   }
   .attr-pager-size {
-    height: 36px !important;
-    min-height: 36px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+  }
+  .attr-fx-bar {
+    min-height: 38px;
+    height: auto;
+    padding: 3px 14px;
+  }
+  .attr-fx-ref {
+    height: 28px;
+    font-size: 11.5px;
+  }
+  .attr-fx-input {
+    height: 30px !important;
+    min-height: 30px !important;
+    font-size: 13px !important;
+  }
+  .attr-search-wrap {
+    height: 34px;
+  }
+  .attr-search-wrap input {
+    font-size: 13px;
   }
   .attr-fx-btn,
   .sheet-row-act-btn,
   .tb-help-btn {
-    min-width: 36px;
-    min-height: 36px;
-    width: 36px;
-    height: 36px;
+    min-width: 32px;
+    min-height: 32px;
+    width: 32px;
+    height: 32px;
+  }
+  #btn-attr-fullscreen {
+    width: 34px !important;
+    min-height: 34px !important;
   }
   .attr-ribbon-btn,
-  .attr-subpanel .touch-btn.sm {
-    min-height: 36px !important;
+  .attr-subpanel .touch-btn.sm,
+  .attr-modal-body .touch-btn.sm {
+    min-height: 34px !important;
     height: auto;
+  }
+  .attr-modal-backdrop {
+    padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  }
+  .attr-modal-card.is-fullscreen {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
 
@@ -1158,5 +1207,36 @@ table.attr-grid tbody select:focus {
     width: auto;
     padding: 4px 8px;
     font-size: 11.5px;
+  }
+}
+
+/* Balanced Touch Sizing for Calculator Chips & Toolbox Modal (placed last to win cascade) */
+@media (pointer: coarse) {
+  .calc-chip {
+    min-height: 32px;
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+  .tb-nav-item {
+    min-height: 36px;
+    padding: 6px 9px;
+    font-size: 12.5px;
+  }
+  .tb-pane-scroll select,
+  .tb-pane-scroll input[type="text"],
+  .tb-pane-scroll input[type="number"] {
+    font-size: 13px;
+    min-height: 36px;
+    padding: 6px 9px;
+  }
+  .tb-check-row {
+    min-height: 36px;
+    padding: 4px 0;
+    font-size: 12.5px;
+  }
+}
+@media (pointer: coarse) and (min-width: 641px) {
+  .tb-shell {
+    grid-template-columns: 196px minmax(0, 1fr);
   }
 }

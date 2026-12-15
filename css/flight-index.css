@@ -91,9 +91,29 @@ html, body {
   gap: 8px;
   text-decoration: none;
   color: var(--fg-main);
-  padding: 0 10px 0 0;
+  padding: 4px 10px 4px 4px;
   border-right: 1px solid var(--bd-hairline);
+  border-radius: 8px 0 0 8px;
   flex-shrink: 0;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.brand-link:hover {
+  background-color: var(--bg-hover);
+}
+.topbar .ui-menu-popover {
+  z-index: 80;
+  min-width: 256px;
+}
+.topbar .ui-menu-item {
+  white-space: nowrap;
+}
+.ui-menu-item {
+  cursor: pointer;
+  line-height: 1.45;
+}
+.ui-menu-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 .ui-brand-mark {
   height: 26px;
@@ -1590,12 +1610,26 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   }
   input[type="text"],
   input[type="number"],
-  select {
-    min-height: 38px;
+  select,
+  textarea {
+    min-height: 40px;
+    font-size: 16px;
+    line-height: 1.45;
+  }
+  .flight-card-ctrls .mini-select,
+  .flight-card-ctrls .bs-in {
+    min-height: 36px !important;
+    font-size: 13.5px !important;
   }
   .mini-num-in {
-    min-height: 32px !important;
-    height: 32px !important;
+    min-height: 34px !important;
+    height: 34px !important;
+    font-size: 14px !important;
+  }
+  .ui-menu-item {
+    min-height: 44px;
+    padding: 9px 12px;
+    font-size: 13.5px;
   }
   input[type="color"] {
     width: 38px;

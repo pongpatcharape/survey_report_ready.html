@@ -1012,6 +1012,13 @@ function initListeners() {
       }
     }
     if (e.key === 'Escape') {
+      const topExpMenu = document.getElementById('topbar-export-menu');
+      const topExpBtn = document.getElementById('btn-topbar-export-menu');
+      if (topExpMenu && !topExpMenu.classList.contains('hidden')) {
+        topExpMenu.classList.add('hidden');
+        if (topExpBtn) { topExpBtn.setAttribute('aria-expanded', 'false'); topExpBtn.focus(); }
+        return;
+      }
       const addMenuEl = document.getElementById('add-element-menu');
       const addBtnEl = document.getElementById('btn-add-element');
       if (addMenuEl && !addMenuEl.classList.contains('hidden')) {
@@ -2066,7 +2073,27 @@ function initListeners() {
   }
 
   window.__TGIS_FLIGHT_EXPORT__ = executeFlightIndexGisExport;
-  document.getElementById('btn-open-export-modal').addEventListener('click', openFlightExportModal);
+  const topbarExportBtn = document.getElementById('btn-topbar-export-menu');
+  const topbarExportMenu = document.getElementById('topbar-export-menu');
+  const closeTopbarExportMenu = () => {
+    if (topbarExportMenu) topbarExportMenu.classList.add('hidden');
+    if (topbarExportBtn) topbarExportBtn.setAttribute('aria-expanded', 'false');
+  };
+  if (topbarExportBtn && topbarExportMenu) {
+    topbarExportBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const willOpen = topbarExportMenu.classList.contains('hidden');
+      topbarExportMenu.classList.toggle('hidden', !willOpen);
+      topbarExportBtn.setAttribute('aria-expanded', String(willOpen));
+    });
+    document.addEventListener('click', (ev) => {
+      if (!ev.target.closest('#topbar-export-wrap')) closeTopbarExportMenu();
+    });
+  }
+  document.getElementById('btn-open-export-modal').addEventListener('click', () => {
+    closeTopbarExportMenu();
+    openFlightExportModal();
+  });
   document.getElementById('btn-close-export-modal').addEventListener('click', () => document.getElementById('export-modal').classList.add('hidden'));
   document.getElementById('btn-cancel-export-modal').addEventListener('click', () => document.getElementById('export-modal').classList.add('hidden'));
   document.querySelectorAll('#fi-export-format-pills [data-fi-exp-fmt]').forEach((b) => {
@@ -2084,8 +2111,14 @@ function initListeners() {
   });
 
   // Export & Local Save
-  document.getElementById('btn-export-jpg').addEventListener('click', exportReportJpg);
-  document.getElementById('btn-export-pdf-top')?.addEventListener('click', exportReportPdf);
+  document.getElementById('btn-export-jpg').addEventListener('click', () => {
+    closeTopbarExportMenu();
+    exportReportJpg();
+  });
+  document.getElementById('btn-export-pdf-top')?.addEventListener('click', () => {
+    closeTopbarExportMenu();
+    exportReportPdf();
+  });
   document.getElementById('btn-modal-export-jpg').addEventListener('click', () => {
     document.getElementById('export-modal').classList.add('hidden');
     exportReportJpg();

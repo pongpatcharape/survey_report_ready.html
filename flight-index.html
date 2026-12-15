@@ -23,13 +23,9 @@
   <!-- TOPBAR (Grid Atlas x TGIS Flight Index Studio) -->
   <header class="topbar">
     <div class="topbar-group">
-      <a href="./index.html" class="brand-link" title="TGIS - GEOWORKSPACE">
+      <a href="./index.html" class="brand-link" title="Return to Main TGIS Map &amp; Layout" aria-label="Return to Main TGIS Map &amp; Layout">
         <img src="./icons/tgis-mark.svg" alt="TGIS Logo" class="ui-brand-mark">
         <span class="ui-brand-wordmark">TGIS</span>
-      </a>
-      <a id="link-home-tgis" href="./index.html" class="btn sm ghost" title="Return to Main TGIS Map &amp; Layout" style="text-decoration:none;font-weight:600;">
-        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
-        <span>Map</span>
       </a>
       <div class="seg-control" role="tablist" aria-label="Workspace Mode">
         <button id="mode-btn-map" type="button" class="seg-btn active" role="tab" aria-selected="true" aria-controls="workspace-map" data-mode="map"><span>Map</span></button>
@@ -61,18 +57,38 @@
         <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
         <span class="hide-sm">Add to Map</span>
       </button>
-      <button id="btn-open-export-modal" type="button" class="btn sm ghost" title="Export GeoPackage (.gpkg), KML/KMZ, Shapefile (.zip), GeoJSON, PDF or Project JSON">
-        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        <span class="hide-sm">Export</span>
-      </button>
-      <button id="btn-export-pdf-top" type="button" class="btn sm ghost" title="Export Report PDF (Ctrl+P)">
-        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-        <span class="hide-sm">PDF</span>
-      </button>
-      <button id="btn-export-jpg" type="button" class="btn sm accent" title="Export High-Res Report JPG">
-        <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-        <span>Export JPG</span>
-      </button>
+      <!-- Single Solid Primary CTA + Unified Export Popover (Matches index.html & preserves all Export IDs) -->
+      <div class="ui-menu-wrap" id="topbar-export-wrap">
+        <button id="btn-topbar-export-menu" type="button" class="btn sm accent" aria-expanded="false" aria-haspopup="menu" aria-controls="topbar-export-menu" title="Export GIS Data, Report JPG or Print PDF">
+          <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Export</span>
+          <svg class="ico" style="width:13px;height:13px;margin-left:-1px;" aria-hidden="true" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div id="topbar-export-menu" class="ui-menu-popover hidden" role="menu">
+          <button id="btn-open-export-modal" type="button" class="ui-menu-item" role="menuitem" title="Export GeoPackage (.gpkg), KML/KMZ, Shapefile (.zip), GeoJSON, PDF or Project JSON">
+            <span style="display:inline-flex;align-items:center;gap:8px;">
+              <svg class="ico" style="color:var(--accent);" aria-hidden="true" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+              <span>Export Data Studio</span>
+            </span>
+            <span class="ui-menu-item-meta">GPKG / SHP</span>
+          </button>
+          <div class="ui-menu-sep"></div>
+          <button id="btn-export-jpg" type="button" class="ui-menu-item" role="menuitem" title="Export High-Res Report JPG">
+            <span style="display:inline-flex;align-items:center;gap:8px;">
+              <svg class="ico" style="color:var(--fg-muted);" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              <span>Quick Export JPG</span>
+            </span>
+            <span class="ui-menu-item-meta">High-Res</span>
+          </button>
+          <button id="btn-export-pdf-top" type="button" class="ui-menu-item" role="menuitem" title="Export Report PDF (Ctrl+P)">
+            <span style="display:inline-flex;align-items:center;gap:8px;">
+              <svg class="ico" style="color:var(--fg-muted);" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              <span>Export Print PDF</span>
+            </span>
+            <span class="ui-menu-item-meta">A4 / A3</span>
+          </button>
+        </div>
+      </div>
     </div>
   </header>
 

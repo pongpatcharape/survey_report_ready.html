@@ -388,10 +388,216 @@ function svgEl(tag, attrs) {
 // WORKSPACE 1 RENDERER: Full-Bleed Interactive Map Canvas
 // ------------------------------------------------------------------------
 let mapTileRedrawPending = false;
+let mapCanvasRaf = 0;
+
+function renderMapBasemapOnly() {
+  if (state.mode !== 'map') return;
+  const vp = document.getElementById('map-viewport');
+  if (!vp) return;
+  const w = vp.clientWidth || 800, h = vp.clientHeight || 600;
+  const tf = lastMapRenderTf || createMapTransform(state.extent, w, h, state.mapCam);
+  const canvas = document.getElementById('map-basemap-canvas');
+  if (!canvas) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const targetW = Math.round(w * dpr), targetH = Math.round(h * dpr);
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawBasemapToCanvas(ctx, tf, getEffectiveBasemapStyle(), state.basemapOpacity, scheduleMapTileRedraw);
+}
+
+function getRefPolyDashSvg(style) {
+  if (style === 'dashed') return '7 4';
+  if (style === 'dotted') return '2 3';
+  return '';
+}
+
+function getRefPolyDashCanvas(style, sc) {
+  if (style === 'dashed') return [7 * sc, 4 * sc];
+  if (style === 'dotted') return [2 * sc, 3 * sc];
+  return [];
+}
+
+function resolveRefPolyFeatureLabel(feat, lyr) {
+  if (!feat || !feat.props) return '';
+  if (lyr.labelField && feat.props[lyr.labelField] !== undefined && feat.props[lyr.labelField] !== '') {
+    return String(feat.props[lyr.labelField]);
+  }
+  const vals = Object.values(feat.props);
+  return vals.length ? String(vals[0]) : '';
+}
+
+function appendRefPolygonsToSvg(svg, tf, forLayout = false) {
+  if (state.showRefPolygons === false || !Array.isArray(state.refPolygons) || !state.refPolygons.length) return;
+  const gRoot = svgEl('g', { class: 'ref-poly-layer', 'pointer-events': 'none' });
+  for (const lyr of state.refPolygons) {
+    if (!lyr || lyr.visible === false) continue;
+    if (forLayout && lyr.showOnLayout === false) continue;
+    const strokeColor = sanitizeCssColor(lyr.strokeColor, '#7c3aed');
+    const fillColor = sanitizeCssColor(lyr.fillColor, strokeColor);
+    const fillOp = Math.max(0, Math.min(0.75, Number(lyr.fillOpacity) || 0));
+    const sw = Math.max(0.4, Math.min(6, Number(lyr.strokeWidth) || 1.5));
+    const dash = getRefPolyDashSvg(lyr.strokeDash);
+    const gLyr = svgEl('g', { 'data-ref-poly-id': lyr.id });
+    for (const feat of (lyr.features || [])) {
+      let d = '';
+      for (const poly of (feat.polygons || [])) {
+        for (const ring of poly) {
+          if (!ring || ring.length < 3) continue;
+          for (let i = 0; i < ring.length; i++) {
+            const p = tf.project(ring[i][0], ring[i][1]);
+            d += (i === 0 ? 'M' : 'L') + p[0].toFixed(1) + ',' + p[1].toFixed(1);
+          }
+          d += 'Z';
+        }
+      }
+      if (!d) continue;
+      const attrs = {
+        d,
+        fill: fillOp > 0.005 ? fillColor : 'none',
+        'fill-opacity': fillOp > 0.005 ? fillOp.toFixed(2) : '0',
+        'fill-rule': 'evenodd',
+        stroke: strokeColor,
+        'stroke-width': sw.toFixed(1),
+        'stroke-linejoin': 'round',
+        'stroke-linecap': 'round'
+      };
+      if (dash) attrs['stroke-dasharray'] = dash;
+      gLyr.appendChild(svgEl('path', attrs));
+    }
+    gRoot.appendChild(gLyr);
+  }
+  if (gRoot.childNodes.length) svg.appendChild(gRoot);
+}
+
+function appendRefPolygonLabelsToSvg(ovSvg, tf, forLayout = false) {
+  if (state.showRefPolygons === false || !Array.isArray(state.refPolygons) || !state.refPolygons.length) return;
+  const gRoot = svgEl('g', { class: 'ref-poly-labels-layer', 'pointer-events': 'none' });
+  const fontFam = REPORT_FONT;
+  for (const lyr of state.refPolygons) {
+    if (!lyr || lyr.visible === false || !lyr.showLabels) continue;
+    if (forLayout && lyr.showOnLayout === false) continue;
+    const fs = Math.max(7, Math.min(26, Number(lyr.labelSize) || 11));
+    const fw = lyr.labelBold === false ? '500' : '700';
+    const col = sanitizeCssColor(lyr.labelColor, '#1e293b');
+    const haloW = Math.max(2.2, fs * 0.28).toFixed(1);
+    for (const feat of (lyr.features || [])) {
+      if (!feat.labelPoint || feat.labelPoint.length < 2) continue;
+      const txt = resolveRefPolyFeatureLabel(feat, lyr);
+      if (!txt) continue;
+      const p = tf.project(feat.labelPoint[0], feat.labelPoint[1]);
+      if (p[0] < -60 || p[0] > tf.w + 60 || p[1] < -40 || p[1] > tf.h + 40) continue;
+      const halo = svgEl('text', {
+        x: p[0].toFixed(1), y: p[1].toFixed(1),
+        'text-anchor': 'middle', 'dominant-baseline': 'central',
+        'font-size': fs, 'font-weight': fw, 'font-family': fontFam,
+        stroke: '#ffffff', 'stroke-width': haloW, 'stroke-linejoin': 'round', fill: '#ffffff'
+      });
+      halo.textContent = txt;
+      gRoot.appendChild(halo);
+      const fg = svgEl('text', {
+        x: p[0].toFixed(1), y: p[1].toFixed(1),
+        'text-anchor': 'middle', 'dominant-baseline': 'central',
+        'font-size': fs, 'font-weight': fw, 'font-family': fontFam,
+        fill: col
+      });
+      fg.textContent = txt;
+      gRoot.appendChild(fg);
+    }
+  }
+  if (gRoot.childNodes.length) ovSvg.appendChild(gRoot);
+}
+
+function drawRefPolygonsToCanvas(ctx, tf, sc, forLayout = true) {
+  if (state.showRefPolygons === false || !Array.isArray(state.refPolygons) || !state.refPolygons.length) return;
+  for (const lyr of state.refPolygons) {
+    if (!lyr || lyr.visible === false) continue;
+    if (forLayout && lyr.showOnLayout === false) continue;
+    const strokeColor = sanitizeCssColor(lyr.strokeColor, '#7c3aed');
+    const fillColor = sanitizeCssColor(lyr.fillColor, strokeColor);
+    const fillOp = Math.max(0, Math.min(0.75, Number(lyr.fillOpacity) || 0));
+    const sw = Math.max(0.4, Math.min(6, Number(lyr.strokeWidth) || 1.5)) * sc;
+    const dash = getRefPolyDashCanvas(lyr.strokeDash, sc);
+    ctx.save();
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = sw;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    if (dash.length) ctx.setLineDash(dash);
+    for (const feat of (lyr.features || [])) {
+      ctx.beginPath();
+      let hasPath = false;
+      for (const poly of (feat.polygons || [])) {
+        for (const ring of poly) {
+          if (!ring || ring.length < 3) continue;
+          for (let i = 0; i < ring.length; i++) {
+            const p = tf.project(ring[i][0], ring[i][1]);
+            if (i === 0) ctx.moveTo(p[0], p[1]);
+            else ctx.lineTo(p[0], p[1]);
+          }
+          ctx.closePath();
+          hasPath = true;
+        }
+      }
+      if (!hasPath) continue;
+      if (fillOp > 0.005) {
+        ctx.save();
+        ctx.globalAlpha = fillOp;
+        ctx.fillStyle = fillColor;
+        ctx.fill('evenodd');
+        ctx.restore();
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function drawRefPolygonLabelsToCanvas(ctx, tf, sc, forLayout = true) {
+  if (state.showRefPolygons === false || !Array.isArray(state.refPolygons) || !state.refPolygons.length) return;
+  for (const lyr of state.refPolygons) {
+    if (!lyr || lyr.visible === false || !lyr.showLabels) continue;
+    if (forLayout && lyr.showOnLayout === false) continue;
+    const fs = Math.max(7, Math.min(26, Number(lyr.labelSize) || 11)) * sc;
+    const fw = lyr.labelBold === false ? '500' : '700';
+    const col = sanitizeCssColor(lyr.labelColor, '#1e293b');
+    const haloW = Math.max(2.2 * sc, fs * 0.28);
+    ctx.save();
+    ctx.font = `${fw} ${fs.toFixed(1)}px ${REPORT_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    for (const feat of (lyr.features || [])) {
+      if (!feat.labelPoint || feat.labelPoint.length < 2) continue;
+      const txt = resolveRefPolyFeatureLabel(feat, lyr);
+      if (!txt) continue;
+      const p = tf.project(feat.labelPoint[0], feat.labelPoint[1]);
+      if (p[0] < -80 * sc || p[0] > tf.w + 80 * sc || p[1] < -50 * sc || p[1] > tf.h + 50 * sc) continue;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = haloW;
+      ctx.strokeText(txt, p[0], p[1]);
+      ctx.fillStyle = col;
+      ctx.fillText(txt, p[0], p[1]);
+    }
+    ctx.restore();
+  }
+}
+
 function scheduleMapTileRedraw() {
   if (mapTileRedrawPending || state.mode !== 'map') return;
   mapTileRedrawPending = true;
-  requestAnimationFrame(() => { mapTileRedrawPending = false; renderMapCanvas(); });
+  requestAnimationFrame(() => { mapTileRedrawPending = false; renderMapBasemapOnly(); });
+}
+
+function scheduleMapCanvasRender() {
+  if (mapCanvasRaf) return;
+  mapCanvasRaf = requestAnimationFrame(() => {
+    mapCanvasRaf = 0;
+    renderMapCanvas();
+  });
 }
 
 function pointToSegDistPx(px, py, x1, y1, x2, y2) {
@@ -479,11 +685,12 @@ function renderMapCanvas() {
   }
   const ctx = canvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawBasemapToCanvas(ctx, tf, state.basemapStyle, state.basemapOpacity, scheduleMapTileRedraw);
+  drawBasemapToCanvas(ctx, tf, getEffectiveBasemapStyle(), state.basemapOpacity, scheduleMapTileRedraw);
 
   const svg = document.getElementById('map-svg');
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
   svg.replaceChildren();
+  appendRefPolygonsToSvg(svg, tf, false);
 
   const soloId = state.soloFlightId;
   const hitW = computeSafeHitWidth(state.corridors, tf);
@@ -623,6 +830,9 @@ function renderMapCanvas() {
     }
     ovSvg.appendChild(gDots);
   }
+
+  // 8b) Reference Polygon Labels (sit cleanly above EO points & below endpoint labels)
+  appendRefPolygonLabelsToSvg(ovSvg, tf, false);
 
   // 9) Crisp Endpoint Labels (using Label Properties Pro + Per-Label Overrides)
   const mapLabels = FI.computeEndpointLabels(state.corridors, (lon, lat) => tf.project(lon, lat), state.labelOverrides, { fontSize: state.labelStyle.fontSize * 0.84 });

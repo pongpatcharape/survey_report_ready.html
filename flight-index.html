@@ -100,6 +100,7 @@
   <input id="input-eo-files" type="file" multiple class="hidden">
   <input id="input-eo-folder" type="file" webkitdirectory multiple class="hidden">
   <input id="input-shp-files" type="file" multiple class="hidden">
+  <input id="input-ref-poly-files" type="file" multiple accept=".zip,.shp,.dbf,.prj,.cpg,.geojson,.json,.kml,.kmz" class="hidden">
   <input id="input-proj-json" type="file" class="hidden">
   <input id="input-el-image" type="file" accept="image/*" class="hidden">
   <input id="input-tpl-json" type="file" accept=".json,application/json" class="hidden">
@@ -131,7 +132,10 @@
               <button id="btn-add-eo" type="button" class="btn sm soft">+ EO (.txt)</button>
               <button id="btn-add-folder" type="button" class="btn sm">+ Folder</button>
             </div>
-            <button id="btn-add-shp" type="button" class="btn sm" style="width:100%;margin-top:6px;">+ FlightLines (.shp / .zip)</button>
+            <div class="grid-2" style="margin-top:6px;">
+              <button id="btn-add-shp" type="button" class="btn sm" title="Import Planned FlightLines (.shp / .zip)">+ FlightLines</button>
+              <button id="btn-add-ref-poly" type="button" class="btn sm" title="Import Reference Polygons (.shp / .zip / .geojson / .kml / .kmz)">+ Ref Polygon</button>
+            </div>
           </div>
           <div style="margin-top:7px;display:flex;align-items:center;justify-content:space-between;gap:6px;">
             <span id="shp-status-text" class="muted">FlightLines: None</span>
@@ -150,6 +154,17 @@
             </select>
             <button id="btn-eo-style-global-map" type="button" class="btn xs" title="Global EO Point Style">Style</button>
           </div>
+        </div>
+
+        <div id="ref-poly-panel" class="panel hidden">
+          <div class="panel-hd">
+            <h2 class="panel-title" style="display:inline-flex;align-items:center;gap:5px;">Ref Polygons <span id="ref-poly-count" class="count-chip">0</span></h2>
+            <div style="display:flex;gap:4px;">
+              <button id="btn-add-ref-poly-2" type="button" class="btn xs soft" title="Import Reference Polygons">+ Add</button>
+              <button id="btn-clear-ref-polys" type="button" class="btn xs danger" title="Remove All Reference Polygons">Clear</button>
+            </div>
+          </div>
+          <div id="ref-poly-list" class="ref-poly-list"></div>
         </div>
 
         <div class="panel" style="flex:1;">
@@ -270,6 +285,10 @@
 
         <!-- Minimal Top-Left QA Bar -->
         <div class="hud-tl">
+          <button id="btn-toggle-basemap-map" type="button" class="btn xs active-toggle" aria-pressed="true" title="Toggle Basemap On / Off">
+            <svg class="ico" style="width:12px;height:12px;" aria-hidden="true" viewBox="0 0 24 24"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+            <span data-basemap-lbl>Basemap: ON</span>
+          </button>
           <button id="btn-toggle-gaps" type="button" class="btn xs warn">
             <span>Gaps</span>
             <span id="gap-count-badge" style="font-weight:700;">0</span>
@@ -479,7 +498,12 @@
               <input id="rng-frame-margin" type="range" min="2" max="18" step="1" value="6">
             </div>
             <div class="field">
-              <label class="field-lbl" for="sel-basemap">Basemap</label>
+              <label class="field-lbl" for="sel-basemap">
+                <span>Basemap</span>
+                <button id="btn-toggle-basemap-lay" type="button" class="btn xs active-toggle" aria-pressed="true" style="min-height:20px;padding:1px 7px;font-size:10px;" title="Toggle Basemap On / Off">
+                  <span data-basemap-lbl>Basemap: ON</span>
+                </button>
+              </label>
               <select id="sel-basemap">
                 <option value="esri_topo">Esri Topo</option>
                 <option value="osm_street">OpenStreetMap</option>
@@ -507,6 +531,7 @@
               <label class="check-row"><input id="chk-show-labels" type="checkbox" checked><span>Labels</span></label>
               <label class="check-row"><input id="chk-label-color" type="checkbox"><span>Color Labels</span></label>
               <label class="check-row"><input id="chk-label-leader" type="checkbox" checked><span>Leader Lines</span></label>
+              <label class="check-row"><input id="chk-show-ref-polys" type="checkbox" checked><span>Ref Polygons</span></label>
             </div>
             <div class="eo-row-inline">
               <label class="check-row" style="margin-right:auto;"><input id="chk-show-all-eo-lay" type="checkbox"><span>All EO Points</span></label>
@@ -519,6 +544,16 @@
             <div class="grid-2" style="margin-top:9px;">
               <button id="btn-open-label-props" type="button" class="btn xs soft">Label Properties</button>
               <button id="btn-reset-all-labels" type="button" class="btn xs">Reset Labels</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-hd">
+              <h2 class="panel-title" style="display:inline-flex;align-items:center;gap:5px;">Reference Polygons <span id="layout-ref-poly-count" class="count-chip">0</span></h2>
+              <button id="btn-add-ref-poly-lay" type="button" class="btn xs soft" title="Import Reference Polygons (.shp / .zip / .geojson / .kml / .kmz)">+ Import</button>
+            </div>
+            <div id="layout-ref-poly-list" class="ref-poly-list">
+              <div class="muted" style="font-size:11px;text-align:center;padding:6px 2px;">Import .shp / .zip / .geojson / .kml to display on Layout &amp; Export</div>
             </div>
           </div>
         </div>
@@ -968,6 +1003,10 @@
         </div>
 
         <div class="hud-br">
+          <button id="btn-toggle-basemap-lay-hud" type="button" class="btn xs active-toggle" aria-pressed="true" title="Toggle Basemap On / Off">
+            <svg class="ico" style="width:12px;height:12px;" aria-hidden="true" viewBox="0 0 24 24"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+            <span data-basemap-lbl>Basemap: ON</span>
+          </button>
           <button id="btn-lay-fit" type="button" class="btn xs">Fit</button>
           <button id="btn-lay-zout" type="button" class="btn xs icon-only" aria-label="Zoom out layout">−</button>
           <span id="lay-zoom-label" style="font-size:11px;font-weight:600;min-width:38px;text-align:center;">100%</span>

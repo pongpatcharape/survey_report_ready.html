@@ -7,10 +7,29 @@
 // WORKSPACE 2 RENDERER: Layout Print Composer (Free Boxes + 60fps Label Drag)
 // ------------------------------------------------------------------------
 let layTileRedrawPending = false;
+let lastScaleBarSpecSig = '';
+
+function renderLayoutBasemapOnly() {
+  if (state.mode !== 'layout') return;
+  const { w, h } = state.layoutMapRect;
+  const tf = createMapTransform(state.extent, w, h, null, state.mapRotation);
+  const canvas = document.getElementById('layout-basemap-canvas');
+  if (!canvas) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const targetW = Math.round(w * dpr), targetH = Math.round(h * dpr);
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawBasemapToCanvas(ctx, tf, getEffectiveBasemapStyle(), state.basemapOpacity, scheduleLayTileRedraw);
+}
+
 function scheduleLayTileRedraw() {
   if (layTileRedrawPending || state.mode !== 'layout') return;
   layTileRedrawPending = true;
-  requestAnimationFrame(() => { layTileRedrawPending = false; renderLayoutCanvas(); });
+  requestAnimationFrame(() => { layTileRedrawPending = false; renderLayoutBasemapOnly(); });
 }
 
 function applyBoxStyleToDomEl(el, st) {
@@ -999,6 +1018,8 @@ function buildLayoutTemplatePayload(name) {
     labelStyle: JSON.parse(JSON.stringify(state.labelStyle)),
     basemapStyle: state.basemapStyle,
     basemapOpacity: state.basemapOpacity,
+    showBasemap: state.showBasemap !== false,
+    showRefPolygons: state.showRefPolygons !== false,
     lineWidth: state.lineWidth,
     legendTitle: state.legendTitle,
     legendNote: state.legendNote,
@@ -1035,6 +1056,8 @@ function applyLayoutTemplate(tplData, tplName) {
   }
   if (d.basemapStyle) state.basemapStyle = d.basemapStyle;
   if (isFinite(d.basemapOpacity)) state.basemapOpacity = Number(d.basemapOpacity);
+  if (d.showBasemap !== undefined) state.showBasemap = !!d.showBasemap;
+  if (d.showRefPolygons !== undefined) state.showRefPolygons = !!d.showRefPolygons;
   if (isFinite(d.lineWidth)) state.lineWidth = Number(d.lineWidth);
   if (d.legendTitle !== undefined) state.legendTitle = d.legendTitle;
   if (d.legendNote !== undefined) state.legendNote = d.legendNote;
@@ -1152,11 +1175,12 @@ function renderLayoutCanvas() {
   }
   const ctx = canvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  drawBasemapToCanvas(ctx, tf, state.basemapStyle, state.basemapOpacity, scheduleLayTileRedraw);
+  drawBasemapToCanvas(ctx, tf, getEffectiveBasemapStyle(), state.basemapOpacity, scheduleLayTileRedraw);
 
   const svg = document.getElementById('layout-svg');
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
   svg.replaceChildren();
+  appendRefPolygonsToSvg(svg, tf, true);
 
   const activeLbl = state.labels.find((l) => l.key === (state.hoveredLabelKey || state.selectedLabelKey)) || null;
 
@@ -1219,6 +1243,9 @@ function renderLayoutCanvas() {
     ovSvg.appendChild(gDots);
   }
 
+  // 4b) Reference Polygon Labels (WYSIWYG on Layout & Export!)
+  appendRefPolygonLabelsToSvg(ovSvg, tf, true);
+
   // 5) Draggable Labels with Leader Lines (Label Properties Pro + Per-Label Overrides!)
   state.labels = FI.computeEndpointLabels(state.corridors, (lon, lat) => tf.project(lon, lat), state.labelOverrides, { fontSize: state.labelStyle.fontSize * 0.84 });
   if (state.showLabels) {
@@ -1269,7 +1296,19 @@ function renderLayoutCanvas() {
     renderLabelFloatBar();
     renderLayoutCanvas();
   };
-  if (state.customElements.some((e) => e.type === 'scalebar')) renderCustomElements();
+  const scaleEls = state.customElements.filter((e) => e.type === 'scalebar');
+  if (scaleEls.length) {
+    const sig = scaleEls.map((e) => {
+      const sp = computeScaleBarSpec(e);
+      return `${e.id}:${sp.niceMeters}:${Math.round(sp.barPx)}:${sp.rf}`;
+    }).join('|');
+    if (sig !== lastScaleBarSpecSig) {
+      lastScaleBarSpecSig = sig;
+      renderCustomElements();
+    }
+  } else {
+    lastScaleBarSpecSig = '';
+  }
 }
 
 function attachLayoutLabelDrag(grp, lbl, halo, fg, leaderEl, rp) {

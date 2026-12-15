@@ -23,6 +23,232 @@ const TPL_KEY = 'tgis_fi_templates_v1';
 const MM_TO_PX = 1120 / 297;
 const MAX_UNDO = 40;
 const customImgCache = new Map();
+const REF_POLY_COLORS = ['#7c3aed', '#0d9488', '#d97706', '#e11d48', '#2563eb', '#059669', '#9333ea', '#0284c7'];
+
+function getEffectiveBasemapStyle() {
+  if (state.showBasemap === false || !state.basemapStyle || state.basemapStyle === 'none') return 'none';
+  return state.basemapStyle;
+}
+
+function syncBasemapToggleButtons() {
+  const isOn = getEffectiveBasemapStyle() !== 'none';
+  const ids = ['btn-toggle-basemap-map', 'btn-toggle-basemap-lay', 'btn-toggle-basemap-lay-hud'];
+  for (const id of ids) {
+    const btn = document.getElementById(id);
+    if (!btn) continue;
+    btn.classList.toggle('active-toggle', isOn);
+    btn.setAttribute('aria-pressed', String(isOn));
+    const lbl = btn.querySelector('[data-basemap-lbl]');
+    if (lbl) lbl.textContent = isOn ? 'Basemap: ON' : 'Basemap: OFF';
+  }
+  const sel = document.getElementById('sel-basemap');
+  if (sel) sel.style.opacity = isOn ? '1' : '0.58';
+  const rng = document.getElementById('rng-basemap-opacity');
+  if (rng) rng.style.opacity = isOn ? '1' : '0.58';
+}
+
+function computeRingAreaAndCentroid(ring) {
+  if (!Array.isArray(ring) || ring.length < 3) return { area: 0, cx: 0, cy: 0 };
+  let a2 = 0, cx = 0, cy = 0;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const n = ring.length;
+  for (let i = 0; i < n; i++) {
+    const p0 = ring[i];
+    const p1 = ring[(i + 1) % n];
+    const x0 = Number(p0[0]), y0 = Number(p0[1]);
+    const x1 = Number(p1[0]), y1 = Number(p1[1]);
+    if (!isFinite(x0) || !isFinite(y0)) continue;
+    if (x0 < minX) minX = x0; if (x0 > maxX) maxX = x0;
+    if (y0 < minY) minY = y0; if (y0 > maxY) maxY = y0;
+    if (!isFinite(x1) || !isFinite(y1)) continue;
+    const cross = x0 * y1 - x1 * y0;
+    a2 += cross;
+    cx += (x0 + x1) * cross;
+    cy += (y0 + y1) * cross;
+  }
+  const area = Math.abs(a2) * 0.5;
+  if (Math.abs(a2) > 1e-12) {
+    return { area, cx: cx / (3 * a2), cy: cy / (3 * a2), bbox: [minX, minY, maxX, maxY] };
+  }
+  return { area: 0, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, bbox: [minX, minY, maxX, maxY] };
+}
+
+function pointInRing(px, py, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = Number(ring[i][0]), yi = Number(ring[i][1]);
+    const xj = Number(ring[j][0]), yj = Number(ring[j][1]);
+    const intersect = ((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / ((yj - yi) || 1e-15) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+function computePolygonLabelPoint(polygons) {
+  let bestPoly = null;
+  let bestInfo = null;
+  for (const poly of (polygons || [])) {
+    if (!Array.isArray(poly) || !poly.length || !Array.isArray(poly[0]) || poly[0].length < 3) continue;
+    const info = computeRingAreaAndCentroid(poly[0]);
+    if (!bestInfo || info.area > bestInfo.area) {
+      bestInfo = info;
+      bestPoly = poly;
+    }
+  }
+  if (!bestPoly || !bestInfo) return null;
+  const outer = bestPoly[0];
+  const holes = bestPoly.slice(1);
+  const isInside = (x, y) => pointInRing(x, y, outer) && !holes.some((h) => pointInRing(x, y, h));
+  if (isFinite(bestInfo.cx) && isFinite(bestInfo.cy) && isInside(bestInfo.cx, bestInfo.cy)) {
+    return [bestInfo.cx, bestInfo.cy];
+  }
+  // Concave polygon fallback: widest horizontal interior span along centroid Y or bbox mid Y
+  const bb = bestInfo.bbox || [bestInfo.cx, bestInfo.cy, bestInfo.cx, bestInfo.cy];
+  const tryYs = [bestInfo.cy, (bb[1] + bb[3]) / 2, bb[1] + (bb[3] - bb[1]) * 0.35, bb[1] + (bb[3] - bb[1]) * 0.65];
+  for (const ty of tryYs) {
+    const xs = [];
+    for (let i = 0, j = outer.length - 1; i < outer.length; j = i++) {
+      const x0 = Number(outer[i][0]), y0 = Number(outer[i][1]);
+      const x1 = Number(outer[j][0]), y1 = Number(outer[j][1]);
+      if ((y0 > ty) !== (y1 > ty)) {
+        xs.push(x0 + ((ty - y0) / (y1 - y0)) * (x1 - x0));
+      }
+    }
+    xs.sort((a, b) => a - b);
+    let bestSpan = -1, bestMid = null;
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const mid = (xs[k] + xs[k + 1]) / 2;
+      const span = xs[k + 1] - xs[k];
+      if (span > bestSpan && isInside(mid, ty)) { bestSpan = span; bestMid = mid; }
+    }
+    if (bestMid !== null) return [bestMid, ty];
+  }
+  return [bestInfo.cx, bestInfo.cy];
+}
+
+function detectBestRefPolyLabelField(fields) {
+  if (!Array.isArray(fields) || !fields.length) return '';
+  const priority = [
+    /^name(_?t|_?th|_?en)?$/i,
+    /^(tam|amp|prov|changwat|amphoe|tambon|block|sheet|zone|area|parcel|lot|plot|sect).*name/i,
+    /name|title|label/i,
+    /^(block|sheet|code|map_?sheet|line_?id|fid|id|no)$/i
+  ];
+  for (const rx of priority) {
+    const found = fields.find((f) => rx.test(f));
+    if (found) return found;
+  }
+  return fields[0];
+}
+
+function normalizeRefPolygonLayer(raw, idx = 0) {
+  const paletteColor = REF_POLY_COLORS[idx % REF_POLY_COLORS.length];
+  const rawFeats = Array.isArray(raw && raw.features) ? raw.features : [];
+  const fieldSet = new Set();
+  const skipKeys = new Set(['uid', 'deleted', 'updated', '_id', 'shape_leng', 'shape_area']);
+  const features = [];
+  let minLon = Infinity, minLat = Infinity, maxLon = -Infinity, maxLat = -Infinity;
+
+  for (const rf of rawFeats) {
+    let polygons = [];
+    if (Array.isArray(rf && rf.polygons)) {
+      polygons = rf.polygons;
+    } else if (rf && rf.geometry) {
+      const g = rf.geometry;
+      if (g.type === 'Polygon' && Array.isArray(g.coordinates)) polygons = [g.coordinates];
+      else if (g.type === 'MultiPolygon' && Array.isArray(g.coordinates)) polygons = g.coordinates;
+    }
+    const cleanPolys = [];
+    for (const poly of polygons) {
+      if (!Array.isArray(poly)) continue;
+      const cleanRings = [];
+      for (const ring of poly) {
+        if (!Array.isArray(ring) || ring.length < 3) continue;
+        const pts = [];
+        for (const pt of ring) {
+          const lon = Number(pt && pt[0]), lat = Number(pt && pt[1]);
+          if (!isFinite(lon) || !isFinite(lat)) continue;
+          if (lon < minLon) minLon = lon; if (lon > maxLon) maxLon = lon;
+          if (lat < minLat) minLat = lat; if (lat > maxLat) maxLat = lat;
+          pts.push([+lon.toFixed(6), +lat.toFixed(6)]);
+        }
+        if (pts.length >= 3) cleanRings.push(pts);
+      }
+      if (cleanRings.length) cleanPolys.push(cleanRings);
+    }
+    if (!cleanPolys.length) continue;
+
+    const srcProps = (rf && (rf.props || rf.properties)) || {};
+    const props = {};
+    for (const [k, v] of Object.entries(srcProps)) {
+      if (v === null || v === undefined || v === '') continue;
+      if (typeof v === 'object') continue;
+      const kl = String(k).toLowerCase();
+      if (skipKeys.has(kl)) continue;
+      const s = String(v).trim();
+      if (!s) continue;
+      props[k] = s;
+      fieldSet.add(k);
+    }
+
+    const lp = (Array.isArray(rf && rf.labelPoint) && rf.labelPoint.length >= 2 && isFinite(rf.labelPoint[0]) && isFinite(rf.labelPoint[1]))
+      ? [Number(rf.labelPoint[0]), Number(rf.labelPoint[1])]
+      : computePolygonLabelPoint(cleanPolys);
+
+    features.push({
+      polygons: cleanPolys,
+      labelPoint: lp,
+      props
+    });
+  }
+
+  const labelFields = Array.isArray(raw && raw.labelFields) && raw.labelFields.length
+    ? raw.labelFields.filter((f) => fieldSet.size === 0 || fieldSet.has(f))
+    : Array.from(fieldSet);
+  for (const k of fieldSet) { if (!labelFields.includes(k)) labelFields.push(k); }
+
+  const strokeColor = sanitizeCssColor(raw && raw.strokeColor, paletteColor);
+  const fillColor = sanitizeCssColor(raw && raw.fillColor, strokeColor);
+  const detectedField = (raw && raw.labelField && labelFields.includes(raw.labelField))
+    ? raw.labelField
+    : detectBestRefPolyLabelField(labelFields);
+
+  return {
+    id: (raw && raw.id) || FI.makeId('refpoly'),
+    name: String((raw && raw.name) || `Reference ${idx + 1}`).trim() || `Reference ${idx + 1}`,
+    visible: raw ? raw.visible !== false : true,
+    showOnLayout: raw ? raw.showOnLayout !== false : true,
+    strokeColor,
+    strokeWidth: sanitizeNum(raw && raw.strokeWidth, 1.5, 0.4, 6),
+    strokeDash: (raw && (raw.strokeDash === 'dashed' || raw.strokeDash === 'dotted')) ? raw.strokeDash : 'solid',
+    fillColor,
+    fillOpacity: sanitizeNum(raw && raw.fillOpacity, 0.10, 0, 0.75),
+    showLabels: !!(raw && raw.showLabels),
+    labelField: detectedField,
+    labelFields,
+    labelSize: sanitizeNum(raw && raw.labelSize, 11, 7, 26),
+    labelColor: sanitizeCssColor(raw && raw.labelColor, '#1e293b'),
+    labelBold: raw ? raw.labelBold !== false : true,
+    bbox: isFinite(minLon) ? [minLon, minLat, maxLon, maxLat] : null,
+    features
+  };
+}
+
+function computeRefPolygonsExtent(layers, margin = 0.06) {
+  let minLon = Infinity, minLat = Infinity, maxLon = -Infinity, maxLat = -Infinity;
+  for (const lyr of (layers || [])) {
+    if (!lyr || lyr.visible === false || !lyr.bbox) continue;
+    if (lyr.bbox[0] < minLon) minLon = lyr.bbox[0];
+    if (lyr.bbox[1] < minLat) minLat = lyr.bbox[1];
+    if (lyr.bbox[2] > maxLon) maxLon = lyr.bbox[2];
+    if (lyr.bbox[3] > maxLat) maxLat = lyr.bbox[3];
+  }
+  if (!isFinite(minLon)) return null;
+  const dx = Math.max(0.005, maxLon - minLon);
+  const dy = Math.max(0.005, maxLat - minLat);
+  const pad = Math.max(0.02, Math.min(0.22, Number(margin) || 0.06));
+  return [minLon - dx * pad, minLat - dy * pad, maxLon + dx * pad, maxLat + dy * pad];
+}
 
 function escHtml(s) {
   return String(s ?? '')
@@ -312,6 +538,9 @@ const state = {
   legendFontSize: 12.5,
   basemapStyle: 'esri_topo',
   basemapOpacity: 0.35,
+  showBasemap: true,
+  showRefPolygons: true,
+  refPolygons: [],
   lineWidth: 2.4,
   labelSize: 12,
   labelColorByFlight: false,
@@ -409,6 +638,17 @@ function captureUndoSnapshot() {
     showLabels: state.showLabels,
     showSheetGrid: state.showSheetGrid,
     basemapStyle: state.basemapStyle,
+    basemapOpacity: state.basemapOpacity,
+    showBasemap: state.showBasemap !== false,
+    showRefPolygons: state.showRefPolygons !== false,
+    refPolygonsMeta: (state.refPolygons || []).map((rp) => ({
+      id: rp.id, name: rp.name, visible: rp.visible !== false, showOnLayout: rp.showOnLayout !== false,
+      strokeColor: rp.strokeColor, strokeWidth: rp.strokeWidth, strokeDash: rp.strokeDash,
+      fillColor: rp.fillColor, fillOpacity: rp.fillOpacity,
+      showLabels: !!rp.showLabels, labelField: rp.labelField, labelFields: rp.labelFields || [],
+      labelSize: rp.labelSize, labelColor: rp.labelColor, labelBold: rp.labelBold !== false,
+      bbox: rp.bbox || null
+    })),
     lineWidth: state.lineWidth,
     selectedSheets: state.selectedSheets,
     sheetsManuallyEdited: state.sheetsManuallyEdited,
@@ -439,13 +679,14 @@ function pushUndoSnapshot() {
   const snap = captureUndoSnapshot();
   if (undoStack.length && undoStack[undoStack.length - 1].snap === snap) return;
   const ptsById = new Map(state.flights.map((f) => [f.id, f.points]));
+  const refPolyFeatsById = new Map((state.refPolygons || []).map((rp) => [rp.id, rp.features]));
   const imgSrcById = new Map();
   for (const el of (state.customElements || [])) {
     if (el && el.type === 'image' && typeof el.src === 'string' && el.src.length > 256) {
       imgSrcById.set(el.id, el.src);
     }
   }
-  undoStack.push({ snap, ptsById, imgSrcById });
+  undoStack.push({ snap, ptsById, refPolyFeatsById, imgSrcById });
   if (undoStack.length > MAX_UNDO) undoStack.shift();
   updateUndoBtn();
 }
@@ -479,6 +720,16 @@ function performUndo() {
     if (d.showLabels !== undefined) state.showLabels = !!d.showLabels;
     if (d.showSheetGrid !== undefined) state.showSheetGrid = !!d.showSheetGrid;
     if (d.basemapStyle !== undefined) state.basemapStyle = d.basemapStyle;
+    if (isFinite(d.basemapOpacity)) state.basemapOpacity = Number(d.basemapOpacity);
+    if (d.showBasemap !== undefined) state.showBasemap = !!d.showBasemap;
+    if (d.showRefPolygons !== undefined) state.showRefPolygons = !!d.showRefPolygons;
+    if (Array.isArray(d.refPolygonsMeta)) {
+      const curRpFeats = new Map((state.refPolygons || []).map((rp) => [rp.id, rp.features]));
+      state.refPolygons = d.refPolygonsMeta.map((rm) => ({
+        ...rm,
+        features: curRpFeats.get(rm.id) || (entry.refPolyFeatsById && entry.refPolyFeatsById.get(rm.id)) || []
+      }));
+    }
     if (isFinite(d.lineWidth)) state.lineWidth = Number(d.lineWidth);
     state.sheetsManuallyEdited = !!d.sheetsManuallyEdited;
     state.fullTitle = d.fullTitle || '';
@@ -728,6 +979,9 @@ function resetStateForBlankProject(opts) {
   state.legendFontSize = 12.5;
   state.basemapStyle = 'esri_topo';
   state.basemapOpacity = 0.35;
+  state.showBasemap = true;
+  state.showRefPolygons = true;
+  state.refPolygons = [];
   state.lineWidth = 2.4;
   state.labelSize = 12;
   state.labelColorByFlight = false;
@@ -797,6 +1051,9 @@ async function createNewProject(name) {
 // ------------------------------------------------------------------------
 // Mode Switching (Map | Layout) & Clean Deselect
 // ------------------------------------------------------------------------
+let dirtyMapUi = true;
+let dirtyLayoutUi = true;
+
 function setWorkspaceMode(mode) {
   state.mode = mode === 'layout' ? 'layout' : 'map';
   const btnMap = document.getElementById('mode-btn-map');
@@ -810,8 +1067,19 @@ function setWorkspaceMode(mode) {
   cancelInteractiveModes(false);
 
   if (state.mode === 'map') {
+    if (dirtyMapUi) {
+      dirtyMapUi = false;
+      renderFlightList();
+      if (typeof renderRefPolyLists === 'function') renderRefPolyLists();
+      renderDrawFlightDropdown();
+      renderCorridorDropdown();
+      renderLineInspector();
+      renderTimelineDrawer();
+    }
+    syncBasemapToggleButtons();
     renderMapCanvas();
   } else {
+    dirtyLayoutUi = false;
     applyLayoutBoxesToDom();
     fitLayoutPaper();
     renderLayoutCanvas();
@@ -819,6 +1087,8 @@ function setWorkspaceMode(mode) {
     renderLegend();
     renderCustomElements();
     renderContextualInspector();
+    if (typeof renderRefPolyLists === 'function') renderRefPolyLists();
+    syncBasemapToggleButtons();
   }
 }
 
@@ -918,6 +1188,10 @@ function recomputeAndRender(skipAutoSave = false) {
   state.corridors = res.corridors;
   state.totalGaps = FI.detectCorridorGaps(state.corridors, state.projectArea, state.axis).totalGaps;
   state.extent = FI.computeFullExtent(state.corridors, state.projectArea, state.plannedLines, state.frameMargin);
+  if (!state.corridors.length && !state.projectArea && !state.plannedLines.length && state.refPolygons.length) {
+    const rpExt = computeRefPolygonsExtent(state.refPolygons, state.frameMargin);
+    if (rpExt) state.extent = rpExt;
+  }
 
   if (state.selectedCorridorKey && !state.corridors.some((c) => c.key === state.selectedCorridorKey)) {
     state.selectedCorridorKey = '';
@@ -925,20 +1199,28 @@ function recomputeAndRender(skipAutoSave = false) {
   }
   if (state.soloFlightId && !state.flights.some((f) => f.id === state.soloFlightId)) state.soloFlightId = '';
 
-  applyLayoutBoxesToDom();
-  renderFlightList();
-  renderDrawFlightDropdown();
-  renderCorridorDropdown();
-  renderLineInspector();
-  renderTimelineDrawer();
   updateQaBadges();
-  renderSheetGrid();
-  renderLegend();
-  renderCustomElements();
-  renderContextualInspector();
-
-  if (state.mode === 'map') renderMapCanvas();
-  else renderLayoutCanvas();
+  if (state.mode === 'map') {
+    dirtyMapUi = false;
+    dirtyLayoutUi = true;
+    renderFlightList();
+    if (typeof renderRefPolyLists === 'function') renderRefPolyLists();
+    renderDrawFlightDropdown();
+    renderCorridorDropdown();
+    renderLineInspector();
+    renderTimelineDrawer();
+    renderMapCanvas();
+  } else {
+    dirtyLayoutUi = false;
+    dirtyMapUi = true;
+    applyLayoutBoxesToDom();
+    renderSheetGrid();
+    renderLegend();
+    renderCustomElements();
+    renderContextualInspector();
+    if (typeof renderRefPolyLists === 'function') renderRefPolyLists();
+    renderLayoutCanvas();
+  }
 
   if (!skipAutoSave) scheduleAutoSave();
 }
@@ -993,6 +1275,9 @@ function buildProjectPayload() {
     legendTitle: state.legendTitle, legendNote: state.legendNote,
     legendCols: state.legendCols, legendFontSize: state.legendFontSize,
     basemapStyle: state.basemapStyle, basemapOpacity: state.basemapOpacity,
+    showBasemap: state.showBasemap !== false,
+    showRefPolygons: state.showRefPolygons !== false,
+    refPolygons: state.refPolygons,
     lineWidth: state.lineWidth, labelSize: state.labelStyle.fontSize,
     labelColorByFlight: state.labelStyle.colorMode === 'flight',
     labelShowLeader: state.labelStyle.leaderEnabled !== false,
@@ -1058,6 +1343,9 @@ function syncAllInputsFromState() {
   document.getElementById('sel-basemap').value = state.basemapStyle;
   document.getElementById('rng-basemap-opacity').value = Math.round(state.basemapOpacity * 100);
   document.getElementById('val-basemap-opacity').textContent = Math.round(state.basemapOpacity * 100) + '%';
+  syncBasemapToggleButtons();
+  const chkRefPolys = document.getElementById('chk-show-ref-polys');
+  if (chkRefPolys) chkRefPolys.checked = state.showRefPolygons !== false;
   document.getElementById('rng-line-width').value = state.lineWidth;
   document.getElementById('val-line-width').textContent = state.lineWidth;
   state.labelSize = state.labelStyle.fontSize;
@@ -1109,6 +1397,9 @@ function loadProjectPayload(p, skipSave = false) {
   state.legendTitle = p.legendTitle || 'คำอธิบายสัญลักษณ์'; state.legendNote = p.legendNote ?? 'ทั้งหมดใช้ BS01';
   state.legendCols = p.legendCols || 'auto'; state.legendFontSize = Number(p.legendFontSize) || 12.5;
   state.basemapStyle = p.basemapStyle || 'esri_topo'; state.basemapOpacity = isFinite(p.basemapOpacity) ? p.basemapOpacity : 0.35;
+  state.showBasemap = p.showBasemap !== undefined ? !!p.showBasemap : (state.basemapStyle !== 'none');
+  state.showRefPolygons = p.showRefPolygons !== false;
+  state.refPolygons = Array.isArray(p.refPolygons) ? p.refPolygons.map((rp, i) => normalizeRefPolygonLayer(rp, i)).filter((rp) => rp.features.length > 0) : [];
   state.lineWidth = isFinite(p.lineWidth) ? p.lineWidth : 2.4;
   state.labelSize = state.labelStyle.fontSize;
   state.labelColorByFlight = state.labelStyle.colorMode === 'flight';

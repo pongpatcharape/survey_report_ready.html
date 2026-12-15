@@ -213,8 +213,12 @@ async function renderHighResReportCanvas(targetW, targetH) {
   const tf = createMapTransform(state.extent, mapW, mapH, null, state.mapRotation);
 
   ctx.save(); ctx.beginPath(); ctx.rect(mapX, mapY, mapW, mapH); ctx.clip(); ctx.translate(mapX, mapY);
-  const pending = drawBasemapToCanvas(ctx, tf, state.basemapStyle, state.basemapOpacity, null);
-  if (pending.length) { await Promise.race([Promise.allSettled(pending), new Promise((r) => setTimeout(r, 4500))]); drawBasemapToCanvas(ctx, tf, state.basemapStyle, state.basemapOpacity, null); }
+  const effBasemap = getEffectiveBasemapStyle();
+  const pending = drawBasemapToCanvas(ctx, tf, effBasemap, state.basemapOpacity, null);
+  if (pending.length) { await Promise.race([Promise.allSettled(pending), new Promise((r) => setTimeout(r, 4500))]); drawBasemapToCanvas(ctx, tf, effBasemap, state.basemapOpacity, null); }
+
+  // 2a) Reference Polygons (WYSIWYG below flight lines & boundary)
+  drawRefPolygonsToCanvas(ctx, tf, sc, true);
 
   if (state.showProjectArea && state.projectArea && state.projectArea.outerEdges.length) {
     ctx.save(); ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.8 * sc; ctx.lineCap = 'square';
@@ -249,6 +253,9 @@ async function renderHighResReportCanvas(targetW, targetH) {
       }
     }
   }
+
+  // 2c) Reference Polygon Labels (WYSIWYG above EO points & below endpoint labels)
+  drawRefPolygonLabelsToCanvas(ctx, tf, mapW / (state.layoutMapRect.w || dims.w), true);
 
   if (state.showLabels) {
     const ps = mapW / (state.layoutMapRect.w || dims.w);

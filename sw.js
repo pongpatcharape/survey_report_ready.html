@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tgis-geostudio-pwa-v43';
+const CACHE_NAME = 'tgis-geostudio-pwa-v45';
 const APP_SHELL = [
   './',
   './index.html',
@@ -174,7 +174,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) =>
       cache.match(req, { ignoreSearch: true }).then((cached) => {
-        const netPromise = fetch(req).then((resp) => {
+        const netPromise = fetch(req, { cache: 'no-cache' }).then((resp) => {
           if (resp && resp.ok) {
             safeCachePut(cache, req, resp.clone());
           }

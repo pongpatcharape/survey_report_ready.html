@@ -518,13 +518,13 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   transform: rotate(42deg);
 }
 
-/* Clean Starline 2-Line Flight Cards */
-.flight-list { display: flex; flex-direction: column; gap: 4px; }
+/* Clean Starline 2-Line Flight Cards (Strictly 2 rows — never wraps to a 3rd row!) */
+.flight-list { display: flex; flex-direction: column; gap: 5px; }
 .flight-card {
   background: transparent;
   border: 1px solid var(--ui-border-subtle, #f0f2f5);
   border-radius: 8px;
-  padding: 6px 8px;
+  padding: 5px 6px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -541,23 +541,108 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .flight-name-in {
   flex: 1;
   min-width: 0;
-  min-height: 26px !important;
-  padding: 3px 6px !important;
-  font-size: 11.5px !important;
+  min-height: 25px !important;
+  padding: 2px 6px !important;
+  font-size: 11px !important;
   font-weight: 600;
   font-family: var(--font-mono);
 }
 .flight-card-ctrls {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 4px;
+  flex-wrap: nowrap;
+  gap: 3px;
   min-width: 0;
 }
-.flight-card-ctrls .btn.xs { padding: 2px 6px; min-height: 25px; flex-shrink: 0; }
-.flight-card-ctrls .btn.icon-only { min-width: 25px; min-height: 25px; padding: 2px; flex-shrink: 0; }
-.mini-select { width: auto !important; min-width: 54px; max-width: 72px; min-height: 25px !important; padding: 1px 4px !important; font-size: 11px !important; flex: 0 1 auto; }
-.bs-in { flex: 1 1 38px; width: auto !important; min-width: 36px; max-width: 64px; min-height: 25px !important; padding: 2px 5px !important; font-size: 11px !important; font-family: var(--font-mono); }
+.flight-card-ctrls .btn.xs { padding: 2px 5px; min-height: 24px; font-size: 10.5px; flex-shrink: 0; }
+.flight-card-ctrls .btn.icon-only { min-width: 24px; min-height: 24px; padding: 2px; flex-shrink: 0; }
+.mini-select { width: auto !important; min-width: 48px; max-width: 64px; min-height: 24px !important; padding: 1px 4px !important; font-size: 10.5px !important; flex: 0 1 60px; }
+.bs-in { flex: 1 1 32px; width: auto !important; min-width: 28px; max-width: 56px; min-height: 24px !important; padding: 2px 4px !important; font-size: 10.5px !important; font-family: var(--font-mono); }
+
+/* Reference Polygon Cards (Compact 2-row card + optional expandable style drawer) */
+.ref-poly-list { display: flex; flex-direction: column; gap: 5px; }
+.ref-poly-card {
+  background: var(--bg-subtle);
+  border: 1px solid var(--bd-hairline);
+  border-radius: 8px;
+  padding: 5px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ref-poly-card.disabled { opacity: 0.48; }
+.ref-poly-top { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.ref-poly-top input[type="color"] { width: 22px; height: 22px; flex-shrink: 0; }
+.ref-poly-name-in {
+  flex: 1;
+  min-width: 0;
+  min-height: 24px !important;
+  padding: 2px 6px !important;
+  font-size: 11px !important;
+  font-weight: 600;
+}
+.ref-poly-meta {
+  font-size: 10px;
+  color: var(--fg-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.ref-poly-ctrls {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 3px;
+  min-width: 0;
+}
+.ref-poly-ctrls .btn.xs { padding: 2px 6px; min-height: 24px; font-size: 10.5px; flex-shrink: 0; }
+.ref-poly-ctrls .btn.icon-only { min-width: 24px; min-height: 24px; padding: 2px; flex-shrink: 0; }
+.ref-poly-field-sel {
+  flex: 1 1 60px;
+  min-width: 48px;
+  width: auto !important;
+  min-height: 24px !important;
+  padding: 1px 4px !important;
+  font-size: 10.5px !important;
+}
+.ref-poly-style-drawer {
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--bd-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ref-poly-style-drawer.hidden { display: none !important; }
+.ref-poly-style-drawer .field-lbl { font-size: 10px; margin-bottom: 2px; }
+.ref-poly-card input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border-radius: 4px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  cursor: pointer;
+  flex-shrink: 0;
+  position: relative;
+  transition: background 0.12s, border-color 0.12s;
+}
+.ref-poly-card input[type="checkbox"]:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.ref-poly-card input[type="checkbox"]:checked::after {
+  content: '';
+  position: absolute;
+  left: 3.5px;
+  top: 1px;
+  width: 3.5px;
+  height: 6.5px;
+  border: solid #ffffff;
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(42deg);
+}
 
 /* Status Badges */
 .badge {
@@ -1506,40 +1591,45 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   }
 }
 
-/* Authoritative Balanced Touch Ergonomics for iPad / Touchscreen (44x44px hit targets without bloated sidebar) */
+/* Authoritative Balanced Touch Ergonomics for iPad / Touchscreen (Compact visual scale + generous hit areas) */
 @media (pointer: coarse) {
   :root {
-    --topbar-h: 54px;
+    --topbar-h: 52px;
   }
   .topbar .btn.sm {
-    min-height: 44px;
-    padding: 6px 11px;
+    min-height: 38px;
+    padding: 5px 10px;
+    font-size: 12px;
   }
   .topbar .btn.sm.icon-only {
-    min-width: 44px;
-    min-height: 44px;
-    height: 44px;
+    min-width: 38px;
+    min-height: 38px;
+    height: 38px;
   }
   .seg-btn {
-    height: 40px;
-    min-width: 44px;
-    padding: 0 13px;
+    height: 34px;
+    min-width: 42px;
+    padding: 0 12px;
+    font-size: 12px;
   }
   .proj-select {
-    min-height: 40px !important;
+    min-height: 34px !important;
+    font-size: 12px !important;
   }
   .project-cluster .btn.sm.icon-only {
-    min-width: 40px;
-    min-height: 40px;
-    height: 40px;
+    min-width: 34px;
+    min-height: 34px;
+    height: 34px;
     position: relative;
   }
   .stab-btn {
-    min-height: 44px;
+    min-height: 38px;
+    font-size: 12px;
   }
   .btn,
   .btn.sm {
-    min-height: 40px;
+    min-height: 34px;
+    font-size: 12px;
     position: relative;
   }
   .btn.sm::after,
@@ -1549,132 +1639,211 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   .project-cluster .btn.sm.icon-only::after {
     content: '';
     position: absolute;
-    inset: -5px;
+    inset: -6px;
   }
   .btn.xs {
-    min-height: 34px !important;
-    padding: 4px 9px;
+    min-height: 28px !important;
+    padding: 2px 8px;
+    font-size: 11px;
     position: relative;
   }
-  .btn.xs.icon-only,
-  .flight-card-ctrls .btn.icon-only {
-    min-width: 34px;
-    min-height: 34px !important;
-    height: 34px;
+  .btn.xs.icon-only {
+    min-width: 28px;
+    min-height: 28px !important;
+    height: 28px;
+  }
+  /* Strictly 2-row compact Flight Card on iPad — zero wrap to 3rd row, balanced typography */
+  .sidebar-pane {
+    padding: 7px;
+  }
+  .panel {
+    padding: 9px 9px;
+  }
+  .flight-card {
+    padding: 5px 6px;
+    gap: 4px;
+  }
+  .flight-card-top input[type="color"] {
+    width: 26px;
+    height: 26px;
+  }
+  .flight-name-in {
+    min-height: 28px !important;
+    padding: 2px 6px !important;
+    font-size: 11.5px !important;
   }
   .flight-card-ctrls {
-    gap: 5px;
+    flex-wrap: nowrap;
+    gap: 3px;
   }
-  .flight-card-ctrls .mini-select,
+  .flight-card-ctrls .btn.xs {
+    min-height: 28px !important;
+    padding: 2px 5px;
+    font-size: 10.5px;
+  }
+  .flight-card-ctrls .btn.xs::after {
+    inset: -6px -1px;
+  }
+  .flight-card-ctrls .btn.icon-only {
+    min-width: 27px;
+    min-height: 28px !important;
+    height: 28px;
+    padding: 2px;
+  }
+  .flight-card-ctrls .mini-select {
+    min-width: 46px;
+    max-width: 60px;
+    min-height: 28px !important;
+    padding: 1px 3px !important;
+    font-size: 11px !important;
+    flex: 0 1 56px;
+  }
   .flight-card-ctrls .bs-in {
-    min-height: 34px !important;
+    flex: 1 1 30px;
+    min-width: 28px;
+    max-width: 50px;
+    min-height: 28px !important;
+    padding: 2px 4px !important;
+    font-size: 11px !important;
+  }
+  .ref-poly-top input[type="color"] {
+    width: 26px;
+    height: 26px;
+  }
+  .ref-poly-name-in {
+    min-height: 28px !important;
+    font-size: 11.5px !important;
+  }
+  .ref-poly-ctrls .btn.xs {
+    min-height: 28px !important;
+    padding: 2px 6px;
+    font-size: 10.5px;
+  }
+  .ref-poly-ctrls .btn.xs::after {
+    inset: -6px -1px;
+  }
+  .ref-poly-ctrls .btn.icon-only {
+    min-width: 27px;
+    min-height: 28px !important;
+    height: 28px;
+    padding: 2px;
+  }
+  .ref-poly-field-sel {
+    min-height: 28px !important;
+    font-size: 11px !important;
   }
   .end-row {
-    grid-template-columns: 38px minmax(0, 1fr);
-    gap: 5px;
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 4px;
   }
   .end-row .end-name-in {
-    min-height: 34px !important;
-    font-size: 12px !important;
+    min-height: 30px !important;
+    font-size: 11.5px !important;
   }
   .end-row-actions {
     grid-column: 1 / -1;
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 6px;
+    gap: 5px;
   }
   .ctx-nav-bar {
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    gap: 6px;
+    gap: 5px;
   }
   .ctx-nav-bar::-webkit-scrollbar { display: none; }
   .ctx-chip {
-    min-height: 36px !important;
-    padding: 5px 11px;
+    min-height: 30px !important;
+    padding: 3px 10px;
+    font-size: 11px;
     flex-shrink: 0;
     position: relative;
   }
   .hud-tl .btn.xs,
   .hud-br .btn.xs {
-    min-height: 40px !important;
-    min-width: 40px;
-    padding: 4px 11px;
+    min-height: 36px !important;
+    min-width: 36px;
+    padding: 4px 10px;
+    font-size: 11.5px;
   }
   .modal-box .btn.sm {
-    min-height: 44px;
-    padding: 6px 13px;
+    min-height: 38px;
+    padding: 5px 12px;
+    font-size: 12.5px;
   }
   input[type="text"],
   input[type="number"],
   select,
   textarea {
-    min-height: 40px;
-    font-size: 16px;
+    min-height: 32px;
+    font-size: 12.5px;
     line-height: 1.45;
   }
-  .flight-card-ctrls .mini-select,
-  .flight-card-ctrls .bs-in {
-    min-height: 36px !important;
-    font-size: 13.5px !important;
+  .modal-box input[type="text"],
+  .modal-box input[type="number"],
+  .modal-box select,
+  .modal-box textarea {
+    min-height: 36px;
+    font-size: 13px;
   }
   .mini-num-in {
-    min-height: 34px !important;
-    height: 34px !important;
-    font-size: 14px !important;
+    min-height: 28px !important;
+    height: 28px !important;
+    font-size: 12px !important;
   }
   .ui-menu-item {
-    min-height: 44px;
-    padding: 9px 12px;
-    font-size: 13.5px;
+    min-height: 40px;
+    padding: 8px 11px;
+    font-size: 12.5px;
   }
   input[type="color"] {
-    width: 38px;
-    height: 38px;
+    width: 32px;
+    height: 32px;
   }
   input[type="range"] {
-    min-height: 36px;
+    min-height: 30px;
   }
   input[type="range"]::-webkit-slider-thumb {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
   }
   .check-row {
-    min-height: 34px;
-    gap: 8px;
+    min-height: 28px;
+    font-size: 11.5px;
+    gap: 6px;
   }
   .check-row input[type="checkbox"],
   .flight-card input[type="checkbox"] {
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
   }
   .check-row input[type="checkbox"]::before,
   .flight-card input[type="checkbox"]::before {
-    inset: -13px;
+    inset: -12px;
   }
   .check-row input[type="checkbox"]:checked::after,
   .flight-card input[type="checkbox"]:checked::after {
-    left: 5px;
-    top: 2px;
-    width: 4.5px;
-    height: 8.5px;
+    left: 4.5px;
+    top: 1.5px;
+    width: 4px;
+    height: 7.5px;
   }
   .sheet-pill button {
-    min-width: 34px;
-    min-height: 34px;
+    min-width: 28px;
+    min-height: 28px;
     position: relative;
   }
   .sidebar-toggle {
-    width: 36px;
-    height: 56px;
+    width: 34px;
+    height: 54px;
   }
   .sidebar-toggle::before {
     inset: -6px -10px -6px -4px;
   }
   .tl-track {
-    height: 30px;
+    height: 26px;
   }
 }

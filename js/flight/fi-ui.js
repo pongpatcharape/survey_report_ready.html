@@ -227,15 +227,15 @@ function renderFlightList() {
     btnEoSt.title = fl.eoStyle ? 'Custom EO Point Style (Click to Edit)' : 'Per-Flight EO Point Style (Inherits Global)';
     btnEoSt.addEventListener('click', () => openEoStyleModal('flight', fl.id));
 
-    const sp = document.createElement('span'); sp.style.flex = '1';
     const bU = document.createElement('button'); bU.type = 'button'; bU.className = 'btn xs icon-only'; bU.textContent = '↑'; bU.disabled = idx === 0;
+    bU.style.marginLeft = 'auto';
     bU.addEventListener('click', () => { pushUndoSnapshot(); [state.flights[idx - 1], state.flights[idx]] = [state.flights[idx], state.flights[idx - 1]]; recomputeAndRender(); });
     const bD = document.createElement('button'); bD.type = 'button'; bD.className = 'btn xs icon-only'; bD.textContent = '↓'; bD.disabled = idx === state.flights.length - 1;
     bD.addEventListener('click', () => { pushUndoSnapshot(); [state.flights[idx + 1], state.flights[idx]] = [state.flights[idx], state.flights[idx + 1]]; recomputeAndRender(); });
     const bX = document.createElement('button'); bX.type = 'button'; bX.className = 'btn xs icon-only danger'; bX.textContent = '×';
     bX.addEventListener('click', () => { pushUndoSnapshot(); state.flights.splice(idx, 1); recomputeAndRender(); });
 
-    ctrls.append(btnSolo, fixSel, bsIn, btnEoSt, sp, bU, bD, bX);
+    ctrls.append(btnSolo, fixSel, bsIn, btnEoSt, bU, bD, bX);
     card.append(top, ctrls);
     list.appendChild(card);
   });
@@ -526,17 +526,495 @@ function renderLineInspector() {
 
 
 // ------------------------------------------------------------------------
+// Reference Polygons UI & Importer (Map, Layout & High-Res Export + Labels)
+// ------------------------------------------------------------------------
+const openRefPolyStyleIds = new Set();
+
+function zoomMapToRefPolygon(lyr) {
+  if (!lyr || !lyr.bbox) return;
+  const [minLon, minLat, maxLon, maxLat] = lyr.bbox;
+  const vp = document.getElementById('map-viewport');
+  if (!vp) return;
+  const w = vp.clientWidth || 800, h = vp.clientHeight || 600;
+  const baseTf = createMapTransform(state.extent, w, h, { zoom: 1, panX: 0, panY: 0 });
+  const a = baseTf.project(minLon, maxLat);
+  const b = baseTf.project(maxLon, minLat);
+  const bw = Math.max(12, Math.abs(b[0] - a[0]));
+  const bh = Math.max(12, Math.abs(b[1] - a[1]));
+  const z = Math.max(0.4, Math.min(20, Math.min((w * 0.78) / bw, (h * 0.78) / bh)));
+  const mid = baseTf.project((minLon + maxLon) / 2, (minLat + maxLat) / 2);
+  state.mapCam = {
+    zoom: z,
+    panX: -(mid[0] - w / 2) * z,
+    panY: -(mid[1] - h / 2) * z
+  };
+  document.getElementById('map-zoom-label').textContent = Math.round(z * 100) + '%';
+  renderMapCanvas();
+}
+
+function buildRefPolyCardEl(lyr, idx, contextMode) {
+  const card = document.createElement('div');
+  card.className = 'ref-poly-card' + (lyr.visible === false ? ' disabled' : '');
+  card.dataset.refPolyId = lyr.id;
+
+  const redrawRefPoly = (useRaf = false) => {
+    if (useRaf) {
+      if (state.mode === 'map') scheduleMapCanvasRender(); else scheduleLayoutCanvasRender();
+    } else {
+      if (state.mode === 'map') renderMapCanvas(); else renderLayoutCanvas();
+    }
+    scheduleAutoSave();
+  };
+
+  // Row 1: Visible Checkbox + Color + Name + Count + Delete
+  const top = document.createElement('div');
+  top.className = 'ref-poly-top';
+
+  const cb = document.createElement('input');
+  cb.type = 'checkbox';
+  cb.checked = lyr.visible !== false;
+  cb.title = 'Show / Hide Reference Polygon';
+  cb.addEventListener('change', () => {
+    pushUndoSnapshot();
+    lyr.visible = cb.checked;
+    renderRefPolyLists();
+    redrawRefPoly(false);
+  });
+
+  const colIn = document.createElement('input');
+  colIn.type = 'color';
+  colIn.value = /^#[0-9a-f]{6}$/i.test(lyr.strokeColor || '') ? lyr.strokeColor : '#7c3aed';
+  colIn.title = 'Polygon Border & Fill Color';
+  colIn.addEventListener('input', () => {
+    lyr.strokeColor = colIn.value;
+    lyr.fillColor = colIn.value;
+    redrawRefPoly(true);
+  });
+
+  const nameIn = document.createElement('input');
+  nameIn.type = 'text';
+  nameIn.className = 'ref-poly-name-in';
+  nameIn.value = lyr.name || '';
+  nameIn.title = lyr.name || '';
+  nameIn.addEventListener('change', () => {
+    lyr.name = nameIn.value.trim() || `Reference ${idx + 1}`;
+    nameIn.value = lyr.name;
+    renderRefPolyLists();
+    scheduleAutoSave();
+  });
+
+  const meta = document.createElement('span');
+  meta.className = 'ref-poly-meta';
+  meta.textContent = `${(lyr.features || []).length}`;
+  meta.title = `${(lyr.features || []).length} polygon feature(s)`;
+
+  const bDel = document.createElement('button');
+  bDel.type = 'button';
+  bDel.className = 'btn xs icon-only danger';
+  bDel.textContent = '×';
+  bDel.title = 'Remove Reference Polygon Layer';
+  bDel.addEventListener('click', () => {
+    pushUndoSnapshot();
+    openRefPolyStyleIds.delete(lyr.id);
+    state.refPolygons = state.refPolygons.filter((x) => x.id !== lyr.id);
+    renderRefPolyLists();
+    redrawRefPoly(false);
+  });
+
+  top.append(cb, colIn, nameIn, meta, bDel);
+
+  // Row 2: Label Toggle + Label Field Select + Style Drawer Toggle + Zoom
+  const ctrls = document.createElement('div');
+  ctrls.className = 'ref-poly-ctrls';
+
+  const btnLbl = document.createElement('button');
+  btnLbl.type = 'button';
+  btnLbl.className = 'btn xs' + (lyr.showLabels ? ' active-toggle' : '');
+  btnLbl.textContent = 'Label';
+  btnLbl.setAttribute('aria-pressed', String(!!lyr.showLabels));
+  btnLbl.title = lyr.showLabels ? 'Hide Polygon Labels' : 'Show Polygon Labels';
+  btnLbl.addEventListener('click', () => {
+    pushUndoSnapshot();
+    lyr.showLabels = !lyr.showLabels;
+    renderRefPolyLists();
+    redrawRefPoly(false);
+  });
+
+  const fieldSel = document.createElement('select');
+  fieldSel.className = 'ref-poly-field-sel';
+  fieldSel.title = 'Attribute Field for Polygon Labels';
+  const fields = Array.isArray(lyr.labelFields) ? lyr.labelFields : [];
+  if (!fields.length) {
+    const o = document.createElement('option');
+    o.value = '';
+    o.textContent = '(No fields)';
+    fieldSel.appendChild(o);
+    fieldSel.disabled = true;
+  } else {
+    for (const f of fields) {
+      const o = document.createElement('option');
+      o.value = f;
+      o.textContent = f;
+      if (f === lyr.labelField) o.selected = true;
+      fieldSel.appendChild(o);
+    }
+  }
+  fieldSel.addEventListener('change', () => {
+    pushUndoSnapshot();
+    lyr.labelField = fieldSel.value;
+    if (!lyr.showLabels) lyr.showLabels = true;
+    renderRefPolyLists();
+    redrawRefPoly(false);
+  });
+
+  const styleOpenKey = `${contextMode}:${lyr.id}`;
+  const isStyleOpen = openRefPolyStyleIds.has(styleOpenKey);
+  const btnStyle = document.createElement('button');
+  btnStyle.type = 'button';
+  btnStyle.className = 'btn xs' + (isStyleOpen ? ' active-toggle' : '');
+  btnStyle.textContent = 'Style';
+  btnStyle.title = 'Polygon Fill, Stroke, Label Size & Layout Options';
+  btnStyle.addEventListener('click', () => {
+    if (openRefPolyStyleIds.has(styleOpenKey)) openRefPolyStyleIds.delete(styleOpenKey);
+    else openRefPolyStyleIds.add(styleOpenKey);
+    renderRefPolyLists();
+  });
+
+  ctrls.append(btnLbl, fieldSel, btnStyle);
+  if (contextMode === 'map') {
+    const bZoom = document.createElement('button');
+    bZoom.type = 'button';
+    bZoom.className = 'btn xs icon-only';
+    bZoom.title = 'Zoom to Reference Polygon';
+    bZoom.innerHTML = '<svg class="ico" style="width:12px;height:12px;" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
+    bZoom.addEventListener('click', () => zoomMapToRefPolygon(lyr));
+    ctrls.appendChild(bZoom);
+  }
+
+  // Optional Expandable Style Drawer
+  const drawer = document.createElement('div');
+  drawer.className = 'ref-poly-style-drawer' + (isStyleOpen ? '' : ' hidden');
+  if (isStyleOpen) {
+    const rowA = document.createElement('div');
+    rowA.className = 'grid-2';
+
+    const fFill = document.createElement('div'); fFill.className = 'field';
+    const fillPct = Math.round((Number(lyr.fillOpacity) || 0) * 100);
+    fFill.innerHTML = `<label class="field-lbl"><span>Fill Opacity</span><span>${fillPct}%</span></label>`;
+    const rFill = document.createElement('input');
+    rFill.type = 'range'; rFill.min = '0'; rFill.max = '60'; rFill.step = '5'; rFill.value = String(fillPct);
+    rFill.addEventListener('input', () => {
+      lyr.fillOpacity = Number(rFill.value) / 100;
+      const sp = fFill.querySelector('.field-lbl span:last-child');
+      if (sp) sp.textContent = rFill.value + '%';
+      redrawRefPoly(true);
+    });
+    fFill.appendChild(rFill);
+
+    const fSw = document.createElement('div'); fSw.className = 'field';
+    const swVal = Number(lyr.strokeWidth) || 1.5;
+    fSw.innerHTML = `<label class="field-lbl"><span>Border</span><span>${swVal.toFixed(1)}</span></label>`;
+    const rSw = document.createElement('input');
+    rSw.type = 'range'; rSw.min = '0.5'; rSw.max = '4.5'; rSw.step = '0.25'; rSw.value = String(swVal);
+    rSw.addEventListener('input', () => {
+      lyr.strokeWidth = parseFloat(rSw.value);
+      const sp = fSw.querySelector('.field-lbl span:last-child');
+      if (sp) sp.textContent = lyr.strokeWidth.toFixed(1);
+      redrawRefPoly(true);
+    });
+    fSw.appendChild(rSw);
+    rowA.append(fFill, fSw);
+
+    const rowB = document.createElement('div');
+    rowB.className = 'grid-2';
+
+    const fDash = document.createElement('div'); fDash.className = 'field';
+    fDash.innerHTML = '<label class="field-lbl">Line Style</label>';
+    const sDash = document.createElement('select');
+    for (const [v, t] of [['solid', 'Solid'], ['dashed', 'Dashed'], ['dotted', 'Dotted']]) {
+      const o = document.createElement('option'); o.value = v; o.textContent = t;
+      if ((lyr.strokeDash || 'solid') === v) o.selected = true;
+      sDash.appendChild(o);
+    }
+    sDash.addEventListener('change', () => {
+      pushUndoSnapshot();
+      lyr.strokeDash = sDash.value;
+      redrawRefPoly(false);
+    });
+    fDash.appendChild(sDash);
+
+    const fLsz = document.createElement('div'); fLsz.className = 'field';
+    const lsz = Number(lyr.labelSize) || 11;
+    fLsz.innerHTML = `<label class="field-lbl"><span>Label Size</span><span>${lsz}</span></label>`;
+    const rLsz = document.createElement('input');
+    rLsz.type = 'range'; rLsz.min = '7'; rLsz.max = '24'; rLsz.step = '1'; rLsz.value = String(lsz);
+    rLsz.addEventListener('input', () => {
+      lyr.labelSize = Number(rLsz.value);
+      const sp = fLsz.querySelector('.field-lbl span:last-child');
+      if (sp) sp.textContent = String(lyr.labelSize);
+      redrawRefPoly(true);
+    });
+    fLsz.appendChild(rLsz);
+    rowB.append(fDash, fLsz);
+
+    const rowC = document.createElement('div');
+    rowC.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;';
+
+    const lblColWrap = document.createElement('label');
+    lblColWrap.style.cssText = 'display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:var(--fg-secondary);';
+    lblColWrap.textContent = 'Text';
+    const lblColIn = document.createElement('input');
+    lblColIn.type = 'color';
+    lblColIn.style.cssText = 'width:22px;height:22px;';
+    lblColIn.value = /^#[0-9a-f]{6}$/i.test(lyr.labelColor || '') ? lyr.labelColor : '#1e293b';
+    lblColIn.addEventListener('input', () => {
+      lyr.labelColor = lblColIn.value;
+      redrawRefPoly(true);
+    });
+    lblColWrap.appendChild(lblColIn);
+
+    const boldWrap = document.createElement('label');
+    boldWrap.className = 'check-row';
+    const boldCb = document.createElement('input');
+    boldCb.type = 'checkbox';
+    boldCb.checked = lyr.labelBold !== false;
+    boldCb.addEventListener('change', () => { lyr.labelBold = boldCb.checked; redrawRefPoly(false); });
+    const boldSp = document.createElement('span'); boldSp.textContent = 'Bold';
+    boldWrap.append(boldCb, boldSp);
+
+    const layWrap = document.createElement('label');
+    layWrap.className = 'check-row';
+    layWrap.style.marginLeft = 'auto';
+    const layCb = document.createElement('input');
+    layCb.type = 'checkbox';
+    layCb.checked = lyr.showOnLayout !== false;
+    layCb.addEventListener('change', () => {
+      pushUndoSnapshot();
+      lyr.showOnLayout = layCb.checked;
+      redrawRefPoly(false);
+    });
+    const laySp = document.createElement('span'); laySp.textContent = 'Layout/Export';
+    layWrap.append(layCb, laySp);
+
+    rowC.append(lblColWrap, boldWrap, layWrap);
+    drawer.append(rowA, rowB, rowC);
+  }
+
+  card.append(top, ctrls, drawer);
+  return card;
+}
+
+function renderRefPolyLists() {
+  const polys = Array.isArray(state.refPolygons) ? state.refPolygons : [];
+  const mapPanel = document.getElementById('ref-poly-panel');
+  const mapCount = document.getElementById('ref-poly-count');
+  const mapList = document.getElementById('ref-poly-list');
+  if (mapCount) mapCount.textContent = String(polys.length);
+  if (mapPanel) mapPanel.classList.toggle('hidden', polys.length === 0);
+  if (mapList) {
+    mapList.innerHTML = '';
+    polys.forEach((lyr, idx) => mapList.appendChild(buildRefPolyCardEl(lyr, idx, 'map')));
+  }
+
+  const layCount = document.getElementById('layout-ref-poly-count');
+  const layList = document.getElementById('layout-ref-poly-list');
+  if (layCount) layCount.textContent = String(polys.length);
+  if (layList) {
+    layList.innerHTML = '';
+    if (!polys.length) {
+      layList.innerHTML = '<div class="muted" style="font-size:11px;text-align:center;padding:6px 2px;">Import .shp / .zip / .geojson / .kml to display on Layout &amp; Export</div>';
+    } else {
+      polys.forEach((lyr, idx) => layList.appendChild(buildRefPolyCardEl(lyr, idx, 'layout')));
+    }
+  }
+}
+
+function maybeConvertUtmCoord(pt, utmZone = 47) {
+  const x = Number(pt && pt[0]), y = Number(pt && pt[1]);
+  if (!isFinite(x) || !isFinite(y)) return null;
+  if ((Math.abs(x) > 180 || Math.abs(y) > 90) && window.TGISGeo && typeof window.TGISGeo.utmToWgs84 === 'function') {
+    const ll = window.TGISGeo.utmToWgs84(x, y, utmZone);
+    return (ll && isFinite(ll[0]) && isFinite(ll[1])) ? ll : null;
+  }
+  return [x, y];
+}
+
+function extractPolygonFeaturesFromGeoJson(obj) {
+  const out = [];
+  const collectGeom = (geom, props) => {
+    if (!geom || !geom.type) return;
+    if (geom.type === 'Polygon' && Array.isArray(geom.coordinates)) {
+      const rings = geom.coordinates
+        .map((ring) => (Array.isArray(ring) ? ring.map((pt) => maybeConvertUtmCoord(pt, 47)).filter(Boolean) : []))
+        .filter((r) => r.length >= 3);
+      if (rings.length) out.push({ type: 'Feature', properties: props || {}, geometry: { type: 'Polygon', coordinates: rings } });
+    } else if (geom.type === 'MultiPolygon' && Array.isArray(geom.coordinates)) {
+      const polys = geom.coordinates
+        .map((poly) => (Array.isArray(poly) ? poly.map((ring) => (Array.isArray(ring) ? ring.map((pt) => maybeConvertUtmCoord(pt, 47)).filter(Boolean) : [])).filter((r) => r.length >= 3) : []))
+        .filter((p) => p.length > 0);
+      if (polys.length) out.push({ type: 'Feature', properties: props || {}, geometry: { type: 'MultiPolygon', coordinates: polys } });
+    } else if (geom.type === 'GeometryCollection' && Array.isArray(geom.geometries)) {
+      geom.geometries.forEach((g) => collectGeom(g, props));
+    }
+  };
+  if (!obj || typeof obj !== 'object') return out;
+  if (obj.type === 'FeatureCollection' && Array.isArray(obj.features)) {
+    obj.features.forEach((f) => { if (f && f.geometry) collectGeom(f.geometry, f.properties || {}); });
+  } else if (obj.type === 'Feature' && obj.geometry) {
+    collectGeom(obj.geometry, obj.properties || {});
+  } else if (obj.type === 'Polygon' || obj.type === 'MultiPolygon' || obj.type === 'GeometryCollection') {
+    collectGeom(obj, {});
+  }
+  return out;
+}
+
+function pushRefPolygonLayerFromParsed(name, features, styleHint) {
+  if (!Array.isArray(features) || !features.length) return 0;
+  const idx = state.refPolygons.length;
+  const layer = normalizeRefPolygonLayer({
+    name: String(name || `Reference ${idx + 1}`).replace(/\.[^.]+$/, ''),
+    strokeColor: (styleHint && styleHint.strokeColor) || undefined,
+    fillColor: (styleHint && styleHint.fillColor) || (styleHint && styleHint.strokeColor) || undefined,
+    fillOpacity: (styleHint && isFinite(styleHint.fillOpacity)) ? styleHint.fillOpacity : 0.10,
+    showOnLayout: true,
+    features
+  }, idx);
+  if (!layer.features.length) return 0;
+  state.refPolygons.push(layer);
+  return layer.features.length;
+}
+
+async function importReferencePolygonFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return 0;
+  const zipFiles = [], jsonFiles = [], kmlFiles = [], kmzFiles = [];
+  const looseShp = { shp: [], dbf: [], prj: [], cpg: [] };
+  for (const f of files) {
+    const l = f.name.toLowerCase();
+    if (l.endsWith('.zip')) zipFiles.push(f);
+    else if (l.endsWith('.geojson') || l.endsWith('.json')) jsonFiles.push(f);
+    else if (l.endsWith('.kml')) kmlFiles.push(f);
+    else if (l.endsWith('.kmz')) kmzFiles.push(f);
+    else if (l.endsWith('.shp')) looseShp.shp.push(f);
+    else if (l.endsWith('.dbf')) looseShp.dbf.push(f);
+    else if (l.endsWith('.prj')) looseShp.prj.push(f);
+    else if (l.endsWith('.cpg')) looseShp.cpg.push(f);
+  }
+
+  let addedLayers = 0, addedFeats = 0;
+  const beforeLen = state.refPolygons.length;
+  const recordUndoOnce = () => { if (addedLayers === 0) pushUndoSnapshot(); };
+
+  for (const zf of zipFiles) {
+    try {
+      const parsedZip = await window.TGISIO.parseShapefileZip(await zf.arrayBuffer(), zf.name, 47);
+      const layers = Array.isArray(parsedZip) ? parsedZip : ((parsedZip && parsedZip.layers) || []);
+      for (const lyr of layers) {
+        if (lyr && lyr.geometryType === 'polygon' && Array.isArray(lyr.features) && lyr.features.length) {
+          recordUndoOnce();
+          const n = pushRefPolygonLayerFromParsed(lyr.name || zf.name, lyr.features, lyr.style);
+          if (n > 0) { addedLayers++; addedFeats += n; }
+        }
+      }
+    } catch (err) { showToast(`Polygon ZIP error (${zf.name}): ` + err.message); }
+  }
+
+  for (const sf of looseShp.shp) {
+    try {
+      const stem = sf.name.replace(/\.shp$/i, '').toLowerCase();
+      const mate = (arr, ext) => arr.find((x) => x.name.replace(new RegExp(`\\.${ext}$`, 'i'), '').toLowerCase() === stem);
+      const dbfF = mate(looseShp.dbf, 'dbf'), prjF = mate(looseShp.prj, 'prj'), cpgF = mate(looseShp.cpg, 'cpg');
+      const parsed = window.TGISIO.parseSingleShapefileAsync
+        ? await window.TGISIO.parseSingleShapefileAsync(
+            new Uint8Array(await sf.arrayBuffer()), dbfF ? new Uint8Array(await dbfF.arrayBuffer()) : null,
+            prjF ? await prjF.text() : '', cpgF ? await cpgF.text() : '', sf.name.replace(/\.shp$/i, ''), 47
+          )
+        : window.TGISIO.parseSingleShapefile(
+            new Uint8Array(await sf.arrayBuffer()), dbfF ? new Uint8Array(await dbfF.arrayBuffer()) : null,
+            prjF ? await prjF.text() : '', cpgF ? await cpgF.text() : '', sf.name.replace(/\.shp$/i, ''), 47
+          );
+      if (parsed && parsed.geometryType === 'polygon' && Array.isArray(parsed.features) && parsed.features.length) {
+        recordUndoOnce();
+        const n = pushRefPolygonLayerFromParsed(parsed.name || sf.name, parsed.features, parsed.style);
+        if (n > 0) { addedLayers++; addedFeats += n; }
+      }
+    } catch (err) { showToast(`Polygon SHP error (${sf.name}): ` + err.message); }
+  }
+
+  for (const jf of jsonFiles) {
+    try {
+      const obj = JSON.parse(await jf.text());
+      if (obj && obj.type === 'tgis-flight-index-v1') continue;
+      const feats = extractPolygonFeaturesFromGeoJson(obj);
+      if (feats.length) {
+        recordUndoOnce();
+        const n = pushRefPolygonLayerFromParsed(jf.name, feats);
+        if (n > 0) { addedLayers++; addedFeats += n; }
+      }
+    } catch (err) { showToast(`GeoJSON error (${jf.name}): ` + err.message); }
+  }
+
+  for (const kf of kmlFiles) {
+    try {
+      const parsed = window.TGISIO.parseKmlText(await kf.text(), kf.name);
+      const layers = Array.isArray(parsed) ? parsed : ((parsed && parsed.layers) || []);
+      for (const lyr of layers) {
+        if (lyr && lyr.geometryType === 'polygon' && Array.isArray(lyr.features) && lyr.features.length) {
+          recordUndoOnce();
+          const n = pushRefPolygonLayerFromParsed(lyr.name || kf.name, lyr.features, lyr.style);
+          if (n > 0) { addedLayers++; addedFeats += n; }
+        }
+      }
+    } catch (err) { showToast(`KML error (${kf.name}): ` + err.message); }
+  }
+
+  for (const kmzF of kmzFiles) {
+    try {
+      const parsed = await window.TGISIO.parseKmzBytes(await kmzF.arrayBuffer(), kmzF.name);
+      const layers = Array.isArray(parsed) ? parsed : ((parsed && parsed.layers) || []);
+      for (const lyr of layers) {
+        if (lyr && lyr.geometryType === 'polygon' && Array.isArray(lyr.features) && lyr.features.length) {
+          recordUndoOnce();
+          const n = pushRefPolygonLayerFromParsed(lyr.name || kmzF.name, lyr.features, lyr.style);
+          if (n > 0) { addedLayers++; addedFeats += n; }
+        }
+      }
+    } catch (err) { showToast(`KMZ error (${kmzF.name}): ` + err.message); }
+  }
+
+  if (addedLayers > 0) {
+    state.showRefPolygons = true;
+    const chk = document.getElementById('chk-show-ref-polys');
+    if (chk) chk.checked = true;
+    if (!state.corridors.length && !state.projectArea && !state.plannedLines.length) {
+      const rpExt = computeRefPolygonsExtent(state.refPolygons, state.frameMargin);
+      if (rpExt) state.extent = rpExt;
+      state.mapCam = { zoom: 1, panX: 0, panY: 0 };
+    }
+    renderRefPolyLists();
+    if (state.mode === 'map') renderMapCanvas(); else renderLayoutCanvas();
+    scheduleAutoSave();
+    showToast(`Imported ${addedLayers} ref polygon layer${addedLayers > 1 ? 's' : ''} (${addedFeats} polygons)`);
+  } else if (state.refPolygons.length === beforeLen) {
+    showToast('No Polygon geometries found in selected file(s)');
+  }
+  return addedFeats;
+}
+
+// ------------------------------------------------------------------------
 // File Importer
 // ------------------------------------------------------------------------
 async function handleImportedFiles(fileList) {
   const files = Array.from(fileList || []);
   if (!files.length) return;
-  const txtFiles = [], zipFiles = [], jsonFiles = [];
+  const txtFiles = [], zipFiles = [], jsonFiles = [], kmlFiles = [], kmzFiles = [];
   const looseShp = { shp: [], dbf: [], prj: [], cpg: [] };
   for (const f of files) {
     const l = f.name.toLowerCase();
     if (l.endsWith('.json') || l.endsWith('.geojson')) jsonFiles.push(f);
     else if (l.endsWith('.zip')) zipFiles.push(f);
+    else if (l.endsWith('.kml')) kmlFiles.push(f);
+    else if (l.endsWith('.kmz')) kmzFiles.push(f);
     else if (l.endsWith('.shp')) looseShp.shp.push(f);
     else if (l.endsWith('.dbf')) looseShp.dbf.push(f);
     else if (l.endsWith('.prj')) looseShp.prj.push(f);
@@ -544,10 +1022,15 @@ async function handleImportedFiles(fileList) {
     else if (l.endsWith('.txt') || l.endsWith('.csv') || l.endsWith('.eo')) txtFiles.push(f);
   }
 
+  let addedRefPolys = 0;
   for (const jf of jsonFiles) {
     try {
       const parsed = JSON.parse(await jf.text());
       if (parsed && parsed.type === 'tgis-flight-index-v1') { loadProjectPayload(parsed); showToast(`Loaded ${jf.name}`); return; }
+      const polyFeats = extractPolygonFeaturesFromGeoJson(parsed);
+      if (polyFeats.length) {
+        addedRefPolys += pushRefPolygonLayerFromParsed(jf.name, polyFeats);
+      }
     } catch (_) {}
   }
 
@@ -556,7 +1039,14 @@ async function handleImportedFiles(fileList) {
     try {
       const parsedZip = await window.TGISIO.parseShapefileZip(await zf.arrayBuffer(), zf.name, 47);
       const layers = Array.isArray(parsedZip) ? parsedZip : ((parsedZip && parsedZip.layers) || []);
-      for (const lyr of layers) { if (lyr && lyr.geometryType === 'line') { const ex = FI.extractPlannedLinesFromFeatures(lyr.features); state.plannedLines.push(...ex); addedShp += ex.length; state.plannedSourceName = zf.name; } }
+      for (const lyr of layers) {
+        if (lyr && lyr.geometryType === 'line') {
+          const ex = FI.extractPlannedLinesFromFeatures(lyr.features);
+          state.plannedLines.push(...ex); addedShp += ex.length; state.plannedSourceName = zf.name;
+        } else if (lyr && lyr.geometryType === 'polygon' && Array.isArray(lyr.features) && lyr.features.length) {
+          addedRefPolys += pushRefPolygonLayerFromParsed(lyr.name || zf.name, lyr.features, lyr.style);
+        }
+      }
     } catch (err) { showToast('ZIP import failed: ' + err.message); }
   }
   for (const sf of looseShp.shp) {
@@ -573,8 +1063,35 @@ async function handleImportedFiles(fileList) {
             new Uint8Array(await sf.arrayBuffer()), dbfF ? new Uint8Array(await dbfF.arrayBuffer()) : null,
             prjF ? await prjF.text() : '', cpgF ? await cpgF.text() : '', sf.name.replace(/\.shp$/i, ''), 47
           );
-      if (parsed && parsed.geometryType === 'line') { const ex = FI.extractPlannedLinesFromFeatures(parsed.features); state.plannedLines.push(...ex); addedShp += ex.length; state.plannedSourceName = sf.name; }
+      if (parsed && parsed.geometryType === 'line') {
+        const ex = FI.extractPlannedLinesFromFeatures(parsed.features);
+        state.plannedLines.push(...ex); addedShp += ex.length; state.plannedSourceName = sf.name;
+      } else if (parsed && parsed.geometryType === 'polygon' && Array.isArray(parsed.features) && parsed.features.length) {
+        addedRefPolys += pushRefPolygonLayerFromParsed(parsed.name || sf.name, parsed.features, parsed.style);
+      }
     } catch (err) { showToast(`SHP error (${sf.name}): ` + err.message); }
+  }
+  for (const kf of kmlFiles) {
+    try {
+      const parsed = window.TGISIO.parseKmlText(await kf.text(), kf.name);
+      const layers = Array.isArray(parsed) ? parsed : ((parsed && parsed.layers) || []);
+      for (const lyr of layers) {
+        if (lyr && lyr.geometryType === 'polygon' && Array.isArray(lyr.features) && lyr.features.length) {
+          addedRefPolys += pushRefPolygonLayerFromParsed(lyr.name || kf.name, lyr.features, lyr.style);
+        }
+      }
+    } catch (err) { showToast(`KML error (${kf.name}): ` + err.message); }
+  }
+  for (const kmzF of kmzFiles) {
+    try {
+      const parsed = await window.TGISIO.parseKmzBytes(await kmzF.arrayBuffer(), kmzF.name);
+      const layers = Array.isArray(parsed) ? parsed : ((parsed && parsed.layers) || []);
+      for (const lyr of layers) {
+        if (lyr && lyr.geometryType === 'polygon' && Array.isArray(lyr.features) && lyr.features.length) {
+          addedRefPolys += pushRefPolygonLayerFromParsed(lyr.name || kmzF.name, lyr.features, lyr.style);
+        }
+      }
+    } catch (err) { showToast(`KMZ error (${kmzF.name}): ` + err.message); }
   }
   if (addedShp > 0) updateShpStatusUI();
 
@@ -602,8 +1119,15 @@ async function handleImportedFiles(fileList) {
     autoDetectSheets();
     if (state.projectArea && state.projectArea.codeStr) applyPrefixToBareFlights(false);
   }
+  if (addedRefPolys > 0) state.showRefPolygons = true;
   recomputeAndRender();
-  if (addedFl || addedShp) showToast(`Imported ${addedFl} flights (${totalPts.toLocaleString()} pts)${addedShp ? `, ${addedShp} lines` : ''}`);
+  if (addedFl || addedShp || addedRefPolys) {
+    const parts = [];
+    if (addedFl) parts.push(`${addedFl} flights (${totalPts.toLocaleString()} pts)`);
+    if (addedShp) parts.push(`${addedShp} lines`);
+    if (addedRefPolys) parts.push(`${addedRefPolys} ref polygons`);
+    showToast(`Imported ${parts.join(', ')}`);
+  }
 }
 
 function applyPrefixToBareFlights(forceAll = false) {
@@ -799,7 +1323,7 @@ function applyEoStyleModalChange(mutator, recordUndo = false) {
   renderFlightList();
   renderLineInspector();
   if (!document.getElementById('legend-modal').classList.contains('hidden')) renderLegendModalTable();
-  if (state.mode === 'map') renderMapCanvas(); else renderLayoutCanvas();
+  if (state.mode === 'map') scheduleMapCanvasRender(); else scheduleLayoutCanvasRender();
   scheduleAutoSave();
 }
 
@@ -849,7 +1373,7 @@ function applyLabelPropsChange(mutator, recordUndo = false) {
   state.labelShowLeader = state.labelStyle.leaderEnabled !== false;
   syncAllInputsFromState();
   syncLabelPropsModalUI();
-  if (state.mode === 'map') renderMapCanvas(); else { renderLayoutCanvas(); renderLabelFloatBar(); }
+  if (state.mode === 'map') scheduleMapCanvasRender(); else { scheduleLayoutCanvasRender(); renderLabelFloatBar(); }
   scheduleAutoSave();
 }
 
@@ -1073,12 +1597,16 @@ function initListeners() {
   document.getElementById('btn-toggle-map-sb').addEventListener('click', () => {
     const ws = document.getElementById('workspace-map');
     setSidebarCollapsed('workspace-map', !ws.classList.contains('sidebar-collapsed'));
-    setTimeout(renderMapCanvas, 35);
+    if (!(typeof isDrawerLayout === 'function' && isDrawerLayout())) {
+      setTimeout(renderMapCanvas, 35);
+    }
   });
   document.getElementById('btn-toggle-layout-sb').addEventListener('click', () => {
     const ws = document.getElementById('workspace-layout');
     setSidebarCollapsed('workspace-layout', !ws.classList.contains('sidebar-collapsed'));
-    setTimeout(fitLayoutPaper, 35);
+    if (!(typeof isDrawerLayout === 'function' && isDrawerLayout())) {
+      setTimeout(fitLayoutPaper, 35);
+    }
   });
   document.getElementById('map-sidebar-backdrop')?.addEventListener('click', () => {
     setSidebarCollapsed('workspace-map', true, true);
@@ -1208,7 +1736,23 @@ function initListeners() {
   // Imports & Line Order
   const inEo = document.getElementById('input-eo-files'), inDir = document.getElementById('input-eo-folder');
   const inShp = document.getElementById('input-shp-files'), inProj = document.getElementById('input-proj-json');
+  const inRefPoly = document.getElementById('input-ref-poly-files');
+  const openRefPolyPicker = () => { if (inRefPoly) { inRefPoly.value = ''; inRefPoly.click(); } };
   document.getElementById('btn-add-eo').addEventListener('click', () => { inEo.value = ''; inEo.click(); });
+  document.getElementById('btn-add-ref-poly')?.addEventListener('click', openRefPolyPicker);
+  document.getElementById('btn-add-ref-poly-2')?.addEventListener('click', openRefPolyPicker);
+  document.getElementById('btn-add-ref-poly-lay')?.addEventListener('click', openRefPolyPicker);
+  inRefPoly?.addEventListener('change', () => importReferencePolygonFiles(inRefPoly.files));
+  document.getElementById('btn-clear-ref-polys')?.addEventListener('click', () => {
+    if (!state.refPolygons.length) return;
+    pushUndoSnapshot();
+    openRefPolyStyleIds.clear();
+    state.refPolygons = [];
+    renderRefPolyLists();
+    if (state.mode === 'map') renderMapCanvas(); else renderLayoutCanvas();
+    scheduleAutoSave();
+    showToast('Cleared reference polygons');
+  });
   document.getElementById('btn-add-folder').addEventListener('click', () => { inDir.value = ''; inDir.click(); });
   document.getElementById('btn-add-shp').addEventListener('click', () => { inShp.value = ''; inShp.click(); });
   document.getElementById('btn-open-json').addEventListener('click', () => {
@@ -1285,7 +1829,7 @@ function initListeners() {
     state.frameMargin = Math.max(0.02, Math.min(0.18, pct / 100));
     document.getElementById('val-frame-margin').textContent = pct + '%';
     state.extent = FI.computeFullExtent(state.corridors, state.projectArea, state.plannedLines, state.frameMargin);
-    if (state.mode === 'layout') renderLayoutCanvas(); else renderMapCanvas();
+    if (state.mode === 'layout') scheduleLayoutCanvasRender(); else scheduleMapCanvasRender();
     scheduleAutoSave();
   });
   document.getElementById('chk-center-guides').addEventListener('change', (e) => {
@@ -1834,6 +2378,17 @@ function initListeners() {
   document.getElementById('btn-modal-add-custom').addEventListener('click', () => { addManualFlight(); renderLegendModalTable(); });
 
   const redrawCurrent = () => { if (state.mode === 'map') renderMapCanvas(); else renderLayoutCanvas(); scheduleAutoSave(); };
+  const scheduleRedrawCurrent = () => { if (state.mode === 'map') scheduleMapCanvasRender(); else scheduleLayoutCanvasRender(); scheduleAutoSave(); };
+  let basemapOpacityRaf = 0;
+  const scheduleBasemapOpacityRedraw = () => {
+    if (!basemapOpacityRaf) {
+      basemapOpacityRaf = requestAnimationFrame(() => {
+        basemapOpacityRaf = 0;
+        if (state.mode === 'map') renderMapBasemapOnly(); else renderLayoutBasemapOnly();
+      });
+    }
+    scheduleAutoSave();
+  };
   document.getElementById('chk-snap-shp').addEventListener('change', (e) => { pushUndoSnapshot(); state.snapToPlanned = e.target.checked; recomputeAndRender(); });
   document.getElementById('chk-show-unflown').addEventListener('change', (e) => { pushUndoSnapshot(); state.showUnflown = e.target.checked; redrawCurrent(); });
   document.getElementById('chk-show-area').addEventListener('change', (e) => { pushUndoSnapshot(); state.showProjectArea = e.target.checked; redrawCurrent(); });
@@ -1852,15 +2407,45 @@ function initListeners() {
     state.labelShowLeader = e.target.checked;
     redrawCurrent();
   });
-  document.getElementById('sel-basemap').addEventListener('change', (e) => { pushUndoSnapshot(); state.basemapStyle = e.target.value; redrawCurrent(); });
-  document.getElementById('rng-basemap-opacity').addEventListener('input', (e) => { state.basemapOpacity = Number(e.target.value) / 100; document.getElementById('val-basemap-opacity').textContent = e.target.value + '%'; redrawCurrent(); });
-  document.getElementById('rng-line-width').addEventListener('input', (e) => { state.lineWidth = parseFloat(e.target.value); document.getElementById('val-line-width').textContent = e.target.value; redrawCurrent(); });
+  const toggleBasemapOnOff = () => {
+    pushUndoSnapshot();
+    const isCurrentlyOn = getEffectiveBasemapStyle() !== 'none';
+    if (isCurrentlyOn) {
+      state.showBasemap = false;
+    } else {
+      state.showBasemap = true;
+      if (!state.basemapStyle || state.basemapStyle === 'none') {
+        state.basemapStyle = 'esri_topo';
+        document.getElementById('sel-basemap').value = state.basemapStyle;
+      }
+    }
+    syncBasemapToggleButtons();
+    scheduleBasemapOpacityRedraw();
+    showToast(state.showBasemap ? 'Basemap: ON' : 'Basemap: OFF', 1400);
+  };
+  document.getElementById('btn-toggle-basemap-map')?.addEventListener('click', toggleBasemapOnOff);
+  document.getElementById('btn-toggle-basemap-lay')?.addEventListener('click', toggleBasemapOnOff);
+  document.getElementById('btn-toggle-basemap-lay-hud')?.addEventListener('click', toggleBasemapOnOff);
+  document.getElementById('chk-show-ref-polys')?.addEventListener('change', (e) => {
+    pushUndoSnapshot();
+    state.showRefPolygons = e.target.checked;
+    redrawCurrent();
+  });
+  document.getElementById('sel-basemap').addEventListener('change', (e) => {
+    pushUndoSnapshot();
+    state.basemapStyle = e.target.value;
+    state.showBasemap = e.target.value !== 'none';
+    syncBasemapToggleButtons();
+    scheduleBasemapOpacityRedraw();
+  });
+  document.getElementById('rng-basemap-opacity').addEventListener('input', (e) => { state.basemapOpacity = Number(e.target.value) / 100; document.getElementById('val-basemap-opacity').textContent = e.target.value + '%'; scheduleBasemapOpacityRedraw(); });
+  document.getElementById('rng-line-width').addEventListener('input', (e) => { state.lineWidth = parseFloat(e.target.value); document.getElementById('val-line-width').textContent = e.target.value; scheduleRedrawCurrent(); });
   document.getElementById('rng-label-size').addEventListener('input', (e) => {
     const v = parseFloat(e.target.value);
     state.labelStyle.fontSize = v;
     state.labelSize = v;
     document.getElementById('val-label-size').textContent = e.target.value;
-    redrawCurrent();
+    scheduleRedrawCurrent();
   });
 
   // Shared TGIS Office GIS Export (GPKG / KML / KMZ / Shapefile .zip / GeoJSON) + Report JPG/PDF/JSON
@@ -2280,8 +2865,12 @@ function initListeners() {
   document.getElementById('btn-do-send-overview').addEventListener('click', () => executeSendToOverview());
 
   let wasDrawerMode = typeof isDrawerLayout === 'function' ? isDrawerLayout() : (window.innerWidth <= 980);
-  const handleViewportResize = () => {
-    const nowDrawer = typeof isDrawerLayout === 'function' ? isDrawerLayout() : (window.innerWidth <= 980);
+  let lastResizeW = window.innerWidth;
+  let viewportResizeTimer = null;
+  const applyViewportResize = (forceRedraw = false) => {
+    const curW = window.innerWidth;
+    const widthChanged = curW !== lastResizeW;
+    const nowDrawer = typeof isDrawerLayout === 'function' ? isDrawerLayout() : (curW <= 980);
     if (nowDrawer && !wasDrawerMode) {
       setSidebarCollapsed('workspace-map', true);
       setSidebarCollapsed('workspace-layout', true);
@@ -2290,15 +2879,28 @@ function initListeners() {
       document.getElementById('layout-sidebar-backdrop')?.classList.add('hidden');
     }
     wasDrawerMode = nowDrawer;
-    if (state.mode === 'map') renderMapCanvas(); else fitLayoutPaper();
+    lastResizeW = curW;
+    // Ignore virtual-keyboard height-only resizes while typing on iPad/mobile
+    const activeTag = document.activeElement ? document.activeElement.tagName : '';
+    if (!forceRedraw && !widthChanged && (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT')) {
+      return;
+    }
+    if (state.mode === 'map') scheduleMapCanvasRender(); else fitLayoutPaper();
+  };
+  const handleViewportResize = () => {
+    clearTimeout(viewportResizeTimer);
+    viewportResizeTimer = setTimeout(() => applyViewportResize(false), 100);
   };
   window.addEventListener('resize', handleViewportResize);
-  window.addEventListener('orientationchange', () => setTimeout(handleViewportResize, 120));
+  window.addEventListener('orientationchange', () => {
+    clearTimeout(viewportResizeTimer);
+    viewportResizeTimer = setTimeout(() => applyViewportResize(true), 120);
+  });
 }
 
 window.__TGIS_FLIGHT_STATE__ = state;
 window.__TGIS_FLIGHT_API__ = {
-  handleImportedFiles, recomputeAndRender, renderHighResReportCanvas,
+  handleImportedFiles, importReferencePolygonFiles, renderRefPolyLists, recomputeAndRender, renderHighResReportCanvas,
   buildProjectPayload, loadProjectPayload, selectCorridor, deselectCorridor,
   setWorkspaceMode, setMapSidebarTab, addManualFlight, flushAutoSaveNow,
   createNewProject, switchActiveProject, fitLayoutPaper, openLegendModal,

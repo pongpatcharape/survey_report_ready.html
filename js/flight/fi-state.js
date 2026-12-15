@@ -8,6 +8,9 @@ const FI = window.TGISFlightIndex;
 const REPORT_FONT = '"TH Sarabun New", "THSarabunNew", "Sarabun", sans-serif';
 const FONT_PRESETS = {
   sarabun: '"TH Sarabun New", "THSarabunNew", "Sarabun", sans-serif',
+  anuphan: '"Anuphan", "Sarabun", sans-serif',
+  ibm_thai: '"IBM Plex Sans Thai", "Sarabun", sans-serif',
+  jakarta: '"Plus Jakarta Sans", "Anuphan", sans-serif',
   inter: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
   arial: 'Arial, Helvetica, sans-serif',
   tahoma: 'Tahoma, Geneva, sans-serif',
@@ -61,31 +64,31 @@ function defaultPageBorder() {
 
 function defaultBoxStyle(keyOrType) {
   if (keyOrType === 'title') {
-    return { bgColor: '#ffffff', bgTransparent: true, borderColor: '#1e293b', borderWidth: 0, borderStyle: 'none', borderRadius: 0, textColor: '#0f172a', fontPreset: 'sarabun', fontSize: 0, opacity: 1 };
+    return { bgColor: '#ffffff', bgTransparent: true, borderColor: '#1e293b', borderWidth: 0, borderStyle: 'none', borderRadius: 0, textColor: '#0f172a', fontPreset: 'sarabun', fontSize: 0, bold: true, italic: false, align: 'center', wrap: false, lineHeight: 1.45, opacity: 1 };
   }
   if (keyOrType === 'map') {
     return { bgColor: '#ffffff', bgTransparent: false, borderColor: '#1e293b', borderWidth: 1.5, borderStyle: 'solid', borderRadius: 0, opacity: 1 };
   }
   if (keyOrType === 'grid') {
-    return { bgColor: '#ffffff', bgTransparent: false, borderColor: '#1e293b', borderWidth: 1.4, borderStyle: 'solid', borderRadius: 0, opacity: 1 };
+    return { bgColor: '#ffffff', bgTransparent: false, borderColor: '#1e293b', borderWidth: 1.4, borderStyle: 'solid', borderRadius: 0, textColor: '#334155', mainTextColor: '#0f172a', highlightColor: '#dc2626', fontPreset: 'sarabun', fontSize: 0, bold: false, italic: false, opacity: 1 };
   }
   if (keyOrType === 'legend') {
-    return { bgColor: '#ffffff', bgTransparent: false, borderColor: '#1e293b', borderWidth: 1.4, borderStyle: 'solid', borderRadius: 0, textColor: '#0f172a', fontPreset: 'sarabun', opacity: 1 };
+    return { bgColor: '#ffffff', bgTransparent: false, borderColor: '#1e293b', borderWidth: 1.4, borderStyle: 'solid', borderRadius: 0, textColor: '#0f172a', headerColor: '#0f172a', itemColor: '#1e293b', headerFontSize: 15, fontPreset: 'sarabun', bold: false, italic: false, lineHeight: 1.55, opacity: 1 };
   }
   if (keyOrType === 'north') {
-    return { bgColor: '#ffffff', bgTransparent: false, borderColor: '#1e293b', borderWidth: 0, borderStyle: 'none', borderRadius: 6, textColor: '#0f172a', opacity: 0.92 };
+    return { bgColor: '#ffffff', bgTransparent: false, borderColor: '#1e293b', borderWidth: 0, borderStyle: 'none', borderRadius: 6, textColor: '#0f172a', fontPreset: 'inter', fontSize: 14, opacity: 0.92 };
   }
   if (keyOrType === 'text') {
-    return { bgColor: '#ffffff', bgTransparent: false, borderColor: '#cbd5e1', borderWidth: 1, borderStyle: 'solid', borderRadius: 4, textColor: '#0f172a', fontPreset: 'sarabun', fontSize: 13, bold: false, italic: false, align: 'left', opacity: 1 };
+    return { bgColor: '#ffffff', bgTransparent: false, borderColor: '#cbd5e1', borderWidth: 1, borderStyle: 'solid', borderRadius: 4, textColor: '#0f172a', fontPreset: 'sarabun', fontSize: 13, bold: false, italic: false, align: 'left', lineHeight: 1.55, opacity: 1 };
   }
   if (keyOrType === 'image') {
     return { bgColor: '#ffffff', bgTransparent: true, borderColor: '#cbd5e1', borderWidth: 0, borderStyle: 'none', borderRadius: 0, opacity: 1 };
   }
   if (keyOrType === 'scalebar') {
-    return { bgColor: '#ffffff', bgTransparent: false, borderColor: '#cbd5e1', borderWidth: 1, borderStyle: 'solid', borderRadius: 4, textColor: '#0f172a', fontPreset: 'sarabun', fontSize: 11, opacity: 0.95 };
+    return { bgColor: '#ffffff', bgTransparent: false, borderColor: '#cbd5e1', borderWidth: 1, borderStyle: 'solid', borderRadius: 4, textColor: '#0f172a', fontPreset: 'sarabun', fontSize: 11, bold: true, italic: false, opacity: 0.95 };
   }
   if (keyOrType === 'summary') {
-    return { bgColor: '#ffffff', bgTransparent: false, borderColor: '#1e293b', borderWidth: 1.2, borderStyle: 'solid', borderRadius: 0, textColor: '#0f172a', fontPreset: 'sarabun', fontSize: 12, opacity: 1 };
+    return { bgColor: '#ffffff', bgTransparent: false, borderColor: '#1e293b', borderWidth: 1.2, borderStyle: 'solid', borderRadius: 0, textColor: '#0f172a', fontPreset: 'sarabun', fontSize: 12, bold: false, italic: false, lineHeight: 1.55, opacity: 1 };
   }
   return { bgColor: '#ffffff', bgTransparent: true, borderColor: '#1e293b', borderWidth: 1.5, borderStyle: 'solid', borderRadius: 0, opacity: 1 };
 }
@@ -162,10 +165,17 @@ function resolveEoPointStyle(flight, corridorKey) {
 
 function resolveLabelRenderProps(lbl) {
   const ls = state.labelStyle || defaultLabelStyle();
-  const fontFamily = resolveLabelFontFamily(ls);
+  const ov = (lbl && state.labelOverrides)
+    ? (state.labelOverrides[lbl.key] || (lbl.legacyKey && state.labelOverrides[lbl.legacyKey]) || null)
+    : null;
+  const fontFamily = (ov && ov.fontPreset && FONT_PRESETS[ov.fontPreset])
+    ? FONT_PRESETS[ov.fontPreset]
+    : resolveLabelFontFamily(ls);
   const fontSize = (lbl && isFinite(lbl.customFontSize) && lbl.customFontSize > 0) ? lbl.customFontSize : (Number(ls.fontSize) || 12);
-  const fontWeight = ls.bold !== false ? '700' : '400';
-  const fontStyle = ls.italic ? 'italic' : 'normal';
+  const isBold = (ov && typeof ov.bold === 'boolean') ? ov.bold : (ls.bold !== false);
+  const isItalic = (ov && typeof ov.italic === 'boolean') ? ov.italic : !!ls.italic;
+  const fontWeight = isBold ? '700' : '400';
+  const fontStyle = isItalic ? 'italic' : 'normal';
   const fillColor = (lbl && lbl.customColor)
     ? lbl.customColor
     : (ls.colorMode === 'flight' ? (lbl ? lbl.color : '#0f172a') : (ls.color || '#0f172a'));
@@ -789,8 +799,12 @@ async function createNewProject(name) {
 // ------------------------------------------------------------------------
 function setWorkspaceMode(mode) {
   state.mode = mode === 'layout' ? 'layout' : 'map';
-  document.getElementById('mode-btn-map').classList.toggle('active', state.mode === 'map');
-  document.getElementById('mode-btn-layout').classList.toggle('active', state.mode === 'layout');
+  const btnMap = document.getElementById('mode-btn-map');
+  const btnLay = document.getElementById('mode-btn-layout');
+  btnMap.classList.toggle('active', state.mode === 'map');
+  btnLay.classList.toggle('active', state.mode === 'layout');
+  btnMap.setAttribute('aria-selected', String(state.mode === 'map'));
+  btnLay.setAttribute('aria-selected', String(state.mode === 'layout'));
   document.getElementById('workspace-map').classList.toggle('hidden', state.mode !== 'map');
   document.getElementById('workspace-layout').classList.toggle('hidden', state.mode !== 'layout');
   cancelInteractiveModes(false);
@@ -810,8 +824,12 @@ function setWorkspaceMode(mode) {
 
 function setMapSidebarTab(tab) {
   state.mapTab = tab === 'inspector' ? 'inspector' : 'flights';
-  document.getElementById('stab-flights').classList.toggle('active', state.mapTab === 'flights');
-  document.getElementById('stab-inspector').classList.toggle('active', state.mapTab === 'inspector');
+  const tFl = document.getElementById('stab-flights');
+  const tIn = document.getElementById('stab-inspector');
+  tFl.classList.toggle('active', state.mapTab === 'flights');
+  tIn.classList.toggle('active', state.mapTab === 'inspector');
+  tFl.setAttribute('aria-selected', String(state.mapTab === 'flights'));
+  tIn.setAttribute('aria-selected', String(state.mapTab === 'inspector'));
   document.getElementById('mpane-flights').classList.toggle('hidden', state.mapTab !== 'flights');
   document.getElementById('mpane-inspector').classList.toggle('hidden', state.mapTab !== 'inspector');
 }

@@ -32,8 +32,8 @@
         <span>Map</span>
       </a>
       <div class="seg-control" role="tablist" aria-label="Workspace Mode">
-        <button id="mode-btn-map" type="button" class="seg-btn active" data-mode="map"><span>Map</span></button>
-        <button id="mode-btn-layout" type="button" class="seg-btn" data-mode="layout"><span>Layout</span></button>
+        <button id="mode-btn-map" type="button" class="seg-btn active" role="tab" aria-selected="true" aria-controls="workspace-map" data-mode="map"><span>Map</span></button>
+        <button id="mode-btn-layout" type="button" class="seg-btn" role="tab" aria-selected="false" aria-controls="workspace-layout" data-mode="layout"><span>Layout</span></button>
       </div>
       <div class="topbar-divider proj-bar">
         <div class="project-cluster">
@@ -92,13 +92,13 @@
        WORKSPACE 1: MAP MODE (Data Import, QA, Strip Timeline, Line Editing)
        ======================================================================= -->
   <div id="workspace-map" class="workspace">
-    <aside class="sidebar">
-      <nav class="sidebar-tabs" role="tablist">
-        <button id="stab-flights" type="button" class="stab-btn active" data-mtab="flights">
+    <aside id="map-sidebar" class="sidebar" aria-label="Map Sidebar">
+      <nav class="sidebar-tabs" role="tablist" aria-label="Map Sidebar Tabs">
+        <button id="stab-flights" type="button" class="stab-btn active" role="tab" aria-selected="true" aria-controls="mpane-flights" data-mtab="flights">
           <span>Flights</span>
           <span id="flight-count" class="count-chip">0</span>
         </button>
-        <button id="stab-inspector" type="button" class="stab-btn" data-mtab="inspector">
+        <button id="stab-inspector" type="button" class="stab-btn" role="tab" aria-selected="false" aria-controls="mpane-inspector" data-mtab="inspector">
           <span>Inspector</span>
         </button>
       </nav>
@@ -238,10 +238,11 @@
         </div>
       </div>
     </aside>
+    <div id="map-sidebar-backdrop" class="sidebar-backdrop hidden" aria-hidden="true"></div>
 
     <!-- MAP STAGE -->
     <main class="stage">
-      <button id="btn-toggle-map-sb" type="button" class="sidebar-toggle" title="Toggle Sidebar">
+      <button id="btn-toggle-map-sb" type="button" class="sidebar-toggle" title="Toggle Sidebar" aria-label="Toggle Sidebar" aria-expanded="true" aria-controls="map-sidebar">
         <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
       </button>
 
@@ -302,10 +303,10 @@
        WORKSPACE 2: LAYOUT MODE (Print Composer, Free Boxes, Labels, Export)
        ======================================================================= -->
   <div id="workspace-layout" class="workspace hidden">
-    <aside class="sidebar">
+    <aside id="layout-sidebar" class="sidebar" aria-label="Layout Sidebar">
       <!-- Sticky Top Composer Actions (+ Add Element, Templates, Center H) -->
       <div class="ctx-toolbar">
-        <button id="btn-add-element" type="button" class="btn sm primary" style="flex:1;">+ Add Element</button>
+        <button id="btn-add-element" type="button" class="btn sm primary" aria-haspopup="menu" aria-expanded="false" aria-controls="add-element-menu">+ Add Element</button>
         <button id="btn-open-templates" type="button" class="btn sm">Templates</button>
         <button id="btn-center-box-h" type="button" class="btn sm" title="Center Selected Box Horizontally">Center H</button>
 
@@ -436,6 +437,9 @@
               </label>
               <input id="inp-full-title" type="text">
             </div>
+            <label class="check-row" style="margin-top:6px;">
+              <input id="chk-title-wrap" type="checkbox"><span>Wrap Long Title</span>
+            </label>
           </div>
         </div>
 
@@ -510,8 +514,22 @@
               <h2 class="panel-title">Adjoining Sheet Grid</h2>
               <button id="btn-grid-edit-sheets" type="button" class="btn xs soft">Edit Sheets</button>
             </div>
-            <div class="muted" style="font-size:11px;line-height:1.45;">
+            <div class="muted" style="font-size:11px;line-height:1.5;margin-bottom:8px;">
               Always oriented North-Up. Click any sheet cell directly on the paper to add or remove L7018 sheets from the block.
+            </div>
+            <div class="grid-3-tight">
+              <div class="field">
+                <label class="field-lbl" for="inp-grid-main-color">Main Text</label>
+                <input id="inp-grid-main-color" type="color" value="#0f172a" style="width:100%;height:28px;">
+              </div>
+              <div class="field">
+                <label class="field-lbl" for="inp-grid-adj-color">Adj. Text</label>
+                <input id="inp-grid-adj-color" type="color" value="#334155" style="width:100%;height:28px;">
+              </div>
+              <div class="field">
+                <label class="field-lbl" for="inp-grid-hl-color">Highlight</label>
+                <input id="inp-grid-hl-color" type="color" value="#dc2626" style="width:100%;height:28px;">
+              </div>
             </div>
           </div>
         </div>
@@ -543,8 +561,22 @@
                 </select>
               </div>
               <div class="field">
-                <label class="field-lbl" for="rng-legend-font"><span>Font</span><span id="val-legend-font">12.5</span></label>
-                <input id="rng-legend-font" type="range" min="9.5" max="17" step="0.5" value="12.5">
+                <label class="field-lbl" for="rng-legend-font"><span>Item Font</span><span id="val-legend-font">12.5</span></label>
+                <input id="rng-legend-font" type="range" min="8" max="24" step="0.5" value="12.5">
+              </div>
+            </div>
+            <div class="field" style="margin-top:6px;">
+              <label class="field-lbl" for="rng-legend-hd-font"><span>Header Font</span><span id="val-legend-hd-font">15</span></label>
+              <input id="rng-legend-hd-font" type="range" min="10" max="28" step="0.5" value="15">
+            </div>
+            <div class="grid-2" style="margin-top:6px;">
+              <div class="field">
+                <label class="field-lbl" for="inp-legend-hd-color">Header Color</label>
+                <input id="inp-legend-hd-color" type="color" value="#0f172a" style="width:100%;height:28px;">
+              </div>
+              <div class="field">
+                <label class="field-lbl" for="inp-legend-item-color">Items Color</label>
+                <input id="inp-legend-item-color" type="color" value="#1e293b" style="width:100%;height:28px;">
               </div>
             </div>
           </div>
@@ -559,9 +591,28 @@
             <div class="muted" style="font-size:11px;margin-bottom:8px;">
               Automatically rotates with Map Rotation while keeping the letter N upright.
             </div>
+            <div class="grid-2" style="margin-bottom:7px;">
+              <div class="field">
+                <label class="field-lbl" for="inp-north-color">Arrow &amp; N Color</label>
+                <input id="inp-north-color" type="color" value="#0f172a" style="width:100%;height:28px;">
+              </div>
+              <div class="field">
+                <label class="field-lbl" for="sel-north-font">N Font</label>
+                <select id="sel-north-font">
+                  <option value="inter">Inter</option>
+                  <option value="sarabun">TH Sarabun New</option>
+                  <option value="anuphan">Anuphan</option>
+                  <option value="ibm_thai">IBM Plex Sans Thai</option>
+                  <option value="jakarta">Plus Jakarta Sans</option>
+                  <option value="arial">Arial</option>
+                  <option value="tahoma">Tahoma</option>
+                  <option value="segoe">Segoe UI</option>
+                </select>
+              </div>
+            </div>
             <div class="field">
-              <label class="field-lbl" for="inp-north-color">Arrow Color</label>
-              <input id="inp-north-color" type="color" value="#0f172a" style="width:100%;height:28px;">
+              <label class="field-lbl" for="rng-north-size"><span>N Font Size</span><span id="val-north-size">14</span></label>
+              <input id="rng-north-size" type="range" min="10" max="24" step="1" value="14">
             </div>
           </div>
         </div>
@@ -571,12 +622,12 @@
           <div class="panel">
             <div class="panel-hd">
               <h2 id="ctx-custom-title" class="panel-title">Element</h2>
-              <div style="display:flex;gap:4px;">
-                <button id="btn-el-dup" type="button" class="btn xs" title="Duplicate Element">Dup</button>
-                <button id="btn-el-front" type="button" class="btn xs" title="Bring Forward">Up</button>
-                <button id="btn-el-back" type="button" class="btn xs" title="Send Backward">Dn</button>
-                <button id="btn-el-del" type="button" class="btn xs danger" title="Delete Element">Del</button>
-              </div>
+            </div>
+            <div class="el-action-bar">
+              <button id="btn-el-dup" type="button" class="btn xs" title="Duplicate Element">Dup</button>
+              <button id="btn-el-front" type="button" class="btn xs" title="Bring Forward">Up</button>
+              <button id="btn-el-back" type="button" class="btn xs" title="Send Backward">Dn</button>
+              <button id="btn-el-del" type="button" class="btn xs danger" title="Delete Element">Del</button>
             </div>
 
             <!-- Type: Text Box -->
@@ -667,7 +718,7 @@
         <div id="ctx-pane-boxstyle" class="ctx-pane hidden">
           <div class="panel">
             <div class="panel-hd">
-              <h2 class="panel-title">Box Appearance</h2>
+              <h2 class="panel-title">Typography &amp; Box Style</h2>
               <button id="btn-box-style-reset" type="button" class="btn xs">Reset</button>
             </div>
             <div id="box-typo-row" class="grid-2" style="margin-bottom:7px;">
@@ -675,19 +726,45 @@
                 <label class="field-lbl" for="sel-box-font">Font</label>
                 <select id="sel-box-font">
                   <option value="sarabun">TH Sarabun New</option>
+                  <option value="anuphan">Anuphan</option>
+                  <option value="ibm_thai">IBM Plex Sans Thai</option>
+                  <option value="jakarta">Plus Jakarta Sans</option>
                   <option value="inter">Inter</option>
                   <option value="arial">Arial</option>
                   <option value="tahoma">Tahoma</option>
+                  <option value="segoe">Segoe UI</option>
                 </select>
               </div>
-              <div class="field">
+              <div id="box-text-color-field" class="field">
                 <label class="field-lbl" for="inp-box-text-color">Text Color</label>
                 <input id="inp-box-text-color" type="color" value="#0f172a" style="width:100%;height:28px;">
               </div>
             </div>
             <div id="box-fontsize-row" class="field" style="margin-bottom:7px;">
-              <label class="field-lbl" for="rng-box-fontsize"><span>Font Size</span><span id="val-box-fontsize">13</span></label>
-              <input id="rng-box-fontsize" type="range" min="9" max="36" step="1" value="13">
+              <label class="field-lbl" for="rng-box-fontsize">
+                <span>Font Size (px)</span>
+                <span class="fontsize-inline-ctrls">
+                  <span id="val-box-fontsize" class="sr-only">13</span>
+                  <input id="inp-box-fontsize" type="number" class="mini-num-in" min="8" max="64" step="1" value="13" aria-label="Font size in pixels">
+                  <button id="btn-box-fontsize-auto" type="button" class="btn xs hidden" title="Auto size from box height">Auto</button>
+                </span>
+              </label>
+              <input id="rng-box-fontsize" type="range" min="8" max="64" step="1" value="13">
+            </div>
+            <div id="box-text-style-row" class="box-text-style-row hidden">
+              <div class="style-btn-group" role="group" aria-label="Text weight and style">
+                <button id="btn-box-bold" type="button" class="btn xs" title="Bold" aria-pressed="false"><strong>B</strong></button>
+                <button id="btn-box-italic" type="button" class="btn xs" title="Italic" aria-pressed="false"><em>I</em></button>
+              </div>
+              <div id="box-align-group" class="style-btn-group" role="group" aria-label="Text alignment">
+                <button id="btn-box-align-left" type="button" class="btn xs" data-box-align="left" title="Align Left">L</button>
+                <button id="btn-box-align-center" type="button" class="btn xs" data-box-align="center" title="Align Center">C</button>
+                <button id="btn-box-align-right" type="button" class="btn xs" data-box-align="right" title="Align Right">R</button>
+              </div>
+            </div>
+            <div id="box-lineheight-row" class="field hidden" style="margin-bottom:7px;">
+              <label class="field-lbl" for="rng-box-lineheight"><span>Line Height</span><span id="val-box-lineheight">1.50</span></label>
+              <input id="rng-box-lineheight" type="range" min="1.1" max="2.0" step="0.05" value="1.5">
             </div>
             <div class="grid-2" style="margin-bottom:7px;align-items:end;">
               <div class="field">
@@ -725,22 +802,67 @@
               <label class="field-lbl" for="rng-box-opacity"><span>Opacity</span><span id="val-box-opacity">100%</span></label>
               <input id="rng-box-opacity" type="range" min="10" max="100" step="5" value="100">
             </div>
+
+            <details id="box-geom-details" class="box-geom-details">
+              <summary>Position &amp; Align (X / Y / W / H)</summary>
+              <div class="geom-grid">
+                <div class="field">
+                  <label class="field-lbl" for="inp-box-x">X</label>
+                  <input id="inp-box-x" type="number" step="1" min="0">
+                </div>
+                <div class="field">
+                  <label class="field-lbl" for="inp-box-y">Y</label>
+                  <input id="inp-box-y" type="number" step="1" min="0">
+                </div>
+                <div class="field">
+                  <label class="field-lbl" for="inp-box-w">W</label>
+                  <input id="inp-box-w" type="number" step="1" min="20">
+                </div>
+                <div class="field">
+                  <label class="field-lbl" for="inp-box-h">H</label>
+                  <input id="inp-box-h" type="number" step="1" min="20">
+                </div>
+              </div>
+              <div class="align-btn-grid" role="group" aria-label="Align box on page">
+                <button type="button" class="btn xs" data-align-box="left" title="Align Left Margin">Left</button>
+                <button type="button" class="btn xs" data-align-box="center-h" title="Center Horizontally">Center</button>
+                <button type="button" class="btn xs" data-align-box="right" title="Align Right Margin">Right</button>
+                <button type="button" class="btn xs" data-align-box="top" title="Align Top Margin">Top</button>
+                <button type="button" class="btn xs" data-align-box="center-v" title="Center Vertically">Mid</button>
+                <button type="button" class="btn xs" data-align-box="bottom" title="Align Bottom Margin">Bottom</button>
+                <button type="button" class="btn xs soft" data-align-box="full-w" title="Stretch Full Width">Full W</button>
+              </div>
+            </details>
           </div>
         </div>
       </div>
     </aside>
+    <div id="layout-sidebar-backdrop" class="sidebar-backdrop hidden" aria-hidden="true"></div>
 
     <!-- LAYOUT COMPOSER STAGE -->
     <main class="stage">
-      <button id="btn-toggle-layout-sb" type="button" class="sidebar-toggle" title="Toggle Sidebar">
+      <button id="btn-toggle-layout-sb" type="button" class="sidebar-toggle" title="Toggle Sidebar" aria-label="Toggle Sidebar" aria-expanded="true" aria-controls="layout-sidebar">
         <svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
       </button>
 
       <!-- Floating Selected Label Override Toolbar -->
       <div id="label-float-bar" class="label-float-bar hidden">
         <span id="lbl-float-dot" style="width:8px;height:8px;border-radius:99px;display:inline-block;flex-shrink:0;"></span>
-        <input id="inp-lbl-text" type="text" class="lfb-in" style="width:128px;font-family:var(--font-mono);font-weight:700;" title="Label Text Override" placeholder="Label text">
+        <input id="inp-lbl-text" type="text" class="lfb-in" style="width:120px;font-family:var(--font-mono);font-weight:700;" title="Label Text Override" placeholder="Label text">
+        <select id="sel-lbl-font" class="lfb-in" style="width:106px;" title="Label Font Override">
+          <option value="">Font: Global</option>
+          <option value="sarabun">Sarabun</option>
+          <option value="anuphan">Anuphan</option>
+          <option value="ibm_thai">IBM Plex Thai</option>
+          <option value="jakarta">Jakarta Sans</option>
+          <option value="inter">Inter</option>
+          <option value="arial">Arial</option>
+          <option value="tahoma">Tahoma</option>
+          <option value="segoe">Segoe UI</option>
+        </select>
         <input id="inp-lbl-size" type="number" class="lfb-in" style="width:52px;" min="6" max="36" step="0.5" title="Font Size (blank = Global)" placeholder="Size">
+        <button id="btn-lbl-bold" type="button" class="btn xs" title="Toggle Label Bold" aria-pressed="false"><strong>B</strong></button>
+        <button id="btn-lbl-italic" type="button" class="btn xs" title="Toggle Label Italic" aria-pressed="false"><em>I</em></button>
         <input id="inp-lbl-color" type="color" title="Label Color Override" style="width:24px;height:24px;padding:1px;border:1px solid var(--bd-hairline);border-radius:5px;cursor:pointer;background:#fff;">
         <button id="btn-lbl-color-auto" type="button" class="btn xs" title="Use Global / Flight Color">Auto</button>
         <select id="sel-lbl-angle" class="lfb-in" style="width:70px;" title="Label Rotation">
@@ -764,13 +886,15 @@
             <div id="page-border-frame" class="page-border-frame hidden"></div>
 
             <!-- 1. Title Box -->
-            <div id="box-title" class="layout-box draggable report-title-bar" data-box="title">
+            <div id="box-title" class="layout-box draggable report-title-bar" data-box="title" tabindex="0">
               <span id="report-title-display">Flight Index Report</span>
+              <div class="box-resize-edge edge-e" data-resize="title" data-resize-edge="e"></div>
+              <div class="box-resize-edge edge-s" data-resize="title" data-resize-edge="s"></div>
               <div class="box-resize-handle" data-resize="title"></div>
             </div>
 
             <!-- 2. Map Frame Box -->
-            <div id="box-map" class="layout-box report-map-frame" data-box="map">
+            <div id="box-map" class="layout-box report-map-frame" data-box="map" tabindex="0">
               <div class="map-move-handle" data-move-map>Move Map Frame</div>
               <div id="layout-map-inner" class="report-map-inner">
                 <canvas id="layout-basemap-canvas"></canvas>
@@ -778,27 +902,33 @@
                 <canvas id="layout-eo-canvas"></canvas>
                 <svg id="layout-overlay-svg" xmlns="http://www.w3.org/2000/svg"></svg>
               </div>
+              <div class="box-resize-edge edge-e" data-resize="map" data-resize-edge="e"></div>
+              <div class="box-resize-edge edge-s" data-resize="map" data-resize-edge="s"></div>
               <div class="box-resize-handle" data-resize="map"></div>
             </div>
 
             <!-- 3. Adjoining Sheet Grid Box -->
-            <div id="box-grid" class="layout-box draggable sheet-grid-box" data-box="grid">
+            <div id="box-grid" class="layout-box draggable sheet-grid-box" data-box="grid" tabindex="0">
               <div id="sheet-grid-inner" style="display:grid;width:100%;height:100%;"></div>
+              <div class="box-resize-edge edge-e" data-resize="grid" data-resize-edge="e"></div>
+              <div class="box-resize-edge edge-s" data-resize="grid" data-resize-edge="s"></div>
               <div class="box-resize-handle" data-resize="grid"></div>
             </div>
 
             <!-- 4. Legend Box (Column-Major Top-to-Bottom!) -->
-            <div id="box-legend" class="layout-box draggable legend-box" data-box="legend">
+            <div id="box-legend" class="layout-box draggable legend-box" data-box="legend" tabindex="0">
               <div class="legend-hd">
                 <span id="legend-title-display" class="legend-title">คำอธิบายสัญลักษณ์</span>
                 <span id="legend-note-display" class="legend-note">ทั้งหมดใช้ BS01</span>
               </div>
               <div id="legend-items" class="legend-items"></div>
+              <div class="box-resize-edge edge-e" data-resize="legend" data-resize-edge="e"></div>
+              <div class="box-resize-edge edge-s" data-resize="legend" data-resize-edge="s"></div>
               <div class="box-resize-handle" data-resize="legend"></div>
             </div>
 
             <!-- 5. Draggable & Resizable North Arrow (Auto-Rotates with Map Rotation!) -->
-            <div id="box-north" class="layout-box draggable north-box" data-box="north" title="North Arrow (Drag or Resize)">
+            <div id="box-north" class="layout-box draggable north-box" data-box="north" title="North Arrow (Drag or Resize)" tabindex="0">
               <svg id="north-arrow-svg" viewBox="0 0 64 76" xmlns="http://www.w3.org/2000/svg">
                 <g id="north-arrow-rot" transform="rotate(0 32 38)">
                   <text id="north-arrow-n" x="32" y="10.5" text-anchor="middle" dominant-baseline="central" font-family="Inter, sans-serif" font-size="14" font-weight="800" fill="#0f172a" transform="rotate(0 32 10.5)">N</text>
@@ -806,6 +936,8 @@
                   <polygon points="32,20 22,60 32,50" fill="#ffffff" stroke="#0f172a" stroke-width="1.2" stroke-linejoin="round"/>
                 </g>
               </svg>
+              <div class="box-resize-edge edge-e" data-resize="north" data-resize-edge="e"></div>
+              <div class="box-resize-edge edge-s" data-resize="north" data-resize-edge="s"></div>
               <div class="box-resize-handle" data-resize="north"></div>
             </div>
 
@@ -831,10 +963,10 @@
   </div>
 
   <!-- MODAL: Flights & Legend Table Editor -->
-  <div id="legend-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <div id="legend-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="legend-modal-title">
     <div class="modal-box wide">
       <div class="panel-hd" style="margin-bottom:10px;">
-        <h2 style="margin:0;font-size:14px;font-weight:700;">Flights &amp; Legend Table</h2>
+        <h2 id="legend-modal-title" style="margin:0;font-size:14px;font-weight:700;">Flights &amp; Legend Table</h2>
         <button id="btn-close-legend-modal" type="button" class="btn sm primary">Done</button>
       </div>
       <div class="grid-2" style="margin-bottom:10px;background:var(--bg-subtle);padding:9px;border-radius:8px;border:1px solid var(--bd-hairline);">
@@ -868,7 +1000,7 @@
   </div>
 
   <!-- MODAL: EO Points Style (Global / Per-Flight / Per-Line Cascade) -->
-  <div id="eo-style-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <div id="eo-style-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="eo-modal-title">
     <div class="modal-box" style="width:min(460px, 96vw);">
       <div class="panel-hd" style="margin-bottom:10px;">
         <div>
@@ -932,11 +1064,11 @@
   </div>
 
   <!-- MODAL: Label Properties Pro -->
-  <div id="label-props-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <div id="label-props-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="label-props-modal-title">
     <div class="modal-box" style="width:min(540px, 96vw);">
       <div class="panel-hd" style="margin-bottom:10px;">
         <div>
-          <h2 style="margin:0;font-size:14px;font-weight:700;">Label Properties</h2>
+          <h2 id="label-props-modal-title" style="margin:0;font-size:14px;font-weight:700;">Label Properties</h2>
           <div class="muted" style="font-size:11px;margin-top:2px;">Global defaults for Map, Layout, and Export (click any label on Layout for per-label override)</div>
         </div>
         <button id="btn-close-label-props" type="button" class="btn sm primary">Done</button>
@@ -949,6 +1081,9 @@
             <label class="field-lbl" for="sel-lp-font-preset">Font Family Preset</label>
             <select id="sel-lp-font-preset">
               <option value="sarabun">TH Sarabun New / Sarabun</option>
+              <option value="anuphan">Anuphan (Thai Modern)</option>
+              <option value="ibm_thai">IBM Plex Sans Thai</option>
+              <option value="jakarta">Plus Jakarta Sans</option>
               <option value="inter">Inter / Sans-Serif</option>
               <option value="arial">Arial</option>
               <option value="tahoma">Tahoma</option>
@@ -1055,11 +1190,11 @@
   </div>
 
   <!-- MODAL: Layout Templates (Save / Apply / Export / Import .json) -->
-  <div id="templates-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <div id="templates-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="templates-modal-title">
     <div class="modal-box" style="width:min(580px, 96vw);">
       <div class="panel-hd" style="margin-bottom:10px;">
         <div>
-          <h2 style="margin:0;font-size:14px;font-weight:700;">Layout Templates</h2>
+          <h2 id="templates-modal-title" style="margin:0;font-size:14px;font-weight:700;">Layout Templates</h2>
           <div class="muted" style="font-size:11px;margin-top:2px;">Apply a saved form layout to any block without overwriting flight data</div>
         </div>
         <button id="btn-close-templates" type="button" class="btn sm primary">Done</button>
@@ -1087,11 +1222,11 @@
   </div>
 
   <!-- MODAL: Manage Local Projects (Matches Overview Manage Project modal) -->
-  <div id="proj-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <div id="proj-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="proj-modal-title">
     <div class="modal-box" style="width:min(460px, 96vw);">
       <div class="panel-hd" style="margin-bottom:10px;">
         <div>
-          <h2 style="margin:0;font-size:14px;font-weight:700;">Manage Project</h2>
+          <h2 id="proj-modal-title" style="margin:0;font-size:14px;font-weight:700;">Manage Project</h2>
           <div id="proj-modal-meta" class="muted" style="font-size:11px;margin-top:2px;"></div>
         </div>
         <button id="btn-close-proj-modal" type="button" class="btn sm">Close</button>
@@ -1135,11 +1270,11 @@
   </div>
 
   <!-- MODAL: Unified GIS & Report Export (Shared TGIS Office IO Engine) -->
-  <div id="export-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <div id="export-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
     <div class="modal-box" style="width:min(540px, 96vw);">
       <div class="panel-hd" style="margin-bottom:10px;">
         <div>
-          <h2 style="margin:0;font-size:14px;font-weight:700;">Export Flight Index</h2>
+          <h2 id="export-modal-title" style="margin:0;font-size:14px;font-weight:700;">Export Flight Index</h2>
           <div class="muted" style="font-size:11px;margin-top:2px;">Standard GIS formats for ArcGIS Pro, QGIS &amp; Google Earth (WGS84 / EPSG:4326)</div>
         </div>
         <button id="btn-close-export-modal" type="button" class="btn sm">Close</button>
@@ -1198,11 +1333,11 @@
   </div>
 
   <!-- MODAL: Send to Overview Map -->
-  <div id="send-overview-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <div id="send-overview-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="send-overview-modal-title">
     <div class="modal-box" style="width:min(480px, 96vw);">
       <div class="panel-hd" style="margin-bottom:10px;">
         <div>
-          <h2 style="margin:0;font-size:14px;font-weight:700;">Add to Map &amp; Layout</h2>
+          <h2 id="send-overview-modal-title" style="margin:0;font-size:14px;font-weight:700;">Add to Map &amp; Layout</h2>
           <div class="muted" style="font-size:11px;margin-top:2px;">ส่ง Layer แนวบินกลับเข้าแผนที่หลัก (ส่งซ้ำจะอัปเดตทับ Layer เดิมให้อัตโนมัติ)</div>
         </div>
         <button id="btn-close-send-overview" type="button" class="btn sm">Close</button>
@@ -1260,10 +1395,10 @@
   </div>
 
   <!-- MODAL: Cloud Hub -->
-  <div id="cloud-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <div id="cloud-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cloud-modal-title">
     <div class="modal-box">
       <div class="panel-hd" style="margin-bottom:10px;">
-        <h2 style="margin:0;font-size:14px;font-weight:700;">TGIS Cloud Hub</h2>
+        <h2 id="cloud-modal-title" style="margin:0;font-size:14px;font-weight:700;">TGIS Cloud Hub</h2>
         <button id="btn-close-cloud" type="button" class="btn sm">Close</button>
       </div>
       <div id="cloud-no-profile" class="hidden" style="padding:16px;background:var(--bg-subtle);border-radius:8px;text-align:center;">

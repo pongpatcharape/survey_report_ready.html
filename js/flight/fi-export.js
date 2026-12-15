@@ -182,11 +182,28 @@ async function renderHighResReportCanvas(targetW, targetH) {
   ctx.save();
   ctx.globalAlpha = isFinite(tSt.opacity) ? tSt.opacity : 1;
   ctx.fillStyle = tSt.textColor || '#0f172a';
-  const titleFs = (tSt.fontSize && tSt.fontSize > 0) ? tSt.fontSize : Math.max(16, Math.min(64, Math.round(tb.h * 0.78)));
+  const titleFs = (tSt.fontSize && tSt.fontSize > 0) ? tSt.fontSize : Math.max(14, Math.min(64, Math.round(tb.h * 0.72)));
   const titleFont = FONT_PRESETS[tSt.fontPreset] || REPORT_FONT;
-  ctx.font = `700 ${titleFs * sc}px ${titleFont}`;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(state.fullTitle || 'Flight Index Report', (tb.x + tb.w / 2) * sc, (tb.y + tb.h / 2) * sc);
+  const titleWeight = tSt.bold === false ? '400' : '700';
+  const titleStyle = tSt.italic ? 'italic' : 'normal';
+  const titleAlign = tSt.align || 'center';
+  const titlePadX = 8 * sc;
+  ctx.font = `${titleStyle} ${titleWeight} ${titleFs * sc}px ${titleFont}`;
+  ctx.textAlign = titleAlign;
+  ctx.textBaseline = 'middle';
+  const titleX = titleAlign === 'left'
+    ? (tb.x * sc + titlePadX)
+    : (titleAlign === 'right' ? ((tb.x + tb.w) * sc - titlePadX) : ((tb.x + tb.w / 2) * sc));
+  const titleText = state.fullTitle || 'Flight Index Report';
+  if (tSt.wrap) {
+    const lines = wrapCanvasLines(ctx, titleText, Math.max(20, tb.w * sc - titlePadX * 2));
+    const lh = titleFs * sc * (isFinite(Number(tSt.lineHeight)) ? Number(tSt.lineHeight) : 1.45);
+    const totalH = (lines.length - 1) * lh;
+    const startY = (tb.y + tb.h / 2) * sc - totalH / 2;
+    lines.forEach((ln, idx) => ctx.fillText(ln, titleX, startY + idx * lh));
+  } else {
+    ctx.fillText(titleText, titleX, (tb.y + tb.h / 2) * sc);
+  }
   ctx.restore();
 
   // 2) Map Frame (with Map Rotation!)
@@ -272,9 +289,15 @@ async function renderHighResReportCanvas(targetW, targetH) {
   if (state.showSheetGrid && state.projectArea && state.projectArea.gridRows.length) {
     const pa = state.projectArea, gb = state.layoutBoxes.grid;
     const gSt = getEffectiveBoxStyle(gb, 'grid');
+    const gFont = FONT_PRESETS[gSt.fontPreset] || REPORT_FONT;
+    const gStyle = gSt.italic ? 'italic' : 'normal';
     const gx0 = gb.x * sc, gy0 = gb.y * sc, gw = gb.w * sc, gh = gb.h * sc;
     const cw = gw / pa.gridCols, ch = gh / pa.gridRowCount;
-    const cFont = Math.max(8, Math.min(18, Math.round((gb.h / pa.gridRowCount) * 0.34))) * sc;
+    const autoGridFs = Math.max(8, Math.min(20, Math.round((gb.h / pa.gridRowCount) * 0.34)));
+    const cFont = ((gSt.fontSize && gSt.fontSize > 0) ? Number(gSt.fontSize) : autoGridFs) * sc;
+    const adjColor = gSt.textColor || '#334155';
+    const mainColor = gSt.mainTextColor || '#0f172a';
+    const hlColor = gSt.highlightColor || '#dc2626';
     drawStyledBoxCanvas(ctx, gx0, gy0, gw, gh, gSt, sc, true, false);
     const isMainAt = (gx, gy) => pa.cellSet.has(`${gx},${gy}`);
     for (let r = 0; r < pa.gridRows.length; r++) {
@@ -283,15 +306,16 @@ async function renderHighResReportCanvas(targetW, targetH) {
         if (cell.isMain) { ctx.fillStyle = 'rgba(254,226,226,0.22)'; ctx.fillRect(cx, cy, cw, ch); }
         ctx.strokeStyle = '#475569'; ctx.lineWidth = 0.7 * sc; ctx.strokeRect(cx, cy, cw, ch);
         if (cell.roman) {
-          ctx.fillStyle = cell.isMain ? '#0f172a' : '#334155';
-          ctx.font = `${cell.isMain ? 700 : 600} ${cFont}px ${REPORT_FONT}`;
+          ctx.fillStyle = cell.isMain ? mainColor : adjColor;
+          const cwWeight = cell.isMain ? 800 : (gSt.bold ? 700 : 600);
+          ctx.font = `${gStyle} ${cwWeight} ${cFont}px ${gFont}`;
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillText(cell.roman, cx + cw / 2, cy + ch / 2);
         }
       }
     }
     drawStyledBoxCanvas(ctx, gx0, gy0, gw, gh, gSt, sc, false, true);
-    ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 2.6 * sc; ctx.lineCap = 'square';
+    ctx.strokeStyle = hlColor; ctx.lineWidth = 2.6 * sc; ctx.lineCap = 'square';
     for (let r = 0; r < pa.gridRows.length; r++) {
       for (let colIdx = 0; colIdx < pa.gridRows[r].length; colIdx++) {
         const cell = pa.gridRows[r][colIdx]; if (!cell.isMain) continue;
@@ -308,22 +332,33 @@ async function renderHighResReportCanvas(targetW, targetH) {
   const items = getVisibleLegendFlights(), lb = state.layoutBoxes.legend;
   const lSt = getEffectiveBoxStyle(lb, 'legend');
   const lFont = FONT_PRESETS[lSt.fontPreset] || REPORT_FONT;
+  const lStyle = lSt.italic ? 'italic' : 'normal';
+  const hdFs = isFinite(Number(lSt.headerFontSize)) ? Number(lSt.headerFontSize) : 15;
+  const hdColor = lSt.headerColor || lSt.textColor || '#0f172a';
+  const itemColor = lSt.itemColor || '#1e293b';
+  const lLh = isFinite(Number(lSt.lineHeight)) ? Number(lSt.lineHeight) : 1.55;
   const legX = lb.x * sc, legY = lb.y * sc, legW = lb.w * sc, legH = lb.h * sc;
   drawStyledBoxCanvas(ctx, legX, legY, legW, legH, lSt, sc);
   ctx.save();
   ctx.globalAlpha = isFinite(lSt.opacity) ? lSt.opacity : 1;
-  ctx.fillStyle = lSt.textColor || '#0f172a'; ctx.font = `700 ${Math.round(15 * sc)}px ${lFont}`;
+  ctx.fillStyle = hdColor; ctx.font = `${lStyle} 700 ${Math.round(hdFs * sc)}px ${lFont}`;
   ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   ctx.fillText(state.legendTitle || 'คำอธิบายสัญลักษณ์', legX + 10 * sc, legY + 5 * sc);
-  if (state.legendNote) { ctx.textAlign = 'right'; ctx.font = `700 ${Math.round(14.5 * sc)}px ${lFont}`; ctx.fillText(state.legendNote, legX + legW - 10 * sc, legY + 5 * sc); }
+  if (state.legendNote) {
+    ctx.textAlign = 'right';
+    ctx.font = `${lStyle} 700 ${Math.round(Math.max(9, hdFs - 0.5) * sc)}px ${lFont}`;
+    ctx.fillText(state.legendNote, legX + legW - 10 * sc, legY + 5 * sc);
+  }
 
   const useSingle = state.legendCols === '1' || (state.legendCols === 'auto' && items.length <= 4);
   const cols = useSingle ? 1 : 2;
   const rowsPerCol = cols === 1 ? Math.max(1, items.length) : Math.max(1, Math.ceil(items.length / 2));
   const colW = (legW - 20 * sc) / cols;
-  const rowH = Math.min(20 * sc, Math.max(14 * sc, (legH - 30 * sc) / rowsPerCol));
-  const startY = legY + 30 * sc;
-  ctx.font = `600 ${Math.round(state.legendFontSize * sc)}px ${lFont}`;
+  const headerOffset = Math.max(28, hdFs * 1.85) * sc;
+  const desiredRowH = state.legendFontSize * lLh * sc;
+  const rowH = Math.min(desiredRowH, Math.max(14 * sc, (legH - headerOffset - 4 * sc) / rowsPerCol));
+  const startY = legY + headerOffset + rowH * 0.35;
+  ctx.font = `${lStyle} ${lSt.bold ? 700 : 600} ${Math.round(state.legendFontSize * sc)}px ${lFont}`;
   ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
 
   items.forEach((fl, i) => {
@@ -333,7 +368,7 @@ async function renderHighResReportCanvas(targetW, targetH) {
     const ix = legX + 10 * sc + cIdx * colW, iy = startY + rIdx * rowH;
     ctx.strokeStyle = fl.color; ctx.lineWidth = 3.2 * sc; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(ix, iy); ctx.lineTo(ix + 22 * sc, iy); ctx.stroke();
-    ctx.fillStyle = '#1e293b'; ctx.fillText(formatFlightLegendText(fl), ix + 28 * sc, iy + 0.5 * sc, colW - 34 * sc);
+    ctx.fillStyle = itemColor; ctx.fillText(formatFlightLegendText(fl), ix + 28 * sc, iy + 0.5 * sc, colW - 34 * sc);
   });
   ctx.restore();
 
@@ -342,6 +377,8 @@ async function renderHighResReportCanvas(targetW, targetH) {
     const nb = state.layoutBoxes.north;
     const nSt = getEffectiveBoxStyle(nb, 'north');
     const nc = nSt.textColor || '#0f172a';
+    const nFont = FONT_PRESETS[nSt.fontPreset] || FONT_PRESETS.inter;
+    const nFs = isFinite(Number(nSt.fontSize)) && Number(nSt.fontSize) > 0 ? Number(nSt.fontSize) : 14;
     const nx = nb.x * sc, ny = nb.y * sc, nw = nb.w * sc, nh = nb.h * sc;
     drawStyledBoxCanvas(ctx, nx, ny, nw, nh, nSt, sc);
     const ns = Math.min(nw / 64, nh / 76);
@@ -356,7 +393,7 @@ async function renderHighResReportCanvas(targetW, targetH) {
     ctx.translate(32, 10.5);
     ctx.rotate(-deg * Math.PI / 180);
     ctx.fillStyle = nc;
-    ctx.font = '800 14px Inter, sans-serif';
+    ctx.font = `800 ${nFs}px ${nFont}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('N', 0, 0);
@@ -388,6 +425,7 @@ async function renderHighResReportCanvas(targetW, targetH) {
     if (el.type === 'text') {
       const padX = 8 * sc, padY = 6 * sc;
       const fs = (st.fontSize || 13) * sc;
+      const lhMult = isFinite(Number(st.lineHeight)) ? Number(st.lineHeight) : 1.55;
       ctx.font = `${st.italic ? 'italic' : 'normal'} ${st.bold ? '700' : '500'} ${fs}px ${fontFam}`;
       ctx.fillStyle = st.textColor || '#0f172a';
       ctx.textBaseline = 'top';
@@ -395,7 +433,7 @@ async function renderHighResReportCanvas(targetW, targetH) {
       ctx.textAlign = align;
       const tx = align === 'center' ? (ex + ew / 2) : (align === 'right' ? (ex + ew - padX) : (ex + padX));
       const lines = wrapCanvasLines(ctx, el.content || '', Math.max(20, ew - padX * 2));
-      const lh = fs * 1.3;
+      const lh = fs * lhMult;
       lines.forEach((ln, idx) => ctx.fillText(ln, tx, ey + padY + idx * lh));
     } else if (el.type === 'image' && el.src) {
       const en = getCachedCustomImage(el.src);
@@ -409,10 +447,12 @@ async function renderHighResReportCanvas(targetW, targetH) {
       const spec = computeScaleBarSpec(el);
       const col = st.textColor || '#0f172a';
       const fs = (st.fontSize || 11) * sc;
+      const fw = st.bold === false ? '500' : '700';
+      const fStyle = st.italic ? 'italic' : 'normal';
       const barW = spec.barPx * sc;
       const bx0 = ex + (ew - barW) / 2;
       const midY = ey + eh * 0.50;
-      ctx.font = `700 ${fs}px ${fontFam}`;
+      ctx.font = `${fStyle} ${fw} ${fs}px ${fontFam}`;
       ctx.fillStyle = col;
       ctx.textBaseline = 'bottom';
       ctx.textAlign = 'left'; ctx.fillText(spec.startLabel, bx0, midY - 4 * sc);
@@ -436,26 +476,31 @@ async function renderHighResReportCanvas(targetW, targetH) {
           ctx.strokeRect(bx0 + i * segW, midY, segW, bh);
         }
       }
-      ctx.font = `600 ${Math.max(9 * sc, fs - 1 * sc)}px ${fontFam}`;
-      ctx.fillStyle = '#475569'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.save();
+      ctx.globalAlpha = (isFinite(st.opacity) ? st.opacity : 1) * 0.78;
+      ctx.font = `${fStyle} 600 ${Math.max(9 * sc, fs - 1 * sc)}px ${fontFam}`;
+      ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
       ctx.fillText(`1 : ${spec.rf.toLocaleString()}`, ex + ew / 2, midY + 9 * sc);
+      ctx.restore();
     } else if (el.type === 'summary') {
       const rows = computeMissionSummaryRows(el);
       const padX = 8 * sc, padY = 6 * sc;
       const fs = (st.fontSize || 12) * sc;
+      const lhMult = isFinite(Number(st.lineHeight)) ? Number(st.lineHeight) : 1.55;
+      const fStyle = st.italic ? 'italic' : 'normal';
       ctx.fillStyle = st.textColor || '#0f172a';
-      ctx.font = `700 ${fs + 1 * sc}px ${fontFam}`;
+      ctx.font = `${fStyle} 700 ${fs + 1 * sc}px ${fontFam}`;
       ctx.textAlign = 'left'; ctx.textBaseline = 'top';
       ctx.fillText(el.title || 'สรุปข้อมูลการบิน', ex + padX, ey + padY);
-      const divY = ey + padY + (fs + 4 * sc);
+      const divY = ey + padY + (fs * lhMult + 2 * sc);
       ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1 * sc;
       ctx.beginPath(); ctx.moveTo(ex + padX, divY); ctx.lineTo(ex + ew - padX, divY); ctx.stroke();
-      const rowH = fs * 1.45;
+      const rowH = fs * lhMult;
       rows.forEach(([k, v], idx) => {
         const ry = divY + 4 * sc + idx * rowH;
-        ctx.font = `600 ${fs}px ${fontFam}`; ctx.fillStyle = '#475569'; ctx.textAlign = 'left';
+        ctx.font = `${fStyle} 600 ${fs}px ${fontFam}`; ctx.fillStyle = '#475569'; ctx.textAlign = 'left';
         ctx.fillText(k, ex + padX, ry);
-        ctx.font = `700 ${fs}px ${fontFam}`; ctx.fillStyle = st.textColor || '#0f172a'; ctx.textAlign = 'right';
+        ctx.font = `${fStyle} ${st.bold === false ? 600 : 700} ${fs}px ${fontFam}`; ctx.fillStyle = st.textColor || '#0f172a'; ctx.textAlign = 'right';
         ctx.fillText(v, ex + ew - padX, ry);
       });
     }

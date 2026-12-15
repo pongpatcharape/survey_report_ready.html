@@ -40,6 +40,104 @@ function applyPageBorderToDom() {
   el.style.borderColor = pb.color || '#0f172a';
 }
 
+function applyBuiltInBoxTypography(key, el, b, st) {
+  if (!el || !b) return;
+  const fontFam = FONT_PRESETS[st.fontPreset] || REPORT_FONT;
+  if (key === 'title') {
+    el.style.color = st.textColor || '#0f172a';
+    el.style.fontFamily = fontFam;
+    const autoFs = Math.max(14, Math.min(64, Math.round(b.h * 0.72)));
+    el.style.fontSize = (st.fontSize && st.fontSize > 0 ? st.fontSize : autoFs) + 'px';
+    el.style.fontWeight = st.bold === false ? '400' : '700';
+    el.style.fontStyle = st.italic ? 'italic' : 'normal';
+    const align = st.align || 'center';
+    el.style.textAlign = align;
+    el.style.justifyContent = align === 'left' ? 'flex-start' : (align === 'right' ? 'flex-end' : 'center');
+    el.style.lineHeight = String(isFinite(Number(st.lineHeight)) ? Number(st.lineHeight) : 1.45);
+    el.classList.toggle('title-wrap', !!st.wrap);
+  } else if (key === 'legend') {
+    el.style.fontFamily = fontFam;
+    const hdFs = isFinite(Number(st.headerFontSize)) ? Number(st.headerFontSize) : 15;
+    const hdColor = st.headerColor || st.textColor || '#0f172a';
+    const itemColor = st.itemColor || '#1e293b';
+    const lh = isFinite(Number(st.lineHeight)) ? Number(st.lineHeight) : 1.55;
+    const lt = document.getElementById('legend-title-display');
+    const ln = document.getElementById('legend-note-display');
+    if (lt) {
+      lt.style.color = hdColor;
+      lt.style.fontSize = hdFs + 'px';
+      lt.style.fontStyle = st.italic ? 'italic' : 'normal';
+    }
+    if (ln) {
+      ln.style.color = hdColor;
+      ln.style.fontSize = Math.max(9, hdFs - 0.5) + 'px';
+      ln.style.fontStyle = st.italic ? 'italic' : 'normal';
+    }
+    const itemsWrap = document.getElementById('legend-items');
+    if (itemsWrap) {
+      const itemNodes = itemsWrap.querySelectorAll('.legend-item');
+      itemNodes.forEach((node) => {
+        node.style.color = itemColor;
+        node.style.fontSize = state.legendFontSize + 'px';
+        node.style.fontWeight = st.bold ? '700' : '600';
+        node.style.fontStyle = st.italic ? 'italic' : 'normal';
+        node.style.lineHeight = String(lh);
+      });
+    }
+  } else if (key === 'grid') {
+    el.style.fontFamily = fontFam;
+    updateSheetGridStylesInPlace();
+  } else if (key === 'north') {
+    const nc = st.textColor || '#0f172a';
+    const nFontFam = FONT_PRESETS[st.fontPreset] || FONT_PRESETS.inter;
+    const nFs = isFinite(Number(st.fontSize)) && Number(st.fontSize) > 0 ? Number(st.fontSize) : 14;
+    const nTxt = document.getElementById('north-arrow-n');
+    const nPolys = el.querySelectorAll('#north-arrow-rot polygon');
+    if (nTxt) {
+      nTxt.setAttribute('fill', nc);
+      nTxt.setAttribute('font-family', nFontFam);
+      nTxt.setAttribute('font-size', String(nFs));
+    }
+    if (nPolys[0]) { nPolys[0].setAttribute('fill', nc); nPolys[0].setAttribute('stroke', nc); }
+    if (nPolys[1]) { nPolys[1].setAttribute('stroke', nc); }
+  }
+}
+
+function updateSheetGridStylesInPlace() {
+  const inner = document.getElementById('sheet-grid-inner');
+  const pa = state.projectArea;
+  const gb = state.layoutBoxes.grid;
+  if (!inner || !pa || !gb || !pa.gridRowCount) return;
+  const st = getEffectiveBoxStyle(gb, 'grid');
+  const fontFam = FONT_PRESETS[st.fontPreset] || REPORT_FONT;
+  const autoPx = Math.max(8, Math.min(20, Math.round((gb.h / pa.gridRowCount) * 0.34)));
+  const fontPx = (st.fontSize && st.fontSize > 0) ? Number(st.fontSize) : autoPx;
+  const adjColor = st.textColor || '#334155';
+  const mainColor = st.mainTextColor || '#0f172a';
+  const hlColor = st.highlightColor || '#dc2626';
+  const cells = inner.children;
+  let idx = 0;
+  const isMainAt = (gx, gy) => pa.cellSet.has(`${gx},${gy}`);
+  for (const row of pa.gridRows) {
+    for (const cell of row) {
+      const div = cells[idx++];
+      if (!div) continue;
+      div.style.fontFamily = fontFam;
+      div.style.fontSize = fontPx + 'px';
+      div.style.fontStyle = st.italic ? 'italic' : 'normal';
+      div.style.fontWeight = cell.isMain ? '800' : (st.bold ? '700' : '600');
+      div.style.color = cell.isMain ? mainColor : adjColor;
+      if (cell.isMain) {
+        const hlBorder = `2.4px solid ${hlColor}`;
+        div.style.borderTop = !isMainAt(cell.gx, cell.gy + 1) ? hlBorder : '';
+        div.style.borderBottom = !isMainAt(cell.gx, cell.gy - 1) ? hlBorder : '';
+        div.style.borderLeft = !isMainAt(cell.gx - 1, cell.gy) ? hlBorder : '';
+        div.style.borderRight = !isMainAt(cell.gx + 1, cell.gy) ? hlBorder : '';
+      }
+    }
+  }
+}
+
 function applyLayoutBoxesToDom() {
   const { w: sw, h: sh } = getSheetDims();
   const sheet = document.getElementById('report-sheet');
@@ -58,27 +156,7 @@ function applyLayoutBoxesToDom() {
     el.classList.toggle('box-selected', state.selectedBox === key);
     const st = getEffectiveBoxStyle(b, key);
     applyBoxStyleToDomEl(el, st);
-    if (key === 'title') {
-      el.style.color = st.textColor || '#0f172a';
-      el.style.fontFamily = FONT_PRESETS[st.fontPreset] || REPORT_FONT;
-      const autoFs = Math.max(16, Math.min(64, Math.round(b.h * 0.78)));
-      el.style.fontSize = (st.fontSize && st.fontSize > 0 ? st.fontSize : autoFs) + 'px';
-    }
-    if (key === 'legend') {
-      el.style.fontFamily = FONT_PRESETS[st.fontPreset] || REPORT_FONT;
-      const lt = document.getElementById('legend-title-display');
-      const ln = document.getElementById('legend-note-display');
-      if (lt) lt.style.color = st.textColor || '#0f172a';
-      if (ln) ln.style.color = st.textColor || '#0f172a';
-    }
-    if (key === 'north') {
-      const nc = st.textColor || '#0f172a';
-      const nTxt = document.getElementById('north-arrow-n');
-      const nPolys = el.querySelectorAll('#north-arrow-rot polygon');
-      if (nTxt) nTxt.setAttribute('fill', nc);
-      if (nPolys[0]) { nPolys[0].setAttribute('fill', nc); nPolys[0].setAttribute('stroke', nc); }
-      if (nPolys[1]) { nPolys[1].setAttribute('stroke', nc); }
-    }
+    applyBuiltInBoxTypography(key, el, b, st);
   }
   const northEl = document.getElementById('box-north');
   if (northEl) northEl.style.display = state.showNorthArrow ? 'flex' : 'none';
@@ -191,6 +269,92 @@ function getCachedCustomImage(src) {
   return entry;
 }
 
+function findCustomElementDom(elId) {
+  const layer = document.getElementById('custom-elements-layer');
+  if (!layer) return null;
+  for (let i = 0; i < layer.children.length; i++) {
+    if (layer.children[i].dataset && layer.children[i].dataset.box === elId) {
+      return layer.children[i];
+    }
+  }
+  return null;
+}
+
+function applyCustomElementStyleInPlace(el) {
+  const box = findCustomElementDom(el.id);
+  if (!box) { renderCustomElements(); return; }
+  const st = getEffectiveBoxStyle(el, el.type);
+  box.style.left = Math.round(el.x) + 'px';
+  box.style.top = Math.round(el.y) + 'px';
+  box.style.width = Math.round(el.w) + 'px';
+  box.style.height = Math.round(el.h) + 'px';
+  box.style.zIndex = String(el.zIndex || 12);
+  applyBoxStyleToDomEl(box, st);
+  const fontFam = FONT_PRESETS[st.fontPreset] || REPORT_FONT;
+  if (el.type === 'text') {
+    const inner = box.querySelector('.el-text-inner');
+    if (inner) {
+      inner.style.fontFamily = fontFam;
+      inner.style.fontSize = (st.fontSize || 13) + 'px';
+      inner.style.fontWeight = st.bold ? '700' : '500';
+      inner.style.fontStyle = st.italic ? 'italic' : 'normal';
+      inner.style.color = st.textColor || '#0f172a';
+      inner.style.textAlign = st.align || 'left';
+      inner.style.lineHeight = String(isFinite(Number(st.lineHeight)) ? Number(st.lineHeight) : 1.55);
+      inner.textContent = el.content || 'Text Box';
+    }
+  } else if (el.type === 'summary') {
+    const inner = box.querySelector('.el-summary-inner');
+    if (inner) {
+      const fs = st.fontSize || 12;
+      const lh = isFinite(Number(st.lineHeight)) ? Number(st.lineHeight) : 1.55;
+      inner.style.fontFamily = fontFam;
+      inner.style.fontSize = fs + 'px';
+      inner.style.color = st.textColor || '#0f172a';
+      inner.style.fontStyle = st.italic ? 'italic' : 'normal';
+      const hd = inner.querySelector('.el-summary-title');
+      if (hd) {
+        hd.style.fontSize = (fs + 1) + 'px';
+        hd.style.color = st.textColor || '#0f172a';
+        hd.style.lineHeight = String(lh);
+      }
+      inner.querySelectorAll('.el-summary-tbl td').forEach((td, i) => {
+        td.style.lineHeight = String(lh);
+        if (i % 2 === 1) {
+          td.style.color = st.textColor || '#0f172a';
+          td.style.fontWeight = st.bold === false ? '600' : '700';
+        }
+      });
+    }
+  } else if (el.type === 'scalebar') {
+    renderCustomElements();
+  }
+}
+
+function applySelectedBoxStyleInPlace(target) {
+  if (!target) return;
+  if (target.isCustom) {
+    applyCustomElementStyleInPlace(target.obj);
+    return;
+  }
+  const key = target.key;
+  const el = document.getElementById('box-' + key);
+  const b = target.obj;
+  if (!el || !b) return;
+  const st = getEffectiveBoxStyle(b, key);
+  el.style.left = Math.round(b.x) + 'px';
+  el.style.top = Math.round(b.y) + 'px';
+  el.style.width = Math.round(b.w) + 'px';
+  el.style.height = Math.round(b.h) + 'px';
+  applyBoxStyleToDomEl(el, st);
+  applyBuiltInBoxTypography(key, el, b, st);
+  if (key === 'map') {
+    const mapBw = st.borderStyle === 'none' ? 0 : (Number(st.borderWidth) || 0);
+    state.layoutMapRect = { w: Math.max(120, Math.round(b.w - mapBw * 2)), h: Math.max(120, Math.round(b.h - mapBw * 2)) };
+    scheduleLayoutCanvasRender();
+  }
+}
+
 function renderCustomElements() {
   const layer = document.getElementById('custom-elements-layer');
   if (!layer) return;
@@ -202,6 +366,7 @@ function renderCustomElements() {
     const box = document.createElement('div');
     box.className = 'layout-box custom-el-box' + (state.selectedBox === el.id ? ' box-selected' : '');
     box.dataset.box = el.id;
+    box.tabIndex = 0;
     box.style.left = Math.round(el.x) + 'px';
     box.style.top = Math.round(el.y) + 'px';
     box.style.width = Math.round(el.w) + 'px';
@@ -220,6 +385,7 @@ function renderCustomElements() {
       inner.style.fontStyle = st.italic ? 'italic' : 'normal';
       inner.style.color = st.textColor || '#0f172a';
       inner.style.textAlign = st.align || 'left';
+      inner.style.lineHeight = String(isFinite(Number(st.lineHeight)) ? Number(st.lineHeight) : 1.55);
       inner.textContent = el.content || 'Text Box';
       box.appendChild(inner);
     } else if (el.type === 'image') {
@@ -240,10 +406,13 @@ function renderCustomElements() {
       const spec = computeScaleBarSpec(el);
       const col = sanitizeCssColor(st.textColor, '#0f172a');
       const fs = sanitizeNum(st.fontSize, 11, 6, 72);
+      const fw = st.bold === false ? '500' : '700';
+      const fStyle = st.italic ? 'italic' : 'normal';
       const inner = document.createElement('div');
       inner.className = 'el-scale-inner';
       inner.style.fontFamily = fontFam;
       inner.style.color = col;
+      inner.style.fontStyle = fStyle;
       const barW = Math.round(sanitizeNum(spec.barPx, 100, 10, 4000));
       const svgH = 26;
       const svgW = barW + 18;
@@ -263,64 +432,73 @@ function renderCustomElements() {
         }
       }
       inner.innerHTML = `
-        <div style="width:${barW}px;display:flex;justify-content:space-between;font-size:${fs}px;font-weight:700;line-height:1;">
+        <div style="width:${barW}px;display:flex;justify-content:space-between;font-size:${fs}px;font-weight:${fw};line-height:1.3;">
           <span>${escHtml(spec.startLabel)}</span><span>${escHtml(spec.midLabel)}</span><span>${escHtml(spec.endLabel)}</span>
         </div>
         <svg width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}" style="display:block;overflow:visible;">${svgContent}</svg>
-        <div style="font-size:${Math.max(9, fs - 1)}px;color:#475569;font-weight:600;line-height:1;margin-top:-6px;">1 : ${escHtml(spec.rf.toLocaleString())}</div>
+        <div style="font-size:${Math.max(9, fs - 1)}px;color:${col};opacity:0.78;font-weight:600;line-height:1.3;margin-top:-5px;">1 : ${escHtml(spec.rf.toLocaleString())}</div>
       `;
       box.appendChild(inner);
     } else if (el.type === 'summary') {
       const rows = computeMissionSummaryRows(el);
+      const fs = st.fontSize || 12;
+      const lh = isFinite(Number(st.lineHeight)) ? Number(st.lineHeight) : 1.55;
+      const txtCol = sanitizeCssColor(st.textColor, '#0f172a');
       const inner = document.createElement('div');
       inner.className = 'el-summary-inner';
       inner.style.fontFamily = fontFam;
-      inner.style.fontSize = (st.fontSize || 12) + 'px';
-      inner.style.color = st.textColor || '#0f172a';
+      inner.style.fontSize = fs + 'px';
+      inner.style.color = txtCol;
+      inner.style.fontStyle = st.italic ? 'italic' : 'normal';
       const hd = document.createElement('div');
       hd.className = 'el-summary-title';
-      hd.style.fontSize = ((st.fontSize || 12) + 1) + 'px';
+      hd.style.fontSize = (fs + 1) + 'px';
+      hd.style.color = txtCol;
+      hd.style.lineHeight = String(lh);
       hd.textContent = el.title || 'สรุปข้อมูลการบิน';
       const tbl = document.createElement('table');
       tbl.className = 'el-summary-tbl';
       for (const [k, v] of rows) {
         const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${escHtml(k)}</td><td>${escHtml(v)}</td>`;
+        tr.innerHTML = `<td style="line-height:${lh};">${escHtml(k)}</td><td style="line-height:${lh};color:${txtCol};font-weight:${st.bold === false ? '600' : '700'};">${escHtml(v)}</td>`;
         tbl.appendChild(tr);
       }
       inner.append(hd, tbl);
       box.appendChild(inner);
     }
 
+    const rhE = document.createElement('div');
+    rhE.className = 'box-resize-edge edge-e';
+    rhE.dataset.resizeCustom = el.id;
+    rhE.dataset.resizeEdge = 'e';
+    const rhS = document.createElement('div');
+    rhS.className = 'box-resize-edge edge-s';
+    rhS.dataset.resizeCustom = el.id;
+    rhS.dataset.resizeEdge = 's';
     const rh = document.createElement('div');
     rh.className = 'box-resize-handle';
     rh.dataset.resizeCustom = el.id;
-    box.appendChild(rh);
+    box.append(rhE, rhS, rh);
 
     box.addEventListener('pointerdown', (ev) => {
       if (ev.target.dataset.resizeCustom) return;
       startCustomElementOp(ev, el.id, 'move');
     });
+    rhE.addEventListener('pointerdown', (ev) => startCustomElementOp(ev, el.id, 'resize-e'));
+    rhS.addEventListener('pointerdown', (ev) => startCustomElementOp(ev, el.id, 'resize-s'));
     rh.addEventListener('pointerdown', (ev) => startCustomElementOp(ev, el.id, 'resize'));
     layer.appendChild(box);
   }
 }
 
 function startCustomElementOp(ev, elId, mode) {
+  if (ev.button !== undefined && ev.button !== 0) return;
   ev.stopPropagation(); ev.preventDefault();
   const el = state.customElements.find((x) => x.id === elId);
   if (!el) return;
+  const activePointerId = ev.pointerId;
   selectLayoutBox(elId);
-  const layer = document.getElementById('custom-elements-layer');
-  let boxEl = null;
-  if (layer) {
-    for (let i = 0; i < layer.children.length; i++) {
-      if (layer.children[i].dataset && layer.children[i].dataset.box === elId) {
-        boxEl = layer.children[i];
-        break;
-      }
-    }
-  }
+  const boxEl = findCustomElementDom(elId);
   const init = { x: el.x, y: el.y, w: el.w, h: el.h, cx: ev.clientX, cy: ev.clientY };
   let pushedUndo = false;
   let moveRaf = 0;
@@ -340,6 +518,7 @@ function startCustomElementOp(ev, elId, mode) {
   };
 
   const onMove = (mev) => {
+    if (mev.pointerId !== activePointerId) return;
     const { w: sw, h: sh } = getSheetDims();
     const dx = (mev.clientX - init.cx) / state.layCam.zoom;
     const dy = (mev.clientY - init.cy) / state.layCam.zoom;
@@ -349,12 +528,13 @@ function startCustomElementOp(ev, elId, mode) {
       el.y = Math.max(0, Math.min(sh - el.h, init.y + dy));
       applySmartSnap(el, elId);
     } else {
-      el.w = Math.max(minW, Math.min(sw - el.x, init.w + dx));
-      el.h = Math.max(minH, Math.min(sh - el.y, init.h + dy));
+      if (mode !== 'resize-s') el.w = Math.max(minW, Math.min(sw - el.x, init.w + dx));
+      if (mode !== 'resize-e') el.h = Math.max(minH, Math.min(sh - el.y, init.h + dy));
     }
     if (!moveRaf) moveRaf = requestAnimationFrame(applyBoxGeom);
   };
-  const onUp = () => {
+  const onUp = (uev) => {
+    if (uev && uev.pointerId !== undefined && uev.pointerId !== activePointerId) return;
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onUp);
@@ -362,8 +542,9 @@ function startCustomElementOp(ev, elId, mode) {
     if (moveRaf) { cancelAnimationFrame(moveRaf); moveRaf = 0; }
     hideSnapGuides();
     if (pushedUndo) {
-      if (mode === 'resize' || el.type === 'scalebar') renderCustomElements();
+      if ((mode !== 'move') && el.type === 'scalebar') renderCustomElements();
       else if (boxEl) applyBoxGeom();
+      syncSelectedBoxGeomInputs();
       renderContextualInspector();
       scheduleAutoSave();
     }
@@ -429,9 +610,88 @@ function duplicateCustomElement(id) {
 
 function selectLayoutBox(key) {
   state.selectedBox = key || '';
-  applyLayoutBoxesToDom();
-  renderCustomElements();
+  for (const k of ['title', 'map', 'grid', 'legend', 'north']) {
+    const el = document.getElementById('box-' + k);
+    if (el) el.classList.toggle('box-selected', state.selectedBox === k);
+  }
+  const customLayer = document.getElementById('custom-elements-layer');
+  if (customLayer) {
+    for (let i = 0; i < customLayer.children.length; i++) {
+      const ch = customLayer.children[i];
+      ch.classList.toggle('box-selected', !!(ch.dataset && ch.dataset.box === state.selectedBox));
+    }
+  }
   renderContextualInspector();
+}
+
+function syncSelectedBoxGeomInputs() {
+  const target = getSelectedBoxTarget();
+  if (!target) return;
+  const b = target.obj;
+  const map = [
+    ['inp-box-x', Math.round(b.x)],
+    ['inp-box-y', Math.round(b.y)],
+    ['inp-box-w', Math.round(b.w)],
+    ['inp-box-h', Math.round(b.h)]
+  ];
+  for (const [id, val] of map) {
+    const inp = document.getElementById(id);
+    if (inp && document.activeElement !== inp) inp.value = String(val);
+  }
+}
+
+function getBoxMinDims(target) {
+  if (!target) return { w: 40, h: 26 };
+  if (target.isCustom) {
+    return target.type === 'scalebar' ? { w: 110, h: 38 } : { w: 40, h: 26 };
+  }
+  const minS = {
+    title: { w: 140, h: 26 },
+    map: { w: 280, h: 180 },
+    grid: { w: 80, h: 64 },
+    legend: { w: 160, h: 60 },
+    north: { w: 34, h: 42 }
+  };
+  return minS[target.key] || { w: 40, h: 26 };
+}
+
+function setSelectedBoxGeom(prop, rawVal) {
+  const target = getSelectedBoxTarget();
+  if (!target) return;
+  const n = Number(rawVal);
+  if (!isFinite(n)) return;
+  const { w: sw, h: sh } = getSheetDims();
+  const minD = getBoxMinDims(target);
+  const b = target.obj;
+  pushUndoSnapshot();
+  if (prop === 'x') b.x = Math.max(0, Math.min(sw - b.w, Math.round(n)));
+  else if (prop === 'y') b.y = Math.max(0, Math.min(sh - b.h, Math.round(n)));
+  else if (prop === 'w') b.w = Math.max(minD.w, Math.min(sw - b.x, Math.round(n)));
+  else if (prop === 'h') b.h = Math.max(minD.h, Math.min(sh - b.y, Math.round(n)));
+  applySelectedBoxStyleInPlace(target);
+  syncSelectedBoxGeomInputs();
+  if (!target.isCustom && target.key === 'map') renderLayoutCanvas();
+  scheduleAutoSave();
+}
+
+function alignSelectedBox(alignment) {
+  const target = getSelectedBoxTarget();
+  if (!target) return;
+  const { w: sw, h: sh } = getSheetDims();
+  const m = Math.round(Math.max(16, Math.min(32, sw * 0.022)));
+  const b = target.obj;
+  pushUndoSnapshot();
+  if (alignment === 'left') b.x = m;
+  else if (alignment === 'center-h') b.x = Math.max(0, Math.min(sw - b.w, Math.round((sw - b.w) / 2)));
+  else if (alignment === 'right') b.x = Math.max(0, sw - m - b.w);
+  else if (alignment === 'top') b.y = m;
+  else if (alignment === 'center-v') b.y = Math.max(0, Math.min(sh - b.h, Math.round((sh - b.h) / 2)));
+  else if (alignment === 'bottom') b.y = Math.max(0, sh - m - b.h);
+  else if (alignment === 'full-w') { b.x = m; b.w = Math.max(getBoxMinDims(target).w, sw - m * 2); }
+  applySelectedBoxStyleInPlace(target);
+  syncSelectedBoxGeomInputs();
+  if (!target.isCustom && target.key === 'map') renderLayoutCanvas();
+  scheduleAutoSave();
 }
 
 // ------------------------------------------------------------------------
@@ -446,38 +706,48 @@ function getSelectedBoxTarget() {
   return null;
 }
 
+let lastCtxChipSig = '';
 function renderContextualInspector() {
   const nav = document.getElementById('ctx-nav-bar');
   if (!nav) return;
   const sel = state.selectedBox || '';
-  nav.innerHTML = '';
+  const chipSig = state.customElements.map((e, i) => `${e.id}:${e.label || e.type}:${i}`).join('|');
 
-  const builtIns = [
-    ['', 'Page'],
-    ['title', 'Title'],
-    ['map', 'Map'],
-    ['grid', 'Grid'],
-    ['legend', 'Legend'],
-    ['north', 'North']
-  ];
-  for (const [k, lbl] of builtIns) {
-    const chip = document.createElement('button');
-    chip.type = 'button';
-    chip.className = 'ctx-chip' + (sel === k ? ' active' : '');
-    chip.dataset.ctxKey = k;
-    chip.textContent = lbl;
-    chip.addEventListener('click', () => selectLayoutBox(k));
-    nav.appendChild(chip);
+  if (chipSig !== lastCtxChipSig || !nav.children.length) {
+    lastCtxChipSig = chipSig;
+    nav.innerHTML = '';
+    const builtIns = [
+      ['', 'Page'],
+      ['title', 'Title'],
+      ['map', 'Map'],
+      ['grid', 'Grid'],
+      ['legend', 'Legend'],
+      ['north', 'North']
+    ];
+    for (const [k, lbl] of builtIns) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'ctx-chip' + (sel === k ? ' active' : '');
+      chip.dataset.ctxKey = k;
+      chip.textContent = lbl;
+      chip.addEventListener('click', () => selectLayoutBox(k));
+      nav.appendChild(chip);
+    }
+    state.customElements.forEach((el, idx) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'ctx-chip custom' + (sel === el.id ? ' active' : '');
+      chip.dataset.ctxKey = el.id;
+      chip.textContent = `${el.label || el.type} ${idx + 1}`;
+      chip.addEventListener('click', () => selectLayoutBox(el.id));
+      nav.appendChild(chip);
+    });
+  } else {
+    for (let i = 0; i < nav.children.length; i++) {
+      const ch = nav.children[i];
+      ch.classList.toggle('active', (ch.dataset.ctxKey || '') === sel);
+    }
   }
-  state.customElements.forEach((el, idx) => {
-    const chip = document.createElement('button');
-    chip.type = 'button';
-    chip.className = 'ctx-chip custom' + (sel === el.id ? ' active' : '');
-    chip.dataset.ctxKey = el.id;
-    chip.textContent = `${el.label || el.type} ${idx + 1}`;
-    chip.addEventListener('click', () => selectLayoutBox(el.id));
-    nav.appendChild(chip);
-  });
 
   const target = getSelectedBoxTarget();
   const paneMap = {
@@ -495,9 +765,45 @@ function renderContextualInspector() {
     if (pEl) pEl.classList.toggle('hidden', !show);
   }
 
+  if (target && !target.isCustom && target.key === 'title') {
+    const st = getEffectiveBoxStyle(target.obj, 'title');
+    const wrapChk = document.getElementById('chk-title-wrap');
+    if (wrapChk) wrapChk.checked = !!st.wrap;
+  }
+
+  if (target && !target.isCustom && target.key === 'grid') {
+    const st = getEffectiveBoxStyle(target.obj, 'grid');
+    const mainIn = document.getElementById('inp-grid-main-color');
+    const adjIn = document.getElementById('inp-grid-adj-color');
+    const hlIn = document.getElementById('inp-grid-hl-color');
+    if (mainIn) mainIn.value = /^#[0-9a-f]{6}$/i.test(st.mainTextColor || '') ? st.mainTextColor : '#0f172a';
+    if (adjIn) adjIn.value = /^#[0-9a-f]{6}$/i.test(st.textColor || '') ? st.textColor : '#334155';
+    if (hlIn) hlIn.value = /^#[0-9a-f]{6}$/i.test(st.highlightColor || '') ? st.highlightColor : '#dc2626';
+  }
+
+  if (target && !target.isCustom && target.key === 'legend') {
+    const st = getEffectiveBoxStyle(target.obj, 'legend');
+    const hdFs = isFinite(Number(st.headerFontSize)) ? Number(st.headerFontSize) : 15;
+    const hdRng = document.getElementById('rng-legend-hd-font');
+    const hdVal = document.getElementById('val-legend-hd-font');
+    const hdCol = document.getElementById('inp-legend-hd-color');
+    const itCol = document.getElementById('inp-legend-item-color');
+    if (hdRng) hdRng.value = String(hdFs);
+    if (hdVal) hdVal.textContent = String(hdFs);
+    if (hdCol) hdCol.value = /^#[0-9a-f]{6}$/i.test(st.headerColor || st.textColor || '') ? (st.headerColor || st.textColor) : '#0f172a';
+    if (itCol) itCol.value = /^#[0-9a-f]{6}$/i.test(st.itemColor || '') ? st.itemColor : '#1e293b';
+  }
+
   if (target && !target.isCustom && target.key === 'north') {
     const st = getEffectiveBoxStyle(target.obj, 'north');
     document.getElementById('inp-north-color').value = /^#[0-9a-f]{6}$/i.test(st.textColor || '') ? st.textColor : '#0f172a';
+    const nFontSel = document.getElementById('sel-north-font');
+    const nSzRng = document.getElementById('rng-north-size');
+    const nSzVal = document.getElementById('val-north-size');
+    if (nFontSel) nFontSel.value = st.fontPreset || 'inter';
+    const nFs = isFinite(Number(st.fontSize)) && Number(st.fontSize) > 0 ? Number(st.fontSize) : 14;
+    if (nSzRng) nSzRng.value = String(nFs);
+    if (nSzVal) nSzVal.textContent = String(nFs);
   }
 
   if (target && target.isCustom) {
@@ -535,18 +841,66 @@ function renderContextualInspector() {
 
   if (target) {
     const st = getEffectiveBoxStyle(target.obj, target.type);
-    const showTypo = ['title', 'legend', 'text', 'scalebar', 'summary'].includes(target.type);
-    const showFontSize = ['title', 'text', 'scalebar', 'summary'].includes(target.type);
+    const showTypo = ['title', 'grid', 'legend', 'text', 'scalebar', 'summary'].includes(target.type);
+    const showFontSize = ['title', 'grid', 'text', 'scalebar', 'summary'].includes(target.type);
+    const supportsAutoSize = ['title', 'grid'].includes(target.type);
+    const showTextColor = ['title', 'text', 'scalebar', 'summary'].includes(target.type);
+    const showAlign = ['title', 'text'].includes(target.type);
+    const showLineHeight = ['title', 'legend', 'text', 'summary'].includes(target.type);
+
     document.getElementById('box-typo-row').classList.toggle('hidden', !showTypo);
+    const textColField = document.getElementById('box-text-color-field');
+    if (textColField) textColField.classList.toggle('hidden', !showTextColor);
     document.getElementById('box-fontsize-row').classList.toggle('hidden', !showFontSize);
+
+    const textStyleRow = document.getElementById('box-text-style-row');
+    if (textStyleRow) textStyleRow.classList.toggle('hidden', !showTypo);
+    const alignGrp = document.getElementById('box-align-group');
+    if (alignGrp) alignGrp.classList.toggle('hidden', !showAlign);
+    const lhRow = document.getElementById('box-lineheight-row');
+    if (lhRow) lhRow.classList.toggle('hidden', !showLineHeight);
+
     if (showTypo) {
       document.getElementById('sel-box-font').value = st.fontPreset || 'sarabun';
-      document.getElementById('inp-box-text-color').value = /^#[0-9a-f]{6}$/i.test(st.textColor || '') ? st.textColor : '#0f172a';
+      if (showTextColor) {
+        document.getElementById('inp-box-text-color').value = /^#[0-9a-f]{6}$/i.test(st.textColor || '') ? st.textColor : '#0f172a';
+      }
+      const isBold = target.type === 'title' ? (st.bold !== false) : (target.type === 'scalebar' ? st.bold !== false : !!st.bold);
+      const bBold = document.getElementById('btn-box-bold');
+      const bItal = document.getElementById('btn-box-italic');
+      if (bBold) { bBold.classList.toggle('active-toggle', isBold); bBold.setAttribute('aria-pressed', String(isBold)); }
+      if (bItal) { bItal.classList.toggle('active-toggle', !!st.italic); bItal.setAttribute('aria-pressed', String(!!st.italic)); }
+      if (showAlign) {
+        const curAlign = st.align || (target.type === 'title' ? 'center' : 'left');
+        document.querySelectorAll('[data-box-align]').forEach((btn) => {
+          btn.classList.toggle('active-toggle', btn.dataset.boxAlign === curAlign);
+        });
+      }
+      if (showLineHeight) {
+        const lh = isFinite(Number(st.lineHeight)) ? Number(st.lineHeight) : 1.5;
+        const lhRng = document.getElementById('rng-box-lineheight');
+        const lhVal = document.getElementById('val-box-lineheight');
+        if (lhRng) lhRng.value = String(lh);
+        if (lhVal) lhVal.textContent = lh.toFixed(2);
+      }
     }
     if (showFontSize) {
-      const fsVal = st.fontSize || (target.type === 'title' ? Math.max(16, Math.min(36, Math.round(target.obj.h * 0.78))) : 13);
-      document.getElementById('rng-box-fontsize').value = Math.max(9, Math.min(36, fsVal));
+      let autoFs = 13;
+      if (target.type === 'title') autoFs = Math.max(14, Math.min(64, Math.round(target.obj.h * 0.72)));
+      else if (target.type === 'grid' && state.projectArea && state.projectArea.gridRowCount) {
+        autoFs = Math.max(8, Math.min(20, Math.round((target.obj.h / state.projectArea.gridRowCount) * 0.34)));
+      }
+      const isAuto = supportsAutoSize && (!st.fontSize || st.fontSize <= 0);
+      const fsVal = isAuto ? autoFs : Number(st.fontSize || autoFs);
+      document.getElementById('rng-box-fontsize').value = Math.max(8, Math.min(64, fsVal));
       document.getElementById('val-box-fontsize').textContent = String(fsVal);
+      const fsNum = document.getElementById('inp-box-fontsize');
+      if (fsNum && document.activeElement !== fsNum) fsNum.value = String(fsVal);
+      const autoBtn = document.getElementById('btn-box-fontsize-auto');
+      if (autoBtn) {
+        autoBtn.classList.toggle('hidden', !supportsAutoSize);
+        autoBtn.classList.toggle('active-toggle', isAuto);
+      }
     }
     document.getElementById('inp-box-bg').value = /^#[0-9a-f]{6}$/i.test(st.bgColor || '') ? st.bgColor : '#ffffff';
     document.getElementById('chk-box-bg-none').checked = !!st.bgTransparent;
@@ -560,6 +914,7 @@ function renderContextualInspector() {
     const opPct = Math.round((isFinite(st.opacity) ? st.opacity : 1) * 100);
     document.getElementById('rng-box-opacity').value = opPct;
     document.getElementById('val-box-opacity').textContent = opPct + '%';
+    syncSelectedBoxGeomInputs();
   }
 }
 
@@ -921,8 +1276,10 @@ function attachLayoutLabelDrag(grp, lbl, halo, fg, leaderEl, rp) {
   grp.addEventListener('pointerenter', () => { state.hoveredLabelKey = lbl.key; grp.classList.add('hovered'); });
   grp.addEventListener('pointerleave', () => { if (state.hoveredLabelKey === lbl.key) state.hoveredLabelKey = ''; grp.classList.remove('hovered'); });
   grp.addEventListener('pointerdown', (ev) => {
+    if (ev.button !== undefined && ev.button !== 0) return;
     ev.stopPropagation();
-    grp.setPointerCapture(ev.pointerId);
+    const activePointerId = ev.pointerId;
+    try { grp.setPointerCapture(activePointerId); } catch (_) {}
     const startX = ev.clientX, startY = ev.clientY;
     const initCustomDx = lbl.customDx || 0, initCustomDy = lbl.customDy || 0;
     const baseDx = lbl.dx - initCustomDx, baseDy = lbl.dy - initCustomDy;
@@ -930,13 +1287,8 @@ function attachLayoutLabelDrag(grp, lbl, halo, fg, leaderEl, rp) {
     const deg = rp ? rp.angle : 0;
     const showLeader = rp ? rp.leaderEnabled : true;
 
-    const onMove = (mev) => {
-      const dx = (mev.clientX - startX) / state.layCam.zoom;
-      const dy = (mev.clientY - startY) / state.layCam.zoom;
-      if (Math.hypot(dx, dy) > 2) moved = true;
-      if (!moved) return;
-      curDx = initCustomDx + dx; curDy = initCustomDy + dy;
-      const nx = lbl.px + baseDx + curDx, ny = lbl.py + baseDy + curDy;
+    const placeAt = (dxVal, dyVal) => {
+      const nx = lbl.px + baseDx + dxVal, ny = lbl.py + baseDy + dyVal;
       halo.setAttribute('x', nx.toFixed(1)); halo.setAttribute('y', ny.toFixed(1));
       fg.setAttribute('x', nx.toFixed(1)); fg.setAttribute('y', ny.toFixed(1));
       if (deg) {
@@ -945,14 +1297,29 @@ function attachLayoutLabelDrag(grp, lbl, halo, fg, leaderEl, rp) {
         fg.setAttribute('transform', rotStr);
       }
       leaderEl.setAttribute('x2', nx.toFixed(1)); leaderEl.setAttribute('y2', (ny - 3).toFixed(1));
-      leaderEl.setAttribute('opacity', (showLeader && Math.hypot(curDx, curDy) > 6) ? '0.88' : '0');
+      leaderEl.setAttribute('opacity', (showLeader && Math.hypot(dxVal, dyVal) > 6) ? '0.88' : '0');
+    };
+
+    const onMove = (mev) => {
+      if (mev.pointerId !== activePointerId) return;
+      const dx = (mev.clientX - startX) / state.layCam.zoom;
+      const dy = (mev.clientY - startY) / state.layCam.zoom;
+      if (Math.hypot(dx, dy) > 2) moved = true;
+      if (!moved) return;
+      curDx = initCustomDx + dx; curDy = initCustomDy + dy;
+      placeAt(curDx, curDy);
     };
     const onUp = (uev) => {
-      try { if (uev && uev.pointerId !== undefined) grp.releasePointerCapture(uev.pointerId); } catch (_) {}
+      if (uev && uev.pointerId !== undefined && uev.pointerId !== activePointerId) return;
+      try { grp.releasePointerCapture(activePointerId); } catch (_) {}
       grp.removeEventListener('pointermove', onMove);
       grp.removeEventListener('pointerup', onUp);
       grp.removeEventListener('pointercancel', onUp);
-      if (moved && (!uev || uev.type !== 'pointercancel')) {
+      if (uev && uev.type === 'pointercancel') {
+        placeAt(initCustomDx, initCustomDy);
+        return;
+      }
+      if (moved) {
         pushUndoSnapshot();
         state.labelOverrides[lbl.key] = { ...(state.labelOverrides[lbl.key] || {}), dx: curDx, dy: curDy };
         scheduleAutoSave();
@@ -977,11 +1344,19 @@ function renderLabelFloatBar() {
   document.getElementById('lbl-float-dot').style.background = lbl.color;
   const textIn = document.getElementById('inp-lbl-text');
   if (document.activeElement !== textIn) textIn.value = lbl.text;
+  const fontSel = document.getElementById('sel-lbl-font');
+  if (fontSel) fontSel.value = ov.fontPreset || '';
   const sizeIn = document.getElementById('inp-lbl-size');
   if (document.activeElement !== sizeIn) {
     sizeIn.value = (isFinite(ov.fontSize) && ov.fontSize > 0) ? String(ov.fontSize) : '';
     sizeIn.placeholder = String(state.labelStyle.fontSize);
   }
+  const bBold = document.getElementById('btn-lbl-bold');
+  const bItal = document.getElementById('btn-lbl-italic');
+  const isBold = rp.fontWeight === '700';
+  const isItal = rp.fontStyle === 'italic';
+  if (bBold) { bBold.classList.toggle('active-toggle', isBold); bBold.setAttribute('aria-pressed', String(isBold)); }
+  if (bItal) { bItal.classList.toggle('active-toggle', isItal); bItal.setAttribute('aria-pressed', String(isItal)); }
   document.getElementById('inp-lbl-color').value = /^#[0-9a-f]{6}$/i.test(rp.fillColor) ? rp.fillColor : '#0f172a';
   document.getElementById('btn-lbl-color-auto').classList.toggle('active-toggle', !ov.color);
   const angSel = document.getElementById('sel-lbl-angle');
@@ -1001,6 +1376,9 @@ function renderLegend() {
   const useSingle = state.legendCols === '1' || (state.legendCols === 'auto' && items.length <= 4);
   const cols = useSingle ? 1 : 2;
   const rowsPerCol = cols === 1 ? Math.max(1, items.length) : Math.max(1, Math.ceil(items.length / 2));
+  const lSt = getEffectiveBoxStyle(state.layoutBoxes.legend, 'legend');
+  const itemColor = lSt.itemColor || '#1e293b';
+  const lh = isFinite(Number(lSt.lineHeight)) ? Number(lSt.lineHeight) : 1.55;
 
   // Column-major: items fill Top -> Bottom in Col 1, then Top -> Bottom in Col 2!
   wrap.style.gridAutoFlow = 'column';
@@ -1012,6 +1390,10 @@ function renderLegend() {
     const item = document.createElement('div');
     item.className = 'legend-item';
     item.style.fontSize = state.legendFontSize + 'px';
+    item.style.color = itemColor;
+    item.style.fontWeight = lSt.bold ? '700' : '600';
+    item.style.fontStyle = lSt.italic ? 'italic' : 'normal';
+    item.style.lineHeight = String(lh);
     const sw = document.createElement('span');
     sw.className = 'legend-swatch'; sw.style.background = fl.color;
     const txt = document.createElement('span');
@@ -1019,7 +1401,9 @@ function renderLegend() {
     item.append(sw, txt);
     if (fl.bsNote && fl.bsNote.trim()) {
       const bs = document.createElement('span');
-      bs.className = 'legend-bs-tag'; bs.textContent = `(${fl.bsNote.trim()})`;
+      bs.className = 'legend-bs-tag';
+      bs.style.color = itemColor;
+      bs.textContent = `(${fl.bsNote.trim()})`;
       item.appendChild(bs);
     }
     wrap.appendChild(item);
@@ -1033,7 +1417,14 @@ function renderSheetGrid() {
   box.style.display = 'block';
   const pa = state.projectArea;
   const gb = state.layoutBoxes.grid;
-  const fontPx = Math.max(8, Math.min(18, Math.round((gb.h / pa.gridRowCount) * 0.34)));
+  const gSt = getEffectiveBoxStyle(gb, 'grid');
+  const fontFam = FONT_PRESETS[gSt.fontPreset] || REPORT_FONT;
+  const autoPx = Math.max(8, Math.min(20, Math.round((gb.h / pa.gridRowCount) * 0.34)));
+  const fontPx = (gSt.fontSize && gSt.fontSize > 0) ? Number(gSt.fontSize) : autoPx;
+  const adjColor = gSt.textColor || '#334155';
+  const mainColor = gSt.mainTextColor || '#0f172a';
+  const hlColor = gSt.highlightColor || '#dc2626';
+
   inner.style.gridTemplateColumns = `repeat(${pa.gridCols}, 1fr)`;
   inner.style.gridTemplateRows = `repeat(${pa.gridRowCount}, 1fr)`;
   inner.innerHTML = '';
@@ -1043,17 +1434,24 @@ function renderSheetGrid() {
     for (const cell of row) {
       const div = document.createElement('div');
       div.className = 'sheet-grid-cell' + (cell.isMain ? ' is-main' : '');
+      div.style.fontFamily = fontFam;
       div.style.fontSize = fontPx + 'px';
+      div.style.fontStyle = gSt.italic ? 'italic' : 'normal';
+      div.style.fontWeight = cell.isMain ? '800' : (gSt.bold ? '700' : '600');
+      div.style.color = cell.isMain ? mainColor : adjColor;
       div.textContent = cell.roman || '';
       if (cell.isMain) {
-        const red = '2.4px solid #dc2626';
-        if (!isMainAt(cell.gx, cell.gy + 1)) div.style.borderTop = red;
-        if (!isMainAt(cell.gx, cell.gy - 1)) div.style.borderBottom = red;
-        if (!isMainAt(cell.gx - 1, cell.gy)) div.style.borderLeft = red;
-        if (!isMainAt(cell.gx + 1, cell.gy)) div.style.borderRight = red;
+        const hlBorder = `2.4px solid ${hlColor}`;
+        if (!isMainAt(cell.gx, cell.gy + 1)) div.style.borderTop = hlBorder;
+        if (!isMainAt(cell.gx, cell.gy - 1)) div.style.borderBottom = hlBorder;
+        if (!isMainAt(cell.gx - 1, cell.gy)) div.style.borderLeft = hlBorder;
+        if (!isMainAt(cell.gx + 1, cell.gy)) div.style.borderRight = hlBorder;
       }
       if (cell.roman) {
-        div.addEventListener('click', (ev) => {
+        div.tabIndex = 0;
+        div.setAttribute('role', 'button');
+        div.setAttribute('aria-pressed', String(!!cell.isMain));
+        const toggleCell = (ev) => {
           if (box.dataset.justDragged) return;
           ev.stopPropagation();
           const cur = new Set(state.selectedSheets);
@@ -1061,6 +1459,10 @@ function renderSheetGrid() {
           state.sheetsManuallyEdited = true;
           updateSheetsFromList([...cur], true);
           recomputeAndRender();
+        };
+        div.addEventListener('click', toggleCell);
+        div.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggleCell(ev); }
         });
       }
       inner.appendChild(div);
@@ -1148,18 +1550,49 @@ function applySmartSnap(box, key) {
 
 function initLayoutBoxDragResize() {
   const minS = {
-    title: { w: 180, h: 28 },
-    map: { w: 320, h: 200 },
-    grid: { w: 90, h: 70 },
-    legend: { w: 180, h: 64 },
-    north: { w: 38, h: 46 }
+    title: { w: 140, h: 26 },
+    map: { w: 280, h: 180 },
+    grid: { w: 80, h: 64 },
+    legend: { w: 160, h: 60 },
+    north: { w: 34, h: 42 }
   };
   const startOp = (ev, key, mode) => {
+    if (ev.button !== undefined && ev.button !== 0) return;
     ev.stopPropagation(); ev.preventDefault();
+    const activePointerId = ev.pointerId;
     selectLayoutBox(key);
+    const boxEl = document.getElementById('box-' + key);
     const b = state.layoutBoxes[key], init = { ...b, cx: ev.clientX, cy: ev.clientY };
     let pushedUndo = false;
+    let frameRaf = 0;
+
+    const applyFrame = () => {
+      frameRaf = 0;
+      if (!boxEl) return;
+      boxEl.style.left = Math.round(b.x) + 'px';
+      boxEl.style.top = Math.round(b.y) + 'px';
+      if (mode !== 'move') {
+        boxEl.style.width = Math.round(b.w) + 'px';
+        boxEl.style.height = Math.round(b.h) + 'px';
+        if (key === 'title') {
+          const st = getEffectiveBoxStyle(b, 'title');
+          if (!st.fontSize || st.fontSize <= 0) {
+            boxEl.style.fontSize = Math.max(14, Math.min(64, Math.round(b.h * 0.72))) + 'px';
+          }
+        } else if (key === 'grid') {
+          // Fast in-place font update — ZERO innerHTML teardown during drag/resize!
+          updateSheetGridStylesInPlace();
+        } else if (key === 'map') {
+          const mSt = getEffectiveBoxStyle(b, 'map');
+          const mapBw = mSt.borderStyle === 'none' ? 0 : (Number(mSt.borderWidth) || 0);
+          state.layoutMapRect = { w: Math.max(120, Math.round(b.w - mapBw * 2)), h: Math.max(120, Math.round(b.h - mapBw * 2)) };
+          scheduleLayoutCanvasRender();
+        }
+      }
+    };
+
     const onMove = (mev) => {
+      if (mev.pointerId !== activePointerId) return;
       const { w: sw, h: sh } = getSheetDims();
       const dx = (mev.clientX - init.cx) / state.layCam.zoom, dy = (mev.clientY - init.cy) / state.layCam.zoom;
       if (!pushedUndo && Math.hypot(dx, dy) > 2) { pushUndoSnapshot(); pushedUndo = true; }
@@ -1168,21 +1601,24 @@ function initLayoutBoxDragResize() {
         b.y = Math.max(0, Math.min(sh - b.h, init.y + dy));
         applySmartSnap(b, key);
       } else {
-        b.w = Math.max(minS[key].w, Math.min(sw - b.x, init.w + dx));
-        b.h = Math.max(minS[key].h, Math.min(sh - b.y, init.h + dy));
+        if (mode !== 'resize-s') b.w = Math.max(minS[key].w, Math.min(sw - b.x, init.w + dx));
+        if (mode !== 'resize-e') b.h = Math.max(minS[key].h, Math.min(sh - b.y, init.h + dy));
       }
-      applyLayoutBoxesToDom();
-      if (key === 'grid') renderSheetGrid();
-      if (key === 'map') scheduleLayoutCanvasRender();
+      if (!frameRaf) frameRaf = requestAnimationFrame(applyFrame);
     };
-    const onUp = () => {
+    const onUp = (uev) => {
+      if (uev && uev.pointerId !== undefined && uev.pointerId !== activePointerId) return;
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
       window.removeEventListener('blur', onUp);
+      if (frameRaf) { cancelAnimationFrame(frameRaf); frameRaf = 0; applyFrame(); }
       hideSnapGuides();
-      if (key === 'map') renderLayoutCanvas();
-      if (pushedUndo) scheduleAutoSave();
+      if (key === 'map' && mode !== 'move') renderLayoutCanvas();
+      if (pushedUndo) {
+        syncSelectedBoxGeomInputs();
+        scheduleAutoSave();
+      }
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
@@ -1196,10 +1632,18 @@ function initLayoutBoxDragResize() {
     el.addEventListener('pointerdown', (ev) => {
       if (ev.target.dataset.resize) return;
       if (key === 'grid' && ev.target.classList.contains('sheet-grid-cell')) {
+        if (ev.button !== undefined && ev.button !== 0) return;
+        const activePointerId = ev.pointerId;
         const sx = ev.clientX, sy = ev.clientY, b = state.layoutBoxes.grid, init = { x: b.x, y: b.y };
-        let dragged = false, pushedUndo = false;
+        let dragged = false, pushedUndo = false, frameRaf = 0;
         selectLayoutBox('grid');
+        const applyGridPos = () => {
+          frameRaf = 0;
+          el.style.left = Math.round(b.x) + 'px';
+          el.style.top = Math.round(b.y) + 'px';
+        };
         const onMove = (mev) => {
+          if (mev.pointerId !== activePointerId) return;
           const { w: sw, h: sh } = getSheetDims();
           const dx = (mev.clientX - sx) / state.layCam.zoom, dy = (mev.clientY - sy) / state.layCam.zoom;
           if (Math.hypot(dx, dy) > 4) dragged = true;
@@ -1208,15 +1652,22 @@ function initLayoutBoxDragResize() {
           b.x = Math.max(0, Math.min(sw - b.w, init.x + dx));
           b.y = Math.max(0, Math.min(sh - b.h, init.y + dy));
           applySmartSnap(b, 'grid');
-          applyLayoutBoxesToDom();
+          if (!frameRaf) frameRaf = requestAnimationFrame(applyGridPos);
         };
-        const onUp = () => {
+        const onUp = (uev) => {
+          if (uev && uev.pointerId !== undefined && uev.pointerId !== activePointerId) return;
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
           window.removeEventListener('pointercancel', onUp);
           window.removeEventListener('blur', onUp);
+          if (frameRaf) { cancelAnimationFrame(frameRaf); frameRaf = 0; applyGridPos(); }
           hideSnapGuides();
-          if (dragged) { el.dataset.justDragged = '1'; setTimeout(() => { delete el.dataset.justDragged; }, 80); scheduleAutoSave(); }
+          if (dragged) {
+            el.dataset.justDragged = '1';
+            setTimeout(() => { delete el.dataset.justDragged; }, 80);
+            syncSelectedBoxGeomInputs();
+            scheduleAutoSave();
+          }
         };
         ev.stopPropagation();
         window.addEventListener('pointermove', onMove);
@@ -1229,7 +1680,11 @@ function initLayoutBoxDragResize() {
     });
   });
   document.querySelector('[data-move-map]').addEventListener('pointerdown', (ev) => startOp(ev, 'map', 'move'));
-  document.querySelectorAll('[data-resize]').forEach((h) => h.addEventListener('pointerdown', (ev) => startOp(ev, h.dataset.resize, 'resize')));
+  document.querySelectorAll('[data-resize]').forEach((h) => {
+    const edge = h.dataset.resizeEdge;
+    const mode = edge === 'e' ? 'resize-e' : (edge === 's' ? 'resize-s' : 'resize');
+    h.addEventListener('pointerdown', (ev) => startOp(ev, h.dataset.resize, mode));
+  });
 
   // Clicking blank paper background returns Contextual Inspector to Page Setup!
   document.getElementById('report-sheet').addEventListener('click', (ev) => {

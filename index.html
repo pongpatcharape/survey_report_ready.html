@@ -75,7 +75,7 @@
         <span class="lbl-long">Cloud</span><span class="lbl-short">Cloud</span>
       </button>
 
-      <button id="btn-upload-json" type="button" class="touch-btn sm" title="Import GeoJSON, GeoPackage (.gpkg), KML/KMZ, Shapefile (.zip/.shp), CSV, or GPX">
+      <button id="btn-upload-json" type="button" class="touch-btn sm" title="Import GeoJSON, GeoPackage (.gpkg), KML/KMZ, Shapefile (.zip/.shp), CSV/TXT/TSV/XLSX, or GPX">
         <span aria-hidden="true" class="ms-icon" style="font-size:15px;">upload_file</span>
         <span>Add Layer</span>
       </button>
@@ -260,10 +260,31 @@
           <button type="button" class="touch-btn soft-active sm" data-draw-shape="poly">Polygon</button>
           <button type="button" class="touch-btn sm" data-draw-shape="rect2">2-Pt Rect</button>
           <button type="button" class="touch-btn sm" data-draw-shape="rect3">3-Pt Rect</button>
+          <button type="button" class="touch-btn sm" data-draw-shape="circle" title="Draw geodesic circle (Center + Radius)">Circle</button>
           <button type="button" class="touch-btn sm hidden" data-draw-shape="line">Draw Line</button>
+          <button type="button" class="touch-btn sm hidden" data-draw-shape="extend" title="Continue drawing an existing line from Start or End">Continue Line</button>
           <button type="button" class="touch-btn sm hidden" data-draw-shape="point">Add Point</button>
           <button type="button" class="touch-btn sm" data-draw-shape="copy" title="Copy feature into Active Layer">Copy</button>
-          <span class="cap-sep"></span>
+
+          <span id="extend-end-controls" class="sub-capsule-inline hidden">
+            <span class="cap-sep"></span>
+            <button id="btn-extend-start" type="button" class="touch-btn sm" data-extend-side="start" title="Extend from Start vertex (S)">From Start</button>
+            <button id="btn-extend-end" type="button" class="touch-btn sm" data-extend-side="end" title="Extend from End vertex (E)">From End</button>
+            <button id="btn-extend-pick" type="button" class="touch-btn sm" title="Pick another line">Pick Line</button>
+          </span>
+
+          <span id="circle-radius-controls" class="circle-radius-group hidden">
+            <span class="cap-sep"></span>
+            <input id="circle-radius-input" type="number" min="0" step="any" placeholder="Radius" aria-label="Circle Radius">
+            <select id="circle-radius-unit" aria-label="Radius Unit">
+              <option value="m">m</option>
+              <option value="km">km</option>
+            </select>
+            <button id="btn-circle-apply" type="button" class="touch-btn active sm">Apply</button>
+          </span>
+
+          <span id="draw-actions-sep" class="cap-sep"></span>
+          <button id="btn-undo-draft-pt" type="button" class="touch-btn sm hidden" title="Remove last point (Backspace / Ctrl+Z)">Undo Pt</button>
           <button id="btn-finish-poly" type="button" class="touch-btn active sm">Finish</button>
           <button id="btn-cancel-poly" type="button" class="touch-btn danger sm">Cancel</button>
         </div>
@@ -275,6 +296,7 @@
           <button type="button" class="touch-btn sm" data-edit-tool="move_label" title="Move label">Label</button>
           <span id="edit-actions-sep" class="cap-sep hidden"></span>
           <button id="btn-edit-merge-sel" type="button" class="touch-btn sm hidden" title="Merge 2+ selected features">Merge</button>
+          <button id="btn-undo-reshape-pt" type="button" class="touch-btn sm hidden" title="Remove last reshape point (Backspace / Ctrl+Z)">Undo Pt</button>
           <button id="btn-finish-reshape" type="button" class="touch-btn active sm hidden">Apply</button>
           <button id="btn-cancel-reshape" type="button" class="touch-btn danger sm hidden">Cancel</button>
         </div>
@@ -437,33 +459,66 @@
                   <input id="single-stroke-color" type="color" value="#003f8a">
                 </div>
               </div>
-              <div class="grid-2">
-                <div>
-                  <label class="field-label" for="single-stroke-width">Stroke Width</label>
-                  <input id="single-stroke-width" type="number" step="0.2" min="0" max="10" value="1.8">
-                </div>
-                <div>
-                  <label class="field-label" for="single-stroke-dash">Line Style</label>
-                  <select id="single-stroke-dash">
-                    <option value="solid">Solid</option>
-                    <option value="dashed">Dashed</option>
-                    <option value="dotted">Dotted</option>
-                  </select>
+              <div>
+                <label class="field-label" for="single-stroke-width">Stroke Width</label>
+                <input id="single-stroke-width" type="number" step="0.2" min="0" max="10" value="1.8">
+              </div>
+              <div>
+                <label class="field-label">Line Style</label>
+                <select id="single-stroke-dash" class="hidden" aria-hidden="true" tabindex="-1">
+                  <option value="solid">Solid</option>
+                  <option value="dashed">Dashed</option>
+                  <option value="dotted">Dotted</option>
+                  <option value="dashdot">Dash-Dot</option>
+                  <option value="longdash">Long Dash</option>
+                  <option value="double">Double</option>
+                </select>
+                <div class="sym-line-grid" data-line-picker="single-stroke-dash" role="group" aria-label="Line Style"></div>
+              </div>
+              <div id="sym-line-casing-row" class="hidden" style="display:flex;flex-direction:column;gap:5px;padding-top:4px;border-top:1px dashed var(--bd-hairline);">
+                <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--fg-main);cursor:pointer;">
+                  <input id="single-line-casing" type="checkbox" style="width:15px;height:15px;accent-color:var(--accent);">
+                  <span>Line Outline</span>
+                </label>
+                <div class="grid-2">
+                  <div>
+                    <label class="field-label" for="single-casing-color">Outline Color</label>
+                    <input id="single-casing-color" type="color" value="#ffffff">
+                  </div>
+                  <div>
+                    <label class="field-label" for="single-casing-width">Outline Width</label>
+                    <input id="single-casing-width" type="number" step="0.25" min="0" max="8" value="1.5">
+                  </div>
                 </div>
               </div>
-              <div id="sym-point-row" class="grid-2 hidden">
+              <div id="sym-point-row" class="hidden" style="display:flex;flex-direction:column;gap:6px;padding-top:4px;border-top:1px dashed var(--bd-hairline);">
                 <div>
-                  <label class="field-label" for="single-point-shape">Point Shape</label>
-                  <select id="single-point-shape">
+                  <label class="field-label">Point Shape</label>
+                  <select id="single-point-shape" class="hidden" aria-hidden="true" tabindex="-1">
                     <option value="circle">Circle</option>
                     <option value="square">Square</option>
                     <option value="triangle">Triangle</option>
+                    <option value="triangle_down">Triangle Down</option>
                     <option value="diamond">Diamond</option>
+                    <option value="star">Star</option>
+                    <option value="pentagon">Pentagon</option>
+                    <option value="hexagon">Hexagon</option>
+                    <option value="plus">Plus</option>
+                    <option value="x">X-Mark</option>
+                    <option value="pin">Pin</option>
+                    <option value="ring">Ring</option>
                   </select>
+                  <div class="sym-shape-grid" data-shape-picker="single-point-shape" role="group" aria-label="Point Shape"></div>
                 </div>
-                <div>
-                  <label class="field-label" for="single-point-size">Point Size (px)</label>
-                  <input id="single-point-size" type="number" step="1" min="3" max="24" value="7">
+                <div class="grid-2">
+                  <div>
+                    <label class="field-label" for="single-point-size">Point Size (px)</label>
+                    <input id="single-point-size" type="number" step="1" min="2" max="30" value="7">
+                  </div>
+                  <div>
+                    <label class="field-label" for="single-point-rotation">Rotation (°)</label>
+                    <input id="single-point-rotation" type="number" step="15" min="0" max="360" value="0">
+                  </div>
                 </div>
               </div>
             </div>
@@ -473,18 +528,66 @@
                 <label class="field-label" for="cat-field-select">Category Field</label>
                 <select id="cat-field-select"></select>
               </div>
-              <div class="grid-2">
-                <div>
-                  <label class="field-label" for="cat-stroke-width">Stroke Width</label>
-                  <input id="cat-stroke-width" type="number" step="0.2" min="0" max="8" value="1.5">
+              <div>
+                <label class="field-label" for="cat-stroke-width">Stroke Width</label>
+                <input id="cat-stroke-width" type="number" step="0.2" min="0" max="8" value="1.5">
+              </div>
+              <div>
+                <label class="field-label">Line Style</label>
+                <select id="cat-stroke-dash" class="hidden" aria-hidden="true" tabindex="-1">
+                  <option value="solid">Solid</option>
+                  <option value="dashed">Dashed</option>
+                  <option value="dotted">Dotted</option>
+                  <option value="dashdot">Dash-Dot</option>
+                  <option value="longdash">Long Dash</option>
+                  <option value="double">Double</option>
+                </select>
+                <div class="sym-line-grid" data-line-picker="cat-stroke-dash" role="group" aria-label="Category Line Style"></div>
+              </div>
+              <div id="sym-cat-line-casing-row" class="hidden" style="display:flex;flex-direction:column;gap:5px;padding-top:4px;border-top:1px dashed var(--bd-hairline);">
+                <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--fg-main);cursor:pointer;">
+                  <input id="cat-line-casing" type="checkbox" style="width:15px;height:15px;accent-color:var(--accent);">
+                  <span>Line Outline</span>
+                </label>
+                <div class="grid-2">
+                  <div>
+                    <label class="field-label" for="cat-casing-color">Outline Color</label>
+                    <input id="cat-casing-color" type="color" value="#ffffff">
+                  </div>
+                  <div>
+                    <label class="field-label" for="cat-casing-width">Outline Width</label>
+                    <input id="cat-casing-width" type="number" step="0.25" min="0" max="8" value="1.5">
+                  </div>
                 </div>
+              </div>
+              <div id="sym-cat-point-row" class="hidden" style="display:flex;flex-direction:column;gap:6px;padding-top:4px;border-top:1px dashed var(--bd-hairline);">
                 <div>
-                  <label class="field-label" for="cat-stroke-dash">Line Style</label>
-                  <select id="cat-stroke-dash">
-                    <option value="solid">Solid</option>
-                    <option value="dashed">Dashed</option>
-                    <option value="dotted">Dotted</option>
+                  <label class="field-label">Point Shape</label>
+                  <select id="cat-point-shape" class="hidden" aria-hidden="true" tabindex="-1">
+                    <option value="circle">Circle</option>
+                    <option value="square">Square</option>
+                    <option value="triangle">Triangle</option>
+                    <option value="triangle_down">Triangle Down</option>
+                    <option value="diamond">Diamond</option>
+                    <option value="star">Star</option>
+                    <option value="pentagon">Pentagon</option>
+                    <option value="hexagon">Hexagon</option>
+                    <option value="plus">Plus</option>
+                    <option value="x">X-Mark</option>
+                    <option value="pin">Pin</option>
+                    <option value="ring">Ring</option>
                   </select>
+                  <div class="sym-shape-grid" data-shape-picker="cat-point-shape" role="group" aria-label="Category Point Shape"></div>
+                </div>
+                <div class="grid-2">
+                  <div>
+                    <label class="field-label" for="cat-point-size">Point Size (px)</label>
+                    <input id="cat-point-size" type="number" step="1" min="2" max="30" value="7">
+                  </div>
+                  <div>
+                    <label class="field-label" for="cat-point-rotation">Rotation (°)</label>
+                    <input id="cat-point-rotation" type="number" step="15" min="0" max="360" value="0">
+                  </div>
                 </div>
               </div>
               <div class="grid-2">
@@ -1813,19 +1916,41 @@
   </div>
 
   <!-- =====================================================================
-       CSV COORDINATE POINT IMPORT MODAL
+       TABULAR COORDINATE POINT IMPORT MODAL (CSV / TXT / TSV / XLSX)
        ===================================================================== -->
   <div id="csv-import-modal" class="attr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="csv-import-title">
-    <div class="attr-modal-card" style="width:min(620px, 96vw);height:auto;max-height:88dvh;">
+    <div class="attr-modal-card" style="width:min(660px, 96vw);height:auto;max-height:90dvh;">
       <div class="attr-modal-header">
-        <div style="display:flex;align-items:center;gap:8px;">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
           <span aria-hidden="true" class="ms-icon" style="color:var(--accent);font-size:20px;">table_view</span>
-          <h2 id="csv-import-title" class="card-title" style="margin:0;">Import CSV Coordinates (Point)</h2>
-          <span id="csv-import-filename" class="badge">file.csv</span>
+          <h2 id="csv-import-title" class="card-title" style="margin:0;">Import Coordinate Table (Point)</h2>
+          <span id="csv-import-filename" class="badge" style="max-width:190px;overflow:hidden;text-overflow:ellipsis;">file.csv</span>
         </div>
         <button id="btn-csv-import-close" type="button" class="touch-btn sm">Cancel</button>
       </div>
-      <div class="attr-modal-body" style="padding:14px;display:flex;flex-direction:column;gap:10px;">
+      <div class="attr-modal-body" style="padding:14px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;">
+        <div id="tabular-file-opts" style="display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;">
+          <div id="tabular-sheet-wrap" class="hidden" style="flex:1;min-width:160px;">
+            <label class="field-label" for="tabular-sheet-select">Excel Sheet</label>
+            <select id="tabular-sheet-select"></select>
+          </div>
+          <div id="tabular-delim-wrap" class="hidden" style="flex:1;min-width:160px;">
+            <label class="field-label" for="tabular-delim-select">Delimiter</label>
+            <select id="tabular-delim-select">
+              <option value="auto">Auto-detect</option>
+              <option value=",">Comma (,)</option>
+              <option value="&#9;">Tab (TSV)</option>
+              <option value=";">Semicolon (;)</option>
+              <option value="|">Pipe (|)</option>
+              <option value=" ">Whitespace / Space</option>
+            </select>
+          </div>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--fg-main);padding:6px 2px;cursor:pointer;">
+            <input id="tabular-has-header" type="checkbox" checked style="width:15px;height:15px;accent-color:var(--accent);">
+            <span>First row is header</span>
+          </label>
+        </div>
+
         <div class="grid-3">
           <div>
             <label class="field-label" for="csv-col-x">X / Longitude / Easting</label>
@@ -1838,7 +1963,7 @@
           <div>
             <label class="field-label" for="csv-crs-select">Coordinate System</label>
             <select id="csv-crs-select">
-              <option value="wgs84">WGS84 (Lon / Lat)</option>
+              <option value="wgs84">WGS84 (DD / DMS)</option>
               <option value="utm47">WGS84 / UTM Zone 47N</option>
               <option value="utm48">WGS84 / UTM Zone 48N</option>
             </select>
@@ -1847,7 +1972,18 @@
 
         <div>
           <label class="field-label" for="csv-layer-name">New Point Layer Name</label>
-          <input id="csv-layer-name" type="text" placeholder="CSV Points">
+          <input id="csv-layer-name" type="text" placeholder="Imported Points">
+        </div>
+
+        <div id="tabular-fields-section">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;">
+            <span class="field-label" style="margin:0;">Fields to Import <span id="tabular-fields-count" class="badge tabular-stat" style="margin-left:4px;">0/0</span></span>
+            <div style="display:flex;gap:4px;">
+              <button id="btn-tabular-fields-all" type="button" class="touch-btn sm" style="min-height:22px;height:22px;padding:0 8px;font-size:11px;">All</button>
+              <button id="btn-tabular-fields-none" type="button" class="touch-btn sm" style="min-height:22px;height:22px;padding:0 8px;font-size:11px;">None</button>
+            </div>
+          </div>
+          <div id="tabular-fields-list" class="tabular-fields-grid"></div>
         </div>
 
         <div id="csv-preview-wrap" style="border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);overflow-x:auto;padding:8px;">

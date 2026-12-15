@@ -212,10 +212,21 @@ function classifyLayerValues(layer, fieldKey, replaceExisting) {
 function getFeatureRenderStyle(layer, feat) {
   const sym = layer.symbology || { mode: 'single', single: {} };
   if (sym.mode === 'categorized' && sym.categorized && sym.categorized.field) {
-    const field = sym.categorized.field;
+    const c = sym.categorized;
+    const field = c.field;
     const rawVal = feat.properties ? feat.properties[field] : '';
     const valStr = rawVal === null || rawVal === undefined ? '' : String(rawVal).trim();
-    const cat = (sym.categorized.categories || []).find((c) => String(c.value) === valStr);
+    const cat = (c.categories || []).find((it) => String(it.value) === valStr);
+    const sharedCat = {
+      strokeWidth: c.strokeWidth !== undefined ? Number(c.strokeWidth) : 1.5,
+      strokeDash: c.strokeDash || 'solid',
+      lineCasing: Boolean(c.lineCasing),
+      lineCasingColor: c.lineCasingColor || '#ffffff',
+      lineCasingWidth: c.lineCasingWidth !== undefined ? Number(c.lineCasingWidth) : 1.5,
+      pointSize: c.pointSize !== undefined ? Number(c.pointSize) : 7,
+      pointShape: c.pointShape || 'circle',
+      pointRotation: c.pointRotation !== undefined ? Number(c.pointRotation) : 0
+    };
     if (cat) {
       if (cat.visible === false) return { hidden: true };
       return {
@@ -223,8 +234,7 @@ function getFeatureRenderStyle(layer, feat) {
         fillColor: cat.fillColor || '#2563eb',
         fillOpacity: cat.fillOpacity !== undefined ? Number(cat.fillOpacity) : 0.68,
         strokeColor: cat.strokeColor || '#0f172a',
-        strokeWidth: sym.categorized.strokeWidth !== undefined ? Number(sym.categorized.strokeWidth) : 1.5,
-        strokeDash: sym.categorized.strokeDash || 'solid'
+        ...sharedCat
       };
     }
     // Unmatched feature in categorized mode
@@ -233,8 +243,7 @@ function getFeatureRenderStyle(layer, feat) {
       fillColor: '#94a3b8',
       fillOpacity: 0.25,
       strokeColor: '#475569',
-      strokeWidth: sym.categorized.strokeWidth !== undefined ? Number(sym.categorized.strokeWidth) : 1.5,
-      strokeDash: sym.categorized.strokeDash || 'solid'
+      ...sharedCat
     };
   }
 
@@ -246,8 +255,12 @@ function getFeatureRenderStyle(layer, feat) {
     strokeColor: s.strokeColor || '#1e3a8a',
     strokeWidth: s.strokeWidth !== undefined ? Number(s.strokeWidth) : 1.6,
     strokeDash: s.strokeDash || 'solid',
+    lineCasing: Boolean(s.lineCasing),
+    lineCasingColor: s.lineCasingColor || '#ffffff',
+    lineCasingWidth: s.lineCasingWidth !== undefined ? Number(s.lineCasingWidth) : 1.5,
     pointSize: s.pointSize !== undefined ? Number(s.pointSize) : 7,
-    pointShape: s.pointShape || 'circle'
+    pointShape: s.pointShape || 'circle',
+    pointRotation: s.pointRotation !== undefined ? Number(s.pointRotation) : 0
   };
 }
 
@@ -255,6 +268,8 @@ function dashArrayAttr(dashMode, widthPx) {
   const w = Math.max(1, widthPx);
   if (dashMode === 'dashed') return `stroke-dasharray="${(w * 4).toFixed(1)} ${(w * 3).toFixed(1)}"`;
   if (dashMode === 'dotted') return `stroke-dasharray="${w.toFixed(1)} ${(w * 2.2).toFixed(1)}" stroke-linecap="round"`;
+  if (dashMode === 'dashdot') return `stroke-dasharray="${(w * 5).toFixed(1)} ${(w * 2.4).toFixed(1)} ${w.toFixed(1)} ${(w * 2.4).toFixed(1)}" stroke-linecap="round"`;
+  if (dashMode === 'longdash') return `stroke-dasharray="${(w * 8).toFixed(1)} ${(w * 3.5).toFixed(1)}"`;
   return '';
 }
 
@@ -327,6 +342,72 @@ function getEditorProjection(projData) {
   };
 }
 
+const MAP_MAX_WEB_MERCATOR_Z = 23;
+const MAP_FIT_MAX_WEB_MERCATOR_Z = 19;
+
+function getMapMetersPerWorldUnit(projData, projArg) {
+  const proj = projArg || getEditorProjection(projData);
+  const b = getLockedProjectBaseBounds(projData);
+  const midLon = (b.minLon + b.maxLon) / 2;
+  const midLat = (b.minLat + b.maxLat) / 2;
+  const dLon = 0.001;
+  const dx = Math.abs(proj.px(midLon + dLon) - proj.px(midLon));
+  const meters = dLon * DEG2RAD * EARTH_R * Math.cos(midLat * DEG2RAD);
+  return dx > 1e-9 ? (meters / dx) : 1000;
+}
+
+function getMapZoomInfo(projData, projArg) {
+  const proj = projArg || getEditorProjection(projData);
+  const mPerWorld = getMapMetersPerWorldUnit(projData, proj);
+  const b = getLockedProjectBaseBounds(projData);
+  const midLat = (b.minLat + b.maxLat) / 2;
+  const cosLat = Math.max(0.1, Math.cos(midLat * DEG2RAD));
+  const z23MetersPerPx = (156543.033928 * cosLat) / Math.pow(2, MAP_MAX_WEB_MERCATOR_Z);
+  const z19MetersPerPx = (156543.033928 * cosLat) / Math.pow(2, MAP_FIT_MAX_WEB_MERCATOR_Z);
+  const maxK = Math.max(50, Math.min(typeof MAX_SAFE_MAP_K === 'number' ? MAX_SAFE_MAP_K : 2000000, mPerWorld / z23MetersPerPx));
+  const fitMaxK = Math.max(40, Math.min(maxK, mPerWorld / z19MetersPerPx));
+  const curMetersPerPx = mPerWorld / Math.max(1e-6, mapView.k);
+  const approxZ = Math.max(0, Math.min(25, Math.log2((156543.033928 * cosLat) / Math.max(1e-6, curMetersPerPx))));
+  return { mPerWorld, curMetersPerPx, approxZ, maxK, fitMaxK };
+}
+
+function getMaxMapK(projData) {
+  return getMapZoomInfo(projData).maxK;
+}
+
+function getFitMaxMapK(projData) {
+  return getMapZoomInfo(projData).fitMaxK;
+}
+
+function updateMapScaleBarHud(projData, projArg) {
+  const bar = document.querySelector('.hud-scale-bar');
+  if (!bar) return;
+  const stage = document.getElementById('mapStage');
+  const rect = stage ? stage.getBoundingClientRect() : null;
+  const cssW = rect && rect.width > 10 ? rect.width : 900;
+  const cssH = rect && rect.height > 10 ? rect.height : 720;
+  const fitScale = Math.min(cssW / 900, cssH / 720) || 1;
+  const info = getMapZoomInfo(projData, projArg);
+  const metersPerCssPx = info.curMetersPerPx / fitScale;
+  const targetMeters = metersPerCssPx * 84;
+  const steps = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000];
+  let chosen = steps[steps.length - 1];
+  for (let i = 0; i < steps.length; i++) {
+    if (steps[i] >= targetMeters * 0.55) {
+      chosen = steps[i];
+      break;
+    }
+  }
+  const barPx = Math.max(28, Math.min(130, Math.round(chosen / Math.max(1e-6, metersPerCssPx))));
+  const distText = chosen >= 1000
+    ? `${(chosen / 1000).toLocaleString('en-US')} km`
+    : (chosen < 1 ? `${Math.round(chosen * 100)} cm` : `${chosen} m`);
+  const ticksEl = bar.querySelector('.scale-ticks');
+  const lblEl = bar.querySelector('span');
+  if (ticksEl) ticksEl.style.width = `${barPx}px`;
+  if (lblEl) lblEl.textContent = `${distText} · Z${info.approxZ.toFixed(1)}`;
+}
+
 function zoomToLayers(projData, layersList) {
   const b = computeBoundsForLayers(layersList);
   const proj = getEditorProjection(projData);
@@ -334,9 +415,10 @@ function zoomToLayers(projData, layersList) {
   const x2 = proj.px(b.maxLon);
   const y1 = proj.py(b.maxLat);
   const y2 = proj.py(b.minLat);
-  const w = Math.max(10, Math.abs(x2 - x1));
-  const h = Math.max(10, Math.abs(y2 - y1));
-  const k = Math.min(40, Math.max(0.3, Math.min(820 / w, 640 / h)));
+  const w = Math.max(1e-4, Math.abs(x2 - x1));
+  const h = Math.max(1e-4, Math.abs(y2 - y1));
+  const fitMax = getFitMaxMapK(projData);
+  const k = Math.min(fitMax, Math.max(0.3, Math.min(820 / w, 640 / h)));
   const cx = (x1 + x2) / 2;
   const cy = (y1 + y2) / 2;
   mapView = {
@@ -659,17 +741,109 @@ function snapCoordinate(proj, lonLat, skipUid) {
   return bestEdge ? { coord: bestEdge, snapped: true, kind: 'edge' } : { coord: lonLat, snapped: false };
 }
 
+function buildGeodesicCircleRing(center, radiusMeters, steps) {
+  if (!center || !isFinite(center[0]) || !isFinite(center[1]) || !isFinite(radiusMeters) || radiusMeters <= 0) {
+    return null;
+  }
+  const n = Math.max(24, Number(steps) || 72);
+  const ring = [];
+  const geo = window.TGISGeo;
+  const useVincenty = geo && typeof geo.vincentyDirect === 'function';
+  const latRad = center[1] * DEG2RAD;
+  const cosLat = Math.max(0.05, Math.cos(latRad));
+  const dLatDeg = (radiusMeters / EARTH_R) / DEG2RAD;
+  const dLonDeg = dLatDeg / cosLat;
+
+  for (let i = 0; i < n; i++) {
+    const az = (i * 360) / n;
+    let pt;
+    if (useVincenty) {
+      pt = geo.vincentyDirect(center[0], center[1], az, radiusMeters);
+    } else {
+      const rad = az * DEG2RAD;
+      pt = [center[0] + Math.sin(rad) * dLonDeg, center[1] + Math.cos(rad) * dLatDeg];
+    }
+    ring.push([+pt[0].toFixed(7), +pt[1].toFixed(7)]);
+  }
+  if (ring.length) ring.push([...ring[0]]);
+  return ring;
+}
+
+function formatDraftDistanceLabel(meters) {
+  if (!isFinite(meters) || meters < 0) return '';
+  if (meters < 1000) return meters < 10 ? `${meters.toFixed(1)} m` : `${Math.round(meters)} m`;
+  return `${(meters / 1000).toFixed(2)} km`;
+}
+
+function formatDraftAreaLabel(areaSqKm) {
+  if (!isFinite(areaSqKm) || areaSqKm <= 0) return '';
+  const sqM = areaSqKm * 1e6;
+  if (sqM < 10000) return `${Math.round(sqM).toLocaleString('en-US')} m²`;
+  const rai = areaSqKm * 625;
+  if (areaSqKm < 1) return `${rai.toFixed(2)} ไร่ (${(sqM / 1e6).toFixed(3)} km²)`;
+  return `${areaSqKm.toFixed(3)} km²`;
+}
+
+function getResolvedLineExtendContext(projData) {
+  const actLyr = activeLayer(projData);
+  if (!actLyr || layerGeomType(actLyr) !== 'line') return null;
+
+  // Auto-attach to currently selected line in active layer if lineExtendTarget is unset
+  if (!lineExtendTarget && selectedFeatureRef && selectedFeatureRef.layerId === actLyr.id) {
+    lineExtendTarget = { layerId: actLyr.id, uid: selectedFeatureRef.uid, partIdx: 0, end: 'end' };
+  }
+  if (!lineExtendTarget || lineExtendTarget.layerId !== actLyr.id) return null;
+
+  const feat = liveFeatures(actLyr).find((f) => f.properties && f.properties.uid === lineExtendTarget.uid);
+  if (!feat || !feat.geometry || window.TGISGeo.geomKindOf(feat.geometry) !== 'line') {
+    lineExtendTarget = null;
+    return null;
+  }
+  const lines = feat.geometry.type === 'LineString' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
+  if (!lines.length) return null;
+  const partIdx = Math.max(0, Math.min(lines.length - 1, Number(lineExtendTarget.partIdx) || 0));
+  const line = lines[partIdx];
+  if (!line || !line.length) return null;
+  const end = lineExtendTarget.end === 'start' ? 'start' : 'end';
+  lineExtendTarget.partIdx = partIdx;
+  lineExtendTarget.end = end;
+  const anchorPt = end === 'start' ? line[0] : line[line.length - 1];
+  return { layer: actLyr, feat, lines, partIdx, line, end, anchorPt };
+}
+
+function setLineExtendEnd(end, partIdx) {
+  const projData = currentProject();
+  const ctx = getResolvedLineExtendContext(projData);
+  if (!ctx) return false;
+  lineExtendTarget.end = end === 'start' ? 'start' : 'end';
+  if (partIdx !== undefined && partIdx !== null && Number.isFinite(Number(partIdx))) {
+    lineExtendTarget.partIdx = Math.max(0, Math.min(ctx.lines.length - 1, Number(partIdx)));
+  }
+  syncMapToolbarUI();
+  renderMapHandlesOnly(projData, ctx.layer, getEditorProjection(projData));
+  showStatus(`Continue Line: extending from ${lineExtendTarget.end === 'start' ? 'START (จุดเริ่มต้น)' : 'END (จุดสิ้นสุด)'}`, false);
+  return true;
+}
+
 function buildDraftRing(pts, hoverPt, proj) {
+  if (drawShape === 'circle' && pts.length >= 1) {
+    const center = pts[0];
+    const edge = pts[1] || hoverPt;
+    if (!edge) return null;
+    const radiusM = window.TGISGeo.haversineKm(center[0], center[1], edge[0], edge[1]) * 1000;
+    if (!isFinite(radiusM) || radiusM <= 0.01) return null;
+    return buildGeodesicCircleRing(center, radiusM, 72);
+  }
   if (drawShape === 'rect2' && pts.length >= 1) {
     const a = pts[0];
     const b = pts[1] || hoverPt;
     if (!b) return null;
     return [
-      [+a[0].toFixed(6), +a[1].toFixed(6)],
-      [+b[0].toFixed(6), +a[1].toFixed(6)],
-      [+b[0].toFixed(6), +b[1].toFixed(6)],
-      [+a[0].toFixed(6), +b[1].toFixed(6)],
-      [+a[0].toFixed(6), +a[1].toFixed(6)]
+      [+a[0].toFixed(7), +a[1].toFixed(7)],
+      [+b[0].toFixed(7), +a[1].toFixed(7)],
+      [+b[0].toFixed(7), +b[1].toFixed(7)],
+      [+a[0].toFixed(7), +b[1].toFixed(7)],
+      [+a[0].toFixed(7), +a[1].toFixed(7)]
     ];
   }
   if (drawShape === 'rect3' && pts.length >= 2) {
@@ -688,7 +862,7 @@ function buildDraftRing(pts, hoverPt, proj) {
       [bx, by],
       [bx + nx * w, by + ny * w],
       [ax + nx * w, ay + ny * w]
-    ].map(([x, y]) => [+proj.toLon(x).toFixed(6), +proj.toLat(y).toFixed(6)]);
+    ].map(([x, y]) => [+proj.toLon(x).toFixed(7), +proj.toLat(y).toFixed(7)]);
     corners.push(corners[0]);
     return corners;
   }
@@ -765,17 +939,6 @@ function updateReportAttribution(projData) {
 
 function computeBasemapTileSpecs(proj, viewTransform, viewportBounds, opts) {
   const vt = viewTransform || { tx: 0, ty: 0, k: 1 };
-  const sampleMeters = 1000;
-  const [m0x, m0y] = lonLatToWebMercator(100, 16);
-  const [m1x] = webMercatorToLonLat(m0x + sampleMeters, m0y);
-  const p0x = vt.tx + vt.k * proj.px(100);
-  const p1x = vt.tx + vt.k * proj.px(m1x);
-  const pxPerMeter = Math.max(1e-6, Math.abs(p1x - p0x) / sampleMeters);
-  const worldCircumferenceM = 2 * Math.PI * EARTH_R;
-  const idealRes = worldCircumferenceM / (256 * Math.pow(2, 12));
-  let z = Math.round(12 + Math.log2(pxPerMeter * idealRes));
-  z = Math.max(2, Math.min(18, z));
-
   const rawVb = viewportBounds || { minLon: 97, minLat: 5, maxLon: 106, maxLat: 21 };
   const vb = {
     minLon: Math.max(-179.99, Math.min(179.99, Number(rawVb.minLon) || 97)),
@@ -786,36 +949,52 @@ function computeBasemapTileSpecs(proj, viewTransform, viewportBounds, opts) {
   if (vb.minLon > vb.maxLon) { const t = vb.minLon; vb.minLon = vb.maxLon; vb.maxLon = t; }
   if (vb.minLat > vb.maxLat) { const t = vb.minLat; vb.minLat = vb.maxLat; vb.maxLat = t; }
 
+  const sampleLon = (vb.minLon + vb.maxLon) / 2;
+  const sampleLat = Math.max(-80, Math.min(80, (vb.minLat + vb.maxLat) / 2));
+  const sampleMeters = 500;
+  const [m0x, m0y] = lonLatToWebMercator(sampleLon, sampleLat);
+  const [m1x] = webMercatorToLonLat(m0x + sampleMeters, m0y);
+  const p0x = vt.tx + vt.k * proj.px(sampleLon);
+  const p1x = vt.tx + vt.k * proj.px(m1x);
+  const pxPerMeter = Math.max(1e-6, Math.abs(p1x - p0x) / sampleMeters);
+  const worldCircumferenceM = 2 * Math.PI * EARTH_R;
+  const idealRes = worldCircumferenceM / (256 * Math.pow(2, 12));
+  const idealZ = Math.round(12 + Math.log2(pxPerMeter * idealRes));
+
   const [nwMx, nwMy] = lonLatToWebMercator(vb.minLon, vb.maxLat);
   const [seMx, seMy] = lonLatToWebMercator(vb.maxLon, vb.minLat);
   const origin = -20037508.342789244;
   const maxTiles = (opts && opts.maxTiles) || 180;
 
-  let nTiles = 1, tileSpanM = 1, minTx = 0, maxTx = 0, minTy = 0, maxTy = 0, totalTiles = 0;
-  while (z >= 2) {
-    nTiles = Math.pow(2, z);
-    tileSpanM = (2 * 20037508.342789244) / nTiles;
-    minTx = Math.max(0, Math.floor((nwMx - origin) / tileSpanM) - 1);
-    maxTx = Math.min(nTiles - 1, Math.floor((seMx - origin) / tileSpanM) + 1);
-    minTy = Math.max(0, Math.floor((20037508.342789244 - nwMy) / tileSpanM) - 1);
-    maxTy = Math.min(nTiles - 1, Math.floor((20037508.342789244 - seMy) / tileSpanM) + 1);
-    totalTiles = (maxTx - minTx + 1) * (maxTy - minTy + 1);
-    if (totalTiles > 0 && totalTiles <= maxTiles) break;
-    if (z === 2) break;
-    z--;
-  }
-  if (totalTiles <= 0 || totalTiles > maxTiles) {
-    return [];
-  }
-
   const styleDef = (window.TGISField && opts && opts.styleId)
     ? window.TGISField.getBasemapStyle(opts.styleId)
-    : { urls: [ESRI_TILE_URL] };
+    : { urls: [ESRI_TILE_URL], maxZoom: 19 };
   const urlTemplates = Array.isArray(styleDef.urls) && styleDef.urls.length ? styleDef.urls : [ESRI_TILE_URL];
+  const layerMaxZooms = Array.isArray(styleDef.layerMaxZooms) ? styleDef.layerMaxZooms : null;
+  const defaultMaxZ = Number(styleDef.maxZoom) || 19;
   const tiles = [];
   const pad = (opts && opts.pad !== undefined) ? opts.pad : 0.6;
+
   for (let ui = 0; ui < urlTemplates.length; ui++) {
     const tpl = urlTemplates[ui];
+    const layerMaxZ = (layerMaxZooms && Number(layerMaxZooms[ui])) || defaultMaxZ;
+    let z = Math.max(2, Math.min(layerMaxZ, idealZ));
+
+    let nTiles = 1, tileSpanM = 1, minTx = 0, maxTx = 0, minTy = 0, maxTy = 0, totalTiles = 0;
+    while (z >= 2) {
+      nTiles = Math.pow(2, z);
+      tileSpanM = (2 * 20037508.342789244) / nTiles;
+      minTx = Math.max(0, Math.floor((nwMx - origin) / tileSpanM) - 1);
+      maxTx = Math.min(nTiles - 1, Math.floor((seMx - origin) / tileSpanM) + 1);
+      minTy = Math.max(0, Math.floor((20037508.342789244 - nwMy) / tileSpanM) - 1);
+      maxTy = Math.min(nTiles - 1, Math.floor((20037508.342789244 - seMy) / tileSpanM) + 1);
+      totalTiles = (maxTx - minTx + 1) * (maxTy - minTy + 1);
+      if (totalTiles > 0 && totalTiles <= maxTiles) break;
+      if (z === 2) break;
+      z--;
+    }
+    if (totalTiles <= 0 || totalTiles > maxTiles) continue;
+
     for (let ty = minTy; ty <= maxTy; ty++) {
       for (let tx = minTx; tx <= maxTx; tx++) {
         const tMx1 = origin + tx * tileSpanM;
@@ -833,6 +1012,10 @@ function computeBasemapTileSpecs(proj, viewTransform, viewportBounds, opts) {
 
         tiles.push({
           url: tpl.replace('{z}', String(z)).replace('{y}', String(ty)).replace('{x}', String(tx)),
+          tpl,
+          z,
+          tx,
+          ty,
           x: Math.min(x1, x2),
           y: Math.min(y1, y2),
           w: Math.abs(x2 - x1) + pad,
@@ -857,27 +1040,76 @@ function drawEsriBasemapToCanvas(ctx, projData, proj, viewTransform, viewportBou
   const tiles = computeBasemapTileSpecs(proj, viewTransform, viewportBounds, { ...(opts || {}), styleId: bm.style || 'esri_sat' });
   if (!tiles.length) return;
 
+  const screenTransform = opts && opts.screenTransform ? opts.screenTransform : null;
   ctx.save();
   ctx.globalAlpha = 1;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   const customMap = opts && opts.tileMap;
   let minTileX = Infinity, minTileY = Infinity, maxTileX = -Infinity, maxTileY = -Infinity;
   let drewAny = false;
+
+  const mapRect = (t) => {
+    if (!screenTransform) return [t.x, t.y, t.w, t.h];
+    const dx = screenTransform.offX + (screenTransform.tx + t.x * screenTransform.k) * screenTransform.fitScale;
+    const dy = screenTransform.offY + (screenTransform.ty + t.y * screenTransform.k) * screenTransform.fitScale;
+    const dw = t.w * screenTransform.worldScale + 0.6;
+    const dh = t.h * screenTransform.worldScale + 0.6;
+    return [dx, dy, dw, dh];
+  };
+
+  const trackBounds = (dx, dy, dw, dh) => {
+    drewAny = true;
+    if (dx < minTileX) minTileX = dx;
+    if (dy < minTileY) minTileY = dy;
+    if (dx + dw > maxTileX) maxTileX = dx + dw;
+    if (dy + dh > maxTileY) maxTileY = dy + dh;
+  };
+
   for (let i = 0; i < tiles.length; i++) {
     const t = tiles[i];
+    const [dx, dy, dw, dh] = mapRect(t);
     let img = null;
+    let primaryFailed = false;
     if (customMap) {
       img = customMap.get(t.url) || null;
     } else {
       const entry = requestBasemapTile(t.url, onTileLoaded);
       if (entry.status === 'loaded' && entry.img.naturalWidth > 0) img = entry.img;
+      else if (entry.status === 'error' || entry.failed) primaryFailed = true;
     }
+
     if (img) {
-      ctx.drawImage(img, t.x, t.y, t.w, t.h);
-      drewAny = true;
-      if (t.x < minTileX) minTileX = t.x;
-      if (t.y < minTileY) minTileY = t.y;
-      if (t.x + t.w > maxTileX) maxTileX = t.x + t.w;
-      if (t.y + t.h > maxTileY) maxTileY = t.y + t.h;
+      ctx.drawImage(img, dx, dy, dw, dh);
+      trackBounds(dx, dy, dw, dh);
+      continue;
+    }
+
+    // Smooth Parent-Tile Overzoom Fallback (prevents blank/white flashes during zoom or missing Z19 rural tiles)
+    if (!customMap && t.tpl && t.z > 2 && sharedBasemapCache) {
+      for (let dz = 1; dz <= 4; dz++) {
+        const pz = t.z - dz;
+        if (pz < 2) break;
+        const scale = 1 << dz;
+        const ptx = Math.floor(t.tx / scale);
+        const pty = Math.floor(t.ty / scale);
+        const pUrl = t.tpl.replace('{z}', String(pz)).replace('{y}', String(pty)).replace('{x}', String(ptx));
+        let pEntry = sharedBasemapCache.peek(pUrl);
+        if (!pEntry && primaryFailed && dz === 1) {
+          pEntry = requestBasemapTile(pUrl, onTileLoaded);
+        }
+        if (pEntry && pEntry.status === 'loaded' && pEntry.img && pEntry.img.naturalWidth > 0) {
+          const nw = pEntry.img.naturalWidth;
+          const nh = pEntry.img.naturalHeight;
+          const srcW = nw / scale;
+          const srcH = nh / scale;
+          const srcX = (t.tx - ptx * scale) * srcW;
+          const srcY = (t.ty - pty * scale) * srcH;
+          ctx.drawImage(pEntry.img, srcX, srcY, srcW, srcH, dx, dy, dw, dh);
+          trackBounds(dx, dy, dw, dh);
+          break;
+        }
+      }
     }
   }
   // Single uniform white wash over drawn tiles = mathematically identical to compositing on #fff with ZERO tile-overlap seam lines
@@ -1140,6 +1372,33 @@ function getFeaturePathCache(cacheMap, feat, proj, projSig) {
   return entry;
 }
 
+function applyStrokeDashOnCtx(ctx, dashMode, sw) {
+  if (dashMode === 'dashed') {
+    ctx.setLineDash([sw * 4, sw * 3]);
+  } else if (dashMode === 'dotted') {
+    ctx.setLineDash([sw, sw * 2.2]);
+    ctx.lineCap = 'round';
+  } else if (dashMode === 'dashdot') {
+    ctx.setLineDash([sw * 5, sw * 2.4, sw, sw * 2.4]);
+    ctx.lineCap = 'round';
+  } else if (dashMode === 'longdash') {
+    ctx.setLineDash([sw * 8, sw * 3.5]);
+  } else {
+    ctx.setLineDash([]);
+  }
+}
+
+function traceRegularPolygonPath(ctx, r, sides, startAngleRad) {
+  for (let i = 0; i < sides; i++) {
+    const a = startAngleRad + (i * Math.PI * 2) / sides;
+    const px = Math.cos(a) * r;
+    const py = Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
 function drawPointMarkerOnCanvas(ctx, x, y, radius, shape) {
   ctx.beginPath();
   if (shape === 'square') {
@@ -1149,72 +1408,212 @@ function drawPointMarkerOnCanvas(ctx, x, y, radius, shape) {
     ctx.lineTo(x + radius * 1.15, y + radius * 0.95);
     ctx.lineTo(x - radius * 1.15, y + radius * 0.95);
     ctx.closePath();
+  } else if (shape === 'triangle_down') {
+    ctx.moveTo(x, y + radius * 1.25);
+    ctx.lineTo(x + radius * 1.15, y - radius * 0.95);
+    ctx.lineTo(x - radius * 1.15, y - radius * 0.95);
+    ctx.closePath();
   } else if (shape === 'diamond') {
     ctx.moveTo(x, y - radius * 1.25);
     ctx.lineTo(x + radius * 1.15, y);
     ctx.lineTo(x, y + radius * 1.25);
     ctx.lineTo(x - radius * 1.15, y);
     ctx.closePath();
+  } else if (shape === 'star') {
+    const outer = radius * 1.28;
+    const inner = radius * 0.52;
+    for (let i = 0; i < 10; i++) {
+      const rr = i % 2 === 0 ? outer : inner;
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const px = x + Math.cos(a) * rr;
+      const py = y + Math.sin(a) * rr;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  } else if (shape === 'pentagon') {
+    ctx.save();
+    ctx.translate(x, y);
+    traceRegularPolygonPath(ctx, radius * 1.15, 5, -Math.PI / 2);
+    ctx.restore();
+  } else if (shape === 'hexagon') {
+    ctx.save();
+    ctx.translate(x, y);
+    traceRegularPolygonPath(ctx, radius * 1.15, 6, -Math.PI / 2);
+    ctx.restore();
+  } else if (shape === 'plus' || shape === 'x') {
+    const arm = radius * 1.15;
+    const half = radius * 0.36;
+    ctx.save();
+    ctx.translate(x, y);
+    if (shape === 'x') ctx.rotate(Math.PI / 4);
+    ctx.moveTo(-half, -arm);
+    ctx.lineTo(half, -arm);
+    ctx.lineTo(half, -half);
+    ctx.lineTo(arm, -half);
+    ctx.lineTo(arm, half);
+    ctx.lineTo(half, half);
+    ctx.lineTo(half, arm);
+    ctx.lineTo(-half, arm);
+    ctx.lineTo(-half, half);
+    ctx.lineTo(-arm, half);
+    ctx.lineTo(-arm, -half);
+    ctx.lineTo(-half, -half);
+    ctx.closePath();
+    ctx.restore();
+  } else if (shape === 'pin') {
+    // Classic map pin anchored with sharp bottom tip at (x, y)
+    const br = radius * 0.92;
+    const cy = y - radius * 1.65;
+    ctx.moveTo(x, y);
+    ctx.bezierCurveTo(x - br * 0.95, y - radius * 0.72, x - br, cy + br * 0.52, x - br, cy);
+    ctx.arc(x, cy, br, Math.PI, 0, false);
+    ctx.bezierCurveTo(x + br, cy + br * 0.52, x + br * 0.95, y - radius * 0.72, x, y);
+    ctx.closePath();
   } else {
     ctx.arc(x, y, radius, 0, Math.PI * 2);
   }
 }
 
+function drawStyledPointAt(ctx, x, y, st, unitMul, isSel) {
+  const r = (Number(st.pointSize) || 7) * unitMul;
+  const shape = st.pointShape || 'circle';
+  const rawSw = st.strokeWidth !== undefined ? Math.max(0, Number(st.strokeWidth)) : 1.6;
+  const sw = rawSw * unitMul;
+  const rotDeg = Number(st.pointRotation) || 0;
+
+  if (isSel) {
+    ctx.globalAlpha = 0.95;
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 3 * unitMul;
+    ctx.beginPath();
+    const selCy = shape === 'pin' ? y - r * 1.15 : y;
+    ctx.arc(x, selCy, r + 4.5 * unitMul, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.save();
+  if (rotDeg && shape !== 'circle' && shape !== 'ring') {
+    ctx.translate(x, y);
+    ctx.rotate(rotDeg * DEG2RAD);
+    ctx.translate(-x, -y);
+  }
+
+  if (shape === 'ring') {
+    // Hollow ring + crisp center dot
+    const ringSw = Math.max(2 * unitMul, sw || 2.2 * unitMul);
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    if (st.fillOpacity > 0) {
+      ctx.globalAlpha = Math.max(0, Math.min(1, Number(st.fillOpacity)));
+      ctx.strokeStyle = st.fillColor || '#2563eb';
+      ctx.lineWidth = ringSw;
+      ctx.stroke();
+    }
+    if (rawSw > 0 || isSel) {
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = isSel ? '#0f172a' : (st.strokeColor || '#ffffff');
+      ctx.lineWidth = Math.max(1 * unitMul, sw * 0.55);
+      ctx.beginPath();
+      ctx.arc(x, y, r + ringSw * 0.45, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = isSel ? '#0f172a' : (st.fillColor || '#2563eb');
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(1.8 * unitMul, r * 0.3), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  drawPointMarkerOnCanvas(ctx, x, y, r, shape);
+  if (st.fillOpacity > 0) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, Number(st.fillOpacity)));
+    ctx.fillStyle = st.fillColor || '#2563eb';
+    ctx.fill();
+  }
+  if (rawSw > 0 || isSel) {
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = isSel ? Math.max(1.8 * unitMul, sw) : sw;
+    ctx.strokeStyle = isSel ? '#0f172a' : (st.strokeColor || '#ffffff');
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+  }
+  if (shape === 'pin') {
+    ctx.globalAlpha = 0.96;
+    ctx.fillStyle = st.strokeColor || '#ffffff';
+    ctx.beginPath();
+    ctx.arc(x, y - r * 1.65, r * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function strokeStyledLinePath(ctx, path2dOrNull, st, unitMul, isSel) {
+  const sw = (isSel ? Math.max(3.2, (st.strokeWidth || 2) + 1.4) : (st.strokeWidth || 2.2)) * unitMul;
+  const doStroke = () => {
+    if (path2dOrNull) ctx.stroke(path2dOrNull);
+    else ctx.stroke();
+  };
+
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (isSel) {
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = sw + 5 * unitMul;
+    ctx.strokeStyle = '#f59e0b';
+    ctx.setLineDash([]);
+    doStroke();
+  }
+
+  // Optional Line Outline / Casing (เส้นขอบ) drawn behind the main line stroke
+  const casingOn = Boolean(st.lineCasing) && Number(st.lineCasingWidth) > 0;
+  const casingW = casingOn ? Number(st.lineCasingWidth) * unitMul : 0;
+  const isDouble = st.strokeDash === 'double';
+
+  if (casingOn) {
+    ctx.globalAlpha = 1;
+    const baseOuter = isDouble ? sw * 1.75 : sw;
+    ctx.lineWidth = baseOuter + casingW * 2;
+    ctx.strokeStyle = st.lineCasingColor || '#ffffff';
+    if (isDouble || st.strokeDash === 'solid') ctx.setLineDash([]);
+    else applyStrokeDashOnCtx(ctx, st.strokeDash, sw);
+    doStroke();
+  }
+
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = isSel ? '#0f172a' : (st.strokeColor || st.fillColor || '#2563eb');
+  if (isDouble) {
+    ctx.setLineDash([]);
+    ctx.lineWidth = sw * 1.75;
+    doStroke();
+    ctx.lineWidth = Math.max(sw * 0.58, 0.9 * unitMul);
+    ctx.strokeStyle = casingOn ? (st.lineCasingColor || '#ffffff') : '#ffffff';
+    doStroke();
+  } else {
+    ctx.lineWidth = sw;
+    applyStrokeDashOnCtx(ctx, st.strokeDash, sw);
+    doStroke();
+  }
+
+  ctx.setLineDash([]);
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'miter';
+}
+
 function drawFeatureCacheOnCanvas(ctx, cache, st, unitMul, isSel) {
   if (cache.kind === 'point') {
     const pts = cache.points || [];
-    const r = (Number(st.pointSize) || 7) * unitMul;
-    const shape = st.pointShape || 'circle';
-    const sw = Math.max(1.2, Number(st.strokeWidth) || 1.6) * unitMul;
     for (let i = 0; i < pts.length; i++) {
-      const [x, y] = pts[i];
-      if (isSel) {
-        ctx.globalAlpha = 0.95;
-        ctx.strokeStyle = '#f59e0b';
-        ctx.lineWidth = 3 * unitMul;
-        ctx.beginPath();
-        ctx.arc(x, y, r + 4.5 * unitMul, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      drawPointMarkerOnCanvas(ctx, x, y, r, shape);
-      if (st.fillOpacity > 0) {
-        ctx.globalAlpha = Math.max(0, Math.min(1, Number(st.fillOpacity)));
-        ctx.fillStyle = st.fillColor || '#2563eb';
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-      ctx.lineWidth = sw;
-      ctx.strokeStyle = isSel ? '#0f172a' : (st.strokeColor || '#ffffff');
-      ctx.stroke();
+      drawStyledPointAt(ctx, pts[i][0], pts[i][1], st, unitMul, isSel);
     }
     return;
   }
 
   if (cache.kind === 'line') {
-    const sw = (isSel ? Math.max(3.2, (st.strokeWidth || 2) + 1.4) : (st.strokeWidth || 2.2)) * unitMul;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    if (isSel) {
-      ctx.globalAlpha = 0.45;
-      ctx.lineWidth = sw + 5 * unitMul;
-      ctx.strokeStyle = '#f59e0b';
-      ctx.setLineDash([]);
-      ctx.stroke(cache.path);
-    }
-    ctx.globalAlpha = 1;
-    ctx.lineWidth = sw;
-    ctx.strokeStyle = isSel ? '#0f172a' : (st.strokeColor || st.fillColor || '#2563eb');
-    if (st.strokeDash === 'dashed') {
-      ctx.setLineDash([sw * 4, sw * 3]);
-    } else if (st.strokeDash === 'dotted') {
-      ctx.setLineDash([sw, sw * 2.2]);
-    } else {
-      ctx.setLineDash([]);
-    }
-    ctx.stroke(cache.path);
-    ctx.setLineDash([]);
-    ctx.lineCap = 'butt';
-    ctx.lineJoin = 'miter';
+    strokeStyledLinePath(ctx, cache.path, st, unitMul, isSel);
     return;
   }
 
@@ -1230,15 +1629,73 @@ function drawFeatureCacheOnCanvas(ctx, cache, st, unitMul, isSel) {
   ctx.strokeStyle = isSel ? '#0f172a' : (st.strokeColor || '#1e3a8a');
   if (isSel) {
     ctx.setLineDash([6 * unitMul, 4 * unitMul]);
-  } else if (st.strokeDash === 'dashed') {
-    ctx.setLineDash([sw * 4, sw * 3]);
-  } else if (st.strokeDash === 'dotted') {
-    ctx.setLineDash([sw, sw * 2.2]);
-    ctx.lineCap = 'round';
   } else {
-    ctx.setLineDash([]);
+    applyStrokeDashOnCtx(ctx, st.strokeDash, sw);
   }
-  ctx.stroke(cache.path);
+  if (sw > 0 || isSel) ctx.stroke(cache.path);
+  ctx.setLineDash([]);
+  ctx.lineCap = 'butt';
+}
+
+function drawFeatureDirectScreenSpace(ctx, feat, proj, st, isSel, toSx, toSy, fitScale) {
+  if (!feat || !feat.geometry) return;
+  const gKind = window.TGISGeo.geomKindOf(feat.geometry);
+  const unitMul = fitScale;
+
+  if (gKind === 'point') {
+    const pts = feat.geometry.type === 'Point' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
+    for (let i = 0; i < pts.length; i++) {
+      drawStyledPointAt(ctx, toSx(pts[i][0]), toSy(pts[i][1]), st, unitMul, isSel);
+    }
+    return;
+  }
+
+  if (gKind === 'line') {
+    const lines = feat.geometry.type === 'LineString' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
+    ctx.beginPath();
+    for (let li = 0; li < lines.length; li++) {
+      const line = lines[li];
+      if (!line || line.length < 2) continue;
+      for (let i = 0; i < line.length; i++) {
+        const x = toSx(line[i][0]);
+        const y = toSy(line[i][1]);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+    }
+    strokeStyledLinePath(ctx, null, st, unitMul, isSel);
+    return;
+  }
+
+  // Polygon
+  const polys = feat.geometry.type === 'Polygon' ? [feat.geometry.coordinates] : feat.geometry.coordinates;
+  ctx.beginPath();
+  for (let pi = 0; pi < polys.length; pi++) {
+    const poly = polys[pi];
+    for (let ri = 0; ri < poly.length; ri++) {
+      const ring = poly[ri];
+      if (!ring || !ring.length) continue;
+      for (let i = 0; i < ring.length; i++) {
+        const x = toSx(ring[i][0]);
+        const y = toSy(ring[i][1]);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+    }
+  }
+  const sw = (isSel ? 2.8 : st.strokeWidth) * unitMul;
+  if (st.fillOpacity > 0) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, Number(st.fillOpacity)));
+    ctx.fillStyle = st.fillColor || '#2563eb';
+    ctx.fill('evenodd');
+  }
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = sw;
+  ctx.strokeStyle = isSel ? '#0f172a' : (st.strokeColor || '#1e3a8a');
+  if (isSel) ctx.setLineDash([6 * unitMul, 4 * unitMul]);
+  else applyStrokeDashOnCtx(ctx, st.strokeDash, sw);
+  if (sw > 0 || isSel) ctx.stroke();
   ctx.setLineDash([]);
   ctx.lineCap = 'butt';
 }
@@ -1282,12 +1739,8 @@ function renderMapCanvas(projData, proj) {
   const offX = (cssW - 900 * fitScale) / 2;
   const offY = (cssH - 720 * fitScale) / 2;
 
-  ctx.save();
-  ctx.scale(dpr, dpr);
-  ctx.translate(offX + mapView.tx * fitScale, offY + mapView.ty * fitScale);
   const worldScale = fitScale * mapView.k;
-  ctx.scale(worldScale, worldScale);
-
+  const useScreenSpace = worldScale > 400;
   const invK = 1 / mapView.k;
   const projSig = `${proj.px(100).toFixed(4)}_${proj.py(15).toFixed(4)}_${proj.px(101).toFixed(4)}`;
 
@@ -1297,7 +1750,19 @@ function renderMapCanvas(projData, proj) {
   const visMinY = (-offY) / worldScale - mapView.ty * invK - 20 * invK;
   const visMaxY = (cssH - offY) / worldScale - mapView.ty * invK + 20 * invK;
 
-  // Draw Esri Satellite Basemap BEHIND vector polygons (isolated try/catch so vectors always draw)
+  const toSx = (lon) => offX + (mapView.tx + proj.px(lon) * mapView.k) * fitScale;
+  const toSy = (lat) => offY + (mapView.ty + proj.py(lat) * mapView.k) * fitScale;
+
+  ctx.save();
+  if (useScreenSpace) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  } else {
+    ctx.scale(dpr, dpr);
+    ctx.translate(offX + mapView.tx * fitScale, offY + mapView.ty * fitScale);
+    ctx.scale(worldScale, worldScale);
+  }
+
+  // Draw Satellite/Topo/OSM Basemap BEHIND vector layers (isolated try/catch so vectors always draw)
   if (bmOn) {
     try {
       const vpBounds = {
@@ -1307,7 +1772,13 @@ function renderMapCanvas(projData, proj) {
         maxLat: Math.max(proj.toLat(visMaxY), proj.toLat(visMinY))
       };
       const bmVt = { tx: offX + mapView.tx * fitScale, ty: offY + mapView.ty * fitScale, k: worldScale };
-      drawEsriBasemapToCanvas(ctx, projData, proj, bmVt, vpBounds, scheduleMapTileRedraw, { pad: 0.6 * invK });
+      const bmOpts = useScreenSpace
+        ? {
+            pad: 0,
+            screenTransform: { offX, offY, tx: mapView.tx, ty: mapView.ty, k: mapView.k, fitScale, worldScale }
+          }
+        : { pad: 0.6 * invK };
+      drawEsriBasemapToCanvas(ctx, projData, proj, bmVt, vpBounds, scheduleMapTileRedraw, bmOpts);
     } catch (bmErr) {
       console.warn('Basemap render skipped:', bmErr);
     }
@@ -1349,7 +1820,11 @@ function renderMapCanvas(projData, proj) {
 
       const uid = f.properties && f.properties.uid;
       const isSel = isFeatureSelected(lyr.id, uid);
-      drawFeatureCacheOnCanvas(ctx, cache, st, invK, isSel);
+      if (useScreenSpace) {
+        drawFeatureDirectScreenSpace(ctx, f, proj, st, isSel, toSx, toSy, fitScale);
+      } else {
+        drawFeatureCacheOnCanvas(ctx, cache, st, invK, isSel);
+      }
 
       if (wantLabels) {
         const minZ = Number(lbl.minZoom) || 0;
@@ -1424,8 +1899,8 @@ function renderMapVisualsOnly(opts) {
   const actLyr = activeLayer(projData);
   const proj = getEditorProjection(projData);
   const world = document.getElementById('map-world');
-  if (world) {
-    world.setAttribute('transform', `translate(${mapView.tx.toFixed(1)}, ${mapView.ty.toFixed(1)}) scale(${mapView.k.toFixed(3)})`);
+  if (world && world.hasAttribute('transform')) {
+    world.removeAttribute('transform');
   }
   const bmOn = Boolean(projData.basemap && projData.basemap.enabled);
   const mapStageEl = document.getElementById('mapStage');
@@ -1440,6 +1915,7 @@ function renderMapVisualsOnly(opts) {
   if (mapLblRoot && mapLblRoot.firstChild) mapLblRoot.innerHTML = '';
 
   renderMapCanvas(projData, proj);
+  updateMapScaleBarHud(projData, proj);
   if (actLyr) {
     const pillEl = document.getElementById('active-layer-pill');
     if (pillEl && pillEl.textContent !== actLyr.name) pillEl.textContent = actLyr.name;
@@ -1506,7 +1982,9 @@ function renderMapPage() {
   const proj = getEditorProjection(projData);
 
   const world = document.getElementById('map-world');
-  world.setAttribute('transform', `translate(${mapView.tx.toFixed(1)}, ${mapView.ty.toFixed(1)}) scale(${mapView.k.toFixed(3)})`);
+  if (world && world.hasAttribute('transform')) {
+    world.removeAttribute('transform');
+  }
 
   syncBasemapControlsUI(projData);
   const bmOn = Boolean(projData.basemap && projData.basemap.enabled);
@@ -1523,6 +2001,7 @@ function renderMapPage() {
   if (mapLblRoot && mapLblRoot.firstChild) mapLblRoot.innerHTML = '';
 
   renderMapCanvas(projData, proj);
+  updateMapScaleBarHud(projData, proj);
 
   renderMapHandlesOnly(projData, actLyr, proj);
   renderMapReticleOnly();
@@ -1533,7 +2012,19 @@ function renderMapHandlesOnly(projDataArg, actLyrArg, projArg) {
   const projData = projDataArg || currentProject();
   const actLyr = actLyrArg || activeLayer(projData);
   const proj = projArg || getEditorProjection(projData);
-  const invK = 1 / mapView.k;
+  const hx = (lon) => mapView.tx + proj.px(lon) * mapView.k;
+  const hy = (lat) => mapView.ty + proj.py(lat) * mapView.k;
+
+  const renderBadgePill = (cx, cy, text, bgColor) => {
+    if (!text) return '';
+    const bw = Math.max(52, text.length * 6.4 + 14);
+    const bh = 19;
+    return `
+      <g pointer-events="none">
+        <rect x="${(cx - bw / 2).toFixed(1)}" y="${(cy - bh / 2).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh}" rx="5" fill="${bgColor || '#182536'}" fill-opacity="0.9" stroke="#ffffff" stroke-width="1.2"/>
+        <text x="${cx.toFixed(1)}" y="${(cy + 3.8).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="10.8" font-weight="700" font-family="Inter, Sarabun, sans-serif">${escapeXml(text)}</text>
+      </g>`;
+  };
 
   let handlesHtml = '';
   // Vertex & midpoint handles ONLY appear in Edit -> Vertex mode (keeps Select mode 100% safe!)
@@ -1545,25 +2036,25 @@ function renderMapHandlesOnly(projDataArg, actLyrArg, projArg) {
       if (gKind === 'point') {
         const pts = selFeat.geometry.type === 'Point' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
         pts.forEach((pt, vi) => {
-          const vx = proj.px(pt[0]), vy = proj.py(pt[1]);
+          const vx = hx(pt[0]), vy = hy(pt[1]);
           const isAct = selectedVertex && selectedVertex[0] === 0 && selectedVertex[1] === 0 && selectedVertex[2] === vi;
-          handlesHtml += `<circle data-vtx="0,0,${vi}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${20 * invK}" fill="transparent" stroke="none"/>`;
-          handlesHtml += `<circle data-vtx="0,0,${vi}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${(isAct ? 12 : 9.5) * invK}" fill="${isAct ? '#dc2626' : '#ffffff'}" stroke="#dc2626" stroke-width="${2.6 * invK}"/>`;
+          handlesHtml += `<circle data-vtx="0,0,${vi}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="20" fill="transparent" stroke="none"/>`;
+          handlesHtml += `<circle data-vtx="0,0,${vi}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${isAct ? 12 : 9.5}" fill="${isAct ? '#dc2626' : '#ffffff'}" stroke="#dc2626" stroke-width="2.6"/>`;
         });
       } else if (gKind === 'line') {
         const lines = selFeat.geometry.type === 'LineString' ? [selFeat.geometry.coordinates] : selFeat.geometry.coordinates;
         lines.forEach((line, li) => {
           for (let i = 0; i < line.length - 1; i++) {
-            const mx = (proj.px(line[i][0]) + proj.px(line[i + 1][0])) / 2;
-            const my = (proj.py(line[i][1]) + proj.py(line[i + 1][1])) / 2;
-            handlesHtml += `<circle data-mid="${li},0,${i}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${18 * invK}" fill="transparent" stroke="none"/>`;
-            handlesHtml += `<circle data-mid="${li},0,${i}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${8 * invK}" fill="#ffffff" stroke="#0f172a" stroke-width="${1.8 * invK}"/>`;
+            const mx = (hx(line[i][0]) + hx(line[i + 1][0])) / 2;
+            const my = (hy(line[i][1]) + hy(line[i + 1][1])) / 2;
+            handlesHtml += `<circle data-mid="${li},0,${i}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="18" fill="transparent" stroke="none"/>`;
+            handlesHtml += `<circle data-mid="${li},0,${i}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="7.5" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/>`;
           }
           for (let i = 0; i < line.length; i++) {
-            const vx = proj.px(line[i][0]), vy = proj.py(line[i][1]);
+            const vx = hx(line[i][0]), vy = hy(line[i][1]);
             const isAct = selectedVertex && selectedVertex[0] === li && selectedVertex[1] === 0 && selectedVertex[2] === i;
-            handlesHtml += `<circle data-vtx="${li},0,${i}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${18 * invK}" fill="transparent" stroke="none"/>`;
-            handlesHtml += `<circle data-vtx="${li},0,${i}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${(isAct ? 12 : 9.5) * invK}" fill="${isAct ? '#dc2626' : '#ffffff'}" stroke="#dc2626" stroke-width="${2.6 * invK}"/>`;
+            handlesHtml += `<circle data-vtx="${li},0,${i}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="18" fill="transparent" stroke="none"/>`;
+            handlesHtml += `<circle data-vtx="${li},0,${i}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${isAct ? 12 : 9.5}" fill="${isAct ? '#dc2626' : '#ffffff'}" stroke="#dc2626" stroke-width="2.6"/>`;
           }
         });
       } else {
@@ -1575,17 +2066,17 @@ function renderMapHandlesOnly(projDataArg, actLyrArg, projArg) {
               : ring.length;
             for (let i = 0; i < segCount; i++) {
               const nextIdx = (i + 1) % ring.length;
-              const mx = (proj.px(ring[i][0]) + proj.px(ring[nextIdx][0])) / 2;
-              const my = (proj.py(ring[i][1]) + proj.py(ring[nextIdx][1])) / 2;
-              handlesHtml += `<circle data-mid="${pi},${ri},${i}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${18 * invK}" fill="transparent" stroke="none"/>`;
-              handlesHtml += `<circle data-mid="${pi},${ri},${i}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${8 * invK}" fill="#ffffff" stroke="#0f172a" stroke-width="${1.8 * invK}"/>`;
+              const mx = (hx(ring[i][0]) + hx(ring[nextIdx][0])) / 2;
+              const my = (hy(ring[i][1]) + hy(ring[nextIdx][1])) / 2;
+              handlesHtml += `<circle data-mid="${pi},${ri},${i}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="18" fill="transparent" stroke="none"/>`;
+              handlesHtml += `<circle data-mid="${pi},${ri},${i}" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="7.5" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/>`;
             }
             for (let i = 0; i < segCount; i++) {
-              const vx = proj.px(ring[i][0]);
-              const vy = proj.py(ring[i][1]);
+              const vx = hx(ring[i][0]);
+              const vy = hy(ring[i][1]);
               const isAct = selectedVertex && selectedVertex[0] === pi && selectedVertex[1] === ri && selectedVertex[2] === i;
-              handlesHtml += `<circle data-vtx="${pi},${ri},${i}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${18 * invK}" fill="transparent" stroke="none"/>`;
-              handlesHtml += `<circle data-vtx="${pi},${ri},${i}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${(isAct ? 12 : 9.5) * invK}" fill="${isAct ? '#dc2626' : '#ffffff'}" stroke="#dc2626" stroke-width="${2.6 * invK}"/>`;
+              handlesHtml += `<circle data-vtx="${pi},${ri},${i}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="18" fill="transparent" stroke="none"/>`;
+              handlesHtml += `<circle data-vtx="${pi},${ri},${i}" cx="${vx.toFixed(1)}" cy="${vy.toFixed(1)}" r="${isAct ? 12 : 9.5}" fill="${isAct ? '#dc2626' : '#ffffff'}" stroke="#dc2626" stroke-width="2.6"/>`;
             }
           });
         });
@@ -1605,31 +2096,110 @@ function renderMapHandlesOnly(projDataArg, actLyrArg, projArg) {
       previewColor = actLyr.symbology.single.fillColor || actLyr.symbology.single.strokeColor || '#2563eb';
     }
 
-    if (drawShape === 'line') {
+    if (drawShape === 'extend') {
+      const extCtx = getResolvedLineExtendContext(projData);
+      if (extCtx) {
+        // Draw extension preview connected to active anchor endpoint
+        const previewPts = [extCtx.anchorPt, ...draftPoints, ...(hoverPoint ? [hoverPoint.coord] : [])];
+        if (previewPts.length >= 2) {
+          const polyStr = previewPts.map(([lo, la]) => `${hx(lo).toFixed(1)},${hy(la).toFixed(1)}`).join(' ');
+          handlesHtml += `<polyline points="${polyStr}" fill="none" stroke="${previewColor}" stroke-width="3.2" stroke-dasharray="7 4" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
+          const addKm = window.TGISGeo.polylineLengthKm(previewPts);
+          if (addKm > 0) {
+            const lastP = previewPts[previewPts.length - 1];
+            handlesHtml += renderBadgePill(hx(lastP[0]), hy(lastP[1]) - 22, `+${formatDraftDistanceLabel(addKm * 1000)}`, '#0f172a');
+          }
+        }
+        // Draw clickable Start (S) & End (E) endpoint handles for every part of the selected line
+        extCtx.lines.forEach((ln, li) => {
+          if (!ln || !ln.length) return;
+          const ends = [
+            { kind: 'start', pt: ln[0], label: 'S', color: '#16a34a' },
+            { kind: 'end', pt: ln[ln.length - 1], label: 'E', color: '#ea580c' }
+          ];
+          ends.forEach((item) => {
+            const ex = hx(item.pt[0]);
+            const ey = hy(item.pt[1]);
+            const isActiveEnd = extCtx.partIdx === li && extCtx.end === item.kind;
+            handlesHtml += `<g data-extend-end="${li},${item.kind}" style="cursor:pointer;">`;
+            handlesHtml += `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="22" fill="transparent" stroke="none"/>`;
+            if (isActiveEnd) {
+              handlesHtml += `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="16" fill="${item.color}" fill-opacity="0.22" stroke="${item.color}" stroke-width="2.2" stroke-dasharray="4 3"/>`;
+            }
+            handlesHtml += `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="${isActiveEnd ? 11.5 : 9.5}" fill="${item.color}" stroke="#ffffff" stroke-width="2.4"/>`;
+            handlesHtml += `<text x="${ex.toFixed(1)}" y="${(ey + 3.8).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="800" font-family="Inter, sans-serif">${item.label}</text>`;
+            handlesHtml += `</g>`;
+          });
+        });
+      }
+      draftPoints.forEach(([lo, la], idx) => {
+        handlesHtml += `<circle cx="${hx(lo).toFixed(1)}" cy="${hy(la).toFixed(1)}" r="${idx === draftPoints.length - 1 ? 8.5 : 6.5}" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>`;
+      });
+    } else if (drawShape === 'line') {
       const previewPts = [...draftPoints, ...(hoverPoint ? [hoverPoint.coord] : [])];
       if (previewPts.length >= 2) {
-        const polyStr = previewPts.map(([lo, la]) => `${proj.px(lo).toFixed(1)},${proj.py(la).toFixed(1)}`).join(' ');
-        handlesHtml += `<polyline points="${polyStr}" fill="none" stroke="${previewColor}" stroke-width="${3 * invK}" stroke-dasharray="${6 * invK} ${4 * invK}" stroke-linecap="round" stroke-linejoin="round"/>`;
+        const polyStr = previewPts.map(([lo, la]) => `${hx(lo).toFixed(1)},${hy(la).toFixed(1)}`).join(' ');
+        handlesHtml += `<polyline points="${polyStr}" fill="none" stroke="${previewColor}" stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
+        const totalKm = window.TGISGeo.polylineLengthKm(previewPts);
+        if (totalKm > 0) {
+          const lastP = previewPts[previewPts.length - 1];
+          handlesHtml += renderBadgePill(hx(lastP[0]), hy(lastP[1]) - 22, formatDraftDistanceLabel(totalKm * 1000), '#0f172a');
+        }
       }
+      draftPoints.forEach(([lo, la], idx) => {
+        handlesHtml += `<circle cx="${hx(lo).toFixed(1)}" cy="${hy(la).toFixed(1)}" r="${idx === 0 ? 9.5 : 6.8}" fill="${idx === 0 ? '#16a34a' : '#ffffff'}" stroke="#0f172a" stroke-width="1.8"/>`;
+      });
+    } else if (drawShape === 'circle') {
+      const edgePt = draftPoints[1] || (hoverPoint ? hoverPoint.coord : null);
+      if (draftPoints.length >= 1 && edgePt) {
+        const circleRing = buildDraftRing(draftPoints, edgePt, proj);
+        if (circleRing && circleRing.length >= 4) {
+          const polyStr = circleRing.map(([lo, la]) => `${hx(lo).toFixed(1)},${hy(la).toFixed(1)}`).join(' ');
+          handlesHtml += `<polygon points="${polyStr}" fill="${previewColor}" fill-opacity="0.34" stroke="#0f172a" stroke-width="2" stroke-dasharray="5 4" pointer-events="none"/>`;
+        }
+        const cx = hx(draftPoints[0][0]), cy = hy(draftPoints[0][1]);
+        const ex = hx(edgePt[0]), ey = hy(edgePt[1]);
+        handlesHtml += `<line x1="${cx.toFixed(1)}" y1="${cy.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="4 3" pointer-events="none"/>`;
+        const radiusM = window.TGISGeo.haversineKm(draftPoints[0][0], draftPoints[0][1], edgePt[0], edgePt[1]) * 1000;
+        if (radiusM > 0) {
+          handlesHtml += renderBadgePill((cx + ex) / 2, (cy + ey) / 2 - 14, `R = ${formatDraftDistanceLabel(radiusM)}`, '#1e3a8a');
+        }
+      }
+      draftPoints.forEach(([lo, la], idx) => {
+        handlesHtml += `<circle cx="${hx(lo).toFixed(1)}" cy="${hy(la).toFixed(1)}" r="${idx === 0 ? 9 : 6.5}" fill="${idx === 0 ? '#dc2626' : '#ffffff'}" stroke="#0f172a" stroke-width="2"/>`;
+      });
     } else if (drawShape === 'poly' || drawShape === 'rect2' || drawShape === 'rect3') {
       const rectRing = drawShape === 'poly' ? null : buildDraftRing(draftPoints, hoverPoint ? hoverPoint.coord : null, proj);
       const previewPts = rectRing ? rectRing : [...draftPoints, ...(hoverPoint ? [hoverPoint.coord] : [])];
       if (previewPts.length >= 2) {
-        const polyStr = previewPts.map(([lo, la]) => `${proj.px(lo).toFixed(1)},${proj.py(la).toFixed(1)}`).join(' ');
-        handlesHtml += `<polygon points="${polyStr}" fill="${previewColor}" fill-opacity="0.38" stroke="#0f172a" stroke-width="${2 * invK}" stroke-dasharray="${5 * invK} ${4 * invK}"/>`;
+        const polyStr = previewPts.map(([lo, la]) => `${hx(lo).toFixed(1)},${hy(la).toFixed(1)}`).join(' ');
+        handlesHtml += `<polygon points="${polyStr}" fill="${previewColor}" fill-opacity="0.38" stroke="#0f172a" stroke-width="2" stroke-dasharray="5 4" pointer-events="none"/>`;
+        if (previewPts.length >= 3) {
+          const closedPreview = [...previewPts, previewPts[0]];
+          const aKm = ringAreaSqKm(closedPreview);
+          if (aKm > 1e-8) {
+            let sumX = 0, sumY = 0;
+            const cnt = rectRing ? rectRing.length - 1 : previewPts.length;
+            for (let i = 0; i < cnt; i++) {
+              sumX += hx(previewPts[i][0]);
+              sumY += hy(previewPts[i][1]);
+            }
+            handlesHtml += renderBadgePill(sumX / cnt, sumY / cnt, formatDraftAreaLabel(aKm), '#0f172a');
+          }
+        }
       }
+      draftPoints.forEach(([lo, la], idx) => {
+        handlesHtml += `<circle cx="${hx(lo).toFixed(1)}" cy="${hy(la).toFixed(1)}" r="${idx === 0 ? 9.5 : 6.8}" fill="${idx === 0 ? '#dc2626' : '#ffffff'}" stroke="#0f172a" stroke-width="1.8"/>`;
+      });
     }
-    draftPoints.forEach(([lo, la], idx) => {
-      handlesHtml += `<circle cx="${proj.px(lo).toFixed(1)}" cy="${proj.py(la).toFixed(1)}" r="${(idx === 0 ? 10 : 7) * invK}" fill="${idx === 0 ? '#dc2626' : '#ffffff'}" stroke="#0f172a" stroke-width="${1.8 * invK}"/>`;
-    });
   } else if (isReshapeDrawing) {
     const previewPts = [...draftPoints, ...(hoverPoint ? [hoverPoint.coord] : [])];
     if (previewPts.length >= 2) {
-      const polyStr = previewPts.map(([lo, la]) => `${proj.px(lo).toFixed(1)},${proj.py(la).toFixed(1)}`).join(' ');
-      handlesHtml += `<polyline points="${polyStr}" fill="none" stroke="#ea580c" stroke-width="${3 * invK}" stroke-dasharray="${6 * invK} ${4 * invK}" stroke-linecap="round"/>`;
+      const polyStr = previewPts.map(([lo, la]) => `${hx(lo).toFixed(1)},${hy(la).toFixed(1)}`).join(' ');
+      handlesHtml += `<polyline points="${polyStr}" fill="none" stroke="#ea580c" stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round" pointer-events="none"/>`;
     }
-    draftPoints.forEach(([lo, la], idx) => {
-      handlesHtml += `<circle cx="${proj.px(lo).toFixed(1)}" cy="${proj.py(la).toFixed(1)}" r="${7.5 * invK}" fill="#ea580c" stroke="#ffffff" stroke-width="${2 * invK}"/>`;
+    draftPoints.forEach(([lo, la]) => {
+      handlesHtml += `<circle cx="${hx(lo).toFixed(1)}" cy="${hy(la).toFixed(1)}" r="7.5" fill="#ea580c" stroke="#ffffff" stroke-width="2"/>`;
     });
   }
 
@@ -1637,37 +2207,36 @@ function renderMapHandlesOnly(projDataArg, actLyrArg, projArg) {
   if (measureActive && measurePoints.length && window.TGISField) {
     const pts = measurePoints;
     const m = window.TGISField.computeMeasureMetrics(pts, measureMode);
-    const polyCoords = pts.map(([lo, la]) => `${proj.px(lo).toFixed(1)},${proj.py(la).toFixed(1)}`).join(' ');
+    const polyCoords = pts.map(([lo, la]) => `${hx(lo).toFixed(1)},${hy(la).toFixed(1)}`).join(' ');
     if (measureMode === 'area' && pts.length >= 3) {
-      handlesHtml += `<polygon points="${polyCoords}" fill="#f97316" fill-opacity="0.22" stroke="#ea580c" stroke-width="${2.4 * invK}" stroke-dasharray="${7 * invK} ${4 * invK}" pointer-events="none"/>`;
+      handlesHtml += `<polygon points="${polyCoords}" fill="#f97316" fill-opacity="0.22" stroke="#ea580c" stroke-width="2.4" stroke-dasharray="7 4" pointer-events="none"/>`;
     } else if (pts.length >= 2) {
-      handlesHtml += `<polyline points="${polyCoords}" fill="none" stroke="#ea580c" stroke-width="${2.6 * invK}" stroke-dasharray="${7 * invK} ${4 * invK}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
+      handlesHtml += `<polyline points="${polyCoords}" fill="none" stroke="#ea580c" stroke-width="2.6" stroke-dasharray="7 4" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
     }
     // Segment midpoint distance + azimuth pills
     m.segments.forEach((seg) => {
-      const mx = proj.px(seg.mid[0]);
-      const my = proj.py(seg.mid[1]);
-      const fs = 10.5 * invK;
-      const bw = (seg.label.length * 6.2 + 12) * invK;
-      const bh = 17 * invK;
-      handlesHtml += `<rect x="${(mx - bw / 2).toFixed(1)}" y="${(my - bh / 2).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="${4 * invK}" fill="#182536" fill-opacity="0.88" pointer-events="none"/>`;
-      handlesHtml += `<text x="${mx.toFixed(1)}" y="${(my + fs * 0.35).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="${fs.toFixed(1)}" font-weight="700" font-family="Inter, sans-serif" pointer-events="none">${escapeXml(seg.label)}</text>`;
+      const mx = hx(seg.mid[0]);
+      const my = hy(seg.mid[1]);
+      const bw = seg.label.length * 6.2 + 12;
+      const bh = 17;
+      handlesHtml += `<rect x="${(mx - bw / 2).toFixed(1)}" y="${(my - bh / 2).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh}" rx="4" fill="#182536" fill-opacity="0.88" pointer-events="none"/>`;
+      handlesHtml += `<text x="${mx.toFixed(1)}" y="${(my + 3.6).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700" font-family="Inter, sans-serif" pointer-events="none">${escapeXml(seg.label)}</text>`;
     });
     pts.forEach(([lo, la], idx) => {
-      handlesHtml += `<circle cx="${proj.px(lo).toFixed(1)}" cy="${proj.py(la).toFixed(1)}" r="${5.5 * invK}" fill="${idx === 0 ? '#ea580c' : '#ffffff'}" stroke="#ea580c" stroke-width="${2 * invK}" pointer-events="none"/>`;
+      handlesHtml += `<circle cx="${hx(lo).toFixed(1)}" cy="${hy(la).toFixed(1)}" r="5.5" fill="${idx === 0 ? '#ea580c' : '#ffffff'}" stroke="#ea580c" stroke-width="2" pointer-events="none"/>`;
     });
   }
 
   // Quick Search Coordinate Target Pin Overlay
   if (searchTargetPin && isFinite(searchTargetPin.lon) && isFinite(searchTargetPin.lat)) {
-    const px = proj.px(searchTargetPin.lon);
-    const py = proj.py(searchTargetPin.lat);
+    const px = hx(searchTargetPin.lon);
+    const py = hy(searchTargetPin.lat);
     handlesHtml += `
       <g pointer-events="none">
-        <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${14 * invK}" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-width="${1.6 * invK}"/>
-        <line x1="${(px - 10 * invK).toFixed(1)}" y1="${py.toFixed(1)}" x2="${(px + 10 * invK).toFixed(1)}" y2="${py.toFixed(1)}" stroke="#dc2626" stroke-width="${1.6 * invK}"/>
-        <line x1="${px.toFixed(1)}" y1="${(py - 10 * invK).toFixed(1)}" x2="${px.toFixed(1)}" y2="${(py + 10 * invK).toFixed(1)}" stroke="#dc2626" stroke-width="${1.6 * invK}"/>
-        <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${4 * invK}" fill="#dc2626" stroke="#ffffff" stroke-width="${1.5 * invK}"/>
+        <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="14" fill="#dc2626" fill-opacity="0.16" stroke="#dc2626" stroke-width="1.6"/>
+        <line x1="${(px - 10).toFixed(1)}" y1="${py.toFixed(1)}" x2="${(px + 10).toFixed(1)}" y2="${py.toFixed(1)}" stroke="#dc2626" stroke-width="1.6"/>
+        <line x1="${px.toFixed(1)}" y1="${(py - 10).toFixed(1)}" x2="${px.toFixed(1)}" y2="${(py + 10).toFixed(1)}" stroke="#dc2626" stroke-width="1.6"/>
+        <circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="#dc2626" stroke="#ffffff" stroke-width="1.5"/>
       </g>
     `;
   }
@@ -2606,9 +3175,15 @@ function renderMapSidebar(projData, actLyr) {
     const fillWrap = document.getElementById('sym-fill-color-wrap');
     const opWrap = document.getElementById('sym-fill-opacity-wrap');
     const ptRow = document.getElementById('sym-point-row');
+    const lineCasingRow = document.getElementById('sym-line-casing-row');
+    const catLineCasingRow = document.getElementById('sym-cat-line-casing-row');
+    const catPtRow = document.getElementById('sym-cat-point-row');
     if (fillWrap) fillWrap.classList.toggle('hidden', actKind === 'line');
     if (opWrap) opWrap.classList.toggle('hidden', actKind === 'line');
     if (ptRow) ptRow.classList.toggle('hidden', actKind !== 'point');
+    if (lineCasingRow) lineCasingRow.classList.toggle('hidden', actKind !== 'line');
+    if (catLineCasingRow) catLineCasingRow.classList.toggle('hidden', actKind !== 'line');
+    if (catPtRow) catPtRow.classList.toggle('hidden', actKind !== 'point');
 
     document.getElementById('single-fill-color').value = sym.single.fillColor || '#2563eb';
     const sfo = document.getElementById('single-fill-opacity');
@@ -2617,10 +3192,20 @@ function renderMapSidebar(projData, actLyr) {
     const ssw = document.getElementById('single-stroke-width');
     if (document.activeElement !== ssw) ssw.value = String(sym.single.strokeWidth ?? 1.6);
     document.getElementById('single-stroke-dash').value = sym.single.strokeDash || 'solid';
+
+    const slc = document.getElementById('single-line-casing');
+    const slcc = document.getElementById('single-casing-color');
+    const slcw = document.getElementById('single-casing-width');
+    if (slc) slc.checked = Boolean(sym.single.lineCasing);
+    if (slcc) slcc.value = sym.single.lineCasingColor || '#ffffff';
+    if (slcw && document.activeElement !== slcw) slcw.value = String(sym.single.lineCasingWidth ?? 1.5);
+
     const sps = document.getElementById('single-point-shape');
     if (sps) sps.value = sym.single.pointShape || 'circle';
     const spz = document.getElementById('single-point-size');
     if (spz && document.activeElement !== spz) spz.value = String(sym.single.pointSize ?? 7);
+    const spr = document.getElementById('single-point-rotation');
+    if (spr && document.activeElement !== spr) spr.value = String(sym.single.pointRotation ?? 0);
 
     // Categorized controls
     const keys = getLayerPropertyKeys(actLyr);
@@ -2628,6 +3213,20 @@ function renderMapSidebar(projData, actLyr) {
     const csw = document.getElementById('cat-stroke-width');
     if (document.activeElement !== csw) csw.value = String(sym.categorized.strokeWidth ?? 1.5);
     document.getElementById('cat-stroke-dash').value = sym.categorized.strokeDash || 'solid';
+    const clc = document.getElementById('cat-line-casing');
+    const clcc = document.getElementById('cat-casing-color');
+    const clcw = document.getElementById('cat-casing-width');
+    if (clc) clc.checked = Boolean(sym.categorized.lineCasing);
+    if (clcc) clcc.value = sym.categorized.lineCasingColor || '#ffffff';
+    if (clcw && document.activeElement !== clcw) clcw.value = String(sym.categorized.lineCasingWidth ?? 1.5);
+    const cps = document.getElementById('cat-point-shape');
+    const cpz = document.getElementById('cat-point-size');
+    const cpr = document.getElementById('cat-point-rotation');
+    if (cps) cps.value = sym.categorized.pointShape || 'circle';
+    if (cpz && document.activeElement !== cpz) cpz.value = String(sym.categorized.pointSize ?? 7);
+    if (cpr && document.activeElement !== cpr) cpr.value = String(sym.categorized.pointRotation ?? 0);
+
+    if (typeof syncSymVisualPickers === 'function') syncSymVisualPickers();
 
     const catListEl = document.getElementById('cat-list-container');
     const cats = sym.categorized.categories || [];
@@ -3117,66 +3716,76 @@ function renderMapTransformOnly() {
   mapTransformRaf = requestAnimationFrame(() => {
     mapTransformRaf = 0;
     const projData = currentProject();
+    const proj = getEditorProjection(projData);
     const world = document.getElementById('map-world');
-    if (world) {
-      world.setAttribute('transform', `translate(${mapView.tx.toFixed(1)}, ${mapView.ty.toFixed(1)}) scale(${mapView.k.toFixed(3)})`);
+    if (world && world.hasAttribute('transform')) {
+      world.removeAttribute('transform');
     }
-    renderMapCanvas(projData, getEditorProjection(projData));
+    renderMapCanvas(projData, proj);
+    updateMapScaleBarHud(projData, proj);
+    const handlesEl = document.getElementById('map-handles');
+    if (handlesEl && handlesEl.firstChild) {
+      renderMapHandlesOnly(projData, activeLayer(projData), proj);
+    }
+    const retEl = document.getElementById('map-reticle');
+    if (retEl && retEl.firstChild) {
+      renderMapReticleOnly();
+    }
   });
 }
 
-function buildReticleSvgMarkup(proj, invK, ptInfo, rawTouchLl) {
+function buildReticleSvgMarkup(proj, _invK, ptInfo, rawTouchLl) {
   if (!ptInfo || !ptInfo.coord) return '';
-  const cx = proj.px(ptInfo.coord[0]);
-  const cy = proj.py(ptInfo.coord[1]);
+  const cx = mapView.tx + proj.px(ptInfo.coord[0]) * mapView.k;
+  const cy = mapView.ty + proj.py(ptInfo.coord[1]) * mapView.k;
   const isSnapped = Boolean(ptInfo.snapped);
   const isVertex = ptInfo.kind === 'vertex';
   const col = isSnapped ? (isVertex ? '#16a34a' : '#ea580c') : '#2563eb';
-  const arm = 22 * invK;
-  const gap = 6 * invK;
-  const rOuter = (isSnapped ? 14 : 11) * invK;
-  const rInner = 3.2 * invK;
-  const sw = 2.2 * invK;
-  const haloSw = 4.2 * invK;
+  const arm = 22;
+  const gap = 6;
+  const rOuter = isSnapped ? 14 : 11;
+  const rInner = 3.2;
+  const sw = 2.2;
+  const haloSw = 4.2;
 
   let out = '';
   // If finger position differs from snapped position, draw a crisp magnetic tether line
   if (rawTouchLl && isSnapped) {
-    const rx = proj.px(rawTouchLl[0]);
-    const ry = proj.py(rawTouchLl[1]);
-    if (Math.hypot(rx - cx, ry - cy) > 2 * invK) {
-      out += `<line x1="${rx.toFixed(1)}" y1="${ry.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="${col}" stroke-width="${(1.8 * invK).toFixed(2)}" stroke-dasharray="${(4 * invK).toFixed(1)} ${(3 * invK).toFixed(1)}"/>`;
-      out += `<circle cx="${rx.toFixed(1)}" cy="${ry.toFixed(1)}" r="${(3.5 * invK).toFixed(2)}" fill="#64748b" fill-opacity="0.65"/>`;
+    const rx = mapView.tx + proj.px(rawTouchLl[0]) * mapView.k;
+    const ry = mapView.ty + proj.py(rawTouchLl[1]) * mapView.k;
+    if (Math.hypot(rx - cx, ry - cy) > 2) {
+      out += `<line x1="${rx.toFixed(1)}" y1="${ry.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${cy.toFixed(1)}" stroke="${col}" stroke-width="1.8" stroke-dasharray="4 3"/>`;
+      out += `<circle cx="${rx.toFixed(1)}" cy="${ry.toFixed(1)}" r="3.5" fill="#64748b" fill-opacity="0.65"/>`;
     }
   }
 
   // White contrast halo behind crosshair + ring so it stands out on both satellite imagery & white background
-  out += `<g stroke="#ffffff" stroke-width="${haloSw.toFixed(2)}" stroke-linecap="round" opacity="0.92">`;
+  out += `<g stroke="#ffffff" stroke-width="${haloSw}" stroke-linecap="round" opacity="0.92">`;
   out += `<line x1="${(cx - arm).toFixed(1)}" y1="${cy.toFixed(1)}" x2="${(cx - gap).toFixed(1)}" y2="${cy.toFixed(1)}"/>`;
   out += `<line x1="${(cx + gap).toFixed(1)}" y1="${cy.toFixed(1)}" x2="${(cx + arm).toFixed(1)}" y2="${cy.toFixed(1)}"/>`;
   out += `<line x1="${cx.toFixed(1)}" y1="${(cy - arm).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${(cy - gap).toFixed(1)}"/>`;
   out += `<line x1="${cx.toFixed(1)}" y1="${(cy + gap).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${(cy + arm).toFixed(1)}"/>`;
-  out += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rOuter.toFixed(2)}" fill="none"/>`;
+  out += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rOuter}" fill="none"/>`;
   out += `</g>`;
 
   // Colored foreground crosshair + snap ring + center dot
-  out += `<g stroke="${col}" stroke-width="${sw.toFixed(2)}" stroke-linecap="round">`;
+  out += `<g stroke="${col}" stroke-width="${sw}" stroke-linecap="round">`;
   out += `<line x1="${(cx - arm).toFixed(1)}" y1="${cy.toFixed(1)}" x2="${(cx - gap).toFixed(1)}" y2="${cy.toFixed(1)}"/>`;
   out += `<line x1="${(cx + gap).toFixed(1)}" y1="${cy.toFixed(1)}" x2="${(cx + arm).toFixed(1)}" y2="${cy.toFixed(1)}"/>`;
   out += `<line x1="${cx.toFixed(1)}" y1="${(cy - arm).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${(cy - gap).toFixed(1)}"/>`;
   out += `<line x1="${cx.toFixed(1)}" y1="${(cy + gap).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${(cy + arm).toFixed(1)}"/>`;
-  out += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rOuter.toFixed(2)}" fill="${col}" fill-opacity="${isSnapped ? '0.18' : '0.06'}"/>`;
-  out += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rInner.toFixed(2)}" fill="${col}" stroke="none"/>`;
+  out += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rOuter}" fill="${col}" fill-opacity="${isSnapped ? '0.18' : '0.06'}"/>`;
+  out += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rInner}" fill="${col}" stroke="none"/>`;
   out += `</g>`;
 
   // Offset status pill above finger so iPad user sees SNAP state clearly above their fingertip
   const badgeText = isSnapped ? (isVertex ? 'SNAP VERTEX' : 'SNAP EDGE') : 'AIM';
-  const pillW = (isSnapped ? 116 : 96) * invK;
-  const pillH = 22 * invK;
-  const pillY = cy - arm - 28 * invK;
+  const pillW = isSnapped ? 116 : 96;
+  const pillH = 22;
+  const pillY = cy - arm - 28;
   out += `<g transform="translate(${(cx - pillW / 2).toFixed(1)}, ${pillY.toFixed(1)})">`;
-  out += `<rect x="0" y="0" width="${pillW.toFixed(1)}" height="${pillH.toFixed(1)}" rx="${(6 * invK).toFixed(1)}" fill="${col}" stroke="#ffffff" stroke-width="${(1.4 * invK).toFixed(2)}"/>`;
-  out += `<text x="${(pillW / 2).toFixed(1)}" y="${(15 * invK).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="${(11.5 * invK).toFixed(2)}" font-weight="700" font-family="Sarabun, Inter, sans-serif">${badgeText}</text>`;
+  out += `<rect x="0" y="0" width="${pillW}" height="${pillH}" rx="6" fill="${col}" stroke="#ffffff" stroke-width="1.4"/>`;
+  out += `<text x="${(pillW / 2).toFixed(1)}" y="15" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="700" font-family="Sarabun, Inter, sans-serif">${badgeText}</text>`;
   out += `</g>`;
   return out;
 }
@@ -3197,16 +3806,20 @@ function renderMapReticleOnly(rawTouchLl) {
 let mapWheelHandlesTimer = null;
 
 function updateZoomHudReadout() {
+  const projData = currentProject();
+  updateMapScaleBarHud(projData, getEditorProjection(projData));
   const hud = document.getElementById('map-coords-hud');
   if (!hud) return;
   const txt = hud.textContent || '';
   if (txt.includes('Zoom ')) {
-    hud.textContent = txt.replace(/Zoom\s+[0-9.]+x/, `Zoom ${mapView.k.toFixed(1)}x`);
+    const info = getMapZoomInfo(projData);
+    hud.textContent = txt.replace(/Zoom\s+[0-9.]+x/, `Zoom Z${info.approxZ.toFixed(1)}`);
   }
 }
 
 function zoomMapAround(svgX, svgY, factor, fastMode) {
-  const nextK = Math.min(50, Math.max(0.25, mapView.k * factor));
+  const maxK = getMaxMapK(currentProject());
+  const nextK = Math.min(maxK, Math.max(0.25, mapView.k * factor));
   mapView.tx = svgX - (svgX - mapView.tx) * (nextK / mapView.k);
   mapView.ty = svgY - (svgY - mapView.ty) * (nextK / mapView.k);
   mapView.k = nextK;
@@ -3255,6 +3868,16 @@ mapSvg.addEventListener('pointerdown', (e) => {
     drawTouchAiming = false;
     hoverPoint = null;
     renderMapReticleOnly();
+    return;
+  }
+
+  const extEndEl = (mapPointers.size === 1 && mapMode === 'create' && drawShape === 'extend' && e.target && e.target.closest)
+    ? e.target.closest('[data-extend-end]')
+    : null;
+  if (extEndEl) {
+    const [pIdxStr, endKind] = String(extEndEl.getAttribute('data-extend-end') || '0,end').split(',');
+    mapPointers.delete(e.pointerId);
+    setLineExtendEnd(endKind === 'start' ? 'start' : 'end', parseInt(pIdxStr, 10) || 0);
     return;
   }
 
@@ -3411,7 +4034,8 @@ mapSvg.addEventListener('pointermove', (e) => {
         const mid0Y = (p.sy + o.sy) / 2;
         const mid1X = (sx + o.sx) / 2;
         const mid1Y = (sy + o.sy) / 2;
-        const nextK = Math.min(50, Math.max(0.25, mapView.k * (dist1 / dist0)));
+        const maxK = getMaxMapK(projData);
+        const nextK = Math.min(maxK, Math.max(0.25, mapView.k * (dist1 / dist0)));
         mapView.tx = mid1X - (mid0X - mapView.tx) * (nextK / mapView.k);
         mapView.ty = mid1Y - (mid0Y - mapView.ty) * (nextK / mapView.k);
         mapView.k = nextK;
@@ -3501,7 +4125,7 @@ mapSvg.addEventListener('pointermove', (e) => {
         hoverPoint = snapped;
         const [pi, ri, vi] = mapDrag.vtx;
         const gKind = window.TGISGeo.geomKindOf(selFeat.geometry);
-        const newPt = [+snapped.coord[0].toFixed(6), +snapped.coord[1].toFixed(6)];
+        const newPt = [+snapped.coord[0].toFixed(7), +snapped.coord[1].toFixed(7)];
         let mutated = false;
         if (gKind === 'point') {
           if (selFeat.geometry.type === 'Point') {
@@ -3716,8 +4340,8 @@ function handleMapTap(sx, sy, target) {
       if (arr && arr[idx] && arr[idx + 1]) {
         pushUndo({ kind: 'layer-edit', layer: selLyr });
         const midPt = [
-          +((arr[idx][0] + arr[idx + 1][0]) / 2).toFixed(6),
-          +((arr[idx][1] + arr[idx + 1][1]) / 2).toFixed(6)
+          +((arr[idx][0] + arr[idx + 1][0]) / 2).toFixed(7),
+          +((arr[idx][1] + arr[idx + 1][1]) / 2).toFixed(7)
         ];
         arr.splice(idx + 1, 0, midPt);
         selFeat.properties.updated = new Date().toISOString();
@@ -3747,7 +4371,7 @@ function handleMapTap(sx, sy, target) {
       return;
     }
     const snapped = snapCoordinate(proj, ll, null);
-    draftPoints.push([+snapped.coord[0].toFixed(6), +snapped.coord[1].toFixed(6)]);
+    draftPoints.push([+snapped.coord[0].toFixed(7), +snapped.coord[1].toFixed(7)]);
     syncMapToolbarUI();
     renderMapPage();
     return;
@@ -3796,7 +4420,7 @@ function handleMapTap(sx, sy, target) {
     }
 
     const snapped = snapCoordinate(proj, ll, null);
-    const pt = [+snapped.coord[0].toFixed(6), +snapped.coord[1].toFixed(6)];
+    const pt = [+snapped.coord[0].toFixed(7), +snapped.coord[1].toFixed(7)];
 
     // Point creation (1 tap!)
     if (actKind === 'point' || drawShape === 'point') {
@@ -3816,6 +4440,57 @@ function handleMapTap(sx, sy, target) {
       return;
     }
 
+    // Continue / Extend Existing Line (from Start or End)
+    if (actKind === 'line' && drawShape === 'extend') {
+      const endEl = target && target.closest ? target.closest('[data-extend-end]') : null;
+      if (endEl) {
+        const [pIdxStr, endKind] = String(endEl.getAttribute('data-extend-end') || '0,end').split(',');
+        setLineExtendEnd(endKind === 'start' ? 'start' : 'end', parseInt(pIdxStr, 10) || 0);
+        return;
+      }
+
+      let extCtx = getResolvedLineExtendContext(projData);
+      if (!extCtx) {
+        const found = findTopFeatureInLayerAt(actLyr, ll[0], ll[1], proj);
+        if (!found || window.TGISGeo.geomKindOf(found.geometry) !== 'line') {
+          showStatus('Tap an existing line in the active layer to continue drawing from Start or End.', true);
+          return;
+        }
+        setSingleSelection(actLyr.id, found.properties.uid);
+        // Pick whichever endpoint (Start or End, across all parts) is closest to the user's tap
+        const lines = found.geometry.type === 'LineString' ? [found.geometry.coordinates] : found.geometry.coordinates;
+        let bestPart = 0;
+        let bestEnd = 'end';
+        let bestDist = Infinity;
+        lines.forEach((ln, li) => {
+          if (!ln || !ln.length) return;
+          const ds = Math.hypot(proj.px(ll[0]) - proj.px(ln[0][0]), proj.py(ll[1]) - proj.py(ln[0][1]));
+          const de = Math.hypot(proj.px(ll[0]) - proj.px(ln[ln.length - 1][0]), proj.py(ll[1]) - proj.py(ln[ln.length - 1][1]));
+          if (ds < bestDist) { bestDist = ds; bestPart = li; bestEnd = 'start'; }
+          if (de < bestDist) { bestDist = de; bestPart = li; bestEnd = 'end'; }
+        });
+        lineExtendTarget = { layerId: actLyr.id, uid: found.properties.uid, partIdx: bestPart, end: bestEnd };
+        draftPoints = [];
+        syncMapToolbarUI();
+        renderMapPage();
+        showStatus(`Selected line — extending from ${bestEnd === 'start' ? 'START (S)' : 'END (E)'}. Tap S/E handle or toggle to switch side.`, false);
+        return;
+      }
+
+      if (draftPoints.length >= 1) {
+        const lastPt = draftPoints[draftPoints.length - 1];
+        const dLast = Math.hypot(proj.px(ll[0]) - proj.px(lastPt[0]), proj.py(ll[1]) - proj.py(lastPt[1])) * mapView.k;
+        if (dLast < 16) {
+          finishDraftPolygon();
+          return;
+        }
+      }
+      draftPoints.push(pt);
+      syncMapToolbarUI();
+      renderMapHandlesOnly(projData, actLyr, proj);
+      return;
+    }
+
     // Line creation
     if (actKind === 'line' || drawShape === 'line') {
       if (draftPoints.length >= 2) {
@@ -3828,7 +4503,22 @@ function handleMapTap(sx, sy, target) {
       }
       draftPoints.push(pt);
       syncMapToolbarUI();
-      renderMapPage();
+      renderMapHandlesOnly(projData, actLyr, proj);
+      return;
+    }
+
+    // Circle creation (Center -> Edge or Exact Radius input)
+    if (drawShape === 'circle') {
+      if (draftPoints.length === 0) {
+        draftPoints.push(pt);
+        syncMapToolbarUI();
+        renderMapHandlesOnly(projData, actLyr, proj);
+        showStatus('Center placed — tap edge to set radius, or enter exact radius in the toolbar.', false);
+        return;
+      }
+      const center = draftPoints[0];
+      const radiusM = window.TGISGeo.haversineKm(center[0], center[1], pt[0], pt[1]) * 1000;
+      commitCircleWithExactRadius(radiusM);
       return;
     }
 
@@ -3850,7 +4540,7 @@ function handleMapTap(sx, sy, target) {
       const ring = buildDraftRing(draftPoints, null, proj);
       draftPoints = [];
       hoverPoint = null;
-      if (ring && ringAreaSqKm(ring) > 1e-6) {
+      if (ring && ringAreaSqKm(ring) > 1e-9) {
         pushUndo({ kind: 'layer-edit', layer: actLyr });
         const props = buildDefaultPropsForLayer(projData, actLyr, {});
         actLyr.features.push({
@@ -3872,7 +4562,7 @@ function handleMapTap(sx, sy, target) {
     }
 
     syncMapToolbarUI();
-    renderMapPage();
+    renderMapHandlesOnly(projData, actLyr, proj);
     return;
   }
 
@@ -3913,11 +4603,104 @@ function handleMapTap(sx, sy, target) {
   renderMapPage();
 }
 
+function commitCircleWithExactRadius(radiusMeters) {
+  const projData = currentProject();
+  const actLyr = activeLayer(projData);
+  if (!actLyr || layerGeomType(actLyr) !== 'polygon') return false;
+  if (!draftPoints.length) {
+    showStatus('Tap on the map to place the circle center first.', true);
+    return false;
+  }
+  const rMeters = Number(radiusMeters);
+  if (!isFinite(rMeters) || rMeters <= 0.05) {
+    showStatus('Circle radius must be greater than 0.', true);
+    return false;
+  }
+  const center = draftPoints[0];
+  const ring = buildGeodesicCircleRing(center, rMeters, 72);
+  if (!ring || ringAreaSqKm(ring) <= 1e-9) {
+    showStatus('Circle radius is too small. Please try again.', true);
+    return false;
+  }
+  pushUndo({ kind: 'layer-edit', layer: actLyr });
+  const props = buildDefaultPropsForLayer(projData, actLyr, {});
+  actLyr.features.push({
+    type: 'Feature',
+    properties: props,
+    geometry: { type: 'MultiPolygon', coordinates: [[ring]] }
+  });
+  setSingleSelection(actLyr.id, props.uid);
+  draftPoints = [];
+  hoverPoint = null;
+  saveStore();
+  syncMapToolbarUI();
+  renderMapPage();
+  markLayoutDirty();
+  showStatus(`Added circle (R = ${formatDraftDistanceLabel(rMeters)}) to "${actLyr.name}"`, false);
+  return true;
+}
+
+function undoLastDraftPoint() {
+  if (!draftPoints.length) return false;
+  draftPoints.pop();
+  const projData = currentProject();
+  const actLyr = activeLayer(projData);
+  const proj = getEditorProjection(projData);
+  syncMapToolbarUI();
+  renderMapHandlesOnly(projData, actLyr, proj);
+  renderMapReticleOnly();
+  showStatus(
+    draftPoints.length
+      ? `Removed last point (${draftPoints.length} point${draftPoints.length > 1 ? 's' : ''} left)`
+      : 'Removed last point — draft empty',
+    false
+  );
+  return true;
+}
+
 function finishDraftPolygon() {
   const projData = currentProject();
   const actLyr = activeLayer(projData);
   if (!actLyr) return;
   const actKind = layerGeomType(actLyr);
+
+  if (actKind === 'line' && drawShape === 'extend') {
+    const extCtx = getResolvedLineExtendContext(projData);
+    if (!extCtx) {
+      showStatus('Select a line in the active layer to extend first.', true);
+      return;
+    }
+    if (draftPoints.length < 1) {
+      showStatus('Place at least 1 new point to extend the line.', true);
+      return;
+    }
+    if (extCtx.layer._repoPreset) extCtx.layer._repoPresetDirty = true;
+    pushUndo({
+      kind: 'feature-edit',
+      layerId: extCtx.layer.id,
+      uid: extCtx.feat.properties.uid,
+      featureJson: JSON.stringify(extCtx.feat)
+    });
+    const addedPts = draftPoints.map((p) => [+p[0].toFixed(7), +p[1].toFixed(7)]);
+    if (extCtx.end === 'start') {
+      extCtx.line.unshift(...addedPts.reverse());
+    } else {
+      extCtx.line.push(...addedPts);
+    }
+    extCtx.feat.properties.updated = new Date().toISOString();
+    invalidateLayerSpatialIndex(extCtx.layer);
+    draftPoints = [];
+    hoverPoint = null;
+    syncMapToolbarUI();
+    saveStore();
+    renderMapPage();
+    markLayoutDirty();
+    showStatus(
+      `Extended line from ${extCtx.end === 'start' ? 'START' : 'END'} (+${addedPts.length} pt, total ${featureLengthKm(extCtx.feat).toFixed(2)} km)`,
+      false
+    );
+    return;
+  }
 
   if (actKind === 'line' || drawShape === 'line') {
     if (draftPoints.length < 2) {
@@ -3943,12 +4726,25 @@ function finishDraftPolygon() {
     return;
   }
 
+  if (drawShape === 'circle') {
+    const rInput = document.getElementById('circle-radius-input');
+    const uSelect = document.getElementById('circle-radius-unit');
+    const rawR = rInput ? parseFloat(rInput.value) : NaN;
+    if (isFinite(rawR) && rawR > 0) {
+      const mul = (uSelect && uSelect.value === 'km') ? 1000 : 1;
+      commitCircleWithExactRadius(rawR * mul);
+    } else {
+      showStatus('Tap on the map to set the circle edge or enter a radius.', true);
+    }
+    return;
+  }
+
   if (draftPoints.length < 3) {
     showStatus('Place at least 3 vertices to close a polygon.', true);
     return;
   }
   const closed = [...draftPoints, [...draftPoints[0]]];
-  if (ringAreaSqKm(closed) <= 1e-6) {
+  if (ringAreaSqKm(closed) <= 1e-9) {
     showStatus('Polygon area is too small. Please draw again.', true);
     return;
   }

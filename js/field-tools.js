@@ -20,7 +20,8 @@
       id: 'esri_sat',
       label: 'Esri Satellite (ดาวเทียม)',
       urls: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
-      maxZoom: 18,
+      maxZoom: 19,
+      layerMaxZooms: [19],
       attribution: 'Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community'
     },
     esri_hybrid: {
@@ -30,21 +31,24 @@
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
         'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'
       ],
-      maxZoom: 18,
+      maxZoom: 19,
+      layerMaxZooms: [19, 18],
       attribution: 'Imagery & Labels: Esri, Maxar, Earthstar Geographics'
     },
     osm_street: {
       id: 'osm_street',
       label: 'OpenStreetMap (แผนที่ถนน)',
       urls: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-      maxZoom: 18,
+      maxZoom: 19,
+      layerMaxZooms: [19],
       attribution: '© OpenStreetMap contributors'
     },
     esri_topo: {
       id: 'esri_topo',
       label: 'Esri Topo (ภูมิประเทศ)',
       urls: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'],
-      maxZoom: 18,
+      maxZoom: 19,
+      layerMaxZooms: [19],
       attribution: 'Map: Esri, USGS, NOAA, Garmin, OpenStreetMap'
     }
   };
@@ -331,6 +335,7 @@
     BASEMAP_STYLES,
     getBasemapStyle,
     listBasemapStyles,
+    parseDmsToken,
     parseCoordinateQuery,
     normalizeSearchToken,
     searchProjectFeatures,

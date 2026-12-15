@@ -45,14 +45,24 @@ function createDefaultLayer(name, features, opts) {
         fillOpacity: o.fillOpacity !== undefined ? o.fillOpacity : (geomType === 'point' ? 0.85 : 0.35),
         strokeColor: o.strokeColor || (geomType === 'point' ? '#ffffff' : '#1e3a8a'),
         strokeWidth: o.strokeWidth !== undefined ? o.strokeWidth : (geomType === 'line' ? 2.4 : 1.6),
-        strokeDash: o.strokeDash || 'solid', // 'solid' | 'dashed' | 'dotted'
+        strokeDash: o.strokeDash || 'solid', // 'solid' | 'dashed' | 'dotted' | 'dashdot' | 'longdash' | 'double'
+        lineCasing: Boolean(o.lineCasing),
+        lineCasingColor: o.lineCasingColor || '#ffffff',
+        lineCasingWidth: o.lineCasingWidth !== undefined ? o.lineCasingWidth : 1.5,
         pointSize: o.pointSize !== undefined ? o.pointSize : 7,
-        pointShape: o.pointShape || 'circle' // 'circle' | 'square' | 'triangle' | 'diamond'
+        pointShape: o.pointShape || 'circle', // 'circle' | 'square' | 'triangle' | 'triangle_down' | 'diamond' | 'star' | 'pentagon' | 'hexagon' | 'plus' | 'x' | 'pin' | 'ring'
+        pointRotation: o.pointRotation !== undefined ? o.pointRotation : 0
       },
       categorized: {
         field: o.catField || '',
         strokeWidth: o.catStrokeWidth !== undefined ? o.catStrokeWidth : 1.5,
         strokeDash: o.catStrokeDash || 'solid',
+        lineCasing: Boolean(o.catLineCasing),
+        lineCasingColor: o.catLineCasingColor || '#ffffff',
+        lineCasingWidth: o.catLineCasingWidth !== undefined ? o.catLineCasingWidth : 1.5,
+        pointSize: o.catPointSize !== undefined ? o.catPointSize : 7,
+        pointShape: o.catPointShape || 'circle',
+        pointRotation: o.catPointRotation !== undefined ? o.catPointRotation : 0,
         categories: Array.isArray(o.categories) ? o.categories : []
       }
     },
@@ -322,6 +332,18 @@ function normalizeLoadedStore(parsed) {
       if (lyr.symbology && lyr.symbology.single) {
         if (lyr.symbology.single.pointSize === undefined) lyr.symbology.single.pointSize = 7;
         if (!lyr.symbology.single.pointShape) lyr.symbology.single.pointShape = 'circle';
+        if (lyr.symbology.single.pointRotation === undefined) lyr.symbology.single.pointRotation = 0;
+        if (lyr.symbology.single.lineCasing === undefined) lyr.symbology.single.lineCasing = false;
+        if (!lyr.symbology.single.lineCasingColor) lyr.symbology.single.lineCasingColor = '#ffffff';
+        if (lyr.symbology.single.lineCasingWidth === undefined) lyr.symbology.single.lineCasingWidth = 1.5;
+        if (lyr.symbology.categorized) {
+          if (lyr.symbology.categorized.lineCasing === undefined) lyr.symbology.categorized.lineCasing = false;
+          if (!lyr.symbology.categorized.lineCasingColor) lyr.symbology.categorized.lineCasingColor = '#ffffff';
+          if (lyr.symbology.categorized.lineCasingWidth === undefined) lyr.symbology.categorized.lineCasingWidth = 1.5;
+          if (lyr.symbology.categorized.pointSize === undefined) lyr.symbology.categorized.pointSize = 7;
+          if (!lyr.symbology.categorized.pointShape) lyr.symbology.categorized.pointShape = 'circle';
+          if (lyr.symbology.categorized.pointRotation === undefined) lyr.symbology.categorized.pointRotation = 0;
+        }
       }
       lyr.labels = {
         enabled: false,
@@ -355,7 +377,7 @@ function normalizeLoadedStore(parsed) {
       lyr.group = String(lyr.group || '').trim();
     });
     if (p.mapView && Number.isFinite(p.mapView.k) && Number.isFinite(p.mapView.tx) && Number.isFinite(p.mapView.ty)) {
-      p.mapView = { tx: Number(p.mapView.tx), ty: Number(p.mapView.ty), k: Math.min(50, Math.max(0.25, Number(p.mapView.k))) };
+      p.mapView = { tx: Number(p.mapView.tx), ty: Number(p.mapView.ty), k: Math.min(2000000, Math.max(0.25, Number(p.mapView.k))) };
     } else {
       p.mapView = null;
     }
@@ -395,13 +417,15 @@ let layoutDirty = true;
 let idbPendingSave = false;
 
 // Map interactive state
+const MAX_SAFE_MAP_K = 2000000;
 let mapMode = 'select'; // 'select' | 'create' | 'edit'
-let drawShape = 'poly'; // 'poly' | 'rect2' | 'rect3' | 'line' | 'point' | 'copy'
+let drawShape = 'poly'; // 'poly' | 'rect2' | 'rect3' | 'circle' | 'line' | 'extend' | 'point' | 'copy'
 let editTool = 'vertex'; // 'vertex' | 'move' | 'reshape' | 'move_label'
 let multiSelectEnabled = false;
 let selectedFeatureRef = null; // primary { layerId, uid }
 let selectedFeatureRefs = []; // multi-selection [{ layerId, uid }, ...]
 let selectedVertex = null; // [partIdx, ringIdx, vtxIdx]
+let lineExtendTarget = null; // { layerId, uid, partIdx, end: 'start' | 'end' }
 let draftPoints = [];
 let hoverPoint = null;
 let snapEnabled = true;
@@ -419,9 +443,9 @@ function syncMapViewToProject(immediate) {
     const p = currentProject();
     if (!p) return;
     const snap = {
-      tx: +mapView.tx.toFixed(2),
-      ty: +mapView.ty.toFixed(2),
-      k: +mapView.k.toFixed(4)
+      tx: +mapView.tx.toFixed(4),
+      ty: +mapView.ty.toFixed(4),
+      k: +mapView.k.toFixed(6)
     };
     p.mapView = snap;
     const writeLs = () => {
@@ -451,7 +475,7 @@ function restoreMapViewFromProject(projData) {
     mapView = {
       tx: Number(cand.tx),
       ty: Number(cand.ty),
-      k: Math.min(50, Math.max(0.25, Number(cand.k)))
+      k: Math.min(MAX_SAFE_MAP_K, Math.max(0.25, Number(cand.k)))
     };
     return true;
   }

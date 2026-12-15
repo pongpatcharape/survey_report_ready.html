@@ -43,8 +43,8 @@ function syncMapToolbarUI() {
   // Auto-align drawShape with active layer geometry type when entering Create mode
   if (mapMode === 'create' && drawShape !== 'copy') {
     if (actKind === 'point' && drawShape !== 'point') drawShape = 'point';
-    else if (actKind === 'line' && drawShape !== 'line') drawShape = 'line';
-    else if (actKind === 'polygon' && (drawShape === 'point' || drawShape === 'line')) drawShape = 'poly';
+    else if (actKind === 'line' && drawShape !== 'line' && drawShape !== 'extend') drawShape = 'line';
+    else if (actKind === 'polygon' && (drawShape === 'point' || drawShape === 'line' || drawShape === 'extend')) drawShape = 'poly';
   }
 
   document.querySelectorAll('[data-map-mode]').forEach((btn) => {
@@ -62,19 +62,47 @@ function syncMapToolbarUI() {
   document.querySelectorAll('[data-draw-shape]').forEach((btn) => {
     const sh = btn.getAttribute('data-draw-shape');
     let visible = true;
-    if (sh === 'poly' || sh === 'rect2' || sh === 'rect3') visible = (actKind === 'polygon');
-    else if (sh === 'line') visible = (actKind === 'line');
+    if (sh === 'poly' || sh === 'rect2' || sh === 'rect3' || sh === 'circle') visible = (actKind === 'polygon');
+    else if (sh === 'line' || sh === 'extend') visible = (actKind === 'line');
     else if (sh === 'point') visible = (actKind === 'point');
     btn.classList.toggle('hidden', !visible);
     btn.classList.toggle('soft-active', sh === drawShape);
   });
 
-  // Show Finish/Cancel in Create bar only for multi-point drafting (Polygon/Line)
+  // Contextual Continue Line Start/End controls
+  const extCtrl = document.getElementById('extend-end-controls');
+  const extCtx = (mapMode === 'create' && drawShape === 'extend' && actKind === 'line' && typeof getResolvedLineExtendContext === 'function')
+    ? getResolvedLineExtendContext(projData)
+    : null;
+  if (extCtrl) {
+    extCtrl.classList.toggle('hidden', !extCtx);
+    if (extCtx) {
+      const btnS = document.getElementById('btn-extend-start');
+      const btnE = document.getElementById('btn-extend-end');
+      if (btnS) btnS.classList.toggle('soft-active', extCtx.end === 'start');
+      if (btnE) btnE.classList.toggle('soft-active', extCtx.end === 'end');
+    }
+  }
+
+  // Contextual Circle exact radius controls (visible once center point is placed)
+  const cirCtrl = document.getElementById('circle-radius-controls');
+  if (cirCtrl) {
+    const showCir = mapMode === 'create' && drawShape === 'circle' && actKind === 'polygon' && draftPoints.length === 1;
+    cirCtrl.classList.toggle('hidden', !showCir);
+  }
+
+  // Show Undo Pt / Finish / Cancel in Create bar only for multi-point drafting
+  const undoDraftBtn = document.getElementById('btn-undo-draft-pt');
   const finPoly = document.getElementById('btn-finish-poly');
   const canPoly = document.getElementById('btn-cancel-poly');
+  const drawSep = document.getElementById('draw-actions-sep');
   const showPolyDraftBtns = mapMode === 'create' && drawShape !== 'copy' && drawShape !== 'point';
-  if (finPoly) finPoly.classList.toggle('hidden', !showPolyDraftBtns);
+  const showUndoDraft = showPolyDraftBtns && draftPoints.length > 0;
+  const showFinishBtn = showPolyDraftBtns && drawShape !== 'circle';
+  if (undoDraftBtn) undoDraftBtn.classList.toggle('hidden', !showUndoDraft);
+  if (finPoly) finPoly.classList.toggle('hidden', !showFinishBtn);
   if (canPoly) canPoly.classList.toggle('hidden', !showPolyDraftBtns);
+  if (drawSep) drawSep.classList.toggle('hidden', !showPolyDraftBtns);
 
   // Edit sub-mode buttons
   document.querySelectorAll('[data-edit-tool]').forEach((btn) => {
@@ -101,10 +129,12 @@ function syncMapToolbarUI() {
     mergeBtn.classList.toggle('hidden', actSelCount < 2);
   }
 
-  // Reshape Apply/Cancel buttons & separator
+  // Reshape Undo Pt / Apply / Cancel buttons & separator
+  const undoReshape = document.getElementById('btn-undo-reshape-pt');
   const finReshape = document.getElementById('btn-finish-reshape');
   const canReshape = document.getElementById('btn-cancel-reshape');
   const showReshapeBtns = mapMode === 'edit' && editTool === 'reshape' && draftPoints.length > 0;
+  if (undoReshape) undoReshape.classList.toggle('hidden', !showReshapeBtns);
   if (finReshape) finReshape.classList.toggle('hidden', !showReshapeBtns);
   if (canReshape) canReshape.classList.toggle('hidden', !showReshapeBtns);
   const editSep = document.getElementById('edit-actions-sep');
@@ -152,6 +182,7 @@ function bindEvents() {
     store.activeProjectId = e.target.value;
     selectedFeatureRef = null;
     selectedVertex = null;
+    lineExtendTarget = null;
     draftPoints = [];
     const proj = currentProject();
     selectedElementId = proj.layoutElements[0] ? proj.layoutElements[0].id : null;
@@ -415,10 +446,16 @@ function bindEvents() {
       } else if (lower.endsWith('.gpx')) {
         const parsed = window.TGISIO.parseGpxText(f.content, f.name);
         addImportedLayerSpecsToProject(parsed.layers, parsed.groupName, f.name);
-      } else if (lower.endsWith('.csv')) {
+      } else if (lower.endsWith('.csv') || lower.endsWith('.txt') || lower.endsWith('.tsv')) {
         const parsedCsv = window.TGISIO.parseCsvText(f.content);
         document.getElementById('gdrive-modal').classList.add('hidden');
-        openCsvImportModal(parsedCsv, f.name);
+        openCsvImportModal({ ...parsedCsv, kind: 'delimited', rawText: f.content }, f.name);
+        return;
+      } else if (lower.endsWith('.xlsx')) {
+        const bytes = window.TGISCloud.decodeBase64ToUint8Array(f.content);
+        const parsedWb = await window.TGISIO.parseXlsxArrayBuffer(bytes.buffer);
+        document.getElementById('gdrive-modal').classList.add('hidden');
+        openXlsxImportModal(parsedWb, f.name);
         return;
       } else {
         const parsed = JSON.parse(f.content);
@@ -877,6 +914,21 @@ function bindEvents() {
     }
   }
 
+  function renderTabularFieldChecklist() {
+    const box = document.getElementById('tabular-fields-list');
+    const cntEl = document.getElementById('tabular-fields-count');
+    if (!box || !pendingCsvImport) return;
+    const headers = pendingCsvImport.headers || [];
+    const selSet = pendingCsvImport.selectedFields || new Set(headers);
+    if (cntEl) cntEl.textContent = `${selSet.size}/${headers.length}`;
+    box.innerHTML = headers.map((h, idx) => `
+      <label class="tabular-field-chip">
+        <input type="checkbox" data-tab-field-idx="${idx}" ${selSet.has(h) ? 'checked' : ''}>
+        <span>${escapeXml(h)}</span>
+      </label>
+    `).join('');
+  }
+
   function updateCsvImportPreview() {
     if (!pendingCsvImport) return;
     const xCol = document.getElementById('csv-col-x').value;
@@ -884,9 +936,15 @@ function bindEvents() {
     const crs = document.getElementById('csv-crs-select').value;
     const tblEl = document.getElementById('csv-preview-table');
     const statusEl = document.getElementById('csv-import-status');
+    const selFields = pendingCsvImport.selectedFields
+      ? pendingCsvImport.headers.filter((h) => pendingCsvImport.selectedFields.has(h))
+      : pendingCsvImport.headers;
+    const cntEl = document.getElementById('tabular-fields-count');
+    if (cntEl) cntEl.textContent = `${selFields.length}/${pendingCsvImport.headers.length}`;
+
     const sample = pendingCsvImport.rows.slice(0, 3);
-    const showCols = [xCol, yCol, ...pendingCsvImport.headers.filter((h) => h !== xCol && h !== yCol).slice(0, 3)];
-    const uniqueCols = Array.from(new Set(showCols.filter(Boolean)));
+    const otherCols = selFields.filter((h) => h !== xCol && h !== yCol).slice(0, 4);
+    const uniqueCols = Array.from(new Set([xCol, yCol, ...otherCols].filter(Boolean)));
     tblEl.innerHTML = `
       <table style="width:100%;border-collapse:collapse;font-size:11.5px;">
         <thead>
@@ -898,21 +956,33 @@ function bindEvents() {
       </table>
     `;
     try {
-      const test = window.TGISIO.buildPointFeaturesFromCsv(pendingCsvImport.headers, pendingCsvImport.rows, { xCol, yCol, crs });
+      const test = window.TGISIO.buildPointFeaturesFromCsv(pendingCsvImport.headers, pendingCsvImport.rows, {
+        xCol, yCol, crs, selectedFields: selFields
+      });
       statusEl.style.color = 'var(--success)';
-      statusEl.textContent = `Valid: ${test.features.length} point(s)` + (test.skipped ? ` (${test.skipped} skipped)` : '');
+      statusEl.textContent = `Valid: ${test.features.length} point(s)` +
+        (test.skipped ? ` (${test.skipped} skipped)` : '') +
+        ` · ${selFields.length} field(s)`;
     } catch (err) {
       statusEl.style.color = 'var(--danger)';
       statusEl.textContent = err.message;
     }
   }
 
-  function openCsvImportModal(parsedCsv, filename) {
-    pendingCsvImport = { ...parsedCsv, filename };
-    const detected = window.TGISIO.detectCsvCoordConfig(parsedCsv.headers, parsedCsv.rows, store.utmZone);
-    document.getElementById('csv-import-filename').textContent = filename;
-    document.getElementById('csv-layer-name').value = window.TGISIO.stripExt(filename);
-    const optHtml = parsedCsv.headers.map((h) => `<option value="${escapeXml(h)}">${escapeXml(h)}</option>`).join('');
+  function applyTabularDataToModal(headers, rows, preserveLayerName) {
+    if (!pendingCsvImport) return;
+    pendingCsvImport.headers = headers;
+    pendingCsvImport.rows = rows;
+    pendingCsvImport.selectedFields = new Set(headers);
+    const detected = window.TGISIO.detectCsvCoordConfig(headers, rows, store.utmZone);
+    if (!preserveLayerName) {
+      const baseName = window.TGISIO.stripExt(pendingCsvImport.filename);
+      const sheetSuffix = (pendingCsvImport.kind === 'xlsx' && pendingCsvImport.sheets && pendingCsvImport.sheets.length > 1)
+        ? `_${pendingCsvImport.sheets[pendingCsvImport.sheetIdx || 0].name}`
+        : '';
+      document.getElementById('csv-layer-name').value = baseName + sheetSuffix;
+    }
+    const optHtml = headers.map((h) => `<option value="${escapeXml(h)}">${escapeXml(h)}</option>`).join('');
     const selX = document.getElementById('csv-col-x');
     const selY = document.getElementById('csv-col-y');
     const selCrs = document.getElementById('csv-crs-select');
@@ -921,12 +991,112 @@ function bindEvents() {
     selX.value = detected.xCol;
     selY.value = detected.yCol;
     selCrs.value = detected.crs;
+    renderTabularFieldChecklist();
     updateCsvImportPreview();
+  }
+
+  function reparsePendingTabular(preserveLayerName) {
+    if (!pendingCsvImport) return;
+    const hasHeader = Boolean(document.getElementById('tabular-has-header')?.checked);
+    const statusEl = document.getElementById('csv-import-status');
+    try {
+      if (pendingCsvImport.kind === 'xlsx') {
+        const idx = parseInt(document.getElementById('tabular-sheet-select').value, 10) || 0;
+        pendingCsvImport.sheetIdx = idx;
+        const sheet = pendingCsvImport.sheets[idx] || pendingCsvImport.sheets[0];
+        const extracted = window.TGISIO.extractTableFromRawRows(sheet.rawRows, hasHeader);
+        applyTabularDataToModal(extracted.headers, extracted.rows, preserveLayerName);
+      } else {
+        const delim = document.getElementById('tabular-delim-select').value || 'auto';
+        const parsed = window.TGISIO.parseCsvText(pendingCsvImport.rawText, { delimiter: delim, hasHeader });
+        pendingCsvImport.delimiter = parsed.delimiter;
+        applyTabularDataToModal(parsed.headers, parsed.rows, preserveLayerName);
+      }
+    } catch (err) {
+      if (statusEl) {
+        statusEl.style.color = 'var(--danger)';
+        statusEl.textContent = err.message;
+      }
+    }
+  }
+
+  function openCsvImportModal(parsedCsv, filename) {
+    pendingCsvImport = {
+      kind: parsedCsv.kind || 'delimited',
+      rawText: parsedCsv.rawText || '',
+      delimiter: parsedCsv.delimiter || 'auto',
+      headers: parsedCsv.headers || [],
+      rows: parsedCsv.rows || [],
+      selectedFields: new Set(parsedCsv.headers || []),
+      filename
+    };
+    document.getElementById('csv-import-filename').textContent = filename;
+    document.getElementById('tabular-sheet-wrap').classList.add('hidden');
+    document.getElementById('tabular-delim-wrap').classList.toggle('hidden', !pendingCsvImport.rawText);
+    const delimSel = document.getElementById('tabular-delim-select');
+    if (delimSel) delimSel.value = pendingCsvImport.delimiter || 'auto';
+    const hdrChk = document.getElementById('tabular-has-header');
+    if (hdrChk) hdrChk.checked = parsedCsv.hasHeader !== false;
+    applyTabularDataToModal(pendingCsvImport.headers, pendingCsvImport.rows, false);
+    document.getElementById('csv-import-modal').classList.remove('hidden');
+  }
+
+  function openXlsxImportModal(parsedWb, filename) {
+    const sheets = (parsedWb && parsedWb.sheets) || [];
+    if (!sheets.length) throw new Error('No worksheets found in Excel file.');
+    const sheetSel = document.getElementById('tabular-sheet-select');
+    sheetSel.innerHTML = sheets.map((s, idx) =>
+      `<option value="${idx}">${escapeXml(s.name)} (${s.rawRows.length} rows)</option>`
+    ).join('');
+    sheetSel.value = '0';
+    document.getElementById('csv-import-filename').textContent = filename;
+    document.getElementById('tabular-sheet-wrap').classList.remove('hidden');
+    document.getElementById('tabular-delim-wrap').classList.add('hidden');
+    const hdrChk = document.getElementById('tabular-has-header');
+    if (hdrChk) hdrChk.checked = true;
+
+    pendingCsvImport = {
+      kind: 'xlsx',
+      sheets,
+      sheetIdx: 0,
+      headers: [],
+      rows: [],
+      selectedFields: new Set(),
+      filename
+    };
+    reparsePendingTabular(false);
     document.getElementById('csv-import-modal').classList.remove('hidden');
   }
 
   ['csv-col-x', 'csv-col-y', 'csv-crs-select'].forEach((id) => {
     document.getElementById(id).addEventListener('change', updateCsvImportPreview);
+  });
+  document.getElementById('tabular-sheet-select').addEventListener('change', () => reparsePendingTabular(false));
+  document.getElementById('tabular-delim-select').addEventListener('change', () => reparsePendingTabular(true));
+  document.getElementById('tabular-has-header').addEventListener('change', () => reparsePendingTabular(true));
+  document.getElementById('tabular-fields-list').addEventListener('change', (e) => {
+    if (!pendingCsvImport) return;
+    const inp = e.target && e.target.closest('input[data-tab-field-idx]');
+    if (!inp) return;
+    const idx = parseInt(inp.getAttribute('data-tab-field-idx'), 10);
+    const col = pendingCsvImport.headers[idx];
+    if (!col) return;
+    if (!pendingCsvImport.selectedFields) pendingCsvImport.selectedFields = new Set(pendingCsvImport.headers);
+    if (inp.checked) pendingCsvImport.selectedFields.add(col);
+    else pendingCsvImport.selectedFields.delete(col);
+    updateCsvImportPreview();
+  });
+  document.getElementById('btn-tabular-fields-all').addEventListener('click', () => {
+    if (!pendingCsvImport) return;
+    pendingCsvImport.selectedFields = new Set(pendingCsvImport.headers);
+    renderTabularFieldChecklist();
+    updateCsvImportPreview();
+  });
+  document.getElementById('btn-tabular-fields-none').addEventListener('click', () => {
+    if (!pendingCsvImport) return;
+    pendingCsvImport.selectedFields = new Set();
+    renderTabularFieldChecklist();
+    updateCsvImportPreview();
   });
   document.getElementById('btn-csv-import-close').addEventListener('click', () => {
     pendingCsvImport = null;
@@ -944,13 +1114,28 @@ function bindEvents() {
     const yCol = document.getElementById('csv-col-y').value;
     const crs = document.getElementById('csv-crs-select').value;
     const lyrName = (document.getElementById('csv-layer-name').value || '').trim() || window.TGISIO.stripExt(pendingCsvImport.filename);
+    const selFields = pendingCsvImport.selectedFields
+      ? pendingCsvImport.headers.filter((h) => pendingCsvImport.selectedFields.has(h))
+      : pendingCsvImport.headers;
     try {
-      const built = window.TGISIO.buildPointFeaturesFromCsv(pendingCsvImport.headers, pendingCsvImport.rows, { xCol, yCol, crs });
+      const built = window.TGISIO.buildPointFeaturesFromCsv(pendingCsvImport.headers, pendingCsvImport.rows, {
+        xCol, yCol, crs, selectedFields: selFields
+      });
       addImportedLayerSpecsToProject([{
         name: lyrName,
         geometryType: 'point',
         features: built.features
       }], '', pendingCsvImport.filename);
+      // Prefer a non-coordinate selected field (e.g. Name / ID / Station) as default label field
+      const proj = currentProject();
+      const addedLyr = proj && proj.layers && proj.layers[0];
+      if (addedLyr && selFields.length) {
+        const niceLabel = selFields.find((h) => h !== xCol && h !== yCol);
+        if (niceLabel) {
+          addedLyr.labels.field = niceLabel;
+          saveStore();
+        }
+      }
       pendingCsvImport = null;
       document.getElementById('csv-import-modal').classList.add('hidden');
     } catch (err) {
@@ -1037,13 +1222,17 @@ function bindEvents() {
           const text = await file.text();
           const parsed = window.TGISIO.parseGpxText(text, file.name);
           addImportedLayerSpecsToProject(parsed.layers, parsed.groupName, file.name);
-        } else if (lower.endsWith('.csv')) {
+        } else if (lower.endsWith('.csv') || lower.endsWith('.txt') || lower.endsWith('.tsv')) {
           const buf = new Uint8Array(await file.arrayBuffer());
           const text = window.TGISIO.decodeSmartText(buf);
           const parsedCsv = window.TGISIO.parseCsvTextAsync
             ? await window.TGISIO.parseCsvTextAsync(text)
             : window.TGISIO.parseCsvText(text);
-          openCsvImportModal(parsedCsv, file.name);
+          openCsvImportModal({ ...parsedCsv, kind: 'delimited', rawText: text }, file.name);
+        } else if (lower.endsWith('.xlsx')) {
+          const buf = await file.arrayBuffer();
+          const parsedWb = await window.TGISIO.parseXlsxArrayBuffer(buf);
+          openXlsxImportModal(parsedWb, file.name);
         } else if (lower.endsWith('.json') || lower.endsWith('.geojson')) {
           const text = await file.text();
           const parsedJson = JSON.parse(text);
@@ -1059,7 +1248,7 @@ function bindEvents() {
             const buf = await file.arrayBuffer();
             await importGpkgArrayBuffer(buf, file.name);
           } else {
-            showStatus(`Unsupported file "${file.name}" — supported: .gpkg, .json, .geojson, .kml, .kmz, .zip/.shp, .csv, .gpx`, true);
+            showStatus(`Unsupported file "${file.name}" — supported: .gpkg, .json, .geojson, .kml, .kmz, .zip/.shp, .csv, .txt, .tsv, .xlsx, .gpx`, true);
           }
         }
       } catch (err) {
@@ -2571,6 +2760,7 @@ function bindEvents() {
       draftPoints = [];
       hoverPoint = null;
       selectedVertex = null;
+      if (mapMode !== 'create') lineExtendTarget = null;
       syncMapToolbarUI();
       renderMapPage();
     });
@@ -2581,10 +2771,71 @@ function bindEvents() {
       drawShape = btn.getAttribute('data-draw-shape');
       draftPoints = [];
       hoverPoint = null;
+      if (drawShape !== 'extend') {
+        lineExtendTarget = null;
+      } else {
+        const ctx = typeof getResolvedLineExtendContext === 'function' ? getResolvedLineExtendContext(currentProject()) : null;
+        if (!ctx) {
+          showStatus('Tap an existing line in the active layer to choose Start (S) or End (E) to continue drawing.', false);
+        } else {
+          showStatus(`Continue Line ready (${ctx.end === 'start' ? 'START' : 'END'}) — tap S/E handle or toggle to switch side.`, false);
+        }
+      }
       syncMapToolbarUI();
       renderMapPage();
     });
   });
+
+  // Continue Line Start/End/Pick controls
+  const btnExtStart = document.getElementById('btn-extend-start');
+  const btnExtEnd = document.getElementById('btn-extend-end');
+  const btnExtPick = document.getElementById('btn-extend-pick');
+  if (btnExtStart) btnExtStart.addEventListener('click', () => setLineExtendEnd('start'));
+  if (btnExtEnd) btnExtEnd.addEventListener('click', () => setLineExtendEnd('end'));
+  if (btnExtPick) {
+    btnExtPick.addEventListener('click', () => {
+      lineExtendTarget = null;
+      draftPoints = [];
+      hoverPoint = null;
+      clearAllMapSelection();
+      syncMapToolbarUI();
+      renderMapPage();
+      showStatus('Tap an existing line in the active layer to continue drawing.', false);
+    });
+  }
+
+  // Circle exact radius Apply control
+  const applyExactCircleRadius = () => {
+    const inp = document.getElementById('circle-radius-input');
+    const unit = document.getElementById('circle-radius-unit');
+    const val = inp ? parseFloat(inp.value) : NaN;
+    if (!isFinite(val) || val <= 0) {
+      showStatus('Enter a positive radius (m or km).', true);
+      if (inp) inp.focus();
+      return;
+    }
+    const mul = (unit && unit.value === 'km') ? 1000 : 1;
+    if (commitCircleWithExactRadius(val * mul) && inp) {
+      inp.value = '';
+    }
+  };
+  const btnCircleApply = document.getElementById('btn-circle-apply');
+  const inpCircleRadius = document.getElementById('circle-radius-input');
+  if (btnCircleApply) btnCircleApply.addEventListener('click', applyExactCircleRadius);
+  if (inpCircleRadius) {
+    inpCircleRadius.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        applyExactCircleRadius();
+      }
+    });
+  }
+
+  // Undo last drafted vertex buttons (Create & Reshape)
+  const btnUndoDraftPt = document.getElementById('btn-undo-draft-pt');
+  const btnUndoReshapePt = document.getElementById('btn-undo-reshape-pt');
+  if (btnUndoDraftPt) btnUndoDraftPt.addEventListener('click', undoLastDraftPoint);
+  if (btnUndoReshapePt) btnUndoReshapePt.addEventListener('click', undoLastDraftPoint);
 
   document.querySelectorAll('[data-edit-tool]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -2598,6 +2849,7 @@ function bindEvents() {
   });
 
   document.getElementById('btn-clear-selection').addEventListener('click', () => {
+    lineExtendTarget = null;
     clearAllMapSelection();
     syncMapToolbarUI();
     renderMapPage();
@@ -2639,9 +2891,10 @@ function bindEvents() {
     const x2 = proj.px(bounds.maxLon);
     const y1 = proj.py(bounds.maxLat);
     const y2 = proj.py(bounds.minLat);
-    const bw = Math.max(8, Math.abs(x2 - x1));
-    const bh = Math.max(8, Math.abs(y2 - y1));
-    const k = Math.max(0.5, Math.min(45, Math.min(680 / bw, 520 / bh)));
+    const bw = Math.max(1e-4, Math.abs(x2 - x1));
+    const bh = Math.max(1e-4, Math.abs(y2 - y1));
+    const fitMax = typeof getFitMaxMapK === 'function' ? getFitMaxMapK(projData) : 45;
+    const k = Math.max(0.5, Math.min(fitMax, Math.min(680 / bw, 520 / bh)));
     const cx = (x1 + x2) / 2;
     const cy = (y1 + y2) / 2;
     mapView = { tx: 450 - cx * k, ty: 360 - cy * k, k };
@@ -2828,6 +3081,16 @@ function bindEvents() {
   });
 
   document.getElementById('btn-undo').addEventListener('click', () => {
+    // While actively sketching a line/polygon/circle/reshape, Undo removes ONLY the last drafted point
+    if (
+      store.activePage === 'map' &&
+      draftPoints.length > 0 &&
+      ((mapMode === 'create' && drawShape !== 'copy') || (mapMode === 'edit' && editTool === 'reshape'))
+    ) {
+      undoLastDraftPoint();
+      return;
+    }
+
     const proj = currentProject();
     let idx = -1;
     for (let i = undoStack.length - 1; i >= 0; i--) {
@@ -2928,11 +3191,8 @@ function bindEvents() {
     });
   }
 
-  // Global Ctrl+Z / Cmd+Z Undo shortcut (works on both English and Thai keyboard layouts)
+  // Global Ctrl+Z / Cmd+Z Undo + Map Drafting shortcuts (Backspace, Enter, Escape)
   document.addEventListener('keydown', (e) => {
-    const isUndoKey = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey &&
-      (e.code === 'KeyZ' || (e.key && e.key.toLowerCase() === 'z'));
-    if (!isUndoKey) return;
     const el = e.target;
     const tag = (el && el.tagName) ? el.tagName.toLowerCase() : '';
     const inpType = tag === 'input' ? String(el.type || 'text').toLowerCase() : '';
@@ -2941,9 +3201,42 @@ function bindEvents() {
     if (isTextEditing) return;
     const openModal = document.querySelector('.attr-modal-backdrop:not(.hidden), .modal-backdrop:not(.hidden)');
     if (openModal) return;
-    e.preventDefault();
-    const undoBtn = document.getElementById('btn-undo');
-    if (undoBtn) undoBtn.click();
+
+    const isUndoKey = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey &&
+      (e.code === 'KeyZ' || (e.key && e.key.toLowerCase() === 'z'));
+    if (isUndoKey) {
+      e.preventDefault();
+      const undoBtn = document.getElementById('btn-undo');
+      if (undoBtn) undoBtn.click();
+      return;
+    }
+
+    if (store.activePage === 'map' && draftPoints.length > 0) {
+      const isCreateDraft = mapMode === 'create' && drawShape !== 'copy';
+      const isReshapeDraft = mapMode === 'edit' && editTool === 'reshape';
+      if (isCreateDraft || isReshapeDraft) {
+        if (e.key === 'Backspace' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          undoLastDraftPoint();
+          return;
+        }
+        if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          if (isReshapeDraft) applyReshapeSketch();
+          else finishDraftPolygon();
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          draftPoints = [];
+          hoverPoint = null;
+          syncMapToolbarUI();
+          renderMapPage();
+          showStatus('Draft cancelled', false);
+          return;
+        }
+      }
+    }
   });
 
   document.getElementById('btn-zoom-in').addEventListener('click', () => zoomMapAround(450, 360, 1.35));
@@ -3018,6 +3311,42 @@ function bindEvents() {
     markLayoutDirty();
   });
 
+  const singleLineCasingEl = document.getElementById('single-line-casing');
+  if (singleLineCasingEl) {
+    singleLineCasingEl.addEventListener('change', (e) => {
+      const lyr = activeLayer();
+      if (!lyr) return;
+      lyr.symbology.single.lineCasing = Boolean(e.target.checked);
+      saveStore();
+      renderMapVisualsOnly();
+      markLayoutDirty();
+    });
+  }
+  const singleCasingColorEl = document.getElementById('single-casing-color');
+  if (singleCasingColorEl) {
+    singleCasingColorEl.addEventListener('input', (e) => {
+      const lyr = activeLayer();
+      if (!lyr) return;
+      lyr.symbology.single.lineCasingColor = e.target.value;
+      saveStore();
+      renderMapVisualsOnly();
+      markLayoutDirty();
+    });
+  }
+  const singleCasingWidthEl = document.getElementById('single-casing-width');
+  if (singleCasingWidthEl) {
+    singleCasingWidthEl.addEventListener('input', (e) => {
+      const lyr = activeLayer();
+      const v = Number(e.target.value);
+      if (lyr && !Number.isNaN(v) && v >= 0 && v <= 12) {
+        lyr.symbology.single.lineCasingWidth = v;
+        saveStore();
+        renderMapVisualsOnly();
+        markLayoutDirty();
+      }
+    });
+  }
+
   document.getElementById('single-point-shape').addEventListener('change', (e) => {
     const lyr = activeLayer();
     if (!lyr) return;
@@ -3037,6 +3366,20 @@ function bindEvents() {
       markLayoutDirty();
     }
   });
+
+  const singlePointRotEl = document.getElementById('single-point-rotation');
+  if (singlePointRotEl) {
+    singlePointRotEl.addEventListener('input', (e) => {
+      const lyr = activeLayer();
+      const v = Number(e.target.value);
+      if (lyr && !Number.isNaN(v)) {
+        lyr.symbology.single.pointRotation = ((v % 360) + 360) % 360;
+        saveStore();
+        renderMapVisualsOnly();
+        markLayoutDirty();
+      }
+    });
+  }
 
   document.getElementById('cat-field-select').addEventListener('change', (e) => {
     const lyr = activeLayer();
@@ -3066,6 +3409,158 @@ function bindEvents() {
     renderMapVisualsOnly();
     markLayoutDirty();
   });
+
+  const catLineCasingEl = document.getElementById('cat-line-casing');
+  if (catLineCasingEl) {
+    catLineCasingEl.addEventListener('change', (e) => {
+      const lyr = activeLayer();
+      if (!lyr) return;
+      lyr.symbology.categorized.lineCasing = Boolean(e.target.checked);
+      saveStore();
+      renderMapVisualsOnly();
+      markLayoutDirty();
+    });
+  }
+  const catCasingColorEl = document.getElementById('cat-casing-color');
+  if (catCasingColorEl) {
+    catCasingColorEl.addEventListener('input', (e) => {
+      const lyr = activeLayer();
+      if (!lyr) return;
+      lyr.symbology.categorized.lineCasingColor = e.target.value;
+      saveStore();
+      renderMapVisualsOnly();
+      markLayoutDirty();
+    });
+  }
+  const catCasingWidthEl = document.getElementById('cat-casing-width');
+  if (catCasingWidthEl) {
+    catCasingWidthEl.addEventListener('input', (e) => {
+      const lyr = activeLayer();
+      const v = Number(e.target.value);
+      if (lyr && !Number.isNaN(v) && v >= 0 && v <= 12) {
+        lyr.symbology.categorized.lineCasingWidth = v;
+        saveStore();
+        renderMapVisualsOnly();
+        markLayoutDirty();
+      }
+    });
+  }
+  const catPointShapeEl = document.getElementById('cat-point-shape');
+  if (catPointShapeEl) {
+    catPointShapeEl.addEventListener('change', (e) => {
+      const lyr = activeLayer();
+      if (!lyr) return;
+      lyr.symbology.categorized.pointShape = e.target.value;
+      saveStore();
+      renderMapVisualsOnly();
+      markLayoutDirty();
+    });
+  }
+  const catPointSizeEl = document.getElementById('cat-point-size');
+  if (catPointSizeEl) {
+    catPointSizeEl.addEventListener('input', (e) => {
+      const lyr = activeLayer();
+      const v = Number(e.target.value);
+      if (lyr && !Number.isNaN(v) && v >= 2 && v <= 30) {
+        lyr.symbology.categorized.pointSize = v;
+        saveStore();
+        renderMapVisualsOnly();
+        markLayoutDirty();
+      }
+    });
+  }
+  const catPointRotEl = document.getElementById('cat-point-rotation');
+  if (catPointRotEl) {
+    catPointRotEl.addEventListener('input', (e) => {
+      const lyr = activeLayer();
+      const v = Number(e.target.value);
+      if (lyr && !Number.isNaN(v)) {
+        lyr.symbology.categorized.pointRotation = ((v % 360) + 360) % 360;
+        saveStore();
+        renderMapVisualsOnly();
+        markLayoutDirty();
+      }
+    });
+  }
+
+  // Visual SVG Icon Pickers for Point Shapes (12) & Line Styles (6)
+  const POINT_SHAPE_PICKER_ITEMS = [
+    { val: 'circle', tip: 'Circle', svg: '<circle cx="10" cy="10" r="6" fill="currentColor"/>' },
+    { val: 'square', tip: 'Square', svg: '<rect x="4.5" y="4.5" width="11" height="11" rx="1" fill="currentColor"/>' },
+    { val: 'triangle', tip: 'Triangle Up', svg: '<polygon points="10,3.2 16.5,15.8 3.5,15.8" fill="currentColor"/>' },
+    { val: 'triangle_down', tip: 'Triangle Down', svg: '<polygon points="10,16.8 16.5,4.2 3.5,4.2" fill="currentColor"/>' },
+    { val: 'diamond', tip: 'Diamond', svg: '<polygon points="10,3 16.5,10 10,17 3.5,10" fill="currentColor"/>' },
+    { val: 'star', tip: 'Star', svg: '<polygon points="10,2.5 12.1,7.3 17.3,7.7 13.3,11.1 14.5,16.2 10,13.4 5.5,16.2 6.7,11.1 2.7,7.7 7.9,7.3" fill="currentColor"/>' },
+    { val: 'pentagon', tip: 'Pentagon', svg: '<polygon points="10,3 16.6,7.8 14.1,15.6 5.9,15.6 3.4,7.8" fill="currentColor"/>' },
+    { val: 'hexagon', tip: 'Hexagon', svg: '<polygon points="10,3 16,6.5 16,13.5 10,17 4,13.5 4,6.5" fill="currentColor"/>' },
+    { val: 'plus', tip: 'Plus', svg: '<path d="M8,3.5 h4 v4.5 h4.5 v4 h-4.5 v4.5 h-4 v-4.5 h-4.5 v-4 h4.5 z" fill="currentColor"/>' },
+    { val: 'x', tip: 'X-Mark', svg: '<path d="M5.2,3.4 L10,8.2 L14.8,3.4 L16.6,5.2 L11.8,10 L16.6,14.8 L14.8,16.6 L10,11.8 L5.2,16.6 L3.4,14.8 L8.2,10 L3.4,5.2 Z" fill="currentColor"/>' },
+    { val: 'pin', tip: 'Map Pin', svg: '<path d="M10,2.4 C6.7,2.4 4.2,4.9 4.2,8.1 C4.2,12.2 10,17.8 10,17.8 C10,17.8 15.8,12.2 15.8,8.1 C15.8,4.9 13.3,2.4 10,2.4 Z M10,10.2 C8.8,10.2 7.8,9.2 7.8,8 C7.8,6.8 8.8,5.8 10,5.8 C11.2,5.8 12.2,6.8 12.2,8 C12.2,9.2 11.2,10.2 10,10.2 Z" fill="currentColor"/>' },
+    { val: 'ring', tip: 'Ring / Target', svg: '<circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="2.1"/><circle cx="10" cy="10" r="2.2" fill="currentColor"/>' }
+  ];
+
+  const LINE_STYLE_PICKER_ITEMS = [
+    { val: 'solid', tip: 'Solid', svg: '<line x1="2" y1="6" x2="42" y2="6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>' },
+    { val: 'dashed', tip: 'Dashed', svg: '<line x1="2" y1="6" x2="42" y2="6" stroke="currentColor" stroke-width="2.4" stroke-dasharray="7 4.5" stroke-linecap="round"/>' },
+    { val: 'dotted', tip: 'Dotted', svg: '<line x1="3" y1="6" x2="41" y2="6" stroke="currentColor" stroke-width="2.6" stroke-dasharray="1.4 5.2" stroke-linecap="round"/>' },
+    { val: 'dashdot', tip: 'Dash-Dot', svg: '<line x1="2" y1="6" x2="42" y2="6" stroke="currentColor" stroke-width="2.4" stroke-dasharray="9 3.8 1.5 3.8" stroke-linecap="round"/>' },
+    { val: 'longdash', tip: 'Long Dash', svg: '<line x1="2" y1="6" x2="42" y2="6" stroke="currentColor" stroke-width="2.4" stroke-dasharray="14 5" stroke-linecap="round"/>' },
+    { val: 'double', tip: 'Double Line', svg: '<line x1="2" y1="3.5" x2="42" y2="3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><line x1="2" y1="8.5" x2="42" y2="8.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' }
+  ];
+
+  function initSymVisualPickers() {
+    document.querySelectorAll('[data-shape-picker]').forEach((grid) => {
+      const targetId = grid.getAttribute('data-shape-picker');
+      grid.innerHTML = POINT_SHAPE_PICKER_ITEMS.map((item) => `
+        <button type="button" class="sym-swatch-btn" data-sym-val="${item.val}" title="${item.tip}" aria-label="${item.tip}" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">${item.svg}</svg>
+        </button>
+      `).join('');
+      grid.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest('[data-sym-val]');
+        if (!btn) return;
+        const sel = document.getElementById(targetId);
+        if (!sel) return;
+        sel.value = btn.getAttribute('data-sym-val');
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        syncSymVisualPickers();
+      });
+    });
+
+    document.querySelectorAll('[data-line-picker]').forEach((grid) => {
+      const targetId = grid.getAttribute('data-line-picker');
+      grid.innerHTML = LINE_STYLE_PICKER_ITEMS.map((item) => `
+        <button type="button" class="sym-swatch-btn" data-sym-val="${item.val}" title="${item.tip}" aria-label="${item.tip}" aria-pressed="false">
+          <svg width="44" height="12" viewBox="0 0 44 12" aria-hidden="true">${item.svg}</svg>
+        </button>
+      `).join('');
+      grid.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest('[data-sym-val]');
+        if (!btn) return;
+        const sel = document.getElementById(targetId);
+        if (!sel) return;
+        sel.value = btn.getAttribute('data-sym-val');
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        syncSymVisualPickers();
+      });
+    });
+  }
+
+  window.syncSymVisualPickers = function syncSymVisualPickers() {
+    document.querySelectorAll('[data-shape-picker], [data-line-picker]').forEach((grid) => {
+      const targetId = grid.getAttribute('data-shape-picker') || grid.getAttribute('data-line-picker');
+      const sel = document.getElementById(targetId);
+      const curVal = sel ? sel.value : '';
+      grid.querySelectorAll('[data-sym-val]').forEach((btn) => {
+        const on = btn.getAttribute('data-sym-val') === curVal;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-pressed', String(on));
+      });
+    });
+  };
+
+  initSymVisualPickers();
+  window.syncSymVisualPickers();
 
   document.getElementById('btn-classify-values').addEventListener('click', () => {
     const proj = currentProject();

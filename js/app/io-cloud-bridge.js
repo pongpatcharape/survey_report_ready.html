@@ -6,12 +6,15 @@
 // =====================================================================
 // IMPORT / EXPORT HANDLERS
 // =====================================================================
-async function triggerFileDownload(filename, blob) {
+async function triggerFileDownload(filename, blob, options) {
   try {
     if (window.TGISPlatform && typeof window.TGISPlatform.saveFile === 'function') {
-      const res = await window.TGISPlatform.saveFile(filename, blob, blob && blob.type);
+      const res = await window.TGISPlatform.saveFile(filename, blob, blob && blob.type, options);
       if (res && res.cancelled) return { ok: false, cancelled: true };
-      showStatus(res && res.path ? `Saved ${filename}` : `Downloaded ${filename}`, false);
+      if (res && res.path && typeof window.__tgisCatalogNotifySavedFile === 'function') {
+        try { window.__tgisCatalogNotifySavedFile(res.path); } catch (_) {}
+      }
+      showStatus(res && res.path ? `Saved ${filename} (${res.path})` : `Downloaded ${filename}`, false);
       return res || { ok: true };
     }
     const url = URL.createObjectURL(blob);
@@ -291,12 +294,19 @@ function setActiveExportFormat(fmt) {
   if (metaRow) metaRow.classList.toggle('hidden', activeExportFormat !== 'gpkg');
 }
 
-function openExportModal(onlyLayerId) {
+let pendingExportDefaultDir = '';
+
+function openExportModal(onlyLayerId, opts) {
   const proj = currentProject();
   const listEl = document.getElementById('gpkg-layer-checklist');
   const statusEl = document.getElementById('export-modal-status');
   if (statusEl) statusEl.textContent = '';
-  setActiveExportFormat(activeExportFormat);
+
+  const options = opts && typeof opts === 'object' ? opts : {};
+  pendingExportDefaultDir = (window.TGISPlatform && window.TGISPlatform.isDesktopApp() && options.defaultDir)
+    ? String(options.defaultDir)
+    : '';
+  setActiveExportFormat(options.format || activeExportFormat);
 
   const refKeys = new Set(['province', 'index_l7018']);
   const layers = proj.layers || [];
@@ -325,6 +335,156 @@ function openExportModal(onlyLayerId) {
   document.getElementById('export-modal').classList.remove('hidden');
 }
 
+function buildEmptyGpkgBytes(SQL, opts) {
+  const options = opts && typeof opts === 'object' ? opts : {};
+  const rawLayerName = String(options.layerName || 'New_Layer').trim() || 'New_Layer';
+  const gType = options.geometryType === 'point' || options.geometryType === 'line' ? options.geometryType : 'polygon';
+  const gpkgGeomName = gType === 'point' ? 'MULTIPOINT' : (gType === 'line' ? 'MULTILINESTRING' : 'MULTIPOLYGON');
+  const rawFields = Array.isArray(options.fields) && options.fields.length
+    ? options.fields
+    : [{ name: 'name', type: 'TEXT' }, { name: 'note', type: 'TEXT' }];
+
+  const db = new SQL.Database();
+  try {
+    db.run('PRAGMA application_id = 1196444487;');
+    db.run('PRAGMA user_version = 10300;');
+
+    db.run(`
+      CREATE TABLE gpkg_spatial_ref_sys (
+        srs_name TEXT NOT NULL,
+        srs_id INTEGER NOT NULL PRIMARY KEY,
+        organization TEXT NOT NULL,
+        organization_coordsys_id INTEGER NOT NULL,
+        definition TEXT NOT NULL,
+        description TEXT
+      );
+      CREATE TABLE gpkg_contents (
+        table_name TEXT NOT NULL PRIMARY KEY,
+        data_type TEXT NOT NULL,
+        identifier TEXT UNIQUE,
+        description TEXT DEFAULT '',
+        last_change DATETIME NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+        min_x DOUBLE, min_y DOUBLE, max_x DOUBLE, max_y DOUBLE,
+        srs_id INTEGER,
+        CONSTRAINT fk_gc_r_srs_id FOREIGN KEY (srs_id) REFERENCES gpkg_spatial_ref_sys(srs_id)
+      );
+      CREATE TABLE gpkg_geometry_columns (
+        table_name TEXT NOT NULL,
+        column_name TEXT NOT NULL,
+        geometry_type_name TEXT NOT NULL,
+        srs_id INTEGER NOT NULL,
+        z TINYINT NOT NULL,
+        m TINYINT NOT NULL,
+        CONSTRAINT pk_geom_cols PRIMARY KEY (table_name, column_name),
+        CONSTRAINT fk_gc_tn FOREIGN KEY (table_name) REFERENCES gpkg_contents(table_name),
+        CONSTRAINT fk_gc_srs FOREIGN KEY (srs_id) REFERENCES gpkg_spatial_ref_sys(srs_id)
+      );
+    `);
+
+    const srsStmt = db.prepare('INSERT INTO gpkg_spatial_ref_sys (srs_name, srs_id, organization, organization_coordsys_id, definition, description) VALUES (?, ?, ?, ?, ?, ?);');
+    srsStmt.run(['Undefined cartesian SRS', -1, 'NONE', -1, 'undefined', 'undefined cartesian coordinate reference system']);
+    srsStmt.run(['Undefined geographic SRS', 0, 'NONE', 0, 'undefined', 'undefined geographic coordinate reference system']);
+    srsStmt.run(['WGS 84 geodetic', 4326, 'EPSG', 4326, GPKG_WGS84_WKT, 'longitude/latitude coordinates in decimal degrees on the WGS 84 spheroid']);
+    srsStmt.free();
+
+    const usedTables = new Set(['gpkg_spatial_ref_sys', 'gpkg_contents', 'gpkg_geometry_columns', 'tgis_project_meta']);
+    const tableName = sanitizeGpkgIdent(rawLayerName, usedTables, 'layer');
+    const usedCols = new Set(['fid', 'geom']);
+    const colDefs = [];
+    for (const f of rawFields) {
+      const fName = String((f && f.name) || f || '').trim();
+      if (!fName) continue;
+      const sqlCol = sanitizeGpkgIdent(fName, usedCols, 'col');
+      const rawType = String((f && f.type) || 'TEXT').toUpperCase();
+      const sqlType = (rawType === 'INTEGER' || rawType === 'REAL' || rawType === 'DATE') ? rawType : 'TEXT';
+      colDefs.push({ rawKey: fName, sqlCol, sqlType });
+    }
+
+    const colsSql = colDefs.map((c) => `, ${quoteSqlIdent(c.sqlCol)} ${c.sqlType}`).join('');
+    db.run(`CREATE TABLE ${quoteSqlIdent(tableName)} ("fid" INTEGER PRIMARY KEY AUTOINCREMENT, "geom" ${gpkgGeomName}${colsSql});`);
+
+    const nowIso = new Date().toISOString();
+    const cStmt = db.prepare('INSERT INTO gpkg_contents (table_name, data_type, identifier, description, last_change, min_x, min_y, max_x, max_y, srs_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);');
+    cStmt.run([tableName, 'features', tableName, rawLayerName, nowIso, null, null, null, null, 4326]);
+    cStmt.free();
+
+    const gStmt = db.prepare('INSERT INTO gpkg_geometry_columns (table_name, column_name, geometry_type_name, srs_id, z, m) VALUES (?, ?, ?, ?, ?, ?);');
+    gStmt.run([tableName, 'geom', gpkgGeomName, 4326, 0, 0]);
+    gStmt.free();
+
+    return { bytes: db.export(), tableName, layerName: rawLayerName, geometryType: gType, colDefs };
+  } finally {
+    db.close();
+  }
+}
+
+async function createBlankGpkgDesktop(opts) {
+  if (!window.TGISPlatform || !window.TGISPlatform.isDesktopApp()) {
+    return { ok: false, error: 'Desktop only feature' };
+  }
+  const options = opts && typeof opts === 'object' ? opts : {};
+  const rawFile = String(options.filename || options.layerName || 'New_GeoPackage').trim() || 'New_GeoPackage';
+  const safeBase = window.TGISIO.sanitizeFilename(rawFile.replace(/\.gpkg$/i, ''), 'New_GeoPackage');
+  const filename = `${safeBase}.gpkg`;
+
+  const SQL = await ensureSqlJs();
+  const built = buildEmptyGpkgBytes(SQL, options);
+  const saveRes = await triggerFileDownload(
+    filename,
+    new Blob([built.bytes], { type: 'application/geopackage+sqlite3' }),
+    {
+      category: 'gpkg',
+      defaultDir: options.defaultDir || undefined,
+      title: 'สร้างไฟล์ GeoPackage (.gpkg) ใหม่ — TGIS'
+    }
+  );
+  if (!saveRes || saveRes.cancelled || !saveRes.ok) {
+    return saveRes || { ok: false, cancelled: true };
+  }
+
+  if (options.addToMap) {
+    const projData = currentProject();
+    const color = CATEGORY_PALETTE[(projData.layers.length) % CATEGORY_PALETTE.length];
+    const gType = built.geometryType;
+    const lyr = createDefaultLayer(built.layerName, [], {
+      geometryType: gType,
+      fillColor: color,
+      fillOpacity: gType === 'point' ? 0.85 : 0.35,
+      strokeColor: gType === 'point' ? '#ffffff' : color,
+      strokeWidth: gType === 'line' ? 2.4 : 1.8
+    });
+    const schema = {};
+    for (const c of built.colDefs) {
+      schema[c.rawKey] = {
+        type: c.sqlType === 'INTEGER' ? 'integer' : (c.sqlType === 'REAL' ? 'float' : (c.sqlType === 'DATE' ? 'date' : 'text'))
+      };
+    }
+    lyr.fieldSchema = schema;
+    if (built.colDefs.length) lyr.labels.field = built.colDefs[0].rawKey;
+    if (saveRes.path) {
+      lyr.localGpkgSource = {
+        filePath: saveRes.path,
+        fileName: filename,
+        tableName: built.tableName,
+        geomColumn: 'geom',
+        geometryType: gType === 'point' ? 'MULTIPOINT' : (gType === 'line' ? 'MULTILINESTRING' : 'MULTIPOLYGON'),
+        srsId: 4326
+      };
+    }
+
+    pushUndo({ kind: 'layer-add', layerId: lyr.id, prevActiveLayerId: projData.activeLayerId });
+    projData.layers.unshift(lyr);
+    projData.activeLayerId = lyr.id;
+    selectedFeatureRef = null;
+    selectedVertex = null;
+    saveStore();
+    renderMapPage();
+    markLayoutDirty();
+  }
+
+  return { ok: true, filePath: saveRes.path || '', filename, tableName: built.tableName };
+}
+
 async function exportProjectGpkgFromModal() {
   const projData = currentProject();
   const statusEl = document.getElementById('export-modal-status');
@@ -344,11 +504,14 @@ async function exportProjectGpkgFromModal() {
     ? window.TGISIO.sanitizeFilename(selectedLayers[0].name, 'Layer')
     : window.TGISIO.sanitizeFilename(projData.name, 'project');
   const datePart = (projData.reportDate || '').replace(/-/g, '');
+  const isDesktop = Boolean(window.TGISPlatform && window.TGISPlatform.isDesktopApp());
 
   btn.disabled = true;
   statusEl.style.color = 'var(--accent)';
   const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('export-file') : 0;
   try {
+    let saveRes = null;
+    let exportedLabel = '';
     if (activeExportFormat === 'gpkg') {
       const includeMeta = Boolean(document.getElementById('gpkg-include-meta')?.checked);
       statusEl.textContent = 'Loading SQLite / GeoPackage engine…';
@@ -357,9 +520,13 @@ async function exportProjectGpkgFromModal() {
       await new Promise((r) => setTimeout(r, 20));
       const bytes = buildGpkgDatabaseBytes(SQL, projData, selectedLayers, includeMeta);
       const filename = `${safeBase}_${datePart || 'export'}.gpkg`;
-      triggerFileDownload(filename, new Blob([bytes], { type: 'application/geopackage+sqlite3' }));
-      statusEl.style.color = 'var(--success)';
-      statusEl.textContent = `Exported ${filename} (${(bytes.byteLength / 1024).toFixed(0)} KB)`;
+      if (isDesktop) statusEl.textContent = 'Choose save location in Save Dialog…';
+      saveRes = await triggerFileDownload(
+        filename,
+        new Blob([bytes], { type: 'application/geopackage+sqlite3' }),
+        isDesktop ? { category: 'gpkg', defaultDir: pendingExportDefaultDir || undefined } : undefined
+      );
+      exportedLabel = `${filename} (${(bytes.byteLength / 1024).toFixed(0)} KB)`;
     } else if (activeExportFormat === 'shp') {
       statusEl.textContent = `Building WGS84 Shapefile ZIP (${selectedLayers.length} layer${selectedLayers.length > 1 ? 's' : ''})…`;
       await new Promise((r) => setTimeout(r, 15));
@@ -367,50 +534,375 @@ async function exportProjectGpkgFromModal() {
         ? await window.TGISIO.exportLayersToShapefileZipAsync(selectedLayers)
         : window.TGISIO.exportLayersToShapefileZip(selectedLayers);
       const filename = `${safeBase}_SHP.zip`;
-      triggerFileDownload(filename, new Blob([zipBytes], { type: 'application/zip' }));
-      statusEl.style.color = 'var(--success)';
-      statusEl.textContent = `Exported ${filename} (${(zipBytes.byteLength / 1024).toFixed(0)} KB)`;
+      saveRes = await triggerFileDownload(filename, new Blob([zipBytes], { type: 'application/zip' }));
+      exportedLabel = `${filename} (${(zipBytes.byteLength / 1024).toFixed(0)} KB)`;
     } else if (activeExportFormat === 'kml') {
       const kmlXml = window.TGISIO.exportLayersToKmlAsync
         ? await window.TGISIO.exportLayersToKmlAsync(selectedLayers, safeBase)
         : window.TGISIO.exportLayersToKml(selectedLayers, safeBase);
       const filename = `${safeBase}.kml`;
-      triggerFileDownload(filename, new Blob([kmlXml], { type: 'application/vnd.google-earth.kml+xml' }));
-      statusEl.style.color = 'var(--success)';
-      statusEl.textContent = `Exported ${filename}`;
+      saveRes = await triggerFileDownload(filename, new Blob([kmlXml], { type: 'application/vnd.google-earth.kml+xml' }));
+      exportedLabel = filename;
     } else if (activeExportFormat === 'kmz') {
       const kmzBytes = window.TGISIO.exportLayersToKmzAsync
         ? await window.TGISIO.exportLayersToKmzAsync(selectedLayers, safeBase)
         : window.TGISIO.exportLayersToKmz(selectedLayers, safeBase);
       const filename = `${safeBase}.kmz`;
-      triggerFileDownload(filename, new Blob([kmzBytes], { type: 'application/vnd.google-earth.kmz' }));
-      statusEl.style.color = 'var(--success)';
-      statusEl.textContent = `Exported ${filename} (${(kmzBytes.byteLength / 1024).toFixed(0)} KB)`;
+      saveRes = await triggerFileDownload(filename, new Blob([kmzBytes], { type: 'application/vnd.google-earth.kmz' }));
+      exportedLabel = `${filename} (${(kmzBytes.byteLength / 1024).toFixed(0)} KB)`;
     } else if (activeExportFormat === 'geojson') {
       const pkg = window.TGISIO.exportLayersToGeoJsonPackageAsync
         ? await window.TGISIO.exportLayersToGeoJsonPackageAsync(selectedLayers, safeBase)
         : window.TGISIO.exportLayersToGeoJsonPackage(selectedLayers, safeBase);
-      triggerFileDownload(pkg.filename, new Blob([pkg.data], { type: pkg.mime }));
-      statusEl.style.color = 'var(--success)';
-      statusEl.textContent = `Exported ${pkg.filename}`;
+      saveRes = await triggerFileDownload(pkg.filename, new Blob([pkg.data], { type: pkg.mime }));
+      exportedLabel = pkg.filename;
     } else if (activeExportFormat === 'gpx') {
       const gpxXml = window.TGISIO.exportLayersToGpxAsync
         ? await window.TGISIO.exportLayersToGpxAsync(selectedLayers, safeBase)
         : window.TGISIO.exportLayersToGpx(selectedLayers, safeBase);
       const filename = `${safeBase}.gpx`;
-      triggerFileDownload(filename, new Blob([gpxXml], { type: 'application/gpx+xml' }));
-      statusEl.style.color = 'var(--success)';
-      statusEl.textContent = `Exported ${filename}`;
+      saveRes = await triggerFileDownload(filename, new Blob([gpxXml], { type: 'application/gpx+xml' }));
+      exportedLabel = filename;
     }
+
+    if (saveRes && saveRes.cancelled) {
+      statusEl.style.color = 'var(--fg-muted)';
+      statusEl.textContent = 'Export cancelled.';
+      return;
+    }
+    if (saveRes && saveRes.ok === false) {
+      throw new Error(saveRes.error || 'Save failed');
+    }
+
+    pendingExportDefaultDir = '';
+    statusEl.style.color = 'var(--success)';
+    statusEl.textContent = saveRes && saveRes.path
+      ? `Saved ${exportedLabel} → ${saveRes.path}`
+      : `Exported ${exportedLabel}`;
 
     setTimeout(() => {
       document.getElementById('export-modal').classList.add('hidden');
-    }, 550);
+    }, 650);
   } catch (err) {
     statusEl.style.color = 'var(--danger)';
     statusEl.textContent = 'Export error: ' + err.message;
   } finally {
     btn.disabled = false;
+    if (typeof endMapBusy === 'function') endMapBusy(busyId);
+  }
+}
+
+function detectUtmZoneFromSrsId(srsId) {
+  const id = Number(srsId);
+  if (id === 24048 || id === 32648) return 48;
+  if (id === 24047 || id === 32647) return 47;
+  return store.utmZone === 48 ? 48 : 47;
+}
+
+function inferGeomKindFromGpkgName(rawTypeName) {
+  const t = String(rawTypeName || '').toUpperCase();
+  if (t.includes('POINT')) return 'point';
+  if (t.includes('LINE')) return 'line';
+  return 'polygon';
+}
+
+function makeUniqueLayerName(projData, desiredName) {
+  const base = String(desiredName || 'Layer').trim() || 'Layer';
+  const existing = new Set((projData.layers || []).map((l) => String(l.name || '').toLowerCase()));
+  if (!existing.has(base.toLowerCase())) return base;
+  let n = 2;
+  while (existing.has(`${base} (${n})`.toLowerCase())) n += 1;
+  return `${base} (${n})`;
+}
+
+/**
+ * Import a single GeoPackage layer read via PC Desktop read-only SQLite IPC.
+ * Always adds ONLY the selected layer into the current project (never replaces project).
+ */
+function importGpkgSingleLayerPayload(payload, opts) {
+  if (!payload || !payload.ok) {
+    showStatus((payload && payload.error) || 'Failed to read GeoPackage layer', true);
+    return null;
+  }
+  const options = opts && typeof opts === 'object' ? opts : {};
+  const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('import-gpkg-layer') : 0;
+  try {
+    const importZone = detectUtmZoneFromSrsId(payload.srsId);
+    const lyrMeta = payload.layerMeta && typeof payload.layerMeta === 'object' ? payload.layerMeta : null;
+    const colKeyMap = (lyrMeta && lyrMeta.colKeyMap) || {};
+    const cols = Array.isArray(payload.columns) ? payload.columns : [];
+    const colTypes = payload.columnTypes && typeof payload.columnTypes === 'object' ? payload.columnTypes : {};
+    const geomIdx = Number.isInteger(payload.geomIdx) ? payload.geomIdx : -1;
+    const geomColLower = String(payload.geomColumn || 'geom').toLowerCase();
+
+    const inferredFieldSchema = {};
+    for (let ci = 0; ci < cols.length; ci++) {
+      const sqlColName = String(cols[ci] || '');
+      const low = sqlColName.toLowerCase();
+      if (!sqlColName || low === 'fid' || low === 'ogc_fid' || low === geomColLower) continue;
+      const sqlColType = String(colTypes[sqlColName] || '').toUpperCase();
+      const targetKey = colKeyMap[sqlColName] || sqlColName;
+      if (sqlColType.includes('DATE')) inferredFieldSchema[targetKey] = { type: 'date' };
+      else if (sqlColType.includes('INT')) inferredFieldSchema[targetKey] = { type: 'integer' };
+      else if (sqlColType.includes('REAL') || sqlColType.includes('DOUBLE') || sqlColType.includes('FLOAT') || sqlColType.includes('NUM')) {
+        inferredFieldSchema[targetKey] = { type: 'float' };
+      }
+    }
+
+    const features = [];
+    const rows = Array.isArray(payload.rows) ? payload.rows : [];
+    for (let ri = 0; ri < rows.length; ri++) {
+      const row = rows[ri];
+      if (!Array.isArray(row) || geomIdx < 0) continue;
+      const rawGeom = row[geomIdx];
+      const decoded = decodeGeoPackageGeometry(rawGeom);
+      const mp = normalizeGeometry(decoded, importZone);
+      if (!mp) continue;
+
+      const props = {
+        uid: `feat_${Date.now().toString(36)}_cat_${ri}_${Math.random().toString(36).slice(2, 4)}`,
+        deleted: false,
+        updated: new Date().toISOString()
+      };
+      for (let ci = 0; ci < cols.length; ci++) {
+        if (ci === geomIdx) continue;
+        const colName = cols[ci];
+        const low = String(colName || '').toLowerCase();
+        if (low === 'fid' || low === 'ogc_fid') continue;
+        const v = row[ci];
+        if (v !== null && v !== undefined) {
+          const targetKey = colKeyMap[colName] || colName;
+          props[targetKey] = v;
+        }
+      }
+      if (lyrMeta && lyrMeta.labelPositions && lyrMeta.labelPositions[ri]) {
+        props._lbl_lon = lyrMeta.labelPositions[ri][0];
+        props._lbl_lat = lyrMeta.labelPositions[ri][1];
+      }
+      features.push({ type: 'Feature', properties: props, geometry: mp });
+    }
+
+    const projData = currentProject();
+    const color = CATEGORY_PALETTE[(projData.layers.length) % CATEGORY_PALETTE.length];
+    const rawName = (lyrMeta && lyrMeta.name) || String(payload.description || '').trim() || String(payload.identifier || '').trim() || payload.tableName;
+    const layerName = makeUniqueLayerName(projData, rawName);
+    const fallbackKind = inferGeomKindFromGpkgName(payload.geometryType);
+    const inferredGeomType = (lyrMeta && lyrMeta.geometryType)
+      || (features.length ? window.TGISGeo.inferLayerGeomType(features, fallbackKind) : fallbackKind);
+
+    const lyr = createDefaultLayer(layerName, features, {
+      geometryType: inferredGeomType,
+      fillColor: color,
+      fillOpacity: inferredGeomType === 'point' ? 0.85 : 0.35,
+      strokeColor: inferredGeomType === 'point' ? '#ffffff' : color,
+      strokeWidth: inferredGeomType === 'line' ? 2.4 : 1.8
+    });
+
+    if (lyrMeta) {
+      lyr.visible = lyrMeta.visible !== false;
+      if (lyrMeta.symbology) lyr.symbology = lyrMeta.symbology;
+      if (lyrMeta.labels) lyr.labels = lyrMeta.labels;
+      lyr.fieldSchema = { ...inferredFieldSchema, ...(lyrMeta.fieldSchema || {}) };
+    } else {
+      lyr.fieldSchema = inferredFieldSchema;
+      const keys = getLayerPropertyKeys(lyr);
+      if (keys.length) lyr.labels.field = keys[0];
+    }
+
+    // Remember local PC GeoPackage origin so user can 1-click Save edits back to this table
+    if (payload.filePath && payload.tableName) {
+      lyr.localGpkgSource = {
+        filePath: String(payload.filePath),
+        fileName: String(payload.fileName || ''),
+        tableName: String(payload.tableName),
+        geomColumn: String(payload.geomColumn || 'geom'),
+        geometryType: String(payload.geometryType || 'MULTIPOLYGON'),
+        srsId: Number.isFinite(Number(payload.srsId)) ? Number(payload.srsId) : 4326
+      };
+    }
+
+    pushUndo({
+      kind: 'layer-add',
+      layerId: lyr.id,
+      prevActiveLayerId: projData.activeLayerId
+    });
+    projData.layers.unshift(lyr);
+    projData.activeLayerId = lyr.id;
+    selectedFeatureRef = null;
+    selectedVertex = null;
+    saveStore();
+    renderMapPage();
+    if (features.length && options.zoom !== false && typeof zoomToLayers === 'function') {
+      zoomToLayers(projData, [lyr]);
+    }
+    markLayoutDirty();
+
+    const srsTag = payload.srsId ? `EPSG:${payload.srsId}` : 'WGS84';
+    showStatus(`Added "${layerName}" (${features.length} features, ${srsTag}) from ${payload.fileName}`, false);
+    if (typeof window.__tgisCatalogSyncSaveBar === 'function') {
+      try { window.__tgisCatalogSyncSaveBar(); } catch (_) {}
+    }
+    return lyr;
+  } finally {
+    if (typeof endMapBusy === 'function') endMapBusy(busyId);
+  }
+}
+
+/**
+ * Serialize a single TGIS map layer into OGC GeoPackage 1.3 table rows + schema
+ * for atomic single-table write on PC Desktop (.exe).
+ */
+function serializeLayerForGpkgWrite(lyr, opts) {
+  const options = opts && typeof opts === 'object' ? opts : {};
+  const feats = liveFeatures(lyr);
+  const gType = layerGeomType(lyr);
+  const gpkgGeomName = gType === 'point' ? 'MULTIPOINT' : (gType === 'line' ? 'MULTILINESTRING' : 'MULTIPOLYGON');
+  const geomColumn = String(options.geomColumn || (lyr.localGpkgSource && lyr.localGpkgSource.geomColumn) || 'geom').trim() || 'geom';
+
+  const rawKeys = getLayerPropertyKeys(lyr).filter((k) => k !== '_lbl_lon' && k !== '_lbl_lat' && k !== '_lbl_dx' && k !== '_lbl_dy');
+  const usedCols = new Set(['fid', geomColumn.toLowerCase()]);
+  const colDefs = rawKeys.map((k) => {
+    const sqlCol = sanitizeGpkgIdent(k, usedCols, 'col');
+    const hasExplicit = !!(lyr.fieldSchema && lyr.fieldSchema[k]);
+    const fieldType = hasExplicit
+      ? getFieldSchema(lyr, k).type
+      : inferFieldTypeFromFeatures(feats, k);
+    const sqlType = (FIELD_TYPE_META[fieldType] && FIELD_TYPE_META[fieldType].gpkg) || 'TEXT';
+    return { rawKey: k, sqlCol, sqlType };
+  });
+
+  const rows = [];
+  const labelPositions = {};
+  for (let fi = 0; fi < feats.length; fi++) {
+    const f = feats[fi];
+    const enc = encodeGeoPackageGeometry(f.geometry);
+    if (!enc) continue;
+    const props = f.properties || {};
+    const values = new Array(colDefs.length);
+    for (let ci = 0; ci < colDefs.length; ci++) {
+      const cd = colDefs[ci];
+      const rawV = props[cd.rawKey];
+      if (rawV === undefined || rawV === null || rawV === '') {
+        values[ci] = null;
+      } else if (cd.sqlType === 'INTEGER') {
+        const n = Number(String(rawV).replace(/,/g, ''));
+        values[ci] = isFinite(n) ? Math.round(n) : null;
+      } else if (cd.sqlType === 'REAL') {
+        const n = Number(String(rawV).replace(/,/g, ''));
+        values[ci] = isFinite(n) ? n : null;
+      } else {
+        values[ci] = String(rawV);
+      }
+    }
+    if (props._lbl_lon !== undefined && props._lbl_lat !== undefined) {
+      labelPositions[rows.length] = [Number(props._lbl_lon), Number(props._lbl_lat)];
+    }
+    rows.push({ geom: enc.bytes, values });
+  }
+
+  const layerMeta = {
+    name: lyr.name,
+    group: lyr.group || '',
+    geometryType: gType,
+    visible: lyr.visible !== false,
+    symbology: lyr.symbology,
+    labels: lyr.labels,
+    fieldSchema: lyr.fieldSchema && typeof lyr.fieldSchema === 'object' ? lyr.fieldSchema : {},
+    colKeyMap: Object.fromEntries(colDefs.map((c) => [c.sqlCol, c.rawKey])),
+    labelPositions
+  };
+
+  return {
+    geometryType: gpkgGeomName,
+    geomColumn,
+    columns: colDefs.map((c) => ({ sqlCol: c.sqlCol, sqlType: c.sqlType })),
+    rows,
+    description: lyr.name || '',
+    layerMeta
+  };
+}
+
+/**
+ * Save a TGIS layer directly into a local .gpkg file (overwrite existing table or append new table).
+ * Strictly PC Desktop (.exe) only.
+ */
+async function saveLayerToLocalGpkgDesktop(lyr, targetOpts) {
+  const catalogApi = window.TGISPlatform && typeof window.TGISPlatform.getDesktopCatalogApi === 'function'
+    ? window.TGISPlatform.getDesktopCatalogApi()
+    : null;
+  if (!catalogApi || typeof catalogApi.writeGpkgLayer !== 'function') {
+    const msg = 'กรุณาปิดแล้วเปิดแอป TGIS PC ใหม่ (Restart) เพื่อให้โมดูลบันทึก .gpkg โหลดเข้า Electron ครับ';
+    showStatus(msg, true);
+    return { ok: false, needsRestart: true, error: msg };
+  }
+  if (!lyr) {
+    const msg = 'ไม่มี Layer ที่เลือกอยู่';
+    showStatus(msg, true);
+    return { ok: false, error: msg };
+  }
+
+  const opts = targetOpts && typeof targetOpts === 'object' ? targetOpts : {};
+  const src = lyr.localGpkgSource || {};
+  const filePath = String(opts.filePath || src.filePath || '').trim();
+  const tableName = String(opts.tableName || src.tableName || sanitizeGpkgIdent(lyr.name, new Set(), 'layer')).trim();
+  if (!filePath || !tableName) {
+    const msg = 'ไม่ได้ระบุไฟล์ .gpkg หรือชื่อตารางปลายทาง';
+    showStatus(msg, true);
+    return { ok: false, error: msg };
+  }
+
+  const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('save-gpkg-layer') : 0;
+  try {
+    const serialized = serializeLayerForGpkgWrite(lyr, {
+      geomColumn: opts.geomColumn || src.geomColumn || 'geom'
+    });
+    const res = await catalogApi.writeGpkgLayer({
+      filePath,
+      tableName,
+      geomColumn: serialized.geomColumn,
+      geometryType: serialized.geometryType,
+      columns: serialized.columns,
+      rows: serialized.rows,
+      description: serialized.description,
+      layerMeta: serialized.layerMeta,
+      allowCrsChange: Boolean(opts.allowCrsChange)
+    });
+
+    if (res && res.needsCrsConfirm) {
+      return res;
+    }
+    if (!res || !res.ok) {
+      showStatus((res && res.error) || 'บันทึก Layer ลง .gpkg ไม่สำเร็จ', true);
+      return res || { ok: false, error: 'Unknown write error' };
+    }
+
+    lyr.localGpkgSource = {
+      filePath: res.filePath,
+      fileName: res.fileName,
+      tableName: res.tableName,
+      geomColumn: res.geomColumn,
+      geometryType: res.geometryType,
+      srsId: 4326
+    };
+    saveStore();
+    if (typeof window.__tgisCatalogNotifySavedFile === 'function') {
+      try { window.__tgisCatalogNotifySavedFile(res.filePath); } catch (_) {}
+    }
+    if (typeof window.__tgisCatalogSyncSaveBar === 'function') {
+      try { window.__tgisCatalogSyncSaveBar(); } catch (_) {}
+    }
+
+    const actionWord = res.overwritten ? 'Updated' : 'Saved new layer';
+    showStatus(`${actionWord} "${res.tableName}" (${res.featureCount} features, EPSG:4326) in ${res.fileName}`, false);
+    return res;
+  } catch (err) {
+    const errMsg = err && err.message ? err.message : String(err);
+    const friendly = /No handler registered|is not a function/i.test(errMsg)
+      ? 'กรุณาปิดแล้วเปิดแอป TGIS PC ใหม่ (Restart) เพื่อให้ Electron โหลดตัวบันทึก .gpkg เวอร์ชันล่าสุดครับ'
+      : `บันทึก .gpkg ไม่สำเร็จ: ${errMsg}`;
+    showStatus(friendly, true);
+    return { ok: false, error: friendly };
+  } finally {
     if (typeof endMapBusy === 'function') endMapBusy(busyId);
   }
 }

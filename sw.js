@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tgis-geostudio-pwa-v48';
+const CACHE_NAME = 'tgis-geostudio-pwa-v49';
 const APP_SHELL = [
   './',
   './index.html',
@@ -32,6 +32,7 @@ const APP_SHELL = [
   './js/app/attribute-panel.js',
   './js/app/io-cloud-bridge.js',
   './js/app/ui-controllers.js',
+  './js/app/desktop-catalog.js',
   './js/flight/fi-state.js',
   './js/flight/fi-map-renderer.js',
   './js/flight/fi-layout-composer.js',

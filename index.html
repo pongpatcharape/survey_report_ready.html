@@ -165,6 +165,14 @@
           </div>
         </div>
 
+        <div id="desktop-gpkg-save-bar" class="desktop-gpkg-save-bar desktop-only-flex hidden" title="">
+          <div class="dgpkg-save-info">
+            <svg class="cat-node-ico is-gpkg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="8" cy="3.8" rx="5.2" ry="2" fill="currentColor" fill-opacity="0.14"/><path d="M2.8 3.8v8.4c0 1.1 2.33 2 5.2 2s5.2-.9 5.2-2V3.8"/><path d="M2.8 8c0 1.1 2.33 2 5.2 2s5.2-.9 5.2-2"/></svg>
+            <span id="desktop-gpkg-save-label" class="dgpkg-save-label">-</span>
+          </div>
+          <button id="btn-desktop-save-gpkg-back" type="button" class="dgpkg-save-btn" title="บันทึกการแก้ไขกลับลงตารางนี้ในไฟล์ .gpkg (Ctrl+S)">Save .gpkg</button>
+        </div>
+
         <div class="panel-card left-layers-section">
           <div id="layers-panel-list" style="display:flex;flex-direction:column;gap:1px;"></div>
         </div>
@@ -465,13 +473,20 @@
       <!-- Expanded 5-Card Right Dock -->
       <div class="right-dock-expanded">
         <div class="right-dock-head">
-          <span class="left-sec-label">Inspector</span>
+          <span class="left-sec-label right-dock-static-label">Inspector</span>
+          <div class="right-dock-tabs desktop-only-flex" role="tablist" aria-label="Right Panel Mode">
+            <button id="btn-right-tab-inspector" type="button" class="right-dock-tab active" role="tab" aria-selected="true" aria-controls="right-pane-inspector">Inspector</button>
+            <button id="btn-right-tab-catalog" type="button" class="right-dock-tab" role="tab" aria-selected="false" aria-controls="right-pane-catalog">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:12px;height:12px;"><path d="M2 4.2A1.2 1.2 0 0 1 3.2 3h2.9l1.2 1.4h5.5A1.2 1.2 0 0 1 14 5.6v6.2a1.2 1.2 0 0 1-1.2 1.2H3.2A1.2 1.2 0 0 1 2 11.8V4.2Z"/></svg>
+              <span>Catalog</span>
+            </button>
+          </div>
           <button id="btn-toggle-right-dock" type="button" class="dock-collapse-btn" title="Collapse Inspector Sidebar" aria-label="Toggle Inspector Sidebar" aria-expanded="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
           </button>
         </div>
 
-        <div class="right-dock-cards">
+        <div class="right-dock-cards" id="right-pane-inspector">
       <!-- Wrapper #layer-style-card controls visibility of BOTH Symbology and Labels sections together -->
       <div id="layer-style-card" class="ui-collapse-group hidden">
         <!-- 1. Symbology Section -->
@@ -920,6 +935,29 @@
         </div>
       </div>
         </div>
+
+        <!-- PC Desktop-Only ArcGIS Pro-Style Catalog Panel -->
+        <div id="right-pane-catalog" class="right-catalog-pane desktop-only-pane hidden" role="tabpanel" aria-labelledby="btn-right-tab-catalog">
+          <div class="cat-toolbar">
+            <button id="btn-catalog-add-folder" type="button" class="cat-tool-btn is-primary" title="Add Folder Connection">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.8 4.2A1.2 1.2 0 0 1 3 3h3l1.2 1.4h5.8a1.2 1.2 0 0 1 1.2 1.2v6.2a1.2 1.2 0 0 1-1.2 1.2H3a1.2 1.2 0 0 1-1.2-1.2V4.2Z"/><path d="M8 6.8v3.6"/><path d="M6.2 8.6h3.6"/></svg>
+              <span>Add Folder</span>
+            </button>
+            <button id="btn-catalog-new-gpkg" type="button" class="cat-tool-btn" title="สร้างไฟล์ GeoPackage (.gpkg) ใหม่">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="7.5" cy="3.8" rx="4.5" ry="1.8"/><path d="M3 3.8v7.6c0 1 2 1.8 4.5 1.8"/><path d="M12 3.8v3.2"/><path d="M12 9.2v4.4"/><path d="M9.8 11.4h4.4"/></svg>
+              <span>New .gpkg</span>
+            </button>
+            <button id="btn-catalog-refresh" type="button" class="cat-tool-icon-btn" title="Refresh Catalog" aria-label="Refresh Catalog">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7"/><path d="M13.5 2.5v2.8h-2.8"/></svg>
+            </button>
+          </div>
+          <div class="cat-filter-bar">
+            <input id="catalog-search-input" type="text" placeholder="ค้นหาโฟลเดอร์, .gpkg, Layer…" autocomplete="off" aria-label="Filter Catalog">
+            <button id="btn-catalog-gpkg-only" type="button" class="cat-filter-chip" aria-pressed="false" title="แสดงเฉพาะไฟล์ GeoPackage (.gpkg)">.gpkg</button>
+          </div>
+          <div id="catalog-tree-root" class="cat-tree-scroll" role="tree" aria-label="Desktop GIS Catalog"></div>
+          <div class="cat-footer-hint">ดับเบิลคลิกหรือคลิกขวาที่ Layer เพื่อ Add to Map (Read-only)</div>
+        </div>
       </div>
 
       <!-- Collapsed 48px Right Icon Rail -->
@@ -928,6 +966,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
         </button>
         <div class="rail-sep"></div>
+        <button id="btn-rail-catalog" type="button" class="rail-icon-btn desktop-only-btn" title="Catalog (Folders &amp; GeoPackage)" aria-label="Open Desktop Catalog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></svg>
+        </button>
+        <div class="rail-sep desktop-only-block"></div>
         <button type="button" class="rail-icon-btn" data-rail-section="symbology" title="Symbology" aria-label="Symbology">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
         </button>
@@ -2003,6 +2045,10 @@
             <span aria-hidden="true" class="ms-icon" style="font-size:16px;">download</span>
             <span id="btn-export-primary-label">Export GeoPackage (.gpkg)</span>
           </button>
+          <button id="btn-export-new-blank-gpkg" type="button" class="touch-btn sm desktop-only-flex" style="width:100%;justify-content:center;">
+            <span aria-hidden="true" class="ms-icon" style="font-size:15px;">add_box</span>
+            <span>New Blank GeoPackage (.gpkg)…</span>
+          </button>
           <div id="export-modal-status" style="font-size:12.5px;color:var(--fg-muted);min-height:16px;"></div>
         </div>
 
@@ -2597,7 +2643,86 @@
   <script src="./js/app/map-engine.js"></script>
   <script src="./js/app/layout-studio.js"></script>
   <script src="./js/app/attribute-panel.js"></script>
+  <!-- PC Desktop-Only: New GeoPackage (.gpkg) Modal & Catalog Context Menu -->
+  <div id="new-gpkg-modal" class="attr-modal-backdrop hidden desktop-only-flex" role="dialog" aria-modal="true" aria-labelledby="new-gpkg-title">
+    <div class="attr-modal-card" style="width:min(480px, 94vw);height:auto;max-height:88dvh;">
+      <div class="attr-modal-header">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span aria-hidden="true" class="ms-icon" style="color:var(--accent);font-size:20px;">database</span>
+          <h2 id="new-gpkg-title" class="card-title" style="margin:0;">New GeoPackage (.gpkg)</h2>
+        </div>
+        <button id="btn-new-gpkg-close" type="button" class="touch-btn sm">Close</button>
+      </div>
+      <div class="attr-modal-body" style="padding:14px;display:flex;flex-direction:column;gap:10px;">
+        <div id="new-gpkg-dir-hint" class="muted-hint" style="margin:0;font-size:11.5px;word-break:break-all;"></div>
+        <div>
+          <label class="field-label" for="new-gpkg-filename">GeoPackage Filename (.gpkg)</label>
+          <input id="new-gpkg-filename" type="text" placeholder="Survey_Master.gpkg" value="New_GeoPackage.gpkg">
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="field-label" for="new-gpkg-layername">Initial Layer Name</label>
+            <input id="new-gpkg-layername" type="text" placeholder="Survey_Area" value="Survey_Area">
+          </div>
+          <div>
+            <label class="field-label" for="new-gpkg-geomtype">Geometry Type (EPSG:4326)</label>
+            <select id="new-gpkg-geomtype">
+              <option value="polygon">Polygon (MultiPolygon)</option>
+              <option value="line">Line (MultiLineString)</option>
+              <option value="point">Point (MultiPoint)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="field-label" for="new-gpkg-fields">Initial Attribute Fields (comma-separated)</label>
+          <input id="new-gpkg-fields" type="text" placeholder="name, code, note" value="name, note">
+        </div>
+        <label class="touch-btn sm" style="justify-content:flex-start;">
+          <input id="new-gpkg-add-to-map" type="checkbox" checked style="width:15px;height:15px;accent-color:var(--accent);">
+          <span>Add new empty layer to current map</span>
+        </label>
+        <div id="new-gpkg-status" style="font-size:12px;color:var(--fg-muted);min-height:16px;"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:4px;border-top:1px solid var(--bd-hairline);">
+          <button id="btn-new-gpkg-from-layers" type="button" class="touch-btn sm" title="Export existing project layers into a new .gpkg">
+            <span>Export Existing Layers…</span>
+          </button>
+          <div style="display:flex;gap:6px;">
+            <button id="btn-new-gpkg-cancel" type="button" class="touch-btn sm">Cancel</button>
+            <button id="btn-new-gpkg-create" type="button" class="touch-btn sm active">Choose Path &amp; Create</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="save-to-gpkg-modal" class="attr-modal-backdrop hidden desktop-only-flex" role="dialog" aria-modal="true" aria-labelledby="save-to-gpkg-title">
+    <div class="attr-modal-card" style="width:min(460px, 94vw);height:auto;max-height:86dvh;">
+      <div class="attr-modal-header">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span aria-hidden="true" class="ms-icon" style="color:var(--accent);font-size:20px;">save</span>
+          <h2 id="save-to-gpkg-title" class="card-title" style="margin:0;">Save Layer into GeoPackage (.gpkg)</h2>
+        </div>
+        <button id="btn-save-to-gpkg-close" type="button" class="touch-btn sm">Close</button>
+      </div>
+      <div class="attr-modal-body" style="padding:14px;display:flex;flex-direction:column;gap:10px;">
+        <div class="cat-info-row"><span class="cat-info-k">Active Layer</span><span id="save-to-gpkg-src-layer" class="cat-info-v" style="font-weight:650;">-</span></div>
+        <div class="cat-info-row"><span class="cat-info-k">Target .gpkg</span><span id="save-to-gpkg-file" class="cat-info-v" style="font-size:11.5px;word-break:break-all;">-</span></div>
+        <div>
+          <label class="field-label" for="save-to-gpkg-table">Target Table Name in GeoPackage</label>
+          <input id="save-to-gpkg-table" type="text" placeholder="Table_Name">
+        </div>
+        <div id="save-to-gpkg-mode-badge" style="font-size:12px;padding:7px 9px;border-radius:8px;background:var(--ui-bg-subtle);border:1px solid var(--ui-border-default);"></div>
+        <div id="save-to-gpkg-status" style="font-size:12px;color:var(--fg-muted);min-height:16px;"></div>
+        <div style="display:flex;justify-content:flex-end;gap:6px;padding-top:4px;border-top:1px solid var(--bd-hairline);">
+          <button id="btn-save-to-gpkg-cancel" type="button" class="touch-btn sm">Cancel</button>
+          <button id="btn-save-to-gpkg-confirm" type="button" class="touch-btn sm active">Save to .gpkg</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="catalog-context-menu" class="cat-ctx-menu hidden" role="menu"></div>
+
   <script src="./js/app/io-cloud-bridge.js"></script>
   <script src="./js/app/ui-controllers.js"></script>
+  <script src="./js/app/desktop-catalog.js"></script>
 </body>
 </html>

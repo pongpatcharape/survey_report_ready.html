@@ -69,22 +69,34 @@
    * - On PC Electron Desktop App: opens Native Windows Save Dialog & writes directly to disk.
    * - On iPad / Web PWA: triggers clean browser download synchronously inside user gesture.
    */
-  async function saveFile(filename, data, mimeType) {
+  async function saveFile(filename, data, mimeType, options) {
     const safeName = String(filename || 'TGIS_Export').trim() || 'TGIS_Export';
+    const opts = options && typeof options === 'object' ? options : {};
     const desktop = getDesktopApi();
     if (desktop && typeof desktop.saveFile === 'function') {
       try {
         const bytes = await toUint8Array(data);
-        const res = await desktop.saveFile({
+        const payload = {
           filename: safeName,
           bytes,
           mimeType: mimeType || (data && data.type) || 'application/octet-stream'
-        });
+        };
+        if (opts.defaultDir) payload.defaultDir = String(opts.defaultDir);
+        if (opts.category) payload.category = String(opts.category);
+        if (opts.title) payload.title = String(opts.title);
+
+        const res = await desktop.saveFile(payload);
         if (res && res.cancelled) {
           return { ok: false, cancelled: true, mode: 'electron-dialog' };
         }
         if (res && res.ok) {
-          return { ok: true, mode: 'electron-dialog', path: res.filePath, filename: safeName };
+          return {
+            ok: true,
+            mode: 'electron-dialog',
+            path: res.filePath,
+            dirPath: res.dirPath || '',
+            filename: safeName
+          };
         }
         throw new Error((res && res.error) || 'Desktop save failed');
       } catch (err) {
@@ -96,6 +108,29 @@
       ? data
       : new Blob([data], { type: mimeType || 'application/octet-stream' });
     return browserDownloadBlob(safeName, blob);
+  }
+
+  /**
+   * Desktop-only Catalog & Read-Only GeoPackage API accessor.
+   * Always returns null on iPad Safari, tablet, or standard web browsers.
+   */
+  function getDesktopCatalogApi() {
+    const desktop = getDesktopApi();
+    if (!desktop || typeof desktop.catalogGetFolders !== 'function') return null;
+    return {
+      getLastGpkgDir: () => typeof desktop.getLastGpkgDir === 'function' ? desktop.getLastGpkgDir() : Promise.resolve({ ok: false }),
+      getFolders: () => desktop.catalogGetFolders(),
+      pickFolder: () => desktop.catalogPickFolder(),
+      removeFolder: (folderPath) => desktop.catalogRemoveFolder(folderPath),
+      listDir: (dirPath) => desktop.catalogListDir(dirPath),
+      inspectGpkg: (filePath) => desktop.catalogInspectGpkg(filePath),
+      readGpkgLayer: (filePath, tableName) => desktop.catalogReadGpkgLayer(filePath, tableName),
+      writeGpkgLayer: typeof desktop.catalogWriteGpkgLayer === 'function'
+        ? (payload) => desktop.catalogWriteGpkgLayer(payload)
+        : null,
+      readGisFile: (filePath) => desktop.catalogReadGisFile(filePath),
+      revealPath: (targetPath) => desktop.catalogRevealPath(targetPath)
+    };
   }
 
   /**
@@ -530,6 +565,7 @@
     isStandalonePWA,
     getRuntimeName,
     saveFile,
+    getDesktopCatalogApi,
     printOrExportPdf,
     openFlightIndex,
     requestPersistentStorage,

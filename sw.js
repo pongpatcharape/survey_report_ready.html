@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tgis-geostudio-pwa-v47';
+const CACHE_NAME = 'tgis-geostudio-pwa-v48';
 const APP_SHELL = [
   './',
   './index.html',

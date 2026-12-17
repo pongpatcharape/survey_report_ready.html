@@ -2765,9 +2765,9 @@ function refreshProjectCloudStatusUI() {
     topBtn.classList.toggle('is-error', !isProjectCloudSaving && Boolean(projectCloudLastError));
     const iconEl = topBtn.querySelector('.ms-icon');
     if (iconEl) {
-      if (isProjectCloudSaving) iconEl.textContent = 'sync';
+      if (isProjectCloudSaving) iconEl.textContent = 'refresh';
       else if (projectCloudLastError) iconEl.textContent = 'cloud_off';
-      else if (renamed) iconEl.textContent = 'note_add';
+      else if (renamed) iconEl.textContent = 'file_copy';
       else if (linked && !dirty) iconEl.textContent = 'cloud_done';
       else iconEl.textContent = 'cloud_upload';
     }
@@ -2836,10 +2836,10 @@ function refreshProjectCloudStatusUI() {
   if (saveBtn) {
     saveBtn.disabled = isProjectCloudSaving;
     if (isProjectCloudSaving) {
-      saveBtn.innerHTML = '<span aria-hidden="true" class="ms-icon is-spin" style="font-size:15px;">sync</span><span>Saving…</span>';
+      saveBtn.innerHTML = '<span aria-hidden="true" class="ms-icon is-spin" style="font-size:15px;">refresh</span><span>Saving…</span>';
       saveBtn.title = 'Saving project to Google Drive…';
     } else if (renamed) {
-      saveBtn.innerHTML = '<span aria-hidden="true" class="ms-icon" style="font-size:15px;">note_add</span><span>Save as New</span>';
+      saveBtn.innerHTML = '<span aria-hidden="true" class="ms-icon" style="font-size:15px;">file_copy</span><span>Save as New</span>';
       saveBtn.title = `Save renamed project as "${safeName}" without overwriting "${linkedName}"`;
     } else if (linked) {
       saveBtn.innerHTML = '<span aria-hidden="true" class="ms-icon" style="font-size:15px;">save</span><span>Overwrite Project</span>';

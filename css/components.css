@@ -379,26 +379,55 @@ input[data-lyr-name]:focus {
   display: flex;
   align-items: center;
   flex: 1;
-  min-width: 170px;
+  min-width: 185px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--ui-border-default, var(--bd-hairline));
+  background: var(--bg-panel);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.cloud-search-wrap:hover {
+  border-color: var(--ui-border-strong, #94a3b8);
+}
+.cloud-search-wrap:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(36, 87, 167, 0.14);
 }
 .cloud-search-icon {
   position: absolute;
-  left: 8px;
-  font-size: 16px;
+  left: 9px;
+  width: 15px;
+  height: 15px;
   color: var(--fg-muted);
   pointer-events: none;
+  flex-shrink: 0;
 }
+.cloud-search-wrap input[type="text"],
 .cloud-search-wrap input[type="search"] {
   width: 100%;
-  padding: 5px 32px 5px 28px;
-  min-height: 30px;
-  font-size: 12.5px;
+  height: 100%;
+  padding: 0 32px 0 30px;
+  font-size: 13px;
+  border: 0;
   border-radius: 8px;
-  background: var(--bg-panel);
+  background: transparent;
+  color: var(--fg-main);
+  box-shadow: none;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.cloud-search-wrap input[type="text"]:focus,
+.cloud-search-wrap input[type="search"]:focus {
+  border: 0;
+  box-shadow: none;
+}
+.cloud-search-wrap input::placeholder {
+  color: var(--fg-muted);
 }
 .cloud-scan-btn {
   position: absolute;
-  right: 3px;
+  right: 4px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -409,6 +438,7 @@ input[data-lyr-name]:focus {
   background: transparent;
   color: var(--fg-muted);
   cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
 }
 .cloud-scan-btn:hover {
   background: var(--accent-soft);

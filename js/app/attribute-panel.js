@@ -1310,7 +1310,9 @@ async function pasteAttrFromClipboard() {
     }
   } catch (_) {}
   if (!text) {
-    const manual = window.prompt('Paste tab-separated cells (from Excel / Sheets):');
+    const manual = (window.TGISPlatform && window.TGISPlatform.promptText)
+      ? await window.TGISPlatform.promptText('Paste tab-separated cells (from Excel / Sheets):', '')
+      : window.prompt('Paste tab-separated cells (from Excel / Sheets):');
     if (!manual) return;
     text = manual;
   }

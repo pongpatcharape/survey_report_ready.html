@@ -665,8 +665,27 @@ function findTopFeatureInLayerAt(lyr, lon, lat, proj, pointerType) {
   return null;
 }
 
-function snapCoordinate(proj, lonLat, skipUid, pointerType) {
+function getActiveSketchSnapContext(projData) {
+  if (mapMode === 'edit' && editTool === 'reshape' && selectedFeatureRef) {
+    // Skip snapping onto the target feature being reshaped so sketch lines cross cleanly through its boundary
+    return { skipUid: selectedFeatureRef.uid, skipDraftSelf: true };
+  }
+  if (mapMode === 'create' && drawShape === 'extend') {
+    const extCtx = getResolvedLineExtendContext(projData);
+    return {
+      skipUid: (extCtx && extCtx.feat && extCtx.feat.properties) ? extCtx.feat.properties.uid : null,
+      skipDraftSelf: true
+    };
+  }
+  if (mapMode === 'create' && drawShape === 'line') {
+    return { skipUid: null, skipDraftSelf: true };
+  }
+  return { skipUid: null, skipDraftSelf: false };
+}
+
+function snapCoordinate(proj, lonLat, skipUid, pointerType, opts) {
   if (!snapEnabled) return { coord: lonLat, snapped: false };
+  const o = opts || {};
   const projData = currentProject();
   const px = proj.px(lonLat[0]);
   const py = proj.py(lonLat[1]);
@@ -714,7 +733,7 @@ function snapCoordinate(proj, lonLat, skipUid, pointerType) {
       }
     }
   });
-  if (draftPoints.length) rings.push(draftPoints);
+  if (draftPoints.length && !o.skipDraftSelf) rings.push(draftPoints);
 
   for (let i = 0; i < snapPts.length; i++) {
     const d = Math.hypot(proj.px(snapPts[i][0]) - px, proj.py(snapPts[i][1]) - py);
@@ -2055,7 +2074,8 @@ function scheduleMapHoverReticle(ll, opts) {
     if (!pending || !pending.ll) return;
     const projData = currentProject();
     const proj = getEditorProjection(projData);
-    hoverPoint = snapCoordinate(proj, pending.ll, null, pending.pointerType);
+    const snapCtx = getActiveSketchSnapContext(projData);
+    hoverPoint = snapCoordinate(proj, pending.ll, snapCtx.skipUid, pending.pointerType, snapCtx);
     // Lightweight rAF pass: update ONLY temporary rubber-band preview & reticle (no canvas or static handles rebuild!)
     renderMapDraftPreviewOnly(projData, activeLayer(projData), proj);
     renderMapReticleOnly(pending.ll, {
@@ -2086,7 +2106,7 @@ function renderMapDraftPreviewOnly(projDataArg, actLyrArg, projArg) {
   const hy = (lat) => mapView.ty + proj.py(lat) * mapView.k;
 
   const isCreateDrawing = mapMode === 'create' && drawShape !== 'copy' && actLyr;
-  const isReshapeDrawing = mapMode === 'edit' && editTool === 'reshape';
+  const isReshapeDrawing = mapMode === 'edit' && editTool === 'reshape' && Boolean(selectedFeatureRef);
   const activeHover = hoverPoint || touchAimPoint;
 
   if (!isCreateDrawing && !isReshapeDrawing) {
@@ -2099,13 +2119,20 @@ function renderMapDraftPreviewOnly(projDataArg, actLyrArg, projArg) {
   // Active Apple Pencil Freehand continuous stroke preview (zero heavy area calc per frame)
   if (freehandActive && freehandPoints.length >= 2) {
     const strokeCol = isReshapeDrawing ? '#ea580c' : getActiveDraftPreviewColor(projData, actLyr);
-    const polyStr = freehandPoints.map(([lo, la]) => `${hx(lo).toFixed(1)},${hy(la).toFixed(1)}`).join(' ');
-    if (isCreateDrawing && drawShape === 'poly' && freehandPoints.length >= 3) {
+    let drawPts = freehandPoints;
+    if (isCreateDrawing && drawShape === 'extend') {
+      const extCtx = getResolvedLineExtendContext(projData);
+      if (extCtx && extCtx.anchorPt) {
+        drawPts = [extCtx.anchorPt, ...freehandPoints];
+      }
+    }
+    const polyStr = drawPts.map(([lo, la]) => `${hx(lo).toFixed(1)},${hy(la).toFixed(1)}`).join(' ');
+    if (isCreateDrawing && drawShape === 'poly' && drawPts.length >= 3) {
       html += `<polygon points="${polyStr}" fill="${strokeCol}" fill-opacity="0.24" stroke="${strokeCol}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
     } else {
       html += `<polyline points="${polyStr}" fill="none" stroke="${strokeCol}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
     }
-    const tip = freehandPoints[freehandPoints.length - 1];
+    const tip = drawPts[drawPts.length - 1];
     html += `<circle cx="${hx(tip[0]).toFixed(1)}" cy="${hy(tip[1]).toFixed(1)}" r="4.5" fill="${strokeCol}" stroke="#ffffff" stroke-width="1.6"/>`;
     previewEl.innerHTML = html;
     return;
@@ -2319,14 +2346,21 @@ function renderMapHandlesOnly(projDataArg, actLyrArg, projArg) {
             const ex = hx(item.pt[0]);
             const ey = hy(item.pt[1]);
             const isActiveEnd = extCtx.partIdx === li && extCtx.end === item.kind;
-            handlesHtml += `<g data-extend-end="${li},${item.kind}" style="cursor:pointer;">`;
-            handlesHtml += `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="22" fill="transparent" stroke="none"/>`;
+            // Active endpoint uses pointer-events="none" so Pencil/mouse can start or snap directly onto the latest endpoint!
+            // Inactive endpoint stays clickable so user can tap it to switch Start <-> End.
             if (isActiveEnd) {
+              handlesHtml += `<g pointer-events="none">`;
               handlesHtml += `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="16" fill="${item.color}" fill-opacity="0.22" stroke="${item.color}" stroke-width="2.2" stroke-dasharray="4 3"/>`;
+              handlesHtml += `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="11.5" fill="${item.color}" stroke="#ffffff" stroke-width="2.4"/>`;
+              handlesHtml += `<text x="${ex.toFixed(1)}" y="${(ey + 3.8).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="800" font-family="Inter, sans-serif">${item.label}</text>`;
+              handlesHtml += `</g>`;
+            } else {
+              handlesHtml += `<g data-extend-end="${li},${item.kind}" style="cursor:pointer;">`;
+              handlesHtml += `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="22" fill="transparent" stroke="none"/>`;
+              handlesHtml += `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="9.5" fill="${item.color}" stroke="#ffffff" stroke-width="2.4"/>`;
+              handlesHtml += `<text x="${ex.toFixed(1)}" y="${(ey + 3.8).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="800" font-family="Inter, sans-serif">${item.label}</text>`;
+              handlesHtml += `</g>`;
             }
-            handlesHtml += `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="${isActiveEnd ? 11.5 : 9.5}" fill="${item.color}" stroke="#ffffff" stroke-width="2.4"/>`;
-            handlesHtml += `<text x="${ex.toFixed(1)}" y="${(ey + 3.8).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="800" font-family="Inter, sans-serif">${item.label}</text>`;
-            handlesHtml += `</g>`;
           });
         });
       }
@@ -3840,14 +3874,55 @@ function renderAreaSummaryPanel(projData, actLyr) {
 
 // MAP & REPORT POINTER INTERACTIONS
 // =====================================================================
+// Cached inverse CTM & throttled coordinate readout to eliminate 120Hz layout thrashing on iPad Pro
+let _cachedSvgEl = null;
+let _cachedSvgInvCtm = null;
+let _cachedSvgPoint = null;
+let _cachedSvgCtmAt = 0;
+
+function invalidateSvgCtmCache() {
+  _cachedSvgInvCtm = null;
+  _cachedSvgCtmAt = 0;
+}
+
+window.addEventListener('resize', invalidateSvgCtmCache, { passive: true });
+window.addEventListener('orientationchange', invalidateSvgCtmCache, { passive: true });
+
 function svgPoint(svgEl, clientX, clientY) {
-  const pt = svgEl.createSVGPoint();
-  pt.x = clientX;
-  pt.y = clientY;
-  const ctm = svgEl.getScreenCTM();
-  if (!ctm) return [0, 0];
-  const t = pt.matrixTransform(ctm.inverse());
+  const now = performance.now();
+  if (_cachedSvgEl !== svgEl || !_cachedSvgInvCtm || (now - _cachedSvgCtmAt) > 250) {
+    const ctm = svgEl.getScreenCTM();
+    if (!ctm) return [0, 0];
+    _cachedSvgEl = svgEl;
+    _cachedSvgInvCtm = ctm.inverse();
+    _cachedSvgPoint = svgEl.createSVGPoint();
+    _cachedSvgCtmAt = now;
+  }
+  _cachedSvgPoint.x = clientX;
+  _cachedSvgPoint.y = clientY;
+  const t = _cachedSvgPoint.matrixTransform(_cachedSvgInvCtm);
   return [t.x, t.y];
+}
+
+let _coordReadoutRaf = 0;
+let _coordReadoutPendingLl = null;
+let _coordReadoutLastAt = 0;
+
+function scheduleCoordReadoutUpdate(ll) {
+  _coordReadoutPendingLl = ll;
+  if (_coordReadoutRaf) return;
+  _coordReadoutRaf = requestAnimationFrame(() => {
+    _coordReadoutRaf = 0;
+    const now = performance.now();
+    if (now - _coordReadoutLastAt < 70) return;
+    const cur = _coordReadoutPendingLl;
+    if (!cur) return;
+    _coordReadoutLastAt = now;
+    const coordReadout = document.getElementById('map-coord-readout');
+    if (coordReadout) {
+      coordReadout.textContent = `Coords: ${formatDms(cur[1], 'lat')} · ${formatDms(cur[0], 'lon')}`;
+    }
+  });
 }
 
 function mapScreenToLonLat(projData, svgX, svgY) {
@@ -3973,7 +4048,7 @@ function renderMapReticleOnly(rawTouchLl, opts) {
   const projData = currentProject();
   const proj = getEditorProjection(projData);
   const invK = 1 / mapView.k;
-  const inSketchMode = (mapMode === 'create' && drawShape !== 'copy') || (mapMode === 'edit' && editTool === 'reshape');
+  const inSketchMode = isMapDrawingSketchMode();
   const inVertexDrag = Boolean(mapDrag && mapDrag.kind === 'vertex');
 
   if (hoverPoint && (inSketchMode || inVertexDrag)) {
@@ -4036,9 +4111,12 @@ function zoomMapAround(svgX, svgY, factor, fastMode) {
 const mapSvg = document.getElementById('map-svg');
 
 let drawTouchAiming = false;
+let lastDraftTapAt = 0;
 
 function isMapDrawingSketchMode() {
-  return (mapMode === 'create' && drawShape !== 'copy') || (mapMode === 'edit' && editTool === 'reshape');
+  if (mapMode === 'create' && drawShape !== 'copy') return true;
+  if (mapMode === 'edit' && editTool === 'reshape' && Boolean(selectedFeatureRef)) return true;
+  return false;
 }
 
 function isFreehandEligibleMode() {
@@ -4052,7 +4130,7 @@ function isFreehandEligibleMode() {
   return false;
 }
 
-function noteMapPointerType(e) {
+function noteMapPointerType(e, isContact) {
   const pt = (e && e.pointerType) || 'mouse';
   lastMapPointerType = pt;
   if (pt === 'pen' || pt === 'touch') {
@@ -4062,7 +4140,9 @@ function noteMapPointerType(e) {
       if (typeof syncMapToolbarUI === 'function') syncMapToolbarUI();
     }
   }
-  if (pt === 'pen') {
+  // Only refresh Palm Rejection timestamp & auto-lock Pencil mode on ACTUAL pen contact (NOT hover!)
+  // so hovering Apple Pencil near the glass never blocks the other hand from panning/zooming.
+  if (pt === 'pen' && isContact) {
     lastPenSeenAt = performance.now();
     if (stylusInputMode !== 'pencil') {
       stylusInputMode = 'pencil';
@@ -4074,14 +4154,35 @@ function noteMapPointerType(e) {
   }
 }
 
+function pruneStaleTouchPointers() {
+  if (mapTouchPointers.size === 0) return;
+  const now = performance.now();
+  mapTouchPointers.forEach((tp, id) => {
+    if (!tp || (now - (tp.lastSeen || 0)) > 2500) {
+      mapTouchPointers.delete(id);
+    }
+  });
+}
+
 function isLikelyPalmTouch(e) {
   if (!e || e.pointerType !== 'touch') return false;
+  // Active Apple Pencil touching the glass -> strictly reject palm touch
   if (activePenPointerId !== null) return true;
-  if (lastPenSeenAt > 0 && (performance.now() - lastPenSeenAt) < PALM_REJECT_MS) return true;
-  // Large broad contact patch on iPadOS Safari while no multi-touch pinch is active -> reject as palm
-  const w = Number(e.width) || 0;
-  const h = Number(e.height) || 0;
-  if ((w > 48 || h > 48) && mapTouchPointers.size === 0) return true;
+  // Never block the 2nd+ finger of a multi-touch pinch-zoom gesture
+  if (mapTouchPointers.size >= 1) return false;
+  // Post-pen cooldown: short 80ms bounce guard in Pencil mode (where touch can't drop stray points anyway),
+  // full 280ms guard in explicit Touch Draw mode where a trailing palm brush could drop a stray vertex.
+  const cooldownMs = stylusInputMode === 'touch' ? PALM_REJECT_MS : 80;
+  if ((isMapDrawingSketchMode() || mapMode === 'edit') && lastPenSeenAt > 0 && (performance.now() - lastPenSeenAt) < cooldownMs) {
+    return true;
+  }
+  // Broad palm contact area heuristic ONLY in explicit Finger Draw mode ('touch'),
+  // and raised to > 72px so normal 50-65px adult thumbs on iPadOS Safari are NEVER rejected during pan/pinch!
+  if (stylusInputMode === 'touch' && mapTouchPointers.size === 0) {
+    const w = Number(e.width) || 0;
+    const h = Number(e.height) || 0;
+    if (w > 72 || h > 72) return true;
+  }
   return false;
 }
 
@@ -4158,20 +4259,35 @@ function commitFreehandStroke(rawPts) {
     renderMapReticleOnly();
     return;
   }
-  // Snap stroke start and end endpoints cleanly when snap is active
+
+  const snapCtx = getActiveSketchSnapContext(projData);
+
+  // Snap stroke endpoints cleanly to OTHER features without hooking back onto self or breaking Reshape boundary crossing
   if (snapEnabled) {
-    const s0 = snapCoordinate(proj, simplified[0], null, 'pen');
-    if (s0.snapped) simplified[0] = [+s0.coord[0].toFixed(7), +s0.coord[1].toFixed(7)];
-    const sLast = snapCoordinate(proj, simplified[simplified.length - 1], null, 'pen');
-    if (sLast.snapped) simplified[simplified.length - 1] = [+sLast.coord[0].toFixed(7), +sLast.coord[1].toFixed(7)];
+    const isExtend = mapMode === 'create' && drawShape === 'extend';
+    const isReshape = mapMode === 'edit' && editTool === 'reshape';
+    if (!isExtend && !isReshape) {
+      const s0 = snapCoordinate(proj, simplified[0], snapCtx.skipUid, 'pen', snapCtx);
+      if (s0.snapped) simplified[0] = [+s0.coord[0].toFixed(7), +s0.coord[1].toFixed(7)];
+    }
+    if (!isReshape) {
+      const sLast = snapCoordinate(proj, simplified[simplified.length - 1], snapCtx.skipUid, 'pen', snapCtx);
+      if (sLast.snapped) simplified[simplified.length - 1] = [+sLast.coord[0].toFixed(7), +sLast.coord[1].toFixed(7)];
+    }
   }
 
   if (mapMode === 'edit' && editTool === 'reshape') {
     draftPoints = simplified;
-    renderMapHandlesOnly(projData, actLyr, proj);
-    renderMapDraftPreviewOnly(projData, actLyr, proj);
-    syncMapToolbarUI();
-    applyReshapeSketch();
+    const ok = applyReshapeSketch();
+    if (!ok) {
+      // Clear failed freehand stroke cleanly so user is never left with an orphan 50-point sketch
+      draftPoints = [];
+      hoverPoint = null;
+      syncMapToolbarUI();
+      renderMapHandlesOnly(projData, actLyr, proj);
+      renderMapDraftPreviewOnly(projData, actLyr, proj);
+      renderMapReticleOnly();
+    }
     return;
   }
 
@@ -4186,7 +4302,27 @@ function commitFreehandStroke(rawPts) {
       finishDraftPolygon();
       return;
     }
-    if (drawShape === 'line' || drawShape === 'extend') {
+    if (drawShape === 'extend') {
+      const extCtx = getResolvedLineExtendContext(projData);
+      if (extCtx && extCtx.anchorPt && simplified.length >= 2) {
+        // Drop leading point if virtually identical to anchorPt so extension connects smoothly with zero kink
+        const dAnchor = Math.hypot(
+          proj.px(simplified[0][0]) - proj.px(extCtx.anchorPt[0]),
+          proj.py(simplified[0][1]) - proj.py(extCtx.anchorPt[1])
+        ) * mapView.k;
+        if (dAnchor < 5) {
+          simplified.shift();
+        }
+      }
+      if (!simplified.length) {
+        renderMapDraftPreviewOnly(projData, actLyr, proj);
+        return;
+      }
+      draftPoints = simplified;
+      finishDraftPolygon();
+      return;
+    }
+    if (drawShape === 'line') {
       draftPoints = simplified;
       finishDraftPolygon();
       return;
@@ -4560,7 +4696,7 @@ function finalizeMapDragCommit() {
 
 mapSvg.addEventListener('pointerdown', (e) => {
   const ptrType = e.pointerType || 'mouse';
-  noteMapPointerType(e);
+  noteMapPointerType(e, true);
 
   // Guard PC mouse right/middle buttons so right-click NEVER places a stray vertex
   if (ptrType === 'mouse' && e.button !== 0) {
@@ -4574,10 +4710,12 @@ mapSvg.addEventListener('pointerdown', (e) => {
 
   // ---- TOUCH PATH (Isolated from Pen/Mouse for rock-solid Palm Rejection & Pinch-Zoom) ----
   if (ptrType === 'touch') {
+    pruneStaleTouchPointers();
     if (isLikelyPalmTouch(e)) {
       return;
     }
 
+    const nowTs = performance.now();
     mapTouchPointers.set(e.pointerId, {
       id: e.pointerId,
       pointerType: 'touch',
@@ -4585,6 +4723,7 @@ mapSvg.addEventListener('pointerdown', (e) => {
       sy,
       clientX: e.clientX,
       clientY: e.clientY,
+      lastSeen: nowTs,
       moved: false,
       pinched: false,
       target: e.target
@@ -4618,6 +4757,7 @@ mapSvg.addEventListener('pointerdown', (e) => {
       mapTouchPointers.forEach((tp) => {
         tp.pinched = true;
         tp.moved = true;
+        tp.lastSeen = nowTs;
       });
       renderMapDraftPreviewOnly(projData, activeLayer(projData), getEditorProjection(projData));
       renderMapReticleOnly();
@@ -4646,7 +4786,8 @@ mapSvg.addEventListener('pointerdown', (e) => {
       const aimSy = sy - getTouchAimOffsetSvgY('touch');
       const aimLl = mapScreenToLonLat(projData, sx, aimSy);
       const proj = getEditorProjection(projData);
-      hoverPoint = snapCoordinate(proj, aimLl, null, 'touch');
+      const snapCtx = getActiveSketchSnapContext(projData);
+      hoverPoint = snapCoordinate(proj, aimLl, snapCtx.skipUid, 'touch', snapCtx);
       renderMapDraftPreviewOnly(projData, activeLayer(projData), proj);
       renderMapReticleOnly(aimLl, { pointerType: 'touch', rawSvgPt: [sx, sy], parked: false });
       return;
@@ -4694,12 +4835,17 @@ mapSvg.addEventListener('pointerdown', (e) => {
     try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {}
     const ll = mapScreenToLonLat(projData, sx, sy);
     const proj = getEditorProjection(projData);
+    const snapCtx = getActiveSketchSnapContext(projData);
 
     // Apple Pencil Freehand Mode (only when explicitly enabled on pen/touch UI)
     if (ptrType === 'pen' && isFreehandEligibleMode()) {
       freehandActive = true;
-      const startSnap = snapCoordinate(proj, ll, null, 'pen');
-      freehandPoints = [[+startSnap.coord[0].toFixed(7), +startSnap.coord[1].toFixed(7)]];
+      const isExtend = mapMode === 'create' && drawShape === 'extend';
+      const isReshape = mapMode === 'edit' && editTool === 'reshape';
+      const startPt = (!isExtend && !isReshape)
+        ? snapCoordinate(proj, ll, snapCtx.skipUid, 'pen', snapCtx).coord
+        : ll;
+      freehandPoints = [[+startPt[0].toFixed(7), +startPt[1].toFixed(7)]];
       hoverPoint = null;
       renderMapReticleOnly();
       scheduleMapFreehandFrame();
@@ -4707,7 +4853,7 @@ mapSvg.addEventListener('pointerdown', (e) => {
     }
 
     drawTouchAiming = true;
-    hoverPoint = snapCoordinate(proj, ll, null, ptrType);
+    hoverPoint = snapCoordinate(proj, ll, snapCtx.skipUid, ptrType, snapCtx);
     renderMapDraftPreviewOnly(projData, activeLayer(projData), proj);
     renderMapReticleOnly(ll, { pointerType: ptrType, parked: false });
     return;
@@ -4721,10 +4867,7 @@ mapSvg.addEventListener('pointermove', (e) => {
   const projData = currentProject();
   const [sx, sy] = svgPoint(mapSvg, e.clientX, e.clientY);
   const ll = mapScreenToLonLat(projData, sx, sy);
-  const coordReadout = document.getElementById('map-coord-readout');
-  if (coordReadout) {
-    coordReadout.textContent = `Coords: ${formatDms(ll[1], 'lat')} · ${formatDms(ll[0], 'lon')}`;
-  }
+  scheduleCoordReadoutUpdate(ll);
 
   const isDrawingSketch = isMapDrawingSketchMode();
 
@@ -4732,12 +4875,12 @@ mapSvg.addEventListener('pointermove', (e) => {
   if (ptrType === 'touch') {
     const tp = mapTouchPointers.get(e.pointerId);
     if (!tp) return; // Ignored palm touch
+    tp.lastSeen = performance.now();
 
     if (mapTouchPointers.size >= 2) {
       drawTouchAiming = false;
-      const entries = [...mapTouchPointers.entries()];
-      const pair = entries.slice(0, 2);
-      const otherEntry = pair.find(([id]) => id !== e.pointerId);
+      // Always pair the moving finger with a live partner (never frozen slice(0, 2)!)
+      const otherEntry = [...mapTouchPointers.entries()].find(([id]) => id !== e.pointerId);
       if (otherEntry) {
         const [, o] = otherEntry;
         const dist0 = Math.hypot(tp.sx - o.sx, tp.sy - o.sy);
@@ -4802,10 +4945,21 @@ mapSvg.addEventListener('pointermove', (e) => {
     return;
   }
 
+  // Self-heal activePenPointerId if pen is clearly hovering (buttons===0 & pressure===0) after a missed pointerup
+  if (ptrType === 'pen' && activePenPointerId === e.pointerId && e.buttons === 0 && (Number(e.pressure) || 0) === 0) {
+    activePenPointerId = null;
+    if (activeMapPointer && activeMapPointer.id === e.pointerId) {
+      activeMapPointer = null;
+      drawTouchAiming = false;
+      freehandActive = false;
+    }
+  }
+
   // ---- HOVER (PC Mouse Hover OR Apple Pencil Hover on iPad Pro/Air) ----
   if (!activeMapPointer || activeMapPointer.id !== e.pointerId) {
     if (ptrType === 'pen' && activePenPointerId === null && e.buttons === 0) {
-      noteMapPointerType(e);
+      // isContact = false -> Hover reveals UI if needed, NEVER refreshes lastPenSeenAt / Palm Rejection!
+      noteMapPointerType(e, false);
       if (isDrawingSketch && !isFreehandEligibleMode()) {
         scheduleMapHoverReticle(ll, { pointerType: 'pen' });
       }
@@ -4939,13 +5093,15 @@ function handleMapPointerEnd(e) {
       const projData = currentProject();
       const proj = getEditorProjection(projData);
       const aimLl = mapScreenToLonLat(projData, tp.sx, aimSy);
-      const snapped = snapCoordinate(proj, aimLl, null, 'touch');
+      const snapCtx = getActiveSketchSnapContext(projData);
+      const snapped = snapCoordinate(proj, aimLl, snapCtx.skipUid, 'touch', snapCtx);
 
       if (tp.moved) {
         // User slid finger to aim with -52px offset -> park crosshair for zero-drift "ปักจุด" confirmation!
         touchAimPoint = { ...snapped, rawLl: aimLl };
         hoverPoint = null;
-        if (typeof syncMapToolbarUI === 'function') syncMapToolbarUI();
+        if (typeof syncMapDrawDockOnly === 'function') syncMapDrawDockOnly();
+        else if (typeof syncMapToolbarUI === 'function') syncMapToolbarUI();
         renderMapDraftPreviewOnly(projData, activeLayer(projData), proj);
         renderMapReticleOnly();
       } else {
@@ -5004,14 +5160,20 @@ function handleMapPointerEnd(e) {
   if (isMapDrawingSketchMode() && drawTouchAiming) {
     cancelPendingHoverReticle();
     drawTouchAiming = false;
+    const lockedHover = hoverPoint;
     const [endSx, endSy] = svgPoint(mapSvg, e.clientX, e.clientY);
     const aimX = Number.isFinite(endSx) ? endSx : ap.sx;
     const aimY = Number.isFinite(endSy) ? endSy : ap.sy;
+    // Preserve aligned snap on Apple Pencil lift-off if lift jitter is small (< 14 SVG px)
+    let lockedSnap = null;
+    if (ap.pointerType === 'pen' && lockedHover && lockedHover.snapped && Math.hypot(aimX - ap.sx, aimY - ap.sy) < 14) {
+      lockedSnap = lockedHover;
+    }
     if (ap.pointerType !== 'mouse') {
       hoverPoint = null;
       renderMapReticleOnly();
     }
-    handleMapTap(aimX, aimY, ap.target, ap.pointerType);
+    handleMapTap(aimX, aimY, ap.target, ap.pointerType, lockedSnap ? { lockedSnap } : null);
     return;
   }
 
@@ -5036,6 +5198,48 @@ function handleMapPointerEnd(e) {
 mapSvg.addEventListener('pointerup', handleMapPointerEnd);
 mapSvg.addEventListener('pointercancel', handleMapPointerEnd);
 mapSvg.addEventListener('lostpointercapture', handleMapPointerEnd);
+
+// Global window-level pointer end cleanup so fingers or Apple Pencil lifted outside #map-svg
+// (e.g. over toolbars, docks, or sidebars) NEVER leave ghost touches or stuck activePenPointerId!
+function handleGlobalMapPointerEnd(e) {
+  if (e.target === mapSvg || (mapSvg && mapSvg.contains && mapSvg.contains(e.target))) return;
+  const ptrType = e.pointerType || 'mouse';
+  const trackedPen = ptrType === 'pen' && activePenPointerId === e.pointerId;
+  const trackedTouch = ptrType === 'touch' && mapTouchPointers.has(e.pointerId);
+  const trackedActive = activeMapPointer && activeMapPointer.id === e.pointerId;
+  if (trackedPen || trackedTouch || trackedActive) {
+    handleMapPointerEnd(e);
+  }
+}
+window.addEventListener('pointerup', handleGlobalMapPointerEnd, true);
+window.addEventListener('pointercancel', handleGlobalMapPointerEnd, true);
+
+// Safari iPadOS ground-truth touch reconciler: when hardware reports 0 fingers on glass,
+// sweep any orphaned ghost entries out of mapTouchPointers so pan/pinch can NEVER freeze.
+let _safariTouchReconcileToken = 0;
+window.addEventListener('touchstart', () => {
+  _safariTouchReconcileToken++;
+}, { passive: true });
+function reconcileSafariTouchEnd(e) {
+  if (!e || !e.touches || e.touches.length > 0) return;
+  if (mapTouchPointers.size === 0) return;
+  const token = ++_safariTouchReconcileToken;
+  setTimeout(() => {
+    if (token !== _safariTouchReconcileToken) return;
+    if (mapTouchPointers.size === 0) return;
+    mapTouchPointers.clear();
+    if (activeMapPointer && activeMapPointer.pointerType === 'touch') {
+      resetMapGestureState({ rollbackDrag: true });
+    } else {
+      drawTouchAiming = false;
+      hoverPoint = null;
+      renderMapDraftPreviewOnly();
+      renderMapReticleOnly();
+    }
+  }, 40);
+}
+window.addEventListener('touchend', reconcileSafariTouchEnd, { passive: true });
+window.addEventListener('touchcancel', reconcileSafariTouchEnd, { passive: true });
 mapSvg.addEventListener('pointerleave', (e) => {
   if (!activeMapPointer && (e.pointerType === 'mouse' || e.pointerType === 'pen')) {
     cancelPendingHoverReticle();
@@ -5142,12 +5346,17 @@ function buildDefaultPropsForLayer(projData, layer, baseProps) {
   return props;
 }
 
-function handleMapTap(sx, sy, target, pointerType) {
+function handleMapTap(sx, sy, target, pointerType, opts) {
+  const o = opts || {};
   const ptrType = pointerType || lastMapPointerType || 'mouse';
   const projData = currentProject();
   const actLyr = activeLayer(projData);
   const proj = getEditorProjection(projData);
   const ll = mapScreenToLonLat(projData, sx, sy);
+  const syncDraftUi = () => {
+    if (typeof syncMapDrawDockOnly === 'function') syncMapDrawDockOnly();
+    else if (typeof syncMapToolbarUI === 'function') syncMapToolbarUI();
+  };
 
   // Measure Mode tap: add snapped measurement vertex without selecting/editing layers
   if (measureActive) {
@@ -5207,10 +5416,11 @@ function handleMapTap(sx, sy, target, pointerType) {
       showStatus('Select a Polygon or Line feature first before reshaping.', true);
       return;
     }
-    const snapped = snapCoordinate(proj, ll, null, ptrType);
+    const snapCtx = getActiveSketchSnapContext(projData);
+    const snapped = o.lockedSnap || snapCoordinate(proj, ll, snapCtx.skipUid, ptrType, snapCtx);
     draftPoints.push([+snapped.coord[0].toFixed(7), +snapped.coord[1].toFixed(7)]);
     touchAimPoint = null;
-    syncMapToolbarUI();
+    syncDraftUi();
     renderMapHandlesOnly(projData, actLyr, proj);
     renderMapDraftPreviewOnly(projData, actLyr, proj);
     renderMapReticleOnly();
@@ -5259,7 +5469,8 @@ function handleMapTap(sx, sy, target, pointerType) {
       return;
     }
 
-    const snapped = snapCoordinate(proj, ll, null, ptrType);
+    const snapCtx = getActiveSketchSnapContext(projData);
+    const snapped = o.lockedSnap || snapCoordinate(proj, ll, snapCtx.skipUid, ptrType, snapCtx);
     const pt = [+snapped.coord[0].toFixed(7), +snapped.coord[1].toFixed(7)];
 
     // Point creation (1 tap!)
@@ -5319,17 +5530,31 @@ function handleMapTap(sx, sy, target, pointerType) {
         return;
       }
 
+      // Skip zero-length duplicate point if user tapped right on the active anchor endpoint before placing first point
+      if (draftPoints.length === 0 && extCtx.anchorPt) {
+        const dAnchor = Math.hypot(proj.px(pt[0]) - proj.px(extCtx.anchorPt[0]), proj.py(pt[1]) - proj.py(extCtx.anchorPt[1])) * mapView.k;
+        if (dAnchor < 4) {
+          return;
+        }
+      }
+
+      const nowTap = performance.now();
       if (draftPoints.length >= 1) {
         const lastPt = draftPoints[draftPoints.length - 1];
         const dLast = Math.hypot(proj.px(ll[0]) - proj.px(lastPt[0]), proj.py(ll[1]) - proj.py(lastPt[1])) * mapView.k;
-        if (dLast < 16) {
+        // PC Mouse keeps exact original dLast < 16 finish; Apple Pencil/Touch requires rapid double-tap so tight curves never cut off!
+        const shouldAutoFinish = ptrType === 'mouse'
+          ? (dLast < 16)
+          : (dLast < 10 && (nowTap - lastDraftTapAt) < 350);
+        if (shouldAutoFinish) {
           finishDraftPolygon();
           return;
         }
       }
+      lastDraftTapAt = nowTap;
       draftPoints.push(pt);
       touchAimPoint = null;
-      syncMapToolbarUI();
+      syncDraftUi();
       renderMapHandlesOnly(projData, actLyr, proj);
       renderMapDraftPreviewOnly(projData, actLyr, proj);
       renderMapReticleOnly();
@@ -5338,17 +5563,23 @@ function handleMapTap(sx, sy, target, pointerType) {
 
     // Line creation
     if (actKind === 'line' || drawShape === 'line') {
+      const nowTap = performance.now();
       if (draftPoints.length >= 2) {
         const lastPt = draftPoints[draftPoints.length - 1];
         const dLast = Math.hypot(proj.px(ll[0]) - proj.px(lastPt[0]), proj.py(ll[1]) - proj.py(lastPt[1])) * mapView.k;
-        if (dLast < 16) {
+        // PC Mouse keeps exact original dLast < 16 finish; Apple Pencil/Touch requires rapid double-tap so tight curves never cut off!
+        const shouldAutoFinish = ptrType === 'mouse'
+          ? (dLast < 16)
+          : (dLast < 10 && (nowTap - lastDraftTapAt) < 350);
+        if (shouldAutoFinish) {
           finishDraftPolygon();
           return;
         }
       }
+      lastDraftTapAt = nowTap;
       draftPoints.push(pt);
       touchAimPoint = null;
-      syncMapToolbarUI();
+      syncDraftUi();
       renderMapHandlesOnly(projData, actLyr, proj);
       renderMapDraftPreviewOnly(projData, actLyr, proj);
       renderMapReticleOnly();
@@ -5403,6 +5634,7 @@ function handleMapTap(sx, sy, target, pointerType) {
         });
         setSingleSelection(actLyr.id, props.uid);
         saveStore();
+        resetMapGestureState({ clearTouchAim: true });
         syncMapToolbarUI();
         renderMapPage();
         markLayoutDirty();
@@ -5414,7 +5646,7 @@ function handleMapTap(sx, sy, target, pointerType) {
       return;
     }
 
-    syncMapToolbarUI();
+    syncDraftUi();
     renderMapHandlesOnly(projData, actLyr, proj);
     renderMapDraftPreviewOnly(projData, actLyr, proj);
     renderMapReticleOnly();
@@ -5522,7 +5754,8 @@ function undoLastDraftPoint() {
   const projData = currentProject();
   const actLyr = activeLayer(projData);
   const proj = getEditorProjection(projData);
-  syncMapToolbarUI();
+  if (typeof syncMapDrawDockOnly === 'function') syncMapDrawDockOnly();
+  else syncMapToolbarUI();
   renderMapHandlesOnly(projData, actLyr, proj);
   renderMapDraftPreviewOnly(projData, actLyr, proj);
   renderMapReticleOnly();
@@ -5569,6 +5802,7 @@ function finishDraftPolygon() {
     invalidateLayerSpatialIndex(extCtx.layer);
     draftPoints = [];
     hoverPoint = null;
+    resetMapGestureState({ clearTouchAim: true });
     syncMapToolbarUI();
     saveStore();
     renderMapPage();
@@ -5596,6 +5830,7 @@ function finishDraftPolygon() {
     setSingleSelection(actLyr.id, props.uid);
     draftPoints = [];
     hoverPoint = null;
+    resetMapGestureState({ clearTouchAim: true });
     syncMapToolbarUI();
     saveStore();
     renderMapPage();
@@ -5637,6 +5872,7 @@ function finishDraftPolygon() {
   draftPoints = [];
   hoverPoint = null;
   mapMode = 'select';
+  resetMapGestureState({ clearTouchAim: true });
   syncMapToolbarUI();
   saveStore();
   renderMapPage();
@@ -5648,15 +5884,15 @@ function applyReshapeSketch() {
   const projData = currentProject();
   if (!selectedFeatureRef) {
     showStatus('Select a Polygon or Line feature first.', true);
-    return;
+    return false;
   }
   if (draftPoints.length < 2) {
     showStatus('Sketch a line with at least 2 points crossing the feature boundary.', true);
-    return;
+    return false;
   }
   const selLyr = projData.layers.find((l) => l.id === selectedFeatureRef.layerId);
   const selFeat = selLyr && liveFeatures(selLyr).find((f) => f.properties && f.properties.uid === selectedFeatureRef.uid);
-  if (!selFeat || !selFeat.geometry) return;
+  if (!selFeat || !selFeat.geometry) return false;
 
   const gKind = window.TGISGeo.geomKindOf(selFeat.geometry);
   let nextGeom = null;
@@ -5666,23 +5902,26 @@ function applyReshapeSketch() {
     nextGeom = window.TGISGeo.reshapeLineByLine(selFeat.geometry, draftPoints);
   } else {
     showStatus('Reshape applies to Polygon or Line features only.', true);
-    return;
+    return false;
   }
   if (!nextGeom) {
     showStatus('Reshape line must cross the feature boundary at least twice.', true);
-    return;
+    return false;
   }
   pushUndo({ kind: 'layer-edit', layer: selLyr });
   selFeat.geometry = nextGeom;
   selFeat.properties.updated = new Date().toISOString();
+  invalidateLayerSpatialIndex(selLyr);
   draftPoints = [];
   hoverPoint = null;
   touchAimPoint = null;
+  resetMapGestureState({ clearTouchAim: true });
   saveStore();
   syncMapToolbarUI();
   renderMapPage();
   markLayoutDirty();
   showStatus(`Reshaped feature in "${selLyr.name}"`, false);
+  return true;
 }
 
 async function mergeSelectedFeaturesInActiveLayer() {

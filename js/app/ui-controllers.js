@@ -20,6 +20,7 @@ function setActivePage(pageName) {
   document.getElementById('tab-layout').setAttribute('aria-pressed', String(!isMap));
   saveStore();
   if (isMap) {
+    if (typeof invalidateSvgCtmCache === 'function') invalidateSvgCtmCache();
     renderMapPage();
     // Ensure crisp canvas redraw after CSS Grid layout settles on PC
     requestAnimationFrame(() => {
@@ -207,78 +208,119 @@ function syncMapToolbarUI() {
     btnReshapeFreehand.setAttribute('aria-pressed', String(Boolean(penFreehandEnabled)));
   }
 
-  // Floating Bottom Drawing Action Dock (44px+ thumb-reachable on iPad)
+  // Lightweight fast-path for updating draft vertex count & dock buttons during rapid drawing
+  // (avoids full querySelectorAll toolbar scan on every single vertex tap!)
+  syncMapDrawDockOnly();
+}
+
+function syncMapDrawDockOnly() {
+  // Keep top bar draft action buttons synced for PC Mouse users too
+  const undoDraftBtn = document.getElementById('btn-undo-draft-pt');
+  const showPolyDraftBtns = mapMode === 'create' && drawShape !== 'copy' && drawShape !== 'point';
+  if (undoDraftBtn) undoDraftBtn.classList.toggle('hidden', !(showPolyDraftBtns && draftPoints.length > 0));
+
+  const undoReshape = document.getElementById('btn-undo-reshape-pt');
+  const finReshape = document.getElementById('btn-finish-reshape');
+  const canReshape = document.getElementById('btn-cancel-reshape');
+  const showReshapeBtns = mapMode === 'edit' && editTool === 'reshape' && draftPoints.length > 0;
+  if (undoReshape) undoReshape.classList.toggle('hidden', !showReshapeBtns);
+  if (finReshape) finReshape.classList.toggle('hidden', !showReshapeBtns);
+  if (canReshape) canReshape.classList.toggle('hidden', !showReshapeBtns);
+  const editSep = document.getElementById('edit-actions-sep');
+  const mergeBtn = document.getElementById('btn-edit-merge-sel');
+  if (editSep) {
+    const showMerge = mergeBtn && !mergeBtn.classList.contains('hidden');
+    editSep.classList.toggle('hidden', !showMerge && !showReshapeBtns);
+  }
+
+  const touchPenUi = typeof isTouchPenUiActive === 'function' ? isTouchPenUiActive() : false;
+  const drawDock = document.getElementById('map-draw-dock');
+  if (!touchPenUi || !drawDock) return;
+
+  const isPencilMode = stylusInputMode === 'pencil';
+  const canCreateFreehand = mapMode === 'create' && (drawShape === 'poly' || drawShape === 'line' || drawShape === 'extend');
+  const canReshapeFreehand = mapMode === 'edit' && editTool === 'reshape';
+
   const isCreateSketch = mapMode === 'create' && drawShape !== 'copy';
   const isReshapeSketch = mapMode === 'edit' && editTool === 'reshape';
   const isVertexSelected = mapMode === 'edit' && editTool === 'vertex' && Boolean(selectedFeatureRef && selectedVertex);
   const showDrawDock = isCreateSketch || isReshapeSketch || isVertexSelected;
 
-  if (drawDock) {
-    drawDock.classList.toggle('hidden', !showDrawDock);
-    document.body.classList.toggle('has-draw-dock', showDrawDock);
+  drawDock.classList.toggle('hidden', !showDrawDock);
+  document.body.classList.toggle('has-draw-dock', showDrawDock);
+  if (!showDrawDock) return;
 
-    if (showDrawDock) {
-      const statusEl = document.getElementById('dock-draw-status');
-      const btnAddPt = document.getElementById('btn-dock-add-pt');
-      const btnUndoPt = document.getElementById('btn-dock-undo-pt');
-      const btnFinish = document.getElementById('btn-dock-finish');
-      const finishLbl = document.getElementById('dock-finish-lbl');
-      const btnDelVtx = document.getElementById('btn-dock-del-vtx');
-      const btnCancel = document.getElementById('btn-dock-cancel');
+  const statusEl = document.getElementById('dock-draw-status');
+  const btnAddPt = document.getElementById('btn-dock-add-pt');
+  const btnUndoPt = document.getElementById('btn-dock-undo-pt');
+  const btnFinish = document.getElementById('btn-dock-finish');
+  const finishLbl = document.getElementById('dock-finish-lbl');
+  const btnDelVtx = document.getElementById('btn-dock-del-vtx');
+  const btnCancel = document.getElementById('btn-dock-cancel');
 
-      const isMultiPtSketch = (isCreateSketch && drawShape !== 'point') || isReshapeSketch;
-      const ptCount = draftPoints.length;
-      const hasAim = Boolean(touchAimPoint);
+  const isMultiPtSketch = (isCreateSketch && drawShape !== 'point') || isReshapeSketch;
+  const ptCount = draftPoints.length;
+  const hasAim = Boolean(touchAimPoint);
 
-      if (statusEl) {
-        if (isVertexSelected) {
-          statusEl.textContent = 'Vertex · พร้อมแก้ไข';
-        } else if (penFreehandEnabled && isPencilMode && (canCreateFreehand || canReshapeFreehand)) {
-          statusEl.textContent = 'Freehand · ลากปากกา';
-        } else if (!isPencilMode) {
-          statusEl.textContent = hasAim
-            ? `เล็งพร้อม · ${ptCount} จุด`
-            : `Touch · ${ptCount} จุด`;
-        } else {
-          statusEl.textContent = drawShape === 'point' && isCreateSketch
-            ? 'Pencil · แตะปักจุด'
-            : `Pencil · ${ptCount} จุด`;
-        }
-      }
-
-      // Show "ปักจุด" button in Touch Draw mode (or whenever touchAimPoint is parked)
-      const showAddPt = (isCreateSketch || isReshapeSketch) && (!isPencilMode || hasAim);
-      if (btnAddPt) {
-        btnAddPt.classList.toggle('hidden', !showAddPt);
-        btnAddPt.classList.toggle('active', hasAim);
-        btnAddPt.classList.toggle('soft-active', !hasAim);
-      }
-
-      if (btnUndoPt) {
-        btnUndoPt.classList.toggle('hidden', !(isMultiPtSketch && ptCount > 0));
-      }
-
-      const showFinish = (isCreateSketch && drawShape !== 'point' && drawShape !== 'circle' && ptCount > 0) || (isReshapeSketch && ptCount > 0);
-      if (btnFinish) {
-        btnFinish.classList.toggle('hidden', !showFinish);
-        let minReq = 2;
-        if (isReshapeSketch) minReq = 2;
-        else if (drawShape === 'extend') minReq = 1;
-        else if (drawShape === 'poly') minReq = 3;
-        else if (drawShape === 'rect2') minReq = 2;
-        else if (drawShape === 'rect3') minReq = 3;
-        btnFinish.disabled = ptCount < minReq;
-        if (finishLbl) finishLbl.textContent = isReshapeSketch ? 'ปรับรูป' : 'จบการวาด';
-      }
-
-      if (btnDelVtx) {
-        btnDelVtx.classList.toggle('hidden', !isVertexSelected);
-      }
-
-      if (btnCancel) {
-        btnCancel.classList.toggle('hidden', !(ptCount > 0 || hasAim));
-      }
+  if (statusEl) {
+    if (isVertexSelected) {
+      statusEl.textContent = 'Vertex · พร้อมแก้ไข';
+    } else if (penFreehandEnabled && isPencilMode && (canCreateFreehand || canReshapeFreehand)) {
+      statusEl.textContent = 'Freehand · ลากปากกา';
+    } else if (!isPencilMode) {
+      statusEl.textContent = hasAim
+        ? `เล็งพร้อม · ${ptCount} จุด`
+        : `Touch · ${ptCount} จุด`;
+    } else {
+      statusEl.textContent = drawShape === 'point' && isCreateSketch
+        ? 'Pencil · แตะปักจุด'
+        : `Pencil · ${ptCount} จุด`;
     }
+  }
+
+  // Show "ปักจุด" button in Touch Draw mode (or whenever touchAimPoint is parked)
+  const showAddPt = (isCreateSketch || isReshapeSketch) && (!isPencilMode || hasAim);
+  if (btnAddPt) {
+    btnAddPt.classList.toggle('hidden', !showAddPt);
+    btnAddPt.classList.toggle('active', hasAim);
+    btnAddPt.classList.toggle('soft-active', !hasAim);
+  }
+
+  if (btnUndoPt) {
+    btnUndoPt.classList.toggle('hidden', !(isMultiPtSketch && ptCount > 0));
+  }
+
+  const showFinish = (isCreateSketch && drawShape !== 'point' && drawShape !== 'circle' && ptCount > 0) || (isReshapeSketch && ptCount > 0);
+  if (btnFinish) {
+    btnFinish.classList.toggle('hidden', !showFinish);
+    let minReq = 2;
+    if (isReshapeSketch) minReq = 2;
+    else if (drawShape === 'extend') minReq = 1;
+    else if (drawShape === 'poly') minReq = 3;
+    else if (drawShape === 'rect2') minReq = 2;
+    else if (drawShape === 'rect3') minReq = 3;
+    btnFinish.disabled = ptCount < minReq;
+    if (finishLbl) finishLbl.textContent = isReshapeSketch ? 'ปรับรูป' : 'จบการวาด';
+  }
+
+  if (btnDelVtx) {
+    btnDelVtx.classList.toggle('hidden', !isVertexSelected);
+  }
+
+  if (btnCancel) {
+    btnCancel.classList.toggle('hidden', !(ptCount > 0 || hasAim));
+  }
+
+  // Hide separator inside bottom dock when no action button is currently visible (e.g. "Pencil · 0 จุด")
+  const dockSep = drawDock.querySelector('.draw-dock-sep');
+  if (dockSep) {
+    const anyBtnVisible =
+      (btnAddPt && !btnAddPt.classList.contains('hidden')) ||
+      (btnUndoPt && !btnUndoPt.classList.contains('hidden')) ||
+      (btnFinish && !btnFinish.classList.contains('hidden')) ||
+      (btnDelVtx && !btnDelVtx.classList.contains('hidden')) ||
+      (btnCancel && !btnCancel.classList.contains('hidden'));
+    dockSep.classList.toggle('hidden', !anyBtnVisible);
   }
 }
 

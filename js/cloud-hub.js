@@ -9,27 +9,34 @@
   const PROFILE_STORAGE_KEY = 'tgis_cloud_profiles_v1';
   const DIR_CACHE_STORAGE_KEY = 'tgis_cloud_dir_cache_v1';
   const RECENT_STORAGE_KEY = 'tgis_cloud_recent_v1';
-  const DIR_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+  const DIR_CACHE_TTL_MS = 5 * 60 * 1000;          // Fresh for 5 minutes
+  const DIR_CACHE_STALE_MAX_MS = 24 * 60 * 60 * 1000; // Usable for instant SWR render up to 24h
   const MAX_RECENT_FILES = 12;
   const SHARE_PREFIX = 'TGIS-CLOUD-V1:';
   const localFileHandles = new Map(); // layerId -> FileSystemFileHandle (PC Chrome/Edge)
 
-  // In-memory folder/index cache (mirrored to lightweight sessionStorage)
+  // In-memory folder/index cache (mirrored to lightweight localStorage for instant reopen)
   const folderCacheMem = new Map(); // `${profileId}::${folderId || '__ROOT__'}` -> { cachedAt, data }
   const indexCacheMem = new Map();  // profileId -> { cachedAt, data }
   const inflightFolderReqs = new Map();
   const legacyBridgeProfiles = new Set(); // profiles whose deployed Apps Script lacks `listIndex`
   let sessionCacheHydrated = false;
+  let prefetchTimerId = null;
 
   function folderCacheKey(profileId, folderId) {
     return `${String(profileId || '')}::${String(folderId || '__ROOT__')}`;
+  }
+
+  function getCacheStorage() {
+    return global.localStorage || global.sessionStorage || null;
   }
 
   function hydrateSessionCache() {
     if (sessionCacheHydrated) return;
     sessionCacheHydrated = true;
     try {
-      const raw = global.sessionStorage && global.sessionStorage.getItem(DIR_CACHE_STORAGE_KEY);
+      const st = getCacheStorage();
+      const raw = st && st.getItem(DIR_CACHE_STORAGE_KEY);
       if (!raw) return;
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') return;
@@ -37,7 +44,7 @@
       if (parsed.folders && typeof parsed.folders === 'object') {
         Object.keys(parsed.folders).forEach((k) => {
           const ent = parsed.folders[k];
-          if (ent && ent.data && Number.isFinite(ent.cachedAt) && (now - ent.cachedAt) < DIR_CACHE_TTL_MS) {
+          if (ent && ent.data && Number.isFinite(ent.cachedAt) && (now - ent.cachedAt) < DIR_CACHE_STALE_MAX_MS) {
             folderCacheMem.set(k, ent);
           }
         });
@@ -45,7 +52,7 @@
       if (parsed.indexes && typeof parsed.indexes === 'object') {
         Object.keys(parsed.indexes).forEach((k) => {
           const ent = parsed.indexes[k];
-          if (ent && ent.data && Number.isFinite(ent.cachedAt) && (now - ent.cachedAt) < DIR_CACHE_TTL_MS) {
+          if (ent && ent.data && Number.isFinite(ent.cachedAt) && (now - ent.cachedAt) < DIR_CACHE_STALE_MAX_MS) {
             indexCacheMem.set(k, ent);
           }
         });
@@ -55,24 +62,25 @@
 
   function persistSessionCache() {
     try {
-      if (!global.sessionStorage) return;
+      const st = getCacheStorage();
+      if (!st) return;
       const now = Date.now();
       const folders = {};
       let count = 0;
       folderCacheMem.forEach((ent, k) => {
-        if (count >= 40) return;
-        if (ent && ent.data && (now - ent.cachedAt) < DIR_CACHE_TTL_MS) {
+        if (count >= 30) return;
+        if (ent && ent.data && (now - ent.cachedAt) < DIR_CACHE_STALE_MAX_MS) {
           folders[k] = ent;
           count++;
         }
       });
       const indexes = {};
       indexCacheMem.forEach((ent, k) => {
-        if (ent && ent.data && (now - ent.cachedAt) < DIR_CACHE_TTL_MS) {
+        if (ent && ent.data && (now - ent.cachedAt) < DIR_CACHE_STALE_MAX_MS) {
           indexes[k] = ent;
         }
       });
-      global.sessionStorage.setItem(DIR_CACHE_STORAGE_KEY, JSON.stringify({ folders, indexes }));
+      st.setItem(DIR_CACHE_STORAGE_KEY, JSON.stringify({ folders, indexes }));
     } catch (_) {}
   }
 
@@ -80,8 +88,9 @@
     hydrateSessionCache();
     const ent = folderCacheMem.get(folderCacheKey(profileId, folderId));
     if (!ent) return null;
-    const isFresh = (Date.now() - ent.cachedAt) < DIR_CACHE_TTL_MS;
-    return { data: ent.data, cachedAt: ent.cachedAt, isFresh };
+    const age = Date.now() - ent.cachedAt;
+    if (age >= DIR_CACHE_STALE_MAX_MS) return null;
+    return { data: ent.data, cachedAt: ent.cachedAt, isFresh: age < DIR_CACHE_TTL_MS };
   }
 
   function setCachedFolderEntry(profileId, folderId, data) {
@@ -312,7 +321,98 @@
   // --------------------------------------------------------------------------
   // CORS-safe Google Apps Script Web App Bridge Transport
   // Uses Content-Type: text/plain so browsers skip OPTIONS preflight!
+  // Smart Timeout + Safe Auto-Retry (idempotent read actions only)
   // --------------------------------------------------------------------------
+  function makeUserAbortError() {
+    const abErr = new Error('Request cancelled.');
+    abErr.name = 'AbortError';
+    abErr.isUserAbort = true;
+    return abErr;
+  }
+
+  function isRetryableBridgeError(err) {
+    if (!err || err.isUserAbort) return false;
+    if (err.isTimeout) return true;
+    if (err.httpStatus === 429 || err.httpStatus === 502 || err.httpStatus === 503 || err.httpStatus === 504) {
+      return true;
+    }
+    if (err.name === 'TypeError') return true;
+    return false;
+  }
+
+  function sleepWithSignal(ms, extSignal) {
+    return new Promise((resolve, reject) => {
+      if (extSignal && extSignal.aborted) {
+        reject(makeUserAbortError());
+        return;
+      }
+      const onAbort = () => {
+        clearTimeout(tid);
+        reject(makeUserAbortError());
+      };
+      const tid = setTimeout(() => {
+        if (extSignal) extSignal.removeEventListener('abort', onAbort);
+        resolve();
+      }, ms);
+      if (extSignal) extSignal.addEventListener('abort', onAbort, { once: true });
+    });
+  }
+
+  async function callBridgeOnce(urlStr, body, timeoutMs, extSignal) {
+    if (extSignal && extSignal.aborted) throw makeUserAbortError();
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let userAborted = false;
+    const onExtAbort = () => {
+      userAborted = true;
+      if (controller) controller.abort();
+    };
+    if (extSignal) extSignal.addEventListener('abort', onExtAbort, { once: true });
+    const timer = controller ? setTimeout(() => {
+      controller.abort();
+    }, timeoutMs) : null;
+    let resp;
+    try {
+      resp = await fetch(urlStr, {
+        method: 'POST',
+        redirect: 'follow',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body,
+        signal: controller ? controller.signal : undefined
+      });
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        if (userAborted || (extSignal && extSignal.aborted)) {
+          throw makeUserAbortError();
+        }
+        const secs = Math.round(timeoutMs / 1000);
+        const toErr = new Error(`Cloud Hub request timed out (${secs}s). Check internet connection and try again.`);
+        toErr.isTimeout = true;
+        throw toErr;
+      }
+      throw err;
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (extSignal) extSignal.removeEventListener('abort', onExtAbort);
+    }
+    if (!resp.ok) {
+      const httpErr = new Error(`Cloud Hub HTTP ${resp.status}`);
+      httpErr.httpStatus = resp.status;
+      throw httpErr;
+    }
+    const text = await resp.text();
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (_) {
+      throw new Error('Cloud Hub returned non-JSON response (check Apps Script "Who has access: Anyone" deployment).');
+    }
+    if (!data.ok && !data.conflict) {
+      throw new Error(data.error || 'Cloud Hub request failed.');
+    }
+    return data;
+  }
+
   async function callBridge(profile, payload, opts) {
     const o = opts || {};
     if (!profile || !profile.url) {
@@ -331,69 +431,46 @@
       ...payload,
       pin: profile.pin || ''
     });
-    const timeoutMs = Math.max(5000, Number(o.timeoutMs) || 45000);
+    const baseTimeoutMs = Math.max(500, Number(o.timeoutMs) || 45000);
+    const retryTimeoutMs = Math.max(baseTimeoutMs, Number(o.retryTimeoutMs) || baseTimeoutMs);
+    const maxRetries = Math.max(0, Math.min(2, Number(o.retries) || 0));
+    const retryDelayMs = Math.max(50, Number(o.retryDelayMs) || 350);
     const extSignal = o.signal || null;
-    if (extSignal && extSignal.aborted) {
-      const abErr = new Error('Request cancelled.');
-      abErr.name = 'AbortError';
-      abErr.isUserAbort = true;
-      throw abErr;
-    }
-    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    let timedOut = false;
-    let userAborted = false;
-    const onExtAbort = () => {
-      userAborted = true;
-      if (controller) controller.abort();
-    };
-    if (extSignal) extSignal.addEventListener('abort', onExtAbort, { once: true });
-    const timer = controller ? setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, timeoutMs) : null;
-    let resp;
-    try {
-      resp = await fetch(urlStr, {
-        method: 'POST',
-        redirect: 'follow',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body,
-        signal: controller ? controller.signal : undefined
-      });
-    } catch (err) {
-      if (err && err.name === 'AbortError') {
-        if (userAborted || (extSignal && extSignal.aborted)) {
-          const abErr = new Error('Request cancelled.');
-          abErr.name = 'AbortError';
-          abErr.isUserAbort = true;
-          throw abErr;
+
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      const attemptTimeout = attempt === 0 ? baseTimeoutMs : retryTimeoutMs;
+      try {
+        return await callBridgeOnce(urlStr, body, attemptTimeout, extSignal);
+      } catch (err) {
+        if (attempt < maxRetries && isRetryableBridgeError(err)) {
+          if (typeof o.onRetry === 'function') {
+            try {
+              o.onRetry({
+                attempt: attempt + 1,
+                maxAttempts: maxRetries + 1,
+                reason: err.isTimeout ? 'timeout' : 'network',
+                error: err
+              });
+            } catch (_) {}
+          }
+          await sleepWithSignal(retryDelayMs, extSignal);
+          continue;
         }
-        const secs = Math.round(timeoutMs / 1000);
-        throw new Error(`Cloud Hub request timed out (${secs}s). Check internet connection and try again.`);
+        throw err;
       }
-      throw err;
-    } finally {
-      if (timer) clearTimeout(timer);
-      if (extSignal) extSignal.removeEventListener('abort', onExtAbort);
     }
-    if (!resp.ok) {
-      throw new Error(`Cloud Hub HTTP ${resp.status}`);
-    }
-    const text = await resp.text();
-    let data;
-    try {
-      data = JSON.parse(text);
-    } catch (_) {
-      throw new Error('Cloud Hub returned non-JSON response (check Apps Script "Who has access: Anyone" deployment).');
-    }
-    if (!data.ok && !data.conflict) {
-      throw new Error(data.error || 'Cloud Hub request failed.');
-    }
-    return data;
   }
 
-  async function ping(profile) {
-    const res = await callBridge(profile, { action: 'ping' });
+  async function ping(profile, opts) {
+    const o = opts || {};
+    const res = await callBridge(profile, { action: 'ping' }, {
+      timeoutMs: o.timeoutMs || 15000,
+      retryTimeoutMs: o.retryTimeoutMs || 25000,
+      retries: o.retries !== undefined ? o.retries : 1,
+      retryDelayMs: o.retryDelayMs,
+      onRetry: o.onRetry,
+      signal: o.signal
+    });
     if (profile.id) {
       upsertProfile({
         ...profile,
@@ -424,20 +501,29 @@
       return await inflightFolderReqs.get(reqKey);
     }
 
+    const isBg = Boolean(o.isBackground);
     const run = (async () => {
       const res = await callBridge(profile, {
         action: 'list',
         folderId: fid
-      }, { timeoutMs: o.timeoutMs || 45000, signal: o.signal });
+      }, {
+        timeoutMs: o.timeoutMs || 15000,
+        retryTimeoutMs: o.retryTimeoutMs || 25000,
+        retries: o.retries !== undefined ? o.retries : (isBg ? 0 : 1),
+        retryDelayMs: o.retryDelayMs,
+        onRetry: o.onRetry,
+        signal: o.signal
+      });
       const cachedAt = pid ? setCachedFolderEntry(pid, fid, res) : Date.now();
       return { ...res, _fromCache: false, _cachedAt: cachedAt };
     })();
 
     if (reqKey && !o.signal) {
       inflightFolderReqs.set(reqKey, run);
-      run.finally(() => {
+      const cleanup = () => {
         if (inflightFolderReqs.get(reqKey) === run) inflightFolderReqs.delete(reqKey);
-      });
+      };
+      run.then(cleanup, cleanup);
     }
     return await run;
   }
@@ -504,7 +590,14 @@
           action: 'listIndex',
           maxDepth: o.maxDepth || 4,
           maxFiles: o.maxFiles || 400
-        }, { timeoutMs: o.timeoutMs || 45000, signal: o.signal });
+        }, {
+          timeoutMs: o.timeoutMs || 20000,
+          retryTimeoutMs: o.retryTimeoutMs || 30000,
+          retries: o.retries !== undefined ? o.retries : 1,
+          retryDelayMs: o.retryDelayMs,
+          onRetry: o.onRetry,
+          signal: o.signal
+        });
         const now = Date.now();
         if (pid) {
           indexCacheMem.set(pid, { cachedAt: now, data: res });
@@ -597,29 +690,47 @@
 
   function prefetchCommonFolders(profile) {
     if (!profile || !profile.id || !profile.url) return;
+    if (prefetchTimerId) clearTimeout(prefetchTimerId);
     const targets = [profile.layersFolderId, profile.projectsFolderId].filter(Boolean);
-    targets.forEach((fid) => {
-      const cached = getCachedFolderEntry(profile.id, fid);
-      if (cached && cached.isFresh) return;
-      listFolder(profile, fid, { useCache: true }).catch(() => {});
-    });
+    if (!targets.length) return;
+    // Delay & run sequentially so background warming never contends with active Apps Script calls
+    prefetchTimerId = setTimeout(async () => {
+      prefetchTimerId = null;
+      for (let i = 0; i < targets.length; i++) {
+        const fid = targets[i];
+        const cached = getCachedFolderEntry(profile.id, fid);
+        if (cached && cached.isFresh) continue;
+        try {
+          await listFolder(profile, fid, { useCache: true, isBackground: true, retries: 0 });
+        } catch (_) {}
+      }
+    }, 1200);
   }
 
   async function createFolder(profile, parentId, name, opts) {
+    const o = opts || {};
     const res = await callBridge(profile, {
       action: 'createFolder',
       parentId: parentId || '',
       name: String(name || '').trim()
-    }, opts);
+    }, { ...o, retries: 0 });
     if (profile && profile.id) invalidateFolderCache(profile.id, parentId || '');
     return res;
   }
 
   async function readFile(profile, fileId, opts) {
+    const o = opts || {};
     return await callBridge(profile, {
       action: 'readFile',
       fileId
-    }, opts);
+    }, {
+      timeoutMs: o.timeoutMs || 35000,
+      retryTimeoutMs: o.retryTimeoutMs || 60000,
+      retries: o.retries !== undefined ? o.retries : 1,
+      retryDelayMs: o.retryDelayMs,
+      onRetry: o.onRetry,
+      signal: o.signal
+    });
   }
 
   async function saveTextFile(profile, opts) {
@@ -639,6 +750,7 @@
     }
     const res = await callBridge(profile, body, {
       timeoutMs: opts.timeoutMs || 60000,
+      retries: 0,
       signal: opts.signal
     });
     if (profile && profile.id && res && res.ok) {

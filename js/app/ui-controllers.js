@@ -849,7 +849,16 @@ function bindEvents() {
     try {
       const res = await window.TGISCloud.readFile(profile, fileItem.id, {
         signal: abortCtrl ? abortCtrl.signal : undefined,
-        timeoutMs: 90000
+        timeoutMs: 35000,
+        retryTimeoutMs: 60000,
+        retries: 1,
+        onRetry: () => {
+          setCloudImportProgress('downloading', `Step 1/2: Reconnecting & downloading "${fileItem.name}"…`, 35);
+          if (statusEl) {
+            statusEl.style.color = 'var(--accent)';
+            statusEl.textContent = `Reconnecting to ${profile.name}…`;
+          }
+        }
       });
       const f = res.file;
       setCloudImportProgress('parsing', `Step 2/2: Parsing "${f.name}"…`, 80);
@@ -1026,18 +1035,9 @@ function bindEvents() {
     const statusEl = document.getElementById('cloud-browser-status');
     const crumbEl = document.getElementById('cloud-breadcrumb');
     const useCache = o.useCache !== false && !o.forceRefresh;
+    const cachedEntry = useCache ? window.TGISCloud.getCachedFolderEntry(profile.id, cloudCurrentFolderId) : null;
 
-    if (!useCache || !window.TGISCloud.getCachedFolderEntry(profile.id, cloudCurrentFolderId)?.isFresh) {
-      statusEl.style.color = 'var(--accent)';
-      statusEl.textContent = `Loading ${profile.name}…`;
-    }
-    const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('cloud-browse') : 0;
-
-    try {
-      const res = await window.TGISCloud.listFolder(profile, cloudCurrentFolderId, {
-        useCache,
-        forceRefresh: Boolean(o.forceRefresh)
-      });
+    const applyFolderPayload = (res, isStaleSync) => {
       cloudCurrentFolderId = (res.folder && res.folder.id) || cloudCurrentFolderId;
       const crumbs = Array.isArray(res.breadcrumb) ? res.breadcrumb : [];
       cloudCurrentFolderPath = crumbs.length
@@ -1075,6 +1075,13 @@ function bindEvents() {
       }
 
       updateCloudCacheBadge(res._cachedAt, res._fromCache);
+      if (isStaleSync) {
+        const bEl = document.getElementById('cloud-cache-badge');
+        if (bEl) {
+          bEl.textContent = 'Syncing…';
+          bEl.classList.remove('hidden');
+        }
+      }
 
       if (cloudSearchQuery) {
         renderCloudSearchOrRecentView();
@@ -1086,8 +1093,47 @@ function bindEvents() {
         statusEl.style.color = 'var(--fg-muted)';
         statusEl.textContent = `${folders.length} folder(s) · ${files.length} file(s)`;
       }
+    };
 
-      // Quietly warm Layers & Projects cache in background for instant jumps
+    // Stale-While-Revalidate: if a cached snapshot exists (even >5m old), render it IMMEDIATELY (<5ms)
+    if (cachedEntry && cachedEntry.data) {
+      applyFolderPayload({ ...cachedEntry.data, _fromCache: true, _cachedAt: cachedEntry.cachedAt }, !cachedEntry.isFresh);
+      if (cachedEntry.isFresh) {
+        window.TGISCloud.prefetchCommonFolders(profile);
+        return;
+      }
+      // Stale snapshot rendered -> silently refresh in background without blocking UI
+      const reqFolderId = cloudCurrentFolderId;
+      const reqProfileId = profile.id;
+      window.TGISCloud.listFolder(profile, reqFolderId, { useCache: false, forceRefresh: true, isBackground: true, retries: 0 }).then((freshRes) => {
+        const activeProf = window.TGISCloud.getActiveProfile();
+        if (!activeProf || activeProf.id !== reqProfileId) return;
+        if (isCloudImporting || cloudJumpMode === 'recent') return;
+        if (cloudCurrentFolderId !== reqFolderId) return;
+        applyFolderPayload(freshRes, false);
+      }).catch(() => {
+        updateCloudCacheBadge(cachedEntry.cachedAt, true);
+      });
+      return;
+    }
+
+    statusEl.style.color = 'var(--accent)';
+    statusEl.textContent = `Loading ${profile.name}…`;
+    const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('cloud-browse') : 0;
+
+    try {
+      const res = await window.TGISCloud.listFolder(profile, cloudCurrentFolderId, {
+        useCache,
+        forceRefresh: Boolean(o.forceRefresh),
+        onRetry: () => {
+          if (statusEl) {
+            statusEl.style.color = 'var(--accent)';
+            statusEl.textContent = `Reconnecting to ${profile.name}…`;
+          }
+        }
+      });
+      applyFolderPayload(res, false);
+      // Quietly warm Layers & Projects cache after a short idle delay
       window.TGISCloud.prefetchCommonFolders(profile);
     } catch (err) {
       statusEl.style.color = 'var(--danger)';

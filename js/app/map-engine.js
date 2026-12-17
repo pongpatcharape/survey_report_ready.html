@@ -2602,6 +2602,9 @@ function populateFieldSelect(selectEl, keys, currentVal, emptyOptionText) {
 
 // Layer Cloud Sync Fingerprint, Groups, Popover Menu & Touch/Mouse Drag Reorder Helpers
 function computeLayerCloudSig(lyr) {
+  if (lyr && lyr._repoPreset && !lyr._repoPresetDirty) {
+    return `${lyr.name}|${lyr.group || ''}|preset:${lyr._repoPreset.path}:${lyr._repoPreset.count || 0}|${JSON.stringify(lyr.symbology || {})}|${JSON.stringify(lyr.labels || {})}`;
+  }
   const live = liveFeatures(lyr);
   let latestUpd = '';
   let uidHash = 0;

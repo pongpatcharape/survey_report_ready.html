@@ -347,6 +347,7 @@ async function exportProjectGpkgFromModal() {
 
   btn.disabled = true;
   statusEl.style.color = 'var(--accent)';
+  const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('export-file') : 0;
   try {
     if (activeExportFormat === 'gpkg') {
       const includeMeta = Boolean(document.getElementById('gpkg-include-meta')?.checked);
@@ -410,14 +411,17 @@ async function exportProjectGpkgFromModal() {
     statusEl.textContent = 'Export error: ' + err.message;
   } finally {
     btn.disabled = false;
+    if (typeof endMapBusy === 'function') endMapBusy(busyId);
   }
 }
 
 async function importGpkgArrayBuffer(arrayBuffer, filename) {
   showStatus(`Loading GeoPackage "${filename}"…`, false);
-  const SQL = await ensureSqlJs();
-  const db = new SQL.Database(new Uint8Array(arrayBuffer));
+  const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('import-gpkg') : 0;
+  let db = null;
   try {
+    const SQL = await ensureSqlJs();
+    db = new SQL.Database(new Uint8Array(arrayBuffer));
     // 1. Check optional TGIS project metadata
     let tgisMeta = null;
     try {
@@ -590,7 +594,8 @@ async function importGpkgArrayBuffer(arrayBuffer, filename) {
       showStatus(`Imported ${importedLayers.length} layer(s) from "${filename}"`, false);
     }
   } finally {
-    db.close();
+    if (db) db.close();
+    if (typeof endMapBusy === 'function') endMapBusy(busyId);
   }
 }
 
@@ -734,36 +739,39 @@ async function importFromGoogleDriveUrl() {
   fetchBtn.disabled = true;
   statusEl.style.color = 'var(--accent)';
   statusEl.textContent = 'Fetching file from Google Drive...';
+  const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('drive-url-import') : 0;
 
   let parsedJson = null;
   let gpkgBuf = null;
   let lastErr = null;
-
-  for (const targetUrl of candidates) {
-    try {
-      const resp = await fetch(targetUrl, { mode: 'cors', credentials: 'omit' });
-      if (!resp.ok) {
-        throw new Error(`HTTP ${resp.status}`);
-      }
-      const buf = await resp.arrayBuffer();
-      const head = new Uint8Array(buf, 0, Math.min(16, buf.byteLength));
-      const headStr = String.fromCharCode(...head);
-      if (headStr.startsWith('SQLite format 3')) {
-        gpkgBuf = buf;
+  try {
+    for (const targetUrl of candidates) {
+      try {
+        const resp = await fetch(targetUrl, { mode: 'cors', credentials: 'omit' });
+        if (!resp.ok) {
+          throw new Error(`HTTP ${resp.status}`);
+        }
+        const buf = await resp.arrayBuffer();
+        const head = new Uint8Array(buf, 0, Math.min(16, buf.byteLength));
+        const headStr = String.fromCharCode(...head);
+        if (headStr.startsWith('SQLite format 3')) {
+          gpkgBuf = buf;
+          break;
+        }
+        const text = new TextDecoder('utf-8').decode(buf);
+        if (text.trim().startsWith('<')) {
+          throw new Error('Google Drive returned an access page. Set sharing to "Anyone with the link" or use Option 1.');
+        }
+        parsedJson = JSON.parse(text);
         break;
+      } catch (err) {
+        lastErr = err;
       }
-      const text = new TextDecoder('utf-8').decode(buf);
-      if (text.trim().startsWith('<')) {
-        throw new Error('Google Drive returned an access page. Set sharing to "Anyone with the link" or use Option 1.');
-      }
-      parsedJson = JSON.parse(text);
-      break;
-    } catch (err) {
-      lastErr = err;
     }
+  } finally {
+    fetchBtn.disabled = false;
+    if (typeof endMapBusy === 'function') endMapBusy(busyId);
   }
-
-  fetchBtn.disabled = false;
 
   if (!parsedJson && !gpkgBuf) {
     statusEl.style.color = 'var(--danger)';
@@ -841,38 +849,43 @@ async function rehydrateSmartProjectPayload(parsed) {
   if (!parsed || parsed.type !== 'GISReportStudioProject' || !parsed.project || !Array.isArray(parsed.project.layers)) {
     return parsed;
   }
-  for (const lyr of parsed.project.layers) {
-    if (lyr && lyr._repoPresetRef && (!Array.isArray(lyr.features) || !lyr.features.length)) {
-      try {
-        const resp = await fetch(lyr._repoPresetRef, { cache: 'force-cache' });
-        if (resp.ok) {
-          const rawJson = await resp.json();
-          const rawFeats = Array.isArray(rawJson.features) ? rawJson.features : [];
-          const nowIso = new Date().toISOString();
-          const restored = [];
-          rawFeats.forEach((f, idx) => {
-            if (!f || !f.geometry) return;
-            const norm = normalizeGeometry(f.geometry, store.utmZone);
-            if (!norm) return;
-            restored.push({
-              type: 'Feature',
-              properties: {
-                uid: (f.properties && f.properties.uid) || `pre_${Date.now().toString(36)}_${idx}`,
-                deleted: false,
-                updated: nowIso,
-                ...(f.properties || {})
-              },
-              geometry: norm
+  const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('project-rehydrate') : 0;
+  try {
+    for (const lyr of parsed.project.layers) {
+      if (lyr && lyr._repoPresetRef && (!Array.isArray(lyr.features) || !lyr.features.length)) {
+        try {
+          const resp = await fetch(lyr._repoPresetRef, { cache: 'force-cache' });
+          if (resp.ok) {
+            const rawJson = await resp.json();
+            const rawFeats = Array.isArray(rawJson.features) ? rawJson.features : [];
+            const nowIso = new Date().toISOString();
+            const restored = [];
+            rawFeats.forEach((f, idx) => {
+              if (!f || !f.geometry) return;
+              const norm = normalizeGeometry(f.geometry, store.utmZone);
+              if (!norm) return;
+              restored.push({
+                type: 'Feature',
+                properties: {
+                  uid: (f.properties && f.properties.uid) || `pre_${Date.now().toString(36)}_${idx}`,
+                  deleted: false,
+                  updated: nowIso,
+                  ...(f.properties || {})
+                },
+                geometry: norm
+              });
             });
-          });
-          lyr.features = restored;
-          lyr._repoPreset = { path: lyr._repoPresetRef, count: restored.length, loadedAt: Date.now() };
-          delete lyr._repoPresetRef;
-        }
-      } catch (_) {}
+            lyr.features = restored;
+            lyr._repoPreset = { path: lyr._repoPresetRef, count: restored.length, loadedAt: Date.now() };
+            delete lyr._repoPresetRef;
+          }
+        } catch (_) {}
+      }
     }
+    return parsed;
+  } finally {
+    if (typeof endMapBusy === 'function') endMapBusy(busyId);
   }
-  return parsed;
 }
 
 async function fetchRepoPresetLayer(relPath, fallbackName, silentIfMissing) {

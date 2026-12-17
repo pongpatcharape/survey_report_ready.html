@@ -190,6 +190,104 @@ let idbWriteChain = Promise.resolve(true);
 let isNavigatingAway = false;
 const repoPresetFeatCache = new Map();
 
+// ---- Reference-Counted Minimal Map Loading Spinner Controller ----
+// 150ms show delay avoids micro-flicker on fast tasks; 15s fail-safe prevents stuck spinner.
+const MAP_BUSY_SHOW_DELAY_MS = 150;
+const MAP_BUSY_FAILSAFE_MS = 15000;
+const mapBusyTokens = new Map();
+let mapBusyNextId = 1;
+let mapTileBusyFlag = false;
+let mapTileBusyFailSafeTimer = null;
+let mapBusyShowTimer = null;
+let mapBusyVisible = false;
+
+function applyMapBusySpinnerDom(visible) {
+  mapBusyVisible = Boolean(visible);
+  const el = document.getElementById('map-busy-spinner');
+  if (!el) return;
+  el.classList.toggle('is-visible', mapBusyVisible);
+  el.setAttribute('aria-hidden', mapBusyVisible ? 'false' : 'true');
+}
+
+function syncMapBusySpinnerUI() {
+  const active = mapBusyTokens.size > 0 || mapTileBusyFlag;
+  if (active) {
+    if (mapBusyVisible || mapBusyShowTimer) return;
+    mapBusyShowTimer = setTimeout(() => {
+      mapBusyShowTimer = null;
+      if (mapBusyTokens.size > 0 || mapTileBusyFlag) {
+        applyMapBusySpinnerDom(true);
+      }
+    }, MAP_BUSY_SHOW_DELAY_MS);
+  } else {
+    if (mapBusyShowTimer) {
+      clearTimeout(mapBusyShowTimer);
+      mapBusyShowTimer = null;
+    }
+    if (mapBusyVisible) {
+      applyMapBusySpinnerDom(false);
+    }
+  }
+}
+
+function beginMapBusy(tag, maxMs) {
+  const id = mapBusyNextId++;
+  const ttl = Math.max(1000, Number(maxMs) || MAP_BUSY_FAILSAFE_MS);
+  const timerId = setTimeout(() => {
+    endMapBusy(id);
+  }, ttl);
+  mapBusyTokens.set(id, { tag: String(tag || 'task'), timerId });
+  syncMapBusySpinnerUI();
+  return id;
+}
+
+function endMapBusy(id) {
+  if (!id) return;
+  const entry = mapBusyTokens.get(id);
+  if (!entry) return;
+  if (entry.timerId) clearTimeout(entry.timerId);
+  mapBusyTokens.delete(id);
+  syncMapBusySpinnerUI();
+}
+
+async function withMapBusy(tag, fn, maxMs) {
+  const id = beginMapBusy(tag, maxMs);
+  try {
+    return await fn();
+  } finally {
+    endMapBusy(id);
+  }
+}
+
+function setMapTileBusy(isBusy) {
+  const next = Boolean(isBusy);
+  if (mapTileBusyFailSafeTimer) {
+    clearTimeout(mapTileBusyFailSafeTimer);
+    mapTileBusyFailSafeTimer = null;
+  }
+  mapTileBusyFlag = next;
+  if (next) {
+    mapTileBusyFailSafeTimer = setTimeout(() => {
+      mapTileBusyFailSafeTimer = null;
+      mapTileBusyFlag = false;
+      syncMapBusySpinnerUI();
+    }, 12000);
+  }
+  syncMapBusySpinnerUI();
+}
+
+window.TGISBusy = {
+  begin: beginMapBusy,
+  end: endMapBusy,
+  withBusy: withMapBusy,
+  setTileBusy: setMapTileBusy,
+  getState: () => ({
+    visible: mapBusyVisible,
+    tokens: mapBusyTokens.size,
+    tileBusy: mapTileBusyFlag
+  })
+};
+
 function detectUntouchedPresetPath(lyr) {
   if (!lyr || lyr._repoPresetDirty) return null;
   if (lyr._repoPreset && lyr._repoPreset.path) {
@@ -239,47 +337,57 @@ function buildDehydratedStoreSnapshot(srcStore) {
 async function loadPresetFeaturesCached(relPath, utmZone) {
   const key = `${relPath}|${utmZone || 47}`;
   if (repoPresetFeatCache.has(key)) return repoPresetFeatCache.get(key);
-  const resp = await fetch(relPath);
-  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-  const json = await resp.json();
-  const rawFeats = Array.isArray(json.features) ? json.features : [];
-  const normFeats = [];
-  for (let i = 0; i < rawFeats.length; i++) {
-    const rf = rawFeats[i];
-    if (!rf || !rf.geometry) continue;
-    const mp = normalizeGeometry(rf.geometry, utmZone || 47);
-    if (!mp) continue;
-    const props = { ...(rf.properties || {}) };
-    if (!props.uid) props.uid = 'ref_' + i;
-    props.deleted = false;
-    normFeats.push({ type: 'Feature', properties: props, geometry: mp });
+  const busyId = beginMapBusy('preset-load');
+  try {
+    const resp = await fetch(relPath);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const json = await resp.json();
+    const rawFeats = Array.isArray(json.features) ? json.features : [];
+    const normFeats = [];
+    for (let i = 0; i < rawFeats.length; i++) {
+      const rf = rawFeats[i];
+      if (!rf || !rf.geometry) continue;
+      const mp = normalizeGeometry(rf.geometry, utmZone || 47);
+      if (!mp) continue;
+      const props = { ...(rf.properties || {}) };
+      if (!props.uid) props.uid = 'ref_' + i;
+      props.deleted = false;
+      normFeats.push({ type: 'Feature', properties: props, geometry: mp });
+    }
+    repoPresetFeatCache.set(key, normFeats);
+    return normFeats;
+  } finally {
+    endMapBusy(busyId);
   }
-  repoPresetFeatCache.set(key, normFeats);
-  return normFeats;
 }
 
 async function rehydratePresetLayers(targetStore) {
   if (!targetStore || !Array.isArray(targetStore.projects)) return;
   const zone = targetStore.utmZone || 47;
-  for (const p of targetStore.projects) {
-    for (const lyr of (p.layers || [])) {
-      const presetPath = lyr._dehydratedPresetPath;
-      if (presetPath && (!Array.isArray(lyr.features) || lyr.features.length === 0)) {
-        try {
-          const feats = await loadPresetFeaturesCached(presetPath, zone);
-          // Shallow-clone feature objects so each project has independent properties
-          lyr.features = feats.map((f) => ({
-            type: 'Feature',
-            properties: { ...f.properties },
-            geometry: f.geometry
-          }));
-          lyr._repoPreset = { path: presetPath, count: lyr.features.length };
-          delete lyr._dehydratedPresetPath;
-        } catch (err) {
-          console.warn('[TGIS] Could not rehydrate preset layer:', presetPath, err);
+  const busyId = beginMapBusy('preset-rehydrate');
+  try {
+    for (const p of targetStore.projects) {
+      for (const lyr of (p.layers || [])) {
+        const presetPath = lyr._dehydratedPresetPath;
+        if (presetPath && (!Array.isArray(lyr.features) || lyr.features.length === 0)) {
+          try {
+            const feats = await loadPresetFeaturesCached(presetPath, zone);
+            // Shallow-clone feature objects so each project has independent properties
+            lyr.features = feats.map((f) => ({
+              type: 'Feature',
+              properties: { ...f.properties },
+              geometry: f.geometry
+            }));
+            lyr._repoPreset = { path: presetPath, count: lyr.features.length };
+            delete lyr._dehydratedPresetPath;
+          } catch (err) {
+            console.warn('[TGIS] Could not rehydrate preset layer:', presetPath, err);
+          }
         }
       }
     }
+  } finally {
+    endMapBusy(busyId);
   }
 }
 
@@ -307,14 +415,19 @@ function writeStoreToIdb(snapshotObj) {
       lastIdbSaveError = 'IndexedDB unavailable';
       return false;
     }
-    const ok = await workspaceIdbStore.put(leanSnapshot, IDB_KEY);
-    if (!ok) {
-      lastIdbSaveError = workspaceIdbStore.getLastError() || 'IndexedDB write error';
-      console.warn('[TGIS] IndexedDB save failed:', lastIdbSaveError);
-      return false;
+    const busyId = beginMapBusy('idb-save');
+    try {
+      const ok = await workspaceIdbStore.put(leanSnapshot, IDB_KEY);
+      if (!ok) {
+        lastIdbSaveError = workspaceIdbStore.getLastError() || 'IndexedDB write error';
+        console.warn('[TGIS] IndexedDB save failed:', lastIdbSaveError);
+        return false;
+      }
+      lastIdbSaveError = '';
+      return true;
+    } finally {
+      endMapBusy(busyId);
     }
-    lastIdbSaveError = '';
-    return true;
   });
   return idbWriteChain;
 }

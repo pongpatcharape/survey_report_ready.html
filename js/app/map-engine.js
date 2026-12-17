@@ -736,20 +736,25 @@ function snapCoordinate(proj, lonLat, skipUid, pointerType, opts) {
   if (draftPoints.length && !o.skipDraftSelf) rings.push(draftPoints);
 
   for (let i = 0; i < snapPts.length; i++) {
-    const d = Math.hypot(proj.px(snapPts[i][0]) - px, proj.py(snapPts[i][1]) - py);
+    const pt = snapPts[i];
+    if (pt[0] < qMinLon || pt[0] > qMaxLon || pt[1] < qMinLat || pt[1] > qMaxLat) continue;
+    const d = Math.hypot(proj.px(pt[0]) - px, proj.py(pt[1]) - py);
     if (d < bestD) {
       bestD = d;
-      best = [snapPts[i][0], snapPts[i][1]];
+      best = [pt[0], pt[1]];
     }
   }
 
   for (let r = 0; r < rings.length; r++) {
     const ring = rings[r];
     for (let i = 0; i < ring.length; i++) {
-      const d = Math.hypot(proj.px(ring[i][0]) - px, proj.py(ring[i][1]) - py);
+      const pt = ring[i];
+      // Fast lon/lat box cull avoids thousands of Web Mercator Math.log/Math.tan calls on huge rings
+      if (pt[0] < qMinLon || pt[0] > qMaxLon || pt[1] < qMinLat || pt[1] > qMaxLat) continue;
+      const d = Math.hypot(proj.px(pt[0]) - px, proj.py(pt[1]) - py);
       if (d < bestD) {
         bestD = d;
-        best = [ring[i][0], ring[i][1]];
+        best = [pt[0], pt[1]];
       }
     }
   }
@@ -762,8 +767,19 @@ function snapCoordinate(proj, lonLat, skipUid, pointerType, opts) {
   for (let r = 0; r < rings.length; r++) {
     const ring = rings[r];
     for (let i = 0; i < ring.length - 1; i++) {
-      const ax = proj.px(ring[i][0]), ay = proj.py(ring[i][1]);
-      const bx = proj.px(ring[i + 1][0]), by = proj.py(ring[i + 1][1]);
+      const p0 = ring[i];
+      const p1 = ring[i + 1];
+      const sMaxLon = p0[0] > p1[0] ? p0[0] : p1[0];
+      if (sMaxLon < qMinLon) continue;
+      const sMinLon = p0[0] < p1[0] ? p0[0] : p1[0];
+      if (sMinLon > qMaxLon) continue;
+      const sMaxLat = p0[1] > p1[1] ? p0[1] : p1[1];
+      if (sMaxLat < qMinLat) continue;
+      const sMinLat = p0[1] < p1[1] ? p0[1] : p1[1];
+      if (sMinLat > qMaxLat) continue;
+
+      const ax = proj.px(p0[0]), ay = proj.py(p0[1]);
+      const bx = proj.px(p1[0]), by = proj.py(p1[1]);
       if (Math.max(ax, bx) < px - edgeD || Math.min(ax, bx) > px + edgeD) continue;
       if (Math.max(ay, by) < py - edgeD || Math.min(ay, by) > py + edgeD) continue;
       const vx = bx - ax, vy = by - ay;
@@ -928,15 +944,85 @@ const basemapTileCache = {
 };
 let mapTileRedrawRaf = 0;
 let layoutTileRedrawRaf = 0;
+let mapInteracting = false;
+let mapSettleTimer = null;
+let mapDeferredSidebarRaf = 0;
+const activeBasemapPendingEntries = new Set();
+const trackedBasemapTileEntries = new WeakSet();
+
+function syncBasemapTileBusyState() {
+  if (activeBasemapPendingEntries.size > 0) {
+    activeBasemapPendingEntries.forEach((entry) => {
+      if (!entry || entry.status !== 'loading') {
+        activeBasemapPendingEntries.delete(entry);
+      }
+    });
+  }
+  if (typeof setMapTileBusy === 'function') {
+    setMapTileBusy(activeBasemapPendingEntries.size > 0);
+  }
+}
+
+function clearBasemapTilePending() {
+  if (activeBasemapPendingEntries.size > 0) {
+    activeBasemapPendingEntries.clear();
+  }
+  if (typeof setMapTileBusy === 'function') {
+    setMapTileBusy(false);
+  }
+}
+
+function trackBasemapTileEntry(entry) {
+  if (!entry || entry.status !== 'loading') return;
+  activeBasemapPendingEntries.add(entry);
+  if (!trackedBasemapTileEntries.has(entry) && entry.promise && typeof entry.promise.then === 'function') {
+    trackedBasemapTileEntries.add(entry);
+    entry.promise.then(() => {
+      activeBasemapPendingEntries.delete(entry);
+      syncBasemapTileBusyState();
+    });
+  }
+}
+
+function scheduleMapSettleRender(delayMs) {
+  if (mapSettleTimer) {
+    clearTimeout(mapSettleTimer);
+    mapSettleTimer = null;
+  }
+  const waitMs = Math.max(0, Number(delayMs ?? 110));
+  mapSettleTimer = setTimeout(() => {
+    mapSettleTimer = null;
+    if (!mapInteracting) return;
+    mapInteracting = false;
+    if (store.activePage !== 'map') return;
+    const p = currentProject();
+    const pr = getEditorProjection(p);
+    const al = activeLayer(p);
+    renderMapCanvas(p, pr, { interactive: false });
+    updateMapScaleBarHud(p, pr);
+    renderMapHandlesOnly(p, al, pr);
+    renderMapDraftPreviewOnly(p, al, pr);
+    renderMapReticleOnly();
+  }, waitMs);
+}
+
+function markMapInteracting(settleDelayMs) {
+  mapInteracting = true;
+  scheduleMapSettleRender(settleDelayMs === undefined ? 140 : settleDelayMs);
+}
+
+window.TGISMapPerf = {
+  isInteracting: () => mapInteracting,
+  pendingTileCount: () => activeBasemapPendingEntries.size
+};
 
 function scheduleMapTileRedraw() {
-  if (mapTileRedrawRaf || store.activePage !== 'map') return;
+  if (mapInteracting || mapTileRedrawRaf || store.activePage !== 'map') return;
   mapTileRedrawRaf = requestAnimationFrame(() => {
     mapTileRedrawRaf = 0;
-    if (store.activePage === 'map') {
-      const p = currentProject();
-      renderMapCanvas(p, getEditorProjection(p));
-    }
+    if (mapInteracting || store.activePage !== 'map') return;
+    const p = currentProject();
+    renderMapCanvas(p, getEditorProjection(p), { interactive: false });
   });
 }
 
@@ -1075,19 +1161,26 @@ function requestBasemapTile(url, onLoadCallback) {
 
 function drawEsriBasemapToCanvas(ctx, projData, proj, viewTransform, viewportBounds, onTileLoaded, opts) {
   const bm = projData.basemap || { enabled: false, opacity: 0.65, style: 'esri_sat' };
-  if (!bm.enabled) return;
+  const customMap = opts && opts.tileMap;
+  if (!bm.enabled) {
+    if (!customMap) clearBasemapTilePending();
+    return;
+  }
   const opacity = Math.max(0, Math.min(1, Number(bm.opacity ?? 0.65)));
-  if (opacity <= 0) return;
+  if (opacity <= 0) {
+    if (!customMap) clearBasemapTilePending();
+    return;
+  }
 
   const tiles = computeBasemapTileSpecs(proj, viewTransform, viewportBounds, { ...(opts || {}), styleId: bm.style || 'esri_sat' });
   if (!tiles.length) return;
 
+  const deferFetch = Boolean(opts && opts.deferFetch);
   const screenTransform = opts && opts.screenTransform ? opts.screenTransform : null;
   ctx.save();
   ctx.globalAlpha = 1;
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  const customMap = opts && opts.tileMap;
+  ctx.imageSmoothingQuality = (opts && opts.smoothingQuality) || 'high';
   let minTileX = Infinity, minTileY = Infinity, maxTileX = -Infinity, maxTileY = -Infinity;
   let drewAny = false;
 
@@ -1115,10 +1208,15 @@ function drawEsriBasemapToCanvas(ctx, projData, proj, viewTransform, viewportBou
     let primaryFailed = false;
     if (customMap) {
       img = customMap.get(t.url) || null;
+    } else if (deferFetch) {
+      const entry = sharedBasemapCache ? sharedBasemapCache.peek(t.url) : null;
+      if (entry && entry.status === 'loaded' && entry.img && entry.img.naturalWidth > 0) img = entry.img;
+      else if (entry && (entry.status === 'error' || entry.failed)) primaryFailed = true;
     } else {
       const entry = requestBasemapTile(t.url, onTileLoaded);
-      if (entry.status === 'loaded' && entry.img.naturalWidth > 0) img = entry.img;
-      else if (entry.status === 'error' || entry.failed) primaryFailed = true;
+      if (entry && entry.status === 'loaded' && entry.img.naturalWidth > 0) img = entry.img;
+      else if (entry && (entry.status === 'error' || entry.failed)) primaryFailed = true;
+      else if (entry && entry.status === 'loading') trackBasemapTileEntry(entry);
     }
 
     if (img) {
@@ -1137,8 +1235,9 @@ function drawEsriBasemapToCanvas(ctx, projData, proj, viewTransform, viewportBou
         const pty = Math.floor(t.ty / scale);
         const pUrl = t.tpl.replace('{z}', String(pz)).replace('{y}', String(pty)).replace('{x}', String(ptx));
         let pEntry = sharedBasemapCache.peek(pUrl);
-        if (!pEntry && primaryFailed && dz === 1) {
+        if (!pEntry && !deferFetch && primaryFailed && dz === 1) {
           pEntry = requestBasemapTile(pUrl, onTileLoaded);
+          if (pEntry && pEntry.status === 'loading') trackBasemapTileEntry(pEntry);
         }
         if (pEntry && pEntry.status === 'loaded' && pEntry.img && pEntry.img.naturalWidth > 0) {
           const nw = pEntry.img.naturalWidth;
@@ -1153,6 +1252,9 @@ function drawEsriBasemapToCanvas(ctx, projData, proj, viewTransform, viewportBou
         }
       }
     }
+  }
+  if (!customMap && !deferFetch) {
+    syncBasemapTileBusyState();
   }
   // Single uniform white wash over drawn tiles = mathematically identical to compositing on #fff with ZERO tile-overlap seam lines
   if (drewAny && opacity < 1) {
@@ -1746,10 +1848,12 @@ function getFeatureCanvasCache(feat, proj, projSig) {
   return getFeaturePathCache(canvasPathCache, feat, proj, projSig);
 }
 
-function renderMapCanvas(projData, proj) {
+function renderMapCanvas(projData, proj, opts) {
   const canvas = document.getElementById('map-canvas');
   const stage = document.getElementById('mapStage');
   if (!canvas || !stage) return;
+
+  const isInteractive = Boolean((opts && opts.interactive !== undefined) ? opts.interactive : mapInteracting);
 
   const rect = stage.getBoundingClientRect();
   const cssW = Math.round(rect.width);
@@ -1767,11 +1871,14 @@ function renderMapCanvas(projData, proj) {
 
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
+  ctx.imageSmoothingQuality = isInteractive ? 'low' : 'high';
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, targetW, targetH);
 
   const bmOn = Boolean(projData.basemap && projData.basemap.enabled);
+  if (!bmOn) {
+    clearBasemapTilePending();
+  }
   // Always fill crisp white so lowering Basemap Opacity smoothly fades imagery to white (not black)
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, targetW, targetH);
@@ -1817,9 +1924,15 @@ function renderMapCanvas(projData, proj) {
       const bmOpts = useScreenSpace
         ? {
             pad: 0,
+            deferFetch: isInteractive,
+            smoothingQuality: isInteractive ? 'low' : 'high',
             screenTransform: { offX, offY, tx: mapView.tx, ty: mapView.ty, k: mapView.k, fitScale, worldScale }
           }
-        : { pad: 0.6 * invK };
+        : {
+            pad: 0.6 * invK,
+            deferFetch: isInteractive,
+            smoothingQuality: isInteractive ? 'low' : 'high'
+          };
       drawEsriBasemapToCanvas(ctx, projData, proj, bmVt, vpBounds, scheduleMapTileRedraw, bmOpts);
     } catch (bmErr) {
       console.warn('Basemap render skipped:', bmErr);
@@ -1828,6 +1941,7 @@ function renderMapCanvas(projData, proj) {
 
   const ordered = [...projData.layers].reverse();
   const labelQueue = [];
+  const skipLabels = isInteractive && !(mapDrag && mapDrag.kind === 'move_label');
   const visMinLon = Math.min(proj.toLon(visMinX), proj.toLon(visMaxX));
   const visMaxLon = Math.max(proj.toLon(visMinX), proj.toLon(visMaxX));
   const visMinLat = Math.min(proj.toLat(visMaxY), proj.toLat(visMinY));
@@ -1848,7 +1962,7 @@ function renderMapCanvas(projData, proj) {
     }
 
     const lbl = lyr.labels || {};
-    const wantLabels = Boolean(lbl.enabled && lbl.field);
+    const wantLabels = !skipLabels && Boolean(lbl.enabled && lbl.field);
 
     for (let i = 0; i < feats.length; i++) {
       const f = feats[i];
@@ -1975,6 +2089,18 @@ let mapFreehandRaf = 0;
 let freehandActive = false;
 let freehandPoints = [];
 
+// ~30Hz hover snap throttle keeps crosshair & rubber-band at 60-120fps on iPad without repeating snap every 8ms
+const SNAP_HOVER_THROTTLE_MS = 32;
+let _lastHoverSnapAt = 0;
+let _lastHoverSnapSig = '';
+let _lastHoverSnapResult = null;
+
+function resetHoverSnapCache() {
+  _lastHoverSnapAt = 0;
+  _lastHoverSnapSig = '';
+  _lastHoverSnapResult = null;
+}
+
 // Lightweight caches so rubber-band rAF preview never recalculates full polyline or polygon area every frame
 let _draftLenCacheSig = '';
 let _draftLenCacheKm = 0;
@@ -2031,6 +2157,7 @@ function cancelPendingHoverReticle() {
     mapHoverReticleRaf = 0;
   }
   mapHoverPending = null;
+  resetHoverSnapCache();
   if (mapFreehandRaf) {
     cancelAnimationFrame(mapFreehandRaf);
     mapFreehandRaf = 0;
@@ -2075,7 +2202,27 @@ function scheduleMapHoverReticle(ll, opts) {
     const projData = currentProject();
     const proj = getEditorProjection(projData);
     const snapCtx = getActiveSketchSnapContext(projData);
-    hoverPoint = snapCoordinate(proj, pending.ll, snapCtx.skipUid, pending.pointerType, snapCtx);
+    if (!snapEnabled) {
+      hoverPoint = { coord: pending.ll, snapped: false };
+    } else {
+      const now = performance.now();
+      const sig = `${mapView.k.toFixed(4)}|${draftPoints.length}|${mapMode}|${drawShape}|${editTool}|${pending.pointerType}`;
+      if (now - _lastHoverSnapAt >= SNAP_HOVER_THROTTLE_MS || sig !== _lastHoverSnapSig || !_lastHoverSnapResult) {
+        const res = snapCoordinate(proj, pending.ll, snapCtx.skipUid, pending.pointerType, snapCtx);
+        _lastHoverSnapAt = now;
+        _lastHoverSnapSig = sig;
+        _lastHoverSnapResult = res;
+        hoverPoint = res;
+      } else if (_lastHoverSnapResult.snapped && _lastHoverSnapResult.coord) {
+        const dSvg = Math.hypot(
+          proj.px(pending.ll[0]) - proj.px(_lastHoverSnapResult.coord[0]),
+          proj.py(pending.ll[1]) - proj.py(_lastHoverSnapResult.coord[1])
+        ) * mapView.k;
+        hoverPoint = dSvg < 10 ? _lastHoverSnapResult : { coord: pending.ll, snapped: false };
+      } else {
+        hoverPoint = { coord: pending.ll, snapped: false };
+      }
+    }
     // Lightweight rAF pass: update ONLY temporary rubber-band preview & reticle (no canvas or static handles rebuild!)
     renderMapDraftPreviewOnly(projData, activeLayer(projData), proj);
     renderMapReticleOnly(pending.ll, {
@@ -2230,7 +2377,7 @@ function renderMapDraftPreviewOnly(projDataArg, actLyrArg, projArg) {
 }
 
 
-function renderMapPage() {
+function renderMapPage(opts) {
   const projData = currentProject();
   const actLyr = activeLayer(projData);
   const proj = getEditorProjection(projData);
@@ -2254,13 +2401,26 @@ function renderMapPage() {
   const mapLblRoot = document.getElementById('map-labels-root');
   if (mapLblRoot && mapLblRoot.firstChild) mapLblRoot.innerHTML = '';
 
-  renderMapCanvas(projData, proj);
+  renderMapCanvas(projData, proj, { interactive: false });
   updateMapScaleBarHud(projData, proj);
 
   renderMapHandlesOnly(projData, actLyr, proj);
   renderMapDraftPreviewOnly(projData, actLyr, proj);
   renderMapReticleOnly();
-  renderMapSidebar(projData, actLyr);
+
+  if (mapDeferredSidebarRaf) {
+    cancelAnimationFrame(mapDeferredSidebarRaf);
+    mapDeferredSidebarRaf = 0;
+  }
+  if (opts && opts.deferSidebar) {
+    mapDeferredSidebarRaf = requestAnimationFrame(() => {
+      mapDeferredSidebarRaf = 0;
+      const p = currentProject();
+      renderMapSidebar(p, activeLayer(p));
+    });
+  } else {
+    renderMapSidebar(projData, actLyr);
+  }
 }
 
 function renderMapHandlesOnly(projDataArg, actLyrArg, projArg) {
@@ -2550,6 +2710,7 @@ async function saveLayerToStorage(lyr, opts) {
   }
 
   showStatus(`Saving "${lyr.name}" to Google Drive…`, false);
+  const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('cloud-save') : 0;
   try {
     const content = window.TGISCloud.serializeLayerForCloud(lyr);
     const res = await window.TGISCloud.saveTextFile(profile, {
@@ -2588,6 +2749,8 @@ async function saveLayerToStorage(lyr, opts) {
   } catch (err) {
     showStatus('Cloud save failed: ' + err.message, true);
     return false;
+  } finally {
+    if (typeof endMapBusy === 'function') endMapBusy(busyId);
   }
 }
 
@@ -2602,6 +2765,7 @@ async function pullLayerFromCloud(lyr) {
     return false;
   }
   showStatus(`Pulling latest "${lyr.name}" from Google Drive…`, false);
+  const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('cloud-pull') : 0;
   try {
     const res = await window.TGISCloud.readFile(profile, lyr.cloud.fileId);
     const parsed = JSON.parse(res.file.content);
@@ -2647,6 +2811,8 @@ async function pullLayerFromCloud(lyr) {
   } catch (err) {
     showStatus('Pull from Cloud failed: ' + err.message, true);
     return false;
+  } finally {
+    if (typeof endMapBusy === 'function') endMapBusy(busyId);
   }
 }
 
@@ -3946,7 +4112,7 @@ function renderMapTransformOnly() {
     if (world && world.hasAttribute('transform')) {
       world.removeAttribute('transform');
     }
-    renderMapCanvas(projData, proj);
+    renderMapCanvas(projData, proj, { interactive: mapInteracting });
     updateMapScaleBarHud(projData, proj);
     const handlesEl = document.getElementById('map-handles');
     if (handlesEl && handlesEl.firstChild) {
@@ -4086,18 +4252,14 @@ function zoomMapAround(svgX, svgY, factor, fastMode) {
   syncMapViewToProject(false);
   updateZoomHudReadout();
   if (fastMode) {
+    markMapInteracting(110);
     renderMapTransformOnly();
-    if (mapWheelHandlesTimer) clearTimeout(mapWheelHandlesTimer);
-    mapWheelHandlesTimer = setTimeout(() => {
-      mapWheelHandlesTimer = null;
-      const projData = currentProject();
-      const proj = getEditorProjection(projData);
-      const actLyr = activeLayer(projData);
-      renderMapHandlesOnly(projData, actLyr, proj);
-      renderMapDraftPreviewOnly(projData, actLyr, proj);
-      renderMapReticleOnly();
-    }, 90);
   } else {
+    if (mapSettleTimer) {
+      clearTimeout(mapSettleTimer);
+      mapSettleTimer = null;
+    }
+    mapInteracting = false;
     renderMapTransformOnly();
     const projData = currentProject();
     const proj = getEditorProjection(projData);
@@ -4337,6 +4499,9 @@ function resetMapGestureState(opts) {
   if (mapTransformRaf) {
     cancelAnimationFrame(mapTransformRaf);
     mapTransformRaf = 0;
+  }
+  if (mapInteracting) {
+    scheduleMapSettleRender(40);
   }
 
   const idsToRelease = [];
@@ -4649,10 +4814,10 @@ function finalizeMapDragCommit() {
         if (undoStack.length > 25) undoStack.shift();
       }
       saveStore();
-      renderMapPage();
+      renderMapPage({ deferSidebar: true });
       markLayoutDirty();
     } else {
-      renderMapPage();
+      renderMapPage({ deferSidebar: true });
     }
     return;
   }
@@ -4665,7 +4830,7 @@ function finalizeMapDragCommit() {
         if (undoStack.length > 25) undoStack.shift();
       }
       saveStore();
-      renderMapPage();
+      renderMapPage({ deferSidebar: true });
       markLayoutDirty();
     } else {
       renderMapVisualsOnly();
@@ -4684,12 +4849,12 @@ function finalizeMapDragCommit() {
       selectedVertex = ds.vtx;
       saveStore();
       syncMapToolbarUI();
-      renderMapPage();
+      renderMapPage({ deferSidebar: true });
       markLayoutDirty();
     } else {
       selectedVertex = ds.vtx;
       syncMapToolbarUI();
-      renderMapPage();
+      renderMapPage({ deferSidebar: true });
     }
   }
 }
@@ -4899,6 +5064,7 @@ mapSvg.addEventListener('pointermove', (e) => {
           o.moved = true;
           tp.pinched = true;
           o.pinched = true;
+          markMapInteracting(140);
           renderMapTransformOnly();
         }
       }
@@ -4938,6 +5104,7 @@ mapSvg.addEventListener('pointermove', (e) => {
       }
       mapView.tx += sx - tp.sx;
       mapView.ty += sy - tp.sy;
+      markMapInteracting(140);
       renderMapTransformOnly();
     }
     tp.sx = sx;
@@ -5018,6 +5185,7 @@ mapSvg.addEventListener('pointermove', (e) => {
     }
     mapView.tx += sx - ap.sx;
     mapView.ty += sy - ap.sy;
+    markMapInteracting(140);
     renderMapTransformOnly();
   }
   ap.sx = sx;
@@ -5075,6 +5243,7 @@ function handleMapPointerEnd(e) {
         renderMapHandlesOnly(projData, actLyr, proj);
         renderMapDraftPreviewOnly(projData, actLyr, proj);
         renderMapReticleOnly();
+        scheduleMapSettleRender(40);
       }
       return;
     }
@@ -5124,6 +5293,7 @@ function handleMapPointerEnd(e) {
       renderMapHandlesOnly(projData, actLyr, proj);
       renderMapDraftPreviewOnly(projData, actLyr, proj);
       renderMapReticleOnly();
+      scheduleMapSettleRender(40);
       return;
     }
 
@@ -5187,6 +5357,7 @@ function handleMapPointerEnd(e) {
     renderMapHandlesOnly(projData, actLyr, proj);
     renderMapDraftPreviewOnly(projData, actLyr, proj);
     renderMapReticleOnly();
+    scheduleMapSettleRender(40);
     return;
   }
 
@@ -5392,7 +5563,7 @@ function handleMapTap(sx, sy, target, pointerType, opts) {
         arr.splice(idx + 1, 0, midPt);
         selFeat.properties.updated = new Date().toISOString();
         saveStore();
-        renderMapPage();
+        renderMapPage({ deferSidebar: true });
         markLayoutDirty();
         return;
       }
@@ -5486,7 +5657,7 @@ function handleMapTap(sx, sy, target, pointerType, opts) {
       touchAimPoint = null;
       saveStore();
       syncMapToolbarUI();
-      renderMapPage();
+      renderMapPage({ deferSidebar: true });
       markLayoutDirty();
       showStatus(`Added point (${pt[1].toFixed(5)}, ${pt[0].toFixed(5)}) to "${actLyr.name}"`, false);
       return;
@@ -5636,7 +5807,7 @@ function handleMapTap(sx, sy, target, pointerType, opts) {
         saveStore();
         resetMapGestureState({ clearTouchAim: true });
         syncMapToolbarUI();
-        renderMapPage();
+        renderMapPage({ deferSidebar: true });
         markLayoutDirty();
         showStatus(`Added new feature to "${actLyr.name}"`, false);
       } else {
@@ -5740,7 +5911,7 @@ function commitCircleWithExactRadius(radiusMeters) {
   touchAimPoint = null;
   saveStore();
   syncMapToolbarUI();
-  renderMapPage();
+  renderMapPage({ deferSidebar: true });
   markLayoutDirty();
   showStatus(`Added circle (R = ${formatDraftDistanceLabel(rMeters)}) to "${actLyr.name}"`, false);
   return true;
@@ -5805,7 +5976,7 @@ function finishDraftPolygon() {
     resetMapGestureState({ clearTouchAim: true });
     syncMapToolbarUI();
     saveStore();
-    renderMapPage();
+    renderMapPage({ deferSidebar: true });
     markLayoutDirty();
     showStatus(
       `Extended line from ${extCtx.end === 'start' ? 'START' : 'END'} (+${addedPts.length} pt, total ${featureLengthKm(extCtx.feat).toFixed(2)} km)`,
@@ -5833,7 +6004,7 @@ function finishDraftPolygon() {
     resetMapGestureState({ clearTouchAim: true });
     syncMapToolbarUI();
     saveStore();
-    renderMapPage();
+    renderMapPage({ deferSidebar: true });
     markLayoutDirty();
     showStatus(`Saved line (${featureLengthKm(feat).toFixed(2)} km) to "${actLyr.name}"`, false);
     return;
@@ -5875,7 +6046,7 @@ function finishDraftPolygon() {
   resetMapGestureState({ clearTouchAim: true });
   syncMapToolbarUI();
   saveStore();
-  renderMapPage();
+  renderMapPage({ deferSidebar: true });
   markLayoutDirty();
   showStatus(`Saved feature to "${actLyr.name}"`, false);
 }
@@ -5918,7 +6089,7 @@ function applyReshapeSketch() {
   resetMapGestureState({ clearTouchAim: true });
   saveStore();
   syncMapToolbarUI();
-  renderMapPage();
+  renderMapPage({ deferSidebar: true });
   markLayoutDirty();
   showStatus(`Reshaped feature in "${selLyr.name}"`, false);
   return true;
@@ -5937,43 +6108,48 @@ async function mergeSelectedFeaturesInActiveLayer() {
     return;
   }
   const gKind = layerGeomType(actLyr);
-  pushUndo({ kind: 'layer-edit', layer: actLyr });
-  const keep = targetFeats[0];
+  const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('merge-features') : 0;
+  try {
+    pushUndo({ kind: 'layer-edit', layer: actLyr });
+    const keep = targetFeats[0];
 
-  if (gKind === 'polygon' && window.TGISGeoprocessing && typeof window.TGISGeoprocessing.polyUnion === 'function') {
-    const mpList = targetFeats
-      .map((f) => {
-        const norm = normalizeGeometry(f.geometry, store.utmZone || 47);
-        return norm && norm.type === 'MultiPolygon' ? norm.coordinates : [];
-      })
-      .filter((m) => m.length > 0);
-    const unioned = await window.TGISGeoprocessing.polyUnion(mpList);
-    if (unioned && unioned.length) {
-      keep.geometry = { type: 'MultiPolygon', coordinates: unioned };
-    }
-  } else {
-    const mergedCoords = [];
-    targetFeats.forEach((f) => {
-      const norm = normalizeGeometry(f.geometry, store.utmZone || 47);
-      if (norm && Array.isArray(norm.coordinates)) {
-        norm.coordinates.forEach((part) => mergedCoords.push(JSON.parse(JSON.stringify(part))));
+    if (gKind === 'polygon' && window.TGISGeoprocessing && typeof window.TGISGeoprocessing.polyUnion === 'function') {
+      const mpList = targetFeats
+        .map((f) => {
+          const norm = normalizeGeometry(f.geometry, store.utmZone || 47);
+          return norm && norm.type === 'MultiPolygon' ? norm.coordinates : [];
+        })
+        .filter((m) => m.length > 0);
+      const unioned = await window.TGISGeoprocessing.polyUnion(mpList);
+      if (unioned && unioned.length) {
+        keep.geometry = { type: 'MultiPolygon', coordinates: unioned };
       }
-    });
-    const geomTypeName = gKind === 'point' ? 'MultiPoint' : (gKind === 'line' ? 'MultiLineString' : 'MultiPolygon');
-    keep.geometry = { type: geomTypeName, coordinates: mergedCoords };
-  }
+    } else {
+      const mergedCoords = [];
+      targetFeats.forEach((f) => {
+        const norm = normalizeGeometry(f.geometry, store.utmZone || 47);
+        if (norm && Array.isArray(norm.coordinates)) {
+          norm.coordinates.forEach((part) => mergedCoords.push(JSON.parse(JSON.stringify(part))));
+        }
+      });
+      const geomTypeName = gKind === 'point' ? 'MultiPoint' : (gKind === 'line' ? 'MultiLineString' : 'MultiPolygon');
+      keep.geometry = { type: geomTypeName, coordinates: mergedCoords };
+    }
 
-  keep.properties.updated = new Date().toISOString();
-  for (let i = 1; i < targetFeats.length; i++) {
-    targetFeats[i].properties.deleted = true;
-    targetFeats[i].properties.updated = new Date().toISOString();
+    keep.properties.updated = new Date().toISOString();
+    for (let i = 1; i < targetFeats.length; i++) {
+      targetFeats[i].properties.deleted = true;
+      targetFeats[i].properties.updated = new Date().toISOString();
+    }
+    setSingleSelection(actLyr.id, keep.properties.uid);
+    saveStore();
+    syncMapToolbarUI();
+    renderMapPage({ deferSidebar: true });
+    markLayoutDirty();
+    showStatus(`Merged & fused ${targetFeats.length} features in "${actLyr.name}"`, false);
+  } finally {
+    if (typeof endMapBusy === 'function') endMapBusy(busyId);
   }
-  setSingleSelection(actLyr.id, keep.properties.uid);
-  saveStore();
-  syncMapToolbarUI();
-  renderMapPage();
-  markLayoutDirty();
-  showStatus(`Merged & fused ${targetFeats.length} features in "${actLyr.name}"`, false);
 }
 
 // Report SVG Pointer Handlers

@@ -2310,3 +2310,75 @@ body.has-draw-dock #btn-cancel-reshape {
     font-size: 12px;
   }
 }
+
+/* --- Minimal Non-Interactive Bottom-Right Loading Spinner (iPad & PC) --- */
+.map-busy-spinner {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right, 0px));
+  bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  z-index: 25;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--ui-border-default);
+  box-shadow: var(--ui-shadow-sm);
+  color: var(--ui-accent);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.88);
+  transition: opacity 140ms ease, transform 160ms ease, visibility 0s linear 150ms;
+}
+
+.map-busy-spinner.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: scale(1);
+  transition: opacity 140ms ease, transform 160ms ease, visibility 0s linear 0s;
+}
+
+.map-busy-ring {
+  display: block;
+  width: 17px;
+  height: 17px;
+}
+
+.map-busy-track {
+  opacity: 0.18;
+}
+
+.map-busy-spinner.is-visible .map-busy-ring {
+  animation: tgis-map-spin 0.8s linear infinite;
+}
+
+@keyframes tgis-map-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 640px) {
+  body.has-draw-dock .map-busy-spinner {
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-busy-spinner {
+    transform: none;
+    transition: opacity 120ms ease, visibility 0s linear 120ms;
+  }
+  .map-busy-spinner.is-visible .map-busy-ring {
+    animation: tgis-map-pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes tgis-map-pulse {
+    0%, 100% { opacity: 0.45; }
+    50% { opacity: 1; }
+  }
+}

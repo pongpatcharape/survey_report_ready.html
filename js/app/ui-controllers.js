@@ -591,6 +591,7 @@ function bindEvents() {
     const statusEl = document.getElementById('cloud-browser-status');
     statusEl.style.color = 'var(--accent)';
     statusEl.textContent = `Loading "${fileItem.name}" from Google Drive…`;
+    const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('cloud-load') : 0;
     try {
       const res = await window.TGISCloud.readFile(profile, fileItem.id);
       const f = res.file;
@@ -697,6 +698,8 @@ function bindEvents() {
     } catch (err) {
       statusEl.style.color = 'var(--danger)';
       statusEl.textContent = 'Load failed: ' + err.message;
+    } finally {
+      if (typeof endMapBusy === 'function') endMapBusy(busyId);
     }
   }
 
@@ -719,6 +722,7 @@ function bindEvents() {
     const crumbEl = document.getElementById('cloud-breadcrumb');
     statusEl.style.color = 'var(--accent)';
     statusEl.textContent = `Loading ${profile.name}…`;
+    const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('cloud-browse') : 0;
 
     try {
       const res = await window.TGISCloud.listFolder(profile, cloudCurrentFolderId);
@@ -796,6 +800,8 @@ function bindEvents() {
     } catch (err) {
       statusEl.style.color = 'var(--danger)';
       statusEl.textContent = 'Error: ' + err.message;
+    } finally {
+      if (typeof endMapBusy === 'function') endMapBusy(busyId);
     }
   }
 
@@ -1333,6 +1339,8 @@ function bindEvents() {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
     if (!files.length) return;
+    const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('file-import') : 0;
+    try {
 
     // Group loose Shapefile sidecar files (.shp + .dbf + .prj + .cpg) by base name
     const shpSets = new Map();
@@ -1420,6 +1428,9 @@ function bindEvents() {
       } catch (err) {
         showStatus(`Failed to read "${file.name}": ${err.message}`, true);
       }
+    }
+    } finally {
+      if (typeof endMapBusy === 'function') endMapBusy(busyId);
     }
   });
 
@@ -2734,6 +2745,7 @@ function bindEvents() {
     runBtn.disabled = true;
     statusEl.style.color = 'var(--accent)';
     statusEl.textContent = `Running ${activeGpTool}…`;
+    const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('geoprocessing') : 0;
 
     try {
       let res = null;
@@ -2811,6 +2823,7 @@ function bindEvents() {
       statusEl.textContent = 'Error: ' + err.message;
     } finally {
       runBtn.disabled = false;
+      if (typeof endMapBusy === 'function') endMapBusy(busyId);
     }
   });
 
@@ -5069,39 +5082,44 @@ window.__TGIS_OVERVIEW_BRIDGE__ = {
 };
 
 (async function hydrateFromIndexedDb() {
-  const savedIdb = await readStoreFromIdb();
-  if (savedIdb && Array.isArray(savedIdb.projects) && savedIdb.projects.length) {
-    store = normalizeLoadedStore(savedIdb);
-    await rehydratePresetLayers(store);
-    restoreMapViewFromProject(currentProject());
-    syncUtmZoneUI();
-    renderProjectDropdown();
-    setActivePage(store.activePage);
-  } else {
-    if (!currentProject().layers.length) {
-      await autoLoadGithubReferenceLayersIfNeeded();
-    }
-    await writeStoreToIdb(store);
-  }
-  // Clean up any stale oversized localStorage backup once IndexedDB is active
-  try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
-
-  // Handle 2-way handoff from Flight Index Studio
-  if (window.TGISBridge) {
-    try {
-      const params = new URLSearchParams(window.location.search || '');
-      if (params.get('bridge') === 'from-flight') {
-        params.delete('bridge');
-        const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + (window.location.hash || '');
-        try { history.replaceState(null, '', cleanUrl); } catch (_) {}
-        const payload = await window.TGISBridge.consumeHandoff('to-overview');
-        if (payload) {
-          await applyFlightIndexBridgeHandoff(payload);
-        }
+  const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('hydrate-db') : 0;
+  try {
+    const savedIdb = await readStoreFromIdb();
+    if (savedIdb && Array.isArray(savedIdb.projects) && savedIdb.projects.length) {
+      store = normalizeLoadedStore(savedIdb);
+      await rehydratePresetLayers(store);
+      restoreMapViewFromProject(currentProject());
+      syncUtmZoneUI();
+      renderProjectDropdown();
+      setActivePage(store.activePage);
+    } else {
+      if (!currentProject().layers.length) {
+        await autoLoadGithubReferenceLayersIfNeeded();
       }
-    } catch (err) {
-      console.warn('[TGISBridge] Failed to consume flight handoff:', err);
+      await writeStoreToIdb(store);
     }
+    // Clean up any stale oversized localStorage backup once IndexedDB is active
+    try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+
+    // Handle 2-way handoff from Flight Index Studio
+    if (window.TGISBridge) {
+      try {
+        const params = new URLSearchParams(window.location.search || '');
+        if (params.get('bridge') === 'from-flight') {
+          params.delete('bridge');
+          const cleanUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + (window.location.hash || '');
+          try { history.replaceState(null, '', cleanUrl); } catch (_) {}
+          const payload = await window.TGISBridge.consumeHandoff('to-overview');
+          if (payload) {
+            await applyFlightIndexBridgeHandoff(payload);
+          }
+        }
+      } catch (err) {
+        console.warn('[TGISBridge] Failed to consume flight handoff:', err);
+      }
+    }
+  } finally {
+    if (typeof endMapBusy === 'function') endMapBusy(busyId);
   }
 })();
 

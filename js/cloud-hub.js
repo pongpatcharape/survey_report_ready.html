@@ -7,8 +7,186 @@
   'use strict';
 
   const PROFILE_STORAGE_KEY = 'tgis_cloud_profiles_v1';
+  const DIR_CACHE_STORAGE_KEY = 'tgis_cloud_dir_cache_v1';
+  const RECENT_STORAGE_KEY = 'tgis_cloud_recent_v1';
+  const DIR_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+  const MAX_RECENT_FILES = 12;
   const SHARE_PREFIX = 'TGIS-CLOUD-V1:';
   const localFileHandles = new Map(); // layerId -> FileSystemFileHandle (PC Chrome/Edge)
+
+  // In-memory folder/index cache (mirrored to lightweight sessionStorage)
+  const folderCacheMem = new Map(); // `${profileId}::${folderId || '__ROOT__'}` -> { cachedAt, data }
+  const indexCacheMem = new Map();  // profileId -> { cachedAt, data }
+  const inflightFolderReqs = new Map();
+  const legacyBridgeProfiles = new Set(); // profiles whose deployed Apps Script lacks `listIndex`
+  let sessionCacheHydrated = false;
+
+  function folderCacheKey(profileId, folderId) {
+    return `${String(profileId || '')}::${String(folderId || '__ROOT__')}`;
+  }
+
+  function hydrateSessionCache() {
+    if (sessionCacheHydrated) return;
+    sessionCacheHydrated = true;
+    try {
+      const raw = global.sessionStorage && global.sessionStorage.getItem(DIR_CACHE_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return;
+      const now = Date.now();
+      if (parsed.folders && typeof parsed.folders === 'object') {
+        Object.keys(parsed.folders).forEach((k) => {
+          const ent = parsed.folders[k];
+          if (ent && ent.data && Number.isFinite(ent.cachedAt) && (now - ent.cachedAt) < DIR_CACHE_TTL_MS) {
+            folderCacheMem.set(k, ent);
+          }
+        });
+      }
+      if (parsed.indexes && typeof parsed.indexes === 'object') {
+        Object.keys(parsed.indexes).forEach((k) => {
+          const ent = parsed.indexes[k];
+          if (ent && ent.data && Number.isFinite(ent.cachedAt) && (now - ent.cachedAt) < DIR_CACHE_TTL_MS) {
+            indexCacheMem.set(k, ent);
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
+  function persistSessionCache() {
+    try {
+      if (!global.sessionStorage) return;
+      const now = Date.now();
+      const folders = {};
+      let count = 0;
+      folderCacheMem.forEach((ent, k) => {
+        if (count >= 40) return;
+        if (ent && ent.data && (now - ent.cachedAt) < DIR_CACHE_TTL_MS) {
+          folders[k] = ent;
+          count++;
+        }
+      });
+      const indexes = {};
+      indexCacheMem.forEach((ent, k) => {
+        if (ent && ent.data && (now - ent.cachedAt) < DIR_CACHE_TTL_MS) {
+          indexes[k] = ent;
+        }
+      });
+      global.sessionStorage.setItem(DIR_CACHE_STORAGE_KEY, JSON.stringify({ folders, indexes }));
+    } catch (_) {}
+  }
+
+  function getCachedFolderEntry(profileId, folderId) {
+    hydrateSessionCache();
+    const ent = folderCacheMem.get(folderCacheKey(profileId, folderId));
+    if (!ent) return null;
+    const isFresh = (Date.now() - ent.cachedAt) < DIR_CACHE_TTL_MS;
+    return { data: ent.data, cachedAt: ent.cachedAt, isFresh };
+  }
+
+  function setCachedFolderEntry(profileId, folderId, data) {
+    hydrateSessionCache();
+    const now = Date.now();
+    const entry = { cachedAt: now, data };
+    folderCacheMem.set(folderCacheKey(profileId, folderId), entry);
+    if (!folderId && data && data.folder && data.folder.id) {
+      folderCacheMem.set(folderCacheKey(profileId, data.folder.id), entry);
+    }
+    persistSessionCache();
+    return now;
+  }
+
+  function invalidateFolderCache(profileId, folderId) {
+    hydrateSessionCache();
+    const pid = String(profileId || '');
+    if (!pid) {
+      folderCacheMem.clear();
+      indexCacheMem.clear();
+      persistSessionCache();
+      return;
+    }
+    indexCacheMem.delete(pid);
+    if (folderId !== undefined && folderId !== null) {
+      folderCacheMem.delete(folderCacheKey(pid, folderId));
+      // Also clear root alias if root folder was invalidated
+      const rootEnt = folderCacheMem.get(folderCacheKey(pid, ''));
+      if (rootEnt && rootEnt.data && rootEnt.data.folder && rootEnt.data.folder.id === folderId) {
+        folderCacheMem.delete(folderCacheKey(pid, ''));
+      }
+    } else {
+      const prefix = `${pid}::`;
+      Array.from(folderCacheMem.keys()).forEach((k) => {
+        if (k.startsWith(prefix)) folderCacheMem.delete(k);
+      });
+    }
+    persistSessionCache();
+  }
+
+  function formatCacheAge(cachedAt) {
+    const ts = Number(cachedAt) || 0;
+    if (!ts) return '';
+    const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (diffSec < 15) return 'Just now';
+    if (diffSec < 60) return `${diffSec}s ago`;
+    const mins = Math.floor(diffSec / 60);
+    return `${mins}m ago`;
+  }
+
+  function loadRecentStore() {
+    try {
+      const raw = global.localStorage.getItem(RECENT_STORAGE_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object') ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveRecentStore(map) {
+    try {
+      global.localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(map));
+    } catch (_) {}
+  }
+
+  function getRecentFiles(profileId) {
+    const pid = String(profileId || '');
+    if (!pid) return [];
+    const map = loadRecentStore();
+    return Array.isArray(map[pid]) ? map[pid] : [];
+  }
+
+  function recordRecentFile(profileId, fileMeta) {
+    const pid = String(profileId || '');
+    if (!pid || !fileMeta || !fileMeta.id) return [];
+    const map = loadRecentStore();
+    const list = Array.isArray(map[pid]) ? map[pid] : [];
+    const clean = {
+      id: String(fileMeta.id),
+      name: String(fileMeta.name || 'Untitled'),
+      size: Number(fileMeta.size) || 0,
+      mimeType: String(fileMeta.mimeType || ''),
+      updatedAt: String(fileMeta.updatedAt || new Date().toISOString()),
+      folderId: String(fileMeta.folderId || ''),
+      folderPath: String(fileMeta.folderPath || ''),
+      kind: String(fileMeta.kind || ''),
+      lastUsedAt: new Date().toISOString()
+    };
+    const next = [clean, ...list.filter((x) => x && x.id !== clean.id)].slice(0, MAX_RECENT_FILES);
+    map[pid] = next;
+    saveRecentStore(map);
+    return next;
+  }
+
+  function removeRecentFile(profileId, fileId) {
+    const pid = String(profileId || '');
+    const fid = String(fileId || '');
+    if (!pid || !fid) return;
+    const map = loadRecentStore();
+    if (!Array.isArray(map[pid])) return;
+    map[pid] = map[pid].filter((x) => x && x.id !== fid);
+    saveRecentStore(map);
+  }
 
   function defaultProfileStore() {
     return {
@@ -135,7 +313,8 @@
   // CORS-safe Google Apps Script Web App Bridge Transport
   // Uses Content-Type: text/plain so browsers skip OPTIONS preflight!
   // --------------------------------------------------------------------------
-  async function callBridge(profile, payload) {
+  async function callBridge(profile, payload, opts) {
+    const o = opts || {};
     if (!profile || !profile.url) {
       throw new Error('Cloud Hub is not configured. Open Setup tab to connect.');
     }
@@ -152,8 +331,26 @@
       ...payload,
       pin: profile.pin || ''
     });
+    const timeoutMs = Math.max(5000, Number(o.timeoutMs) || 45000);
+    const extSignal = o.signal || null;
+    if (extSignal && extSignal.aborted) {
+      const abErr = new Error('Request cancelled.');
+      abErr.name = 'AbortError';
+      abErr.isUserAbort = true;
+      throw abErr;
+    }
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), 45000) : null;
+    let timedOut = false;
+    let userAborted = false;
+    const onExtAbort = () => {
+      userAborted = true;
+      if (controller) controller.abort();
+    };
+    if (extSignal) extSignal.addEventListener('abort', onExtAbort, { once: true });
+    const timer = controller ? setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs) : null;
     let resp;
     try {
       resp = await fetch(urlStr, {
@@ -165,11 +362,19 @@
       });
     } catch (err) {
       if (err && err.name === 'AbortError') {
-        throw new Error('Cloud Hub request timed out (45s). Check internet connection and try again.');
+        if (userAborted || (extSignal && extSignal.aborted)) {
+          const abErr = new Error('Request cancelled.');
+          abErr.name = 'AbortError';
+          abErr.isUserAbort = true;
+          throw abErr;
+        }
+        const secs = Math.round(timeoutMs / 1000);
+        throw new Error(`Cloud Hub request timed out (${secs}s). Check internet connection and try again.`);
       }
       throw err;
     } finally {
       if (timer) clearTimeout(timer);
+      if (extSignal) extSignal.removeEventListener('abort', onExtAbort);
     }
     if (!resp.ok) {
       throw new Error(`Cloud Hub HTTP ${resp.status}`);
@@ -201,30 +406,224 @@
     return res;
   }
 
-  async function listFolder(profile, folderId) {
-    return await callBridge(profile, {
-      action: 'list',
-      folderId: folderId || ''
+  async function listFolder(profile, folderId, opts) {
+    const o = opts || {};
+    const pid = profile && profile.id ? profile.id : '';
+    const fid = folderId || '';
+    const useCache = Boolean(o.useCache) && !o.forceRefresh;
+
+    if (useCache && pid) {
+      const cached = getCachedFolderEntry(pid, fid);
+      if (cached && cached.isFresh) {
+        return { ...cached.data, _fromCache: true, _cachedAt: cached.cachedAt };
+      }
+    }
+
+    const reqKey = pid ? folderCacheKey(pid, fid) : '';
+    if (reqKey && !o.forceRefresh && !o.signal && inflightFolderReqs.has(reqKey)) {
+      return await inflightFolderReqs.get(reqKey);
+    }
+
+    const run = (async () => {
+      const res = await callBridge(profile, {
+        action: 'list',
+        folderId: fid
+      }, { timeoutMs: o.timeoutMs || 45000, signal: o.signal });
+      const cachedAt = pid ? setCachedFolderEntry(pid, fid, res) : Date.now();
+      return { ...res, _fromCache: false, _cachedAt: cachedAt };
+    })();
+
+    if (reqKey && !o.signal) {
+      inflightFolderReqs.set(reqKey, run);
+      run.finally(() => {
+        if (inflightFolderReqs.get(reqKey) === run) inflightFolderReqs.delete(reqKey);
+      });
+    }
+    return await run;
+  }
+
+  function searchCachedEntries(profileId, query) {
+    hydrateSessionCache();
+    const pid = String(profileId || '');
+    if (!pid) return [];
+    const q = String(query || '').trim().toLowerCase();
+    const byId = new Map();
+
+    // 1. Prefer full index cache if present
+    const idxEnt = indexCacheMem.get(pid);
+    if (idxEnt && idxEnt.data && Array.isArray(idxEnt.data.files)) {
+      idxEnt.data.files.forEach((f) => {
+        if (f && f.id) byId.set(f.id, f);
+      });
+    }
+
+    // 2. Merge all cached folder entries (captures newly created/saved files even before full re-index)
+    const prefix = `${pid}::`;
+    folderCacheMem.forEach((ent, k) => {
+      if (!k.startsWith(prefix) || !ent || !ent.data) return;
+      const data = ent.data;
+      const folderId = (data.folder && data.folder.id) || '';
+      const crumbs = Array.isArray(data.breadcrumb) ? data.breadcrumb : [];
+      const folderPath = crumbs.length
+        ? crumbs.map((c) => c.name).join(' / ')
+        : ((data.folder && data.folder.name) || 'Drive');
+      (data.files || []).forEach((f) => {
+        if (!f || !f.id) return;
+        if (!byId.has(f.id)) {
+          byId.set(f.id, { ...f, folderId, folderPath });
+        }
+      });
+    });
+
+    const out = [];
+    byId.forEach((f) => {
+      if (!q || String(f.name || '').toLowerCase().includes(q) || String(f.folderPath || '').toLowerCase().includes(q)) {
+        out.push(f);
+      }
+    });
+    out.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+    return out;
+  }
+
+  async function listAllFilesIndex(profile, opts) {
+    const o = opts || {};
+    const pid = profile && profile.id ? profile.id : '';
+    hydrateSessionCache();
+
+    if (pid && !o.forceRefresh) {
+      const cached = indexCacheMem.get(pid);
+      if (cached && cached.data && (Date.now() - cached.cachedAt) < DIR_CACHE_TTL_MS) {
+        return { ...cached.data, _fromCache: true, _cachedAt: cached.cachedAt };
+      }
+    }
+
+    // Attempt fast single-call server index first (falls back cleanly for v1 Apps Script)
+    if (!legacyBridgeProfiles.has(pid)) {
+      try {
+        const res = await callBridge(profile, {
+          action: 'listIndex',
+          maxDepth: o.maxDepth || 4,
+          maxFiles: o.maxFiles || 400
+        }, { timeoutMs: o.timeoutMs || 45000, signal: o.signal });
+        const now = Date.now();
+        if (pid) {
+          indexCacheMem.set(pid, { cachedAt: now, data: res });
+          persistSessionCache();
+        }
+        return { ...res, _fromCache: false, _cachedAt: now, _viaFallback: false };
+      } catch (err) {
+        if (err && err.isUserAbort) throw err;
+        const msg = String((err && err.message) || '');
+        if (/unknown action/i.test(msg)) {
+          if (pid) legacyBridgeProfiles.add(pid);
+        } else {
+          throw err;
+        }
+      }
+    }
+
+    // Backward-compatible fallback: bounded concurrent BFS using existing `list` action
+    const maxFolders = 12;
+    const maxDepth = 3;
+    const queue = [{ id: profile.rootFolderId || '', depth: 0 }];
+    const visited = new Set();
+    const fileMap = new Map();
+    let scanned = 0;
+
+    while (queue.length > 0 && scanned < maxFolders) {
+      if (o.signal && o.signal.aborted) {
+        const abErr = new Error('Request cancelled.');
+        abErr.name = 'AbortError';
+        abErr.isUserAbort = true;
+        throw abErr;
+      }
+      const batch = [];
+      while (batch.length < 2 && queue.length > 0 && scanned + batch.length < maxFolders) {
+        const next = queue.shift();
+        const key = next.id || '__ROOT__';
+        if (visited.has(key)) continue;
+        visited.add(key);
+        batch.push(next);
+      }
+      if (!batch.length) break;
+
+      const results = await Promise.all(
+        batch.map((item) => listFolder(profile, item.id, {
+          useCache: !o.forceRefresh,
+          forceRefresh: Boolean(o.forceRefresh),
+          signal: o.signal
+        }).then((res) => ({ item, res })).catch((err) => {
+          if (err && err.isUserAbort) throw err;
+          return { item, res: null };
+        }))
+      );
+
+      for (const { item, res } of results) {
+        scanned++;
+        if (!res) continue;
+        const fid = (res.folder && res.folder.id) || item.id || '';
+        if (fid) visited.add(fid);
+        const crumbs = Array.isArray(res.breadcrumb) ? res.breadcrumb : [];
+        const folderPath = crumbs.length
+          ? crumbs.map((c) => c.name).join(' / ')
+          : ((res.folder && res.folder.name) || 'Drive');
+        (res.files || []).forEach((f) => {
+          if (f && f.id) fileMap.set(f.id, { ...f, folderId: fid, folderPath });
+        });
+        if (item.depth < maxDepth) {
+          (res.folders || []).forEach((sf) => {
+            if (sf && sf.id && !visited.has(sf.id)) {
+              queue.push({ id: sf.id, depth: item.depth + 1 });
+            }
+          });
+        }
+      }
+    }
+
+    const files = Array.from(fileMap.values()).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+    const payload = {
+      ok: true,
+      files,
+      folderCount: scanned,
+      truncated: queue.length > 0
+    };
+    const now = Date.now();
+    if (pid) {
+      indexCacheMem.set(pid, { cachedAt: now, data: payload });
+      persistSessionCache();
+    }
+    return { ...payload, _fromCache: false, _cachedAt: now, _viaFallback: true };
+  }
+
+  function prefetchCommonFolders(profile) {
+    if (!profile || !profile.id || !profile.url) return;
+    const targets = [profile.layersFolderId, profile.projectsFolderId].filter(Boolean);
+    targets.forEach((fid) => {
+      const cached = getCachedFolderEntry(profile.id, fid);
+      if (cached && cached.isFresh) return;
+      listFolder(profile, fid, { useCache: true }).catch(() => {});
     });
   }
 
-  async function createFolder(profile, parentId, name) {
-    return await callBridge(profile, {
+  async function createFolder(profile, parentId, name, opts) {
+    const res = await callBridge(profile, {
       action: 'createFolder',
       parentId: parentId || '',
       name: String(name || '').trim()
-    });
+    }, opts);
+    if (profile && profile.id) invalidateFolderCache(profile.id, parentId || '');
+    return res;
   }
 
-  async function readFile(profile, fileId) {
+  async function readFile(profile, fileId, opts) {
     return await callBridge(profile, {
       action: 'readFile',
       fileId
-    });
+    }, opts);
   }
 
   async function saveTextFile(profile, opts) {
-    return await callBridge(profile, {
+    const body = {
       action: 'saveFile',
       fileId: opts.fileId || '',
       folderId: opts.folderId || '',
@@ -234,7 +633,18 @@
       content: opts.content,
       expectedUpdatedAt: opts.expectedUpdatedAt || '',
       force: Boolean(opts.force)
+    };
+    if (opts.overwriteByName !== undefined) {
+      body.overwriteByName = Boolean(opts.overwriteByName);
+    }
+    const res = await callBridge(profile, body, {
+      timeoutMs: opts.timeoutMs || 60000,
+      signal: opts.signal
     });
+    if (profile && profile.id && res && res.ok) {
+      invalidateFolderCache(profile.id, opts.folderId || undefined);
+    }
+    return res;
   }
 
   async function saveBinaryFile(profile, opts) {
@@ -245,7 +655,7 @@
       bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
     }
     const b64 = btoa(bin);
-    return await callBridge(profile, {
+    const body = {
       action: 'saveFile',
       fileId: opts.fileId || '',
       folderId: opts.folderId || '',
@@ -255,14 +665,30 @@
       content: b64,
       expectedUpdatedAt: opts.expectedUpdatedAt || '',
       force: Boolean(opts.force)
+    };
+    if (opts.overwriteByName !== undefined) {
+      body.overwriteByName = Boolean(opts.overwriteByName);
+    }
+    const res = await callBridge(profile, body, {
+      timeoutMs: opts.timeoutMs || 90000,
+      signal: opts.signal
     });
+    if (profile && profile.id && res && res.ok) {
+      invalidateFolderCache(profile.id, opts.folderId || undefined);
+    }
+    return res;
   }
 
-  async function trashFile(profile, fileId) {
-    return await callBridge(profile, {
+  async function trashFile(profile, fileId, opts) {
+    const res = await callBridge(profile, {
       action: 'trashFile',
       fileId
-    });
+    }, opts);
+    if (profile && profile.id && res && res.ok) {
+      invalidateFolderCache(profile.id);
+      removeRecentFile(profile.id, fileId);
+    }
+    return res;
   }
 
   // --------------------------------------------------------------------------
@@ -381,6 +807,15 @@
     decodeShareConfig,
     ping,
     listFolder,
+    listAllFilesIndex,
+    searchCachedEntries,
+    getCachedFolderEntry,
+    invalidateFolderCache,
+    prefetchCommonFolders,
+    formatCacheAge,
+    getRecentFiles,
+    recordRecentFile,
+    removeRecentFile,
     createFolder,
     readFile,
     saveTextFile,

@@ -2649,12 +2649,19 @@ function refreshLayerCloudBadges() {
 
 let pendingCloudConflict = null;
 let openCloudHubModal = () => {};
+let onCloudProjectSaved = null;
+const savingLayerIds = new Set();
+let isProjectCloudSaving = false;
+let projectCloudLastError = '';
 
-function openCloudConflictModal(lyr, remoteUpdatedAt, onPull, onOverwrite, onCopy) {
-  pendingCloudConflict = { lyr, onPull, onOverwrite, onCopy };
+function openCloudConflictModal(target, remoteUpdatedAt, onPull, onOverwrite, onCopy, opts) {
+  const o = opts || {};
+  pendingCloudConflict = { target, onPull, onOverwrite, onCopy };
   const tStr = window.TGISCloud ? window.TGISCloud.formatCloudTime(remoteUpdatedAt) : remoteUpdatedAt;
+  const kindLabel = o.kind === 'project' ? 'Project file' : 'Layer file';
+  const displayName = o.fileName || (target && target.cloud && target.cloud.fileName) || (target && target.name) || 'File';
   document.getElementById('cloud-conflict-msg').innerHTML =
-    `ไฟล์ <b>${escapeXml((lyr.cloud && lyr.cloud.fileName) || lyr.name)}</b> บน Google Drive มีการอัปเดตใหม่กว่าเมื่อ <b>${escapeXml(tStr)}</b><br>เลือกวิธีจัดการเพื่อป้องกันข้อมูลทับกัน:`;
+    `${kindLabel} <b>${escapeXml(displayName)}</b> was updated on Google Drive at <b>${escapeXml(tStr)}</b>. Choose how to proceed:`;
   document.getElementById('cloud-conflict-modal').classList.remove('hidden');
 }
 
@@ -2663,9 +2670,386 @@ function closeCloudConflictModal() {
   document.getElementById('cloud-conflict-modal').classList.add('hidden');
 }
 
+// ---------------------------------------------------------------------------
+// Project-Level Google Drive Sync (strictly isolated from Layer `lyr.cloud`)
+// ---------------------------------------------------------------------------
+function getProjectDriveFileId(proj) {
+  if (!proj || typeof proj !== 'object') return '';
+  if (typeof proj.projectDriveFileId === 'string' && proj.projectDriveFileId.trim()) {
+    return proj.projectDriveFileId.trim();
+  }
+  if (proj.cloud && typeof proj.cloud === 'object' && proj.cloud.fileId) {
+    return String(proj.cloud.fileId).trim();
+  }
+  return '';
+}
+
+function getProjectCloudFileName(proj) {
+  const raw = (proj && proj.name) || 'TGIS_Project';
+  const base = (window.TGISIO && typeof window.TGISIO.sanitizeFilename === 'function')
+    ? window.TGISIO.sanitizeFilename(raw, 'TGIS_Project')
+    : String(raw).replace(/[^a-zA-Z0-9ก-๙_-]+/g, '_');
+  return `${base}.json`;
+}
+
+function isProjectRenamedFromCloud(proj) {
+  if (!proj || !getProjectDriveFileId(proj)) return false;
+  const linkedName = (proj.cloud && proj.cloud.fileName) ? String(proj.cloud.fileName).trim() : '';
+  if (!linkedName) return false;
+  return getProjectCloudFileName(proj).toLowerCase() !== linkedName.toLowerCase();
+}
+
+function computeProjectCloudSig(proj) {
+  if (!proj || typeof proj !== 'object') return '';
+  const layerSigs = (proj.layers || []).map((l) =>
+    `${l.id}:${l.visible !== false ? 1 : 0}:${computeLayerCloudSig(l)}`
+  ).join('||');
+  const layoutSig = (proj.layoutElements || []).map((el) =>
+    `${el.id}:${el.x}:${el.y}:${el.w}:${el.h}:${el.text || el.title || ''}:${(el.items || []).length}`
+  ).join('|');
+  const metaSig = JSON.stringify({
+    name: proj.name || '',
+    reportDate: proj.reportDate || '',
+    dmsStepDeg: proj.dmsStepDeg,
+    areaDecimals: proj.areaDecimals,
+    pageConfig: proj.pageConfig || null,
+    reportMapView: proj.reportMapView || null,
+    basemap: proj.basemap || null,
+    reportOptions: proj.reportOptions || null,
+    layerGroups: proj.layerGroups || [],
+    groupStates: proj.groupStates || {}
+  });
+  return `${metaSig}##${layoutSig}##${layerSigs}`;
+}
+
+function isProjectCloudDirty(proj) {
+  if (!proj || !getProjectDriveFileId(proj)) return false;
+  if (isProjectRenamedFromCloud(proj)) return true;
+  if (!proj.cloud || !proj.cloud.syncedSig) return true;
+  return proj.cloud.syncedSig !== computeProjectCloudSig(proj);
+}
+
+function markProjectCloudSynced(proj, patch) {
+  if (!proj) return;
+  const p = patch || {};
+  const nextFileId = String(p.fileId || getProjectDriveFileId(proj) || '').trim();
+  proj.projectDriveFileId = nextFileId;
+  proj.cloud = {
+    ...(proj.cloud || {}),
+    ...p,
+    provider: 'gdrive',
+    fileId: nextFileId,
+    syncedSig: computeProjectCloudSig(proj)
+  };
+}
+
+function refreshProjectCloudStatusUI() {
+  const proj = typeof currentProject === 'function' ? currentProject() : null;
+  const fileId = getProjectDriveFileId(proj);
+  const linked = Boolean(fileId);
+  const renamed = linked && isProjectRenamedFromCloud(proj);
+  const dirty = linked && isProjectCloudDirty(proj);
+  const linkedName = (proj && proj.cloud && proj.cloud.fileName) ? String(proj.cloud.fileName) : '';
+  const updatedStr = (proj && proj.cloud && proj.cloud.updatedAt && window.TGISCloud)
+    ? window.TGISCloud.formatCloudTime(proj.cloud.updatedAt)
+    : '';
+  const safeName = getProjectCloudFileName(proj);
+
+  // 1. Compact Topbar Project Cloud Save Button (separate from Layer icons)
+  const topBtn = document.getElementById('btn-topbar-save-project');
+  if (topBtn) {
+    topBtn.disabled = isProjectCloudSaving;
+    topBtn.classList.toggle('is-saving', isProjectCloudSaving);
+    topBtn.classList.toggle('is-dirty', !isProjectCloudSaving && !projectCloudLastError && (dirty || renamed));
+    topBtn.classList.toggle('is-synced', !isProjectCloudSaving && !projectCloudLastError && linked && !dirty && !renamed);
+    topBtn.classList.toggle('is-error', !isProjectCloudSaving && Boolean(projectCloudLastError));
+    const iconEl = topBtn.querySelector('.ms-icon');
+    if (iconEl) {
+      if (isProjectCloudSaving) iconEl.textContent = 'sync';
+      else if (projectCloudLastError) iconEl.textContent = 'cloud_off';
+      else if (renamed) iconEl.textContent = 'note_add';
+      else if (linked && !dirty) iconEl.textContent = 'cloud_done';
+      else iconEl.textContent = 'cloud_upload';
+    }
+    if (isProjectCloudSaving) {
+      topBtn.title = 'Saving project to Google Drive…';
+    } else if (projectCloudLastError) {
+      topBtn.title = `Project save failed: ${projectCloudLastError} — click to retry`;
+    } else if (renamed) {
+      topBtn.title = `Project renamed — save as new Drive file "${safeName}"`;
+    } else if (linked && dirty) {
+      topBtn.title = `Unsaved project edits — overwrite "${linkedName || safeName}" on Drive`;
+    } else if (linked) {
+      topBtn.title = `Project synced (${linkedName || safeName}${updatedStr ? ' · ' + updatedStr : ''}) — click to save`;
+    } else {
+      topBtn.title = `Save project "${safeName}" to Google Drive`;
+    }
+  }
+
+  // 2. Cloud Hub Dedicated Project Status Bar (separate from Layer Save)
+  const pillEl = document.getElementById('cloud-project-status-pill');
+  const fileEl = document.getElementById('cloud-project-file-label');
+  const saveBtn = document.getElementById('btn-cloud-save-project');
+  const copyBtn = document.getElementById('btn-cloud-save-project-copy');
+
+  if (pillEl) {
+    pillEl.classList.remove('is-synced', 'is-dirty', 'is-saving', 'is-error');
+    if (isProjectCloudSaving) {
+      pillEl.classList.add('is-saving');
+      pillEl.textContent = 'Saving…';
+    } else if (projectCloudLastError) {
+      pillEl.classList.add('is-error');
+      pillEl.textContent = 'Failed';
+    } else if (renamed) {
+      pillEl.classList.add('is-dirty');
+      pillEl.textContent = 'Renamed';
+    } else if (linked && dirty) {
+      pillEl.classList.add('is-dirty');
+      pillEl.textContent = 'Unsaved';
+    } else if (linked) {
+      pillEl.classList.add('is-synced');
+      pillEl.textContent = 'Synced';
+    } else {
+      pillEl.textContent = 'Local';
+    }
+  }
+
+  if (fileEl) {
+    if (isProjectCloudSaving) {
+      fileEl.textContent = `Uploading ${safeName}…`;
+      fileEl.title = `Uploading ${safeName} to Google Drive`;
+    } else if (projectCloudLastError) {
+      fileEl.textContent = projectCloudLastError;
+      fileEl.title = projectCloudLastError;
+    } else if (renamed) {
+      fileEl.textContent = `${safeName} (new file)`;
+      fileEl.title = `Renamed from "${linkedName}" — will save as a new Drive file without overwriting the old one`;
+    } else if (linked) {
+      fileEl.textContent = linkedName || safeName;
+      fileEl.title = `${linkedName || safeName}${updatedStr ? ' · Updated ' + updatedStr : ''}`;
+    } else {
+      fileEl.textContent = safeName;
+      fileEl.title = `Not linked to Drive yet`;
+    }
+  }
+
+  if (saveBtn) {
+    saveBtn.disabled = isProjectCloudSaving;
+    if (isProjectCloudSaving) {
+      saveBtn.innerHTML = '<span aria-hidden="true" class="ms-icon is-spin" style="font-size:15px;">sync</span><span>Saving…</span>';
+      saveBtn.title = 'Saving project to Google Drive…';
+    } else if (renamed) {
+      saveBtn.innerHTML = '<span aria-hidden="true" class="ms-icon" style="font-size:15px;">note_add</span><span>Save as New</span>';
+      saveBtn.title = `Save renamed project as "${safeName}" without overwriting "${linkedName}"`;
+    } else if (linked) {
+      saveBtn.innerHTML = '<span aria-hidden="true" class="ms-icon" style="font-size:15px;">save</span><span>Overwrite Project</span>';
+      saveBtn.title = `Overwrite "${linkedName || safeName}" on Google Drive`;
+    } else {
+      saveBtn.innerHTML = '<span aria-hidden="true" class="ms-icon" style="font-size:15px;">save</span><span>Save Project</span>';
+      saveBtn.title = `Save "${safeName}" to Google Drive`;
+    }
+  }
+
+  if (copyBtn) {
+    copyBtn.classList.toggle('hidden', !linked || renamed);
+    copyBtn.disabled = isProjectCloudSaving;
+  }
+}
+
+async function saveProjectToCloud(projData, opts) {
+  const o = opts || {};
+  const proj = projData || (typeof currentProject === 'function' ? currentProject() : null);
+  if (!proj) return false;
+  if (isProjectCloudSaving) {
+    showStatus('Project save is already in progress…', false);
+    return false;
+  }
+
+  const profile = o.profile
+    || (proj.cloud && proj.cloud.profileId ? window.TGISCloud.getProfileById(proj.cloud.profileId) : null)
+    || window.TGISCloud.getActiveProfile();
+  if (!profile || !profile.url) {
+    showStatus('Cloud Hub not connected — opening Setup…', true);
+    openCloudHubModal('setup');
+    return false;
+  }
+
+  const linkedFileId = getProjectDriveFileId(proj);
+  const renamed = isProjectRenamedFromCloud(proj);
+  const isNewCopy = Boolean(o.saveAsNew);
+  const willCreateNew = isNewCopy || renamed || !linkedFileId;
+
+  const baseName = getProjectCloudFileName(proj);
+  let fileName = o.fileName || baseName;
+  if (!/\.json$/i.test(fileName)) fileName += '.json';
+  if (isNewCopy && !o.rebindDeleted && !renamed) {
+    const stamp = new Date().toISOString().slice(11, 16).replace(':', '');
+    fileName = fileName.replace(/\.json$/i, `_copy_${stamp}.json`);
+  }
+
+  const targetFolderId = willCreateNew
+    ? (o.folderId || (proj.cloud && proj.cloud.folderId) || profile.projectsFolderId || profile.rootFolderId || '')
+    : ((proj.cloud && proj.cloud.folderId) || o.folderId || profile.projectsFolderId || profile.rootFolderId || '');
+  const targetFileId = willCreateNew ? '' : linkedFileId;
+  const expectedUpdatedAt = (!willCreateNew && proj.cloud) ? (proj.cloud.updatedAt || '') : '';
+
+  isProjectCloudSaving = true;
+  projectCloudLastError = '';
+  refreshProjectCloudStatusUI();
+  showStatus(willCreateNew ? `Saving "${fileName}" to Google Drive…` : `Overwriting "${fileName}" on Google Drive…`, false);
+  const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('cloud-project-save', 95000) : 0;
+
+  let rebindPrompt = false;
+  try {
+    // Yield one frame so locked/saving UI renders before serialization of large projects
+    await new Promise((r) => setTimeout(r, 16));
+    const smart = buildSmartCloudProjectJson(proj);
+    const byteSize = new Blob([smart.json]).size;
+    const kbSize = (byteSize / 1024).toFixed(0);
+
+    const res = await window.TGISCloud.saveTextFile(profile, {
+      fileId: targetFileId,
+      folderId: targetFolderId,
+      fileName,
+      mimeType: 'application/json',
+      content: smart.json,
+      expectedUpdatedAt,
+      force: Boolean(o.force),
+      overwriteByName: willCreateNew ? false : undefined,
+      timeoutMs: 90000
+    });
+
+    if (res && res.conflict) {
+      isProjectCloudSaving = false;
+      refreshProjectCloudStatusUI();
+      openCloudConflictModal(
+        proj,
+        res.remoteUpdatedAt,
+        () => pullProjectFromCloud(proj),
+        () => saveProjectToCloud(proj, { ...o, force: true }),
+        () => saveProjectToCloud(proj, { ...o, folderId: targetFolderId, saveAsNew: true, force: true }),
+        { kind: 'project', fileName: res.fileName || fileName }
+      );
+      return false;
+    }
+
+    const savedFile = (res && res.file) || {};
+    const finalFileId = savedFile.id || targetFileId;
+    const finalName = savedFile.name || fileName;
+    const finalUpdatedAt = savedFile.updatedAt || new Date().toISOString();
+
+    markProjectCloudSynced(proj, {
+      profileId: profile.id,
+      fileId: finalFileId,
+      folderId: targetFolderId,
+      fileName: finalName,
+      updatedAt: finalUpdatedAt
+    });
+    if (window.TGISCloud && typeof window.TGISCloud.recordRecentFile === 'function') {
+      window.TGISCloud.recordRecentFile(profile.id, {
+        id: finalFileId,
+        name: finalName,
+        size: savedFile.size || byteSize,
+        updatedAt: finalUpdatedAt,
+        folderId: targetFolderId,
+        kind: 'project'
+      });
+    }
+    saveStore();
+    showStatus(`${willCreateNew ? 'Saved' : 'Overwrote'} "${finalName}" (${kbSize} KB) on ${profile.name}`, false);
+    if (typeof onCloudProjectSaved === 'function') onCloudProjectSaved();
+    return true;
+  } catch (err) {
+    const msg = (err && err.message) ? err.message : 'Unknown error';
+    if (!willCreateNew && /not in Cloud Hub or was deleted|not found/i.test(msg)) {
+      rebindPrompt = true;
+    } else {
+      projectCloudLastError = msg;
+      showStatus('Project save failed: ' + msg, true);
+    }
+  } finally {
+    isProjectCloudSaving = false;
+    if (typeof endMapBusy === 'function') endMapBusy(busyId);
+    refreshProjectCloudStatusUI();
+  }
+
+  if (rebindPrompt) {
+    if (confirm(`Linked Drive file "${fileName}" was deleted or moved. Save as a new file on Google Drive?`)) {
+      return await saveProjectToCloud(proj, { ...o, saveAsNew: true, rebindDeleted: true, force: true });
+    }
+    projectCloudLastError = 'Linked file not found on Drive';
+    refreshProjectCloudStatusUI();
+    showStatus('Linked Drive file not found — save cancelled', true);
+  }
+  return false;
+}
+
+async function pullProjectFromCloud(projData) {
+  const proj = projData || (typeof currentProject === 'function' ? currentProject() : null);
+  const fileId = getProjectDriveFileId(proj);
+  if (!proj || !fileId) {
+    showStatus('This project is not linked to Google Drive.', true);
+    return false;
+  }
+  if (isProjectCloudSaving) return false;
+  const profile = (proj.cloud && proj.cloud.profileId ? window.TGISCloud.getProfileById(proj.cloud.profileId) : null)
+    || window.TGISCloud.getActiveProfile();
+  if (!profile || !profile.url) {
+    showStatus('Cloud Hub profile missing — open Setup to reconnect.', true);
+    return false;
+  }
+
+  isProjectCloudSaving = true;
+  projectCloudLastError = '';
+  refreshProjectCloudStatusUI();
+  showStatus(`Pulling latest "${proj.name}" from Google Drive…`, false);
+  const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('cloud-project-pull', 90000) : 0;
+  try {
+    const res = await window.TGISCloud.readFile(profile, fileId, { timeoutMs: 90000 });
+    const parsed = JSON.parse(res.file.content);
+    if (!parsed || parsed.type !== 'GISReportStudioProject' || !parsed.project || !Array.isArray(parsed.project.layers)) {
+      throw new Error('Remote file is not a valid TGIS project.');
+    }
+    await rehydrateSmartProjectPayload(parsed);
+    const remote = parsed.project;
+    const keepId = proj.id;
+    const keepFolderId = (proj.cloud && proj.cloud.folderId) || profile.projectsFolderId || profile.rootFolderId || '';
+    Object.keys(proj).forEach((k) => { delete proj[k]; });
+    Object.assign(proj, remote, { id: keepId });
+    markProjectCloudSynced(proj, {
+      profileId: profile.id,
+      fileId: res.file.id,
+      folderId: keepFolderId,
+      fileName: res.file.name,
+      updatedAt: res.file.updatedAt
+    });
+    selectedFeatureRef = null;
+    selectedFeatureRefs = [];
+    selectedVertex = null;
+    saveStore();
+    renderProjectDropdown();
+    renderMapPage();
+    markLayoutDirty();
+    showStatus(`Pulled latest "${res.file.name}"`, false);
+    return true;
+  } catch (err) {
+    projectCloudLastError = err.message;
+    showStatus('Pull project failed: ' + err.message, true);
+    return false;
+  } finally {
+    isProjectCloudSaving = false;
+    if (typeof endMapBusy === 'function') endMapBusy(busyId);
+    refreshProjectCloudStatusUI();
+  }
+}
+
 async function saveLayerToStorage(lyr, opts) {
   const o = opts || {};
   if (!lyr) return false;
+  if (savingLayerIds.has(lyr.id)) {
+    showStatus(`"${lyr.name}" is already saving…`, false);
+    return false;
+  }
   if (lyr.cloud && lyr.cloud.provider === 'localfile' && !o.profile) {
     try {
       const res = await window.TGISCloud.saveLayerToLocalFile(lyr, triggerFileDownload);
@@ -2709,6 +3093,7 @@ async function saveLayerToStorage(lyr, opts) {
     }
   }
 
+  savingLayerIds.add(lyr.id);
   showStatus(`Saving "${lyr.name}" to Google Drive…`, false);
   const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('cloud-save') : 0;
   try {
@@ -2729,7 +3114,8 @@ async function saveLayerToStorage(lyr, opts) {
         res.remoteUpdatedAt,
         () => pullLayerFromCloud(lyr),
         () => saveLayerToStorage(lyr, { ...o, force: true }),
-        () => saveLayerToStorage(lyr, { ...o, folderId: targetFolderId, saveAsNew: true })
+        () => saveLayerToStorage(lyr, { ...o, folderId: targetFolderId, saveAsNew: true }),
+        { kind: 'layer', fileName: res.fileName || fileName }
       );
       return false;
     }
@@ -2742,6 +3128,16 @@ async function saveLayerToStorage(lyr, opts) {
       fileName: res.file.name,
       updatedAt: res.file.updatedAt
     });
+    if (window.TGISCloud && typeof window.TGISCloud.recordRecentFile === 'function') {
+      window.TGISCloud.recordRecentFile(profile.id, {
+        id: res.file.id,
+        name: res.file.name,
+        size: res.file.size || content.length,
+        updatedAt: res.file.updatedAt,
+        folderId: targetFolderId,
+        kind: 'layer'
+      });
+    }
     saveStore();
     renderMapPage();
     showStatus(`Saved "${res.file.name}" to ${profile.name}`, false);
@@ -2750,6 +3146,7 @@ async function saveLayerToStorage(lyr, opts) {
     showStatus('Cloud save failed: ' + err.message, true);
     return false;
   } finally {
+    savingLayerIds.delete(lyr.id);
     if (typeof endMapBusy === 'function') endMapBusy(busyId);
   }
 }

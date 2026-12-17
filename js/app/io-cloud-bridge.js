@@ -613,6 +613,21 @@ function importJsonFileObject(data, filename) {
   if (data.type === 'GISReportStudioProject' && data.project && Array.isArray(data.project.layers)) {
     const importedProj = data.project;
     importedProj.id = 'proj_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+    const legacyCloudFileId = (importedProj.cloud && typeof importedProj.cloud === 'object' && importedProj.cloud.fileId)
+      ? String(importedProj.cloud.fileId).trim()
+      : '';
+    importedProj.projectDriveFileId = typeof importedProj.projectDriveFileId === 'string'
+      ? importedProj.projectDriveFileId.trim()
+      : (importedProj.projectDriveFileId ? String(importedProj.projectDriveFileId).trim() : legacyCloudFileId);
+    if (importedProj.cloud && typeof importedProj.cloud === 'object') {
+      if (!importedProj.cloud.fileId && importedProj.projectDriveFileId) {
+        importedProj.cloud.fileId = importedProj.projectDriveFileId;
+      }
+    } else {
+      importedProj.cloud = importedProj.projectDriveFileId
+        ? { provider: 'gdrive', fileId: importedProj.projectDriveFileId }
+        : null;
+    }
     store.projects.push(importedProj);
     store.activeProjectId = importedProj.id;
     selectedFeatureRef = null;
@@ -738,7 +753,7 @@ async function importFromGoogleDriveUrl() {
 
   fetchBtn.disabled = true;
   statusEl.style.color = 'var(--accent)';
-  statusEl.textContent = 'Fetching file from Google Drive...';
+  statusEl.textContent = 'Step 1/2: Downloading from Google Drive…';
   const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('drive-url-import') : 0;
 
   let parsedJson = null;
@@ -752,6 +767,8 @@ async function importFromGoogleDriveUrl() {
           throw new Error(`HTTP ${resp.status}`);
         }
         const buf = await resp.arrayBuffer();
+        statusEl.textContent = 'Step 2/2: Parsing data…';
+        await new Promise((r) => setTimeout(r, 16));
         const head = new Uint8Array(buf, 0, Math.min(16, buf.byteLength));
         const headStr = String.fromCharCode(...head);
         if (headStr.startsWith('SQLite format 3')) {

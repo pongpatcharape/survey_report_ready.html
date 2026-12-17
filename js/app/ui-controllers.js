@@ -37,6 +37,7 @@ function renderProjectDropdown() {
   sel.innerHTML = store.projects.map((p) =>
     `<option value="${escapeXml(p.id)}" ${p.id === store.activeProjectId ? 'selected' : ''}>${escapeXml(p.name)}</option>`
   ).join('');
+  if (typeof refreshProjectCloudStatusUI === 'function') refreshProjectCloudStatusUI();
 }
 
 function syncMapToolbarUI() {
@@ -355,10 +356,19 @@ function bindEvents() {
     if (!restoreMapViewFromProject(proj)) {
       mapView = { tx: 60, ty: 50, k: 1 };
     }
+    projectCloudLastError = '';
     saveStore();
     renderMapPage();
     markLayoutDirty();
+    if (typeof refreshProjectCloudStatusUI === 'function') refreshProjectCloudStatusUI();
   });
+
+  const topbarSaveProjBtn = document.getElementById('btn-topbar-save-project');
+  if (topbarSaveProjBtn) {
+    topbarSaveProjBtn.addEventListener('click', () => {
+      saveProjectToCloud(currentProject());
+    });
+  }
 
   document.getElementById('btn-new-project').addEventListener('click', async () => {
     const defaultName = `Project ${store.projects.length + 1}`;
@@ -459,6 +469,9 @@ function bindEvents() {
     const copy = JSON.parse(JSON.stringify(src));
     copy.id = 'proj_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
     copy.name = `${src.name} (Copy)`;
+    // Unlink cloned project from original Drive file so saving it never overwrites the source
+    copy.projectDriveFileId = '';
+    copy.cloud = null;
     store.projects.push(copy);
     store.activeProjectId = copy.id;
     saveStore();
@@ -523,21 +536,250 @@ function bindEvents() {
     renderProjectDropdown();
   });
 
-  // Cloud Hub Modal Controls (Google Drive Sync Browser, Multi-Profile Setup, Link & Repo)
+  // Cloud Hub Modal Controls (Fast 2-Step Google Drive Picker, Cache, Search, Recent & Project Sync)
   let activeCloudTab = 'browser';
   let cloudCurrentFolderId = '';
+  let cloudCurrentFolderPath = '';
+  let cloudCurrentFolders = [];
   let cloudCurrentFiles = [];
+  let cloudJumpMode = 'root'; // 'root' | 'layers' | 'projects' | 'recent'
+  let cloudSearchQuery = '';
+  let cloudSelectedFile = null;
+  let isCloudImporting = false;
+  let cloudImportAbortCtrl = null;
   let cloudEditingProfileId = null;
 
-  function updateCloudSaveProjectBtnLabel() {
-    const btn = document.getElementById('btn-cloud-save-project');
-    if (!btn || !window.TGISIO) return;
-    const projData = currentProject();
-    const safeName = `${window.TGISIO.sanitizeFilename(projData.name, 'TGIS_Project')}.json`.toLowerCase();
-    const hasMatch = cloudCurrentFiles.some((f) => String(f.name || '').toLowerCase() === safeName);
-    btn.innerHTML = hasMatch
-      ? '<span aria-hidden="true" class="ms-icon" style="font-size:15px;">save</span><span>Overwrite Project Here</span>'
-      : '<span aria-hidden="true" class="ms-icon" style="font-size:15px;">save</span><span>Save Project Here</span>';
+  function fileExtBadge(name) {
+    const m = String(name || '').match(/\.([a-z0-9]+)$/i);
+    return m ? m[1].toUpperCase() : 'FILE';
+  }
+
+  function syncCloudJumpPills() {
+    document.querySelectorAll('[data-cloud-jump]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-cloud-jump') === cloudJumpMode && !cloudSearchQuery);
+    });
+  }
+
+  function updateCloudCacheBadge(cachedAt, fromCache) {
+    const el = document.getElementById('cloud-cache-badge');
+    if (!el) return;
+    if (!cachedAt) {
+      el.classList.add('hidden');
+      el.textContent = '';
+      return;
+    }
+    const age = window.TGISCloud && window.TGISCloud.formatCacheAge
+      ? window.TGISCloud.formatCacheAge(cachedAt)
+      : '';
+    el.textContent = fromCache ? `Cached · ${age}` : `Updated · ${age || 'Just now'}`;
+    el.classList.remove('hidden');
+  }
+
+  function setCloudBrowserLocked(locked) {
+    const ids = [
+      'cloud-active-profile-select',
+      'btn-cloud-new-folder',
+      'btn-cloud-refresh',
+      'cloud-search-input',
+      'btn-cloud-scan-all',
+      'btn-cloud-save-active-layer'
+    ];
+    ids.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.disabled = Boolean(locked);
+    });
+    document.querySelectorAll('[data-cloud-jump]').forEach((b) => {
+      b.disabled = Boolean(locked);
+    });
+  }
+
+  function renderCloudSelectionBar() {
+    const bar = document.getElementById('cloud-import-bar');
+    const readyView = document.getElementById('cloud-import-ready-view');
+    const progView = document.getElementById('cloud-import-progress-view');
+    if (!bar || !readyView || !progView) return;
+
+    if (!cloudSelectedFile && !isCloudImporting) {
+      bar.classList.add('hidden');
+      return;
+    }
+    bar.classList.remove('hidden');
+    readyView.classList.toggle('hidden', isCloudImporting);
+    progView.classList.toggle('hidden', !isCloudImporting);
+
+    if (!isCloudImporting && cloudSelectedFile) {
+      const nameEl = document.getElementById('cloud-selected-name');
+      const metaEl = document.getElementById('cloud-selected-meta');
+      if (nameEl) nameEl.textContent = cloudSelectedFile.name || 'File';
+      if (metaEl) {
+        const parts = [
+          window.TGISCloud.formatFileSize(cloudSelectedFile.size),
+          window.TGISCloud.formatCloudTime(cloudSelectedFile.updatedAt)
+        ];
+        if (cloudSelectedFile.folderPath) parts.push(cloudSelectedFile.folderPath);
+        metaEl.textContent = parts.join(' · ');
+      }
+      const impBtn = document.getElementById('btn-cloud-import-selected');
+      const trBtn = document.getElementById('btn-cloud-trash-selected');
+      if (impBtn) impBtn.disabled = false;
+      if (trBtn) trBtn.disabled = false;
+    }
+  }
+
+  function setCloudImportProgress(phase, text, pct) {
+    const lbl = document.getElementById('cloud-import-phase-label');
+    const fill = document.getElementById('cloud-import-progress-fill');
+    const cancelBtn = document.getElementById('btn-cloud-import-cancel');
+    if (phase === 'idle') {
+      isCloudImporting = false;
+      cloudImportAbortCtrl = null;
+      setCloudBrowserLocked(false);
+      renderCloudSelectionBar();
+      return;
+    }
+    isCloudImporting = true;
+    setCloudBrowserLocked(true);
+    renderCloudSelectionBar();
+    if (lbl) lbl.textContent = text || '';
+    if (fill) {
+      if (phase === 'downloading') {
+        fill.classList.add('is-indeterminate');
+        fill.style.width = '';
+      } else {
+        fill.classList.remove('is-indeterminate');
+        fill.style.width = `${Math.max(10, Math.min(100, Number(pct) || 80))}%`;
+      }
+    }
+    if (cancelBtn) {
+      cancelBtn.disabled = (phase !== 'downloading');
+    }
+  }
+
+  function selectCloudFileItem(fileItem) {
+    if (isCloudImporting) return;
+    cloudSelectedFile = fileItem || null;
+    const listEl = document.getElementById('cloud-items-list');
+    if (listEl) {
+      const selId = cloudSelectedFile ? cloudSelectedFile.id : '';
+      listEl.querySelectorAll('[data-cloud-select-file]').forEach((row) => {
+        const isSel = Boolean(selId) && row.getAttribute('data-cloud-select-file') === selId;
+        row.classList.toggle('is-selected', isSel);
+        row.setAttribute('aria-selected', isSel ? 'true' : 'false');
+      });
+    }
+    renderCloudSelectionBar();
+  }
+
+  function renderCloudItemsList(profile, folders, files, opts) {
+    const o = opts || {};
+    const listEl = document.getElementById('cloud-items-list');
+    if (!listEl) return;
+
+    if (!folders.length && !files.length) {
+      const emptyMsg = o.emptyText || 'Folder is empty.';
+      listEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--fg-muted);font-size:12.5px;border:1px dashed var(--bd-hairline);border-radius:9px;">${escapeXml(emptyMsg)}</div>`;
+      return;
+    }
+
+    const selId = cloudSelectedFile ? cloudSelectedFile.id : '';
+    const folderHtml = folders.map((f) => `
+      <div class="cloud-item-row" data-cloud-open-folder="${escapeXml(f.id)}">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+          <span aria-hidden="true" class="ms-icon" style="font-size:19px;color:var(--accent);flex-shrink:0;">folder</span>
+          <span style="font-weight:650;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeXml(f.name)}</span>
+        </div>
+        <span aria-hidden="true" class="ms-icon" style="font-size:18px;color:var(--fg-muted);">chevron_right</span>
+      </div>
+    `).join('');
+
+    const fileHtml = files.map((f) => {
+      const isSel = selId === f.id;
+      const metaParts = [
+        window.TGISCloud.formatFileSize(f.size),
+        window.TGISCloud.formatCloudTime(f.updatedAt)
+      ];
+      if (o.showPath && f.folderPath) metaParts.push(f.folderPath);
+      return `
+        <div class="cloud-item-row ${isSel ? 'is-selected' : ''}" role="option" aria-selected="${isSel ? 'true' : 'false'}" data-cloud-select-file="${escapeXml(f.id)}">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+            <span aria-hidden="true" class="ms-icon" style="font-size:18px;color:${isSel ? 'var(--accent)' : 'var(--fg-secondary)'};flex-shrink:0;">description</span>
+            <div style="min-width:0;">
+              <div style="font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeXml(f.name)}</div>
+              <div style="font-size:11px;color:var(--fg-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeXml(metaParts.join(' · '))}</div>
+            </div>
+          </div>
+          <span class="badge" style="flex-shrink:0;font-size:10.5px;">${escapeXml(fileExtBadge(f.name))}</span>
+        </div>
+      `;
+    }).join('');
+
+    listEl.innerHTML = folderHtml + fileHtml;
+
+    listEl.querySelectorAll('[data-cloud-open-folder]').forEach((row) => {
+      row.addEventListener('click', () => {
+        if (isCloudImporting) return;
+        cloudSearchQuery = '';
+        const sInp = document.getElementById('cloud-search-input');
+        if (sInp) sInp.value = '';
+        refreshCloudHubBrowser(row.getAttribute('data-cloud-open-folder'), { useCache: true });
+      });
+    });
+
+    listEl.querySelectorAll('[data-cloud-select-file]').forEach((row) => {
+      row.addEventListener('click', () => {
+        const fid = row.getAttribute('data-cloud-select-file');
+        const item = files.find((x) => x.id === fid);
+        if (item) selectCloudFileItem(item);
+      });
+    });
+  }
+
+  function renderCloudSearchOrRecentView() {
+    const profile = window.TGISCloud.getActiveProfile();
+    if (!profile || !profile.url) return;
+    const statusEl = document.getElementById('cloud-browser-status');
+    const crumbEl = document.getElementById('cloud-breadcrumb');
+    const q = String(cloudSearchQuery || '').trim();
+
+    if (q) {
+      if (crumbEl) crumbEl.classList.add('hidden');
+      const cachedMatches = window.TGISCloud.searchCachedEntries(profile.id, q);
+      // Merge current folder files in case current folder wasn't in cache yet
+      const mergedMap = new Map();
+      cachedMatches.forEach((f) => mergedMap.set(f.id, f));
+      const qLower = q.toLowerCase();
+      cloudCurrentFiles.forEach((f) => {
+        if (f && f.id && !mergedMap.has(f.id) && String(f.name || '').toLowerCase().includes(qLower)) {
+          mergedMap.set(f.id, { ...f, folderId: cloudCurrentFolderId, folderPath: cloudCurrentFolderPath });
+        }
+      });
+      const results = Array.from(mergedMap.values());
+      renderCloudItemsList(profile, [], results, {
+        showPath: true,
+        emptyText: `No files matching "${q}".`
+      });
+      if (statusEl) {
+        statusEl.style.color = 'var(--fg-muted)';
+        statusEl.textContent = `${results.length} match(es)`;
+      }
+      syncCloudJumpPills();
+      return;
+    }
+
+    if (cloudJumpMode === 'recent') {
+      if (crumbEl) crumbEl.classList.add('hidden');
+      updateCloudCacheBadge(0, false);
+      const recents = window.TGISCloud.getRecentFiles(profile.id);
+      renderCloudItemsList(profile, [], recents, {
+        showPath: true,
+        emptyText: 'No recent files yet.'
+      });
+      if (statusEl) {
+        statusEl.style.color = 'var(--fg-muted)';
+        statusEl.textContent = `${recents.length} recent file(s)`;
+      }
+      syncCloudJumpPills();
+    }
   }
 
   function setCloudHubTab(tab) {
@@ -548,7 +790,10 @@ function bindEvents() {
     document.getElementById('cloud-tab-browser').classList.toggle('hidden', activeCloudTab !== 'browser');
     document.getElementById('cloud-tab-setup').classList.toggle('hidden', activeCloudTab !== 'setup');
     document.getElementById('cloud-tab-presets').classList.toggle('hidden', activeCloudTab !== 'presets');
-    if (activeCloudTab === 'browser') refreshCloudHubBrowser();
+    if (activeCloudTab === 'browser') {
+      refreshProjectCloudStatusUI();
+      refreshCloudHubBrowser(cloudCurrentFolderId, { useCache: true });
+    }
     if (activeCloudTab === 'setup') syncCloudSetupForm();
   }
 
@@ -580,23 +825,45 @@ function bindEvents() {
   function syncCloudSetupForm(forceNew) {
     renderCloudProfileDropdowns();
     const prof = forceNew ? null : window.TGISCloud.getProfileById(cloudEditingProfileId);
-    document.getElementById('cloud-setup-name').value = prof ? prof.name : (window.TGISCloud.getProfiles().length ? 'Drive ส่วนตัว' : 'ถังกลางแผนก');
+    document.getElementById('cloud-setup-name').value = prof ? prof.name : (window.TGISCloud.getProfiles().length ? 'Personal Drive' : 'Team Drive');
     document.getElementById('cloud-setup-url').value = prof ? prof.url : '';
     document.getElementById('cloud-setup-pin').value = prof ? prof.pin : '';
     document.getElementById('btn-cloud-del-profile').disabled = !prof;
     if (forceNew) cloudEditingProfileId = null;
   }
 
-  async function loadCloudFileIntoProject(profile, fileItem, currentFolderId) {
+  async function loadCloudFileIntoProject(profile, fileItem, fallbackFolderId) {
+    if (!profile || !fileItem || !fileItem.id || isCloudImporting) return;
     const statusEl = document.getElementById('cloud-browser-status');
-    statusEl.style.color = 'var(--accent)';
-    statusEl.textContent = `Loading "${fileItem.name}" from Google Drive…`;
-    const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('cloud-load') : 0;
+    const sizeStr = fileItem.size ? ` (${window.TGISCloud.formatFileSize(fileItem.size)})` : '';
+    const targetFolderId = fileItem.folderId || fallbackFolderId || '';
+    const abortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    cloudImportAbortCtrl = abortCtrl;
+
+    setCloudImportProgress('downloading', `Step 1/2: Downloading "${fileItem.name}"${sizeStr}…`, 35);
+    if (statusEl) {
+      statusEl.style.color = 'var(--accent)';
+      statusEl.textContent = `Downloading "${fileItem.name}"…`;
+    }
+    const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('cloud-load', 95000) : 0;
     try {
-      const res = await window.TGISCloud.readFile(profile, fileItem.id);
+      const res = await window.TGISCloud.readFile(profile, fileItem.id, {
+        signal: abortCtrl ? abortCtrl.signal : undefined,
+        timeoutMs: 90000
+      });
       const f = res.file;
+      setCloudImportProgress('parsing', `Step 2/2: Parsing "${f.name}"…`, 80);
+      if (statusEl) {
+        statusEl.style.color = 'var(--accent)';
+        statusEl.textContent = `Parsing "${f.name}"…`;
+      }
+      // Yield one paint cycle so Phase 2 progress renders cleanly before synchronous parsing
+      await new Promise((r) => setTimeout(r, 20));
+
       const lower = f.name.toLowerCase();
+      let recordKind = 'file';
       if (lower.endsWith('.gpkg')) {
+        recordKind = 'gpkg';
         const bytes = window.TGISCloud.decodeBase64ToUint8Array(f.content);
         await importGpkgArrayBuffer(bytes.buffer, f.name);
       } else if (lower.endsWith('.kmz')) {
@@ -615,32 +882,43 @@ function bindEvents() {
         addImportedLayerSpecsToProject(parsed.layers, parsed.groupName, f.name);
       } else if (lower.endsWith('.csv') || lower.endsWith('.txt') || lower.endsWith('.tsv')) {
         const parsedCsv = window.TGISIO.parseCsvText(f.content);
+        window.TGISCloud.recordRecentFile(profile.id, {
+          id: f.id, name: f.name, size: f.size, updatedAt: f.updatedAt,
+          folderId: targetFolderId, folderPath: fileItem.folderPath || cloudCurrentFolderPath, kind: 'csv'
+        });
         document.getElementById('gdrive-modal').classList.add('hidden');
         openCsvImportModal({ ...parsedCsv, kind: 'delimited', rawText: f.content }, f.name);
         return;
       } else if (lower.endsWith('.xlsx')) {
         const bytes = window.TGISCloud.decodeBase64ToUint8Array(f.content);
         const parsedWb = await window.TGISIO.parseXlsxArrayBuffer(bytes.buffer);
+        window.TGISCloud.recordRecentFile(profile.id, {
+          id: f.id, name: f.name, size: f.size, updatedAt: f.updatedAt,
+          folderId: targetFolderId, folderPath: fileItem.folderPath || cloudCurrentFolderPath, kind: 'xlsx'
+        });
         document.getElementById('gdrive-modal').classList.add('hidden');
         openXlsxImportModal(parsedWb, f.name);
         return;
       } else {
         const parsed = JSON.parse(f.content);
         if (parsed && parsed.type === 'GISReportStudioProject') {
+          recordKind = 'project';
           await rehydrateSmartProjectPayload(parsed);
           importJsonFileObject(parsed, f.name);
           const loadedProj = currentProject();
           if (loadedProj) {
-            loadedProj.cloud = {
+            markProjectCloudSynced(loadedProj, {
               profileId: profile.id,
               fileId: f.id,
-              folderId: currentFolderId || profile.projectsFolderId || profile.rootFolderId || '',
+              folderId: targetFolderId || profile.projectsFolderId || profile.rootFolderId || '',
               fileName: f.name,
               updatedAt: f.updatedAt
-            };
+            });
             saveStore();
+            refreshProjectCloudStatusUI();
           }
         } else {
+          recordKind = 'layer';
           const proj = currentProject();
           const wasEmpty = !proj.layers.length;
           const rawFeats = Array.isArray(parsed.features) ? parsed.features : [];
@@ -679,7 +957,7 @@ function bindEvents() {
             provider: 'gdrive',
             profileId: profile.id,
             fileId: f.id,
-            folderId: currentFolderId || profile.layersFolderId || profile.rootFolderId || '',
+            folderId: targetFolderId || profile.layersFolderId || profile.rootFolderId || '',
             fileName: f.name,
             updatedAt: f.updatedAt
           });
@@ -691,112 +969,126 @@ function bindEvents() {
           if (wasEmpty) { proj.baseBounds = null; resetMapView(); }
           renderMapPage();
           markLayoutDirty();
-          showStatus(`Loaded "${lyr.name}" from ${profile.name} (Cloud Sync linked)`, false);
+          showStatus(`Loaded "${lyr.name}" from ${profile.name}`, false);
         }
       }
+      window.TGISCloud.recordRecentFile(profile.id, {
+        id: f.id,
+        name: f.name,
+        size: f.size,
+        updatedAt: f.updatedAt,
+        folderId: targetFolderId,
+        folderPath: fileItem.folderPath || cloudCurrentFolderPath,
+        kind: recordKind
+      });
+      cloudSelectedFile = null;
       document.getElementById('gdrive-modal').classList.add('hidden');
     } catch (err) {
-      statusEl.style.color = 'var(--danger)';
-      statusEl.textContent = 'Load failed: ' + err.message;
+      if (err && err.isUserAbort) {
+        if (statusEl) {
+          statusEl.style.color = 'var(--fg-muted)';
+          statusEl.textContent = 'Import cancelled.';
+        }
+      } else {
+        if (statusEl) {
+          statusEl.style.color = 'var(--danger)';
+          statusEl.textContent = 'Import failed: ' + err.message;
+        }
+      }
     } finally {
+      setCloudImportProgress('idle');
       if (typeof endMapBusy === 'function') endMapBusy(busyId);
     }
   }
 
-  async function refreshCloudHubBrowser(targetFolderId) {
+  async function refreshCloudHubBrowser(targetFolderId, opts) {
+    const o = opts || {};
     renderCloudProfileDropdowns();
+    refreshProjectCloudStatusUI();
     const profile = window.TGISCloud.getActiveProfile();
     const notCfg = document.getElementById('cloud-not-configured-box');
     const panel = document.getElementById('cloud-browser-panel');
     if (!profile || !profile.url) {
       notCfg.classList.remove('hidden');
       panel.classList.add('hidden');
+      updateCloudCacheBadge(0, false);
       return;
     }
     notCfg.classList.add('hidden');
     panel.classList.remove('hidden');
 
+    if (cloudJumpMode === 'recent' && !o.forceRefresh && targetFolderId === undefined) {
+      renderCloudSearchOrRecentView();
+      return;
+    }
+
     if (targetFolderId !== undefined) cloudCurrentFolderId = targetFolderId;
     const statusEl = document.getElementById('cloud-browser-status');
-    const listEl = document.getElementById('cloud-items-list');
     const crumbEl = document.getElementById('cloud-breadcrumb');
-    statusEl.style.color = 'var(--accent)';
-    statusEl.textContent = `Loading ${profile.name}…`;
+    const useCache = o.useCache !== false && !o.forceRefresh;
+
+    if (!useCache || !window.TGISCloud.getCachedFolderEntry(profile.id, cloudCurrentFolderId)?.isFresh) {
+      statusEl.style.color = 'var(--accent)';
+      statusEl.textContent = `Loading ${profile.name}…`;
+    }
     const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('cloud-browse') : 0;
 
     try {
-      const res = await window.TGISCloud.listFolder(profile, cloudCurrentFolderId);
+      const res = await window.TGISCloud.listFolder(profile, cloudCurrentFolderId, {
+        useCache,
+        forceRefresh: Boolean(o.forceRefresh)
+      });
       cloudCurrentFolderId = (res.folder && res.folder.id) || cloudCurrentFolderId;
       const crumbs = Array.isArray(res.breadcrumb) ? res.breadcrumb : [];
-      crumbEl.innerHTML = crumbs.map((c, idx) =>
-        `${idx > 0 ? '<span style="color:var(--fg-muted);font-size:12px;">/</span>' : ''}<button type="button" class="cloud-crumb-btn" data-cloud-crumb="${escapeXml(c.id)}">${escapeXml(c.name)}</button>`
-      ).join('');
-      crumbEl.querySelectorAll('[data-cloud-crumb]').forEach((b) => {
-        b.addEventListener('click', () => refreshCloudHubBrowser(b.getAttribute('data-cloud-crumb')));
-      });
+      cloudCurrentFolderPath = crumbs.length
+        ? crumbs.map((c) => c.name).join(' / ')
+        : ((res.folder && res.folder.name) || 'Drive');
 
-      const folders = res.folders || [];
-      const files = res.files || [];
-      cloudCurrentFiles = files;
-      updateCloudSaveProjectBtnLabel();
-      if (!folders.length && !files.length) {
-        listEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--fg-muted);font-size:13px;border:1px dashed var(--bd-hairline);border-radius:9px;">โฟลเดอร์นี้ยังว่างอยู่ — กดสร้างโฟลเดอร์ย่อยหรือกด Save Layer/Project ลงที่นี่ได้เลย</div>`;
-      } else {
-        const folderHtml = folders.map((f) => `
-          <div class="cloud-item-row" data-cloud-open-folder="${escapeXml(f.id)}" style="cursor:pointer;">
-            <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
-              <span aria-hidden="true" class="ms-icon" style="font-size:19px;color:var(--accent);flex-shrink:0;">folder</span>
-              <span style="font-weight:650;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeXml(f.name)}</span>
-            </div>
-            <span aria-hidden="true" class="ms-icon" style="font-size:18px;color:var(--fg-muted);">chevron_right</span>
-          </div>
-        `).join('');
-        const fileHtml = files.map((f) => `
-          <div class="cloud-item-row">
-            <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
-              <span aria-hidden="true" class="ms-icon" style="font-size:18px;color:var(--fg-secondary);flex-shrink:0;">description</span>
-              <div style="min-width:0;">
-                <div style="font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeXml(f.name)}</div>
-                <div style="font-size:11px;color:var(--fg-muted);">${window.TGISCloud.formatFileSize(f.size)} · ${window.TGISCloud.formatCloudTime(f.updatedAt)}</div>
-              </div>
-            </div>
-            <div style="display:flex;gap:4px;flex-shrink:0;">
-              <button type="button" class="touch-btn soft-active sm" data-cloud-load="${escapeXml(f.id)}" style="min-height:28px;padding:2px 9px;">Load</button>
-              <button type="button" class="touch-btn danger sm" data-cloud-trash="${escapeXml(f.id)}" title="Move to Drive Trash" style="min-height:28px;padding:2px 6px;"><span aria-hidden="true" class="ms-icon" style="font-size:15px;">delete</span></button>
-            </div>
-          </div>
-        `).join('');
-        listEl.innerHTML = folderHtml + fileHtml;
+      // Keep quick-jump pill highlight aligned with current folder
+      if (profile.layersFolderId && cloudCurrentFolderId === profile.layersFolderId) cloudJumpMode = 'layers';
+      else if (profile.projectsFolderId && cloudCurrentFolderId === profile.projectsFolderId) cloudJumpMode = 'projects';
+      else cloudJumpMode = 'root';
+      syncCloudJumpPills();
 
-        listEl.querySelectorAll('[data-cloud-open-folder]').forEach((row) => {
-          row.addEventListener('click', () => refreshCloudHubBrowser(row.getAttribute('data-cloud-open-folder')));
-        });
-        listEl.querySelectorAll('[data-cloud-load]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const item = files.find((x) => x.id === btn.getAttribute('data-cloud-load'));
-            if (item) loadCloudFileIntoProject(profile, item, cloudCurrentFolderId);
-          });
-        });
-        listEl.querySelectorAll('[data-cloud-trash]').forEach((btn) => {
-          btn.addEventListener('click', async () => {
-            const item = files.find((x) => x.id === btn.getAttribute('data-cloud-trash'));
-            if (!item) return;
-            if (!confirm(`ย้ายไฟล์ "${item.name}" ลงถังขยะ Google Drive (กู้คืนได้ภายใน 30 วัน)?`)) return;
-            statusEl.style.color = 'var(--accent)';
-            statusEl.textContent = `Moving "${item.name}" to Drive Trash…`;
-            try {
-              await window.TGISCloud.trashFile(profile, item.id);
-              await refreshCloudHubBrowser(cloudCurrentFolderId);
-              showStatus(`Moved "${item.name}" to Google Drive Trash`, false);
-            } catch (err) {
-              statusEl.style.color = 'var(--danger)';
-              statusEl.textContent = 'Trash failed: ' + err.message;
-            }
+      if (crumbEl) {
+        crumbEl.classList.toggle('hidden', Boolean(cloudSearchQuery));
+        crumbEl.innerHTML = crumbs.map((c, idx) =>
+          `${idx > 0 ? '<span style="color:var(--fg-muted);font-size:12px;">/</span>' : ''}<button type="button" class="cloud-crumb-btn" data-cloud-crumb="${escapeXml(c.id)}">${escapeXml(c.name)}</button>`
+        ).join('');
+        crumbEl.querySelectorAll('[data-cloud-crumb]').forEach((b) => {
+          b.addEventListener('click', () => {
+            if (isCloudImporting) return;
+            refreshCloudHubBrowser(b.getAttribute('data-cloud-crumb'), { useCache: true });
           });
         });
       }
-      statusEl.style.color = 'var(--fg-muted)';
-      statusEl.textContent = `${folders.length} folder(s) · ${files.length} file(s)`;
+
+      const folders = res.folders || [];
+      const files = res.files || [];
+      cloudCurrentFolders = folders;
+      cloudCurrentFiles = files;
+
+      // Clear selection if selected file is not in this folder (unless searching)
+      if (cloudSelectedFile && !cloudSearchQuery && !files.some((f) => f.id === cloudSelectedFile.id)) {
+        cloudSelectedFile = null;
+        renderCloudSelectionBar();
+      }
+
+      updateCloudCacheBadge(res._cachedAt, res._fromCache);
+
+      if (cloudSearchQuery) {
+        renderCloudSearchOrRecentView();
+      } else {
+        renderCloudItemsList(profile, folders, files, {
+          showPath: false,
+          emptyText: 'Folder is empty.'
+        });
+        statusEl.style.color = 'var(--fg-muted)';
+        statusEl.textContent = `${folders.length} folder(s) · ${files.length} file(s)`;
+      }
+
+      // Quietly warm Layers & Projects cache in background for instant jumps
+      window.TGISCloud.prefetchCommonFolders(profile);
     } catch (err) {
       statusEl.style.color = 'var(--danger)';
       statusEl.textContent = 'Error: ' + err.message;
@@ -805,6 +1097,14 @@ function bindEvents() {
     }
   }
 
+  onCloudProjectSaved = () => {
+    const modal = document.getElementById('gdrive-modal');
+    if (modal && !modal.classList.contains('hidden') && activeCloudTab === 'browser') {
+      if (cloudJumpMode === 'recent') renderCloudSearchOrRecentView();
+      else refreshCloudHubBrowser(cloudCurrentFolderId, { forceRefresh: true });
+    }
+  };
+
   openCloudHubModal = function (defaultTab) {
     syncUtmZoneUI();
     document.getElementById('gdrive-modal-status').textContent = '';
@@ -812,26 +1112,191 @@ function bindEvents() {
     document.getElementById('gdrive-modal').classList.remove('hidden');
     const hasProfile = Boolean(window.TGISCloud.getActiveProfile()?.url);
     setCloudHubTab(defaultTab || (hasProfile ? 'browser' : 'setup'));
+  };
+
+  function closeCloudHubModal() {
+    if (isCloudImporting && cloudImportAbortCtrl) {
+      cloudImportAbortCtrl.abort();
+    }
+    document.getElementById('gdrive-modal').classList.add('hidden');
   }
 
   document.getElementById('btn-gdrive-import').addEventListener('click', () => openCloudHubModal());
-  document.getElementById('btn-gdrive-close').addEventListener('click', () => {
-    document.getElementById('gdrive-modal').classList.add('hidden');
-  });
+  document.getElementById('btn-gdrive-close').addEventListener('click', closeCloudHubModal);
   document.getElementById('gdrive-modal').addEventListener('click', (e) => {
-    if (e.target.id === 'gdrive-modal') document.getElementById('gdrive-modal').classList.add('hidden');
+    if (e.target.id === 'gdrive-modal' && !isCloudImporting) closeCloudHubModal();
   });
   document.querySelectorAll('[data-cloud-tab]').forEach((b) => {
-    b.addEventListener('click', () => setCloudHubTab(b.getAttribute('data-cloud-tab')));
+    b.addEventListener('click', () => {
+      if (isCloudImporting) return;
+      setCloudHubTab(b.getAttribute('data-cloud-tab'));
+    });
   });
   document.getElementById('btn-cloud-goto-setup').addEventListener('click', () => setCloudHubTab('setup'));
   document.getElementById('cloud-active-profile-select').addEventListener('change', (e) => {
+    if (isCloudImporting) return;
     window.TGISCloud.setActiveProfile(e.target.value);
     cloudCurrentFolderId = '';
-    refreshCloudHubBrowser('');
+    cloudJumpMode = 'root';
+    cloudSearchQuery = '';
+    cloudSelectedFile = null;
+    const sInp = document.getElementById('cloud-search-input');
+    if (sInp) sInp.value = '';
+    renderCloudSelectionBar();
+    refreshCloudHubBrowser('', { useCache: true });
   });
-  document.getElementById('btn-cloud-refresh').addEventListener('click', () => refreshCloudHubBrowser(cloudCurrentFolderId));
+
+  // Quick-Jump pills (Root / Layers / Projects / Recent)
+  document.querySelectorAll('[data-cloud-jump]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (isCloudImporting) return;
+      const profile = window.TGISCloud.getActiveProfile();
+      if (!profile || !profile.url) return setCloudHubTab('setup');
+      const mode = btn.getAttribute('data-cloud-jump') || 'root';
+      cloudJumpMode = mode;
+      cloudSearchQuery = '';
+      cloudSelectedFile = null;
+      renderCloudSelectionBar();
+      const sInp = document.getElementById('cloud-search-input');
+      if (sInp) sInp.value = '';
+      syncCloudJumpPills();
+
+      if (mode === 'recent') {
+        renderCloudSearchOrRecentView();
+        return;
+      }
+      if (mode === 'root') {
+        refreshCloudHubBrowser(profile.rootFolderId || '', { useCache: true });
+        return;
+      }
+      // Resolve Layers / Projects folder ID (backfills older profiles seamlessly via ping)
+      let targetId = mode === 'layers' ? profile.layersFolderId : profile.projectsFolderId;
+      if (!targetId) {
+        try {
+          const pingRes = await window.TGISCloud.ping(profile);
+          targetId = mode === 'layers' ? pingRes.layersFolderId : pingRes.projectsFolderId;
+        } catch (_) {}
+      }
+      refreshCloudHubBrowser(targetId || '', { useCache: true });
+    });
+  });
+
+  // Instant Search across current & cached folders
+  const cloudSearchInp = document.getElementById('cloud-search-input');
+  if (cloudSearchInp) {
+    cloudSearchInp.addEventListener('input', (e) => {
+      cloudSearchQuery = (e.target.value || '').trim();
+      if (cloudSearchQuery) {
+        renderCloudSearchOrRecentView();
+      } else if (cloudJumpMode === 'recent') {
+        renderCloudSearchOrRecentView();
+      } else {
+        const crumbEl = document.getElementById('cloud-breadcrumb');
+        if (crumbEl) crumbEl.classList.remove('hidden');
+        const profile = window.TGISCloud.getActiveProfile();
+        renderCloudItemsList(profile, cloudCurrentFolders, cloudCurrentFiles, {
+          showPath: false,
+          emptyText: 'Folder is empty.'
+        });
+        const statusEl = document.getElementById('cloud-browser-status');
+        if (statusEl) {
+          statusEl.style.color = 'var(--fg-muted)';
+          statusEl.textContent = `${cloudCurrentFolders.length} folder(s) · ${cloudCurrentFiles.length} file(s)`;
+        }
+        syncCloudJumpPills();
+      }
+    });
+  }
+
+  // Index all subfolders (uses fast `listIndex` or automatic v1 `list` fallback)
+  const cloudScanBtn = document.getElementById('btn-cloud-scan-all');
+  if (cloudScanBtn) {
+    cloudScanBtn.addEventListener('click', async () => {
+      if (isCloudImporting) return;
+      const profile = window.TGISCloud.getActiveProfile();
+      if (!profile || !profile.url) return setCloudHubTab('setup');
+      const statusEl = document.getElementById('cloud-browser-status');
+      cloudScanBtn.disabled = true;
+      if (statusEl) {
+        statusEl.style.color = 'var(--accent)';
+        statusEl.textContent = 'Indexing subfolders…';
+      }
+      const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('cloud-index') : 0;
+      try {
+        const idxRes = await window.TGISCloud.listAllFilesIndex(profile, { forceRefresh: false });
+        updateCloudCacheBadge(idxRes._cachedAt, idxRes._fromCache);
+        if (cloudSearchQuery) {
+          renderCloudSearchOrRecentView();
+        } else {
+          const crumbEl = document.getElementById('cloud-breadcrumb');
+          if (crumbEl) crumbEl.classList.add('hidden');
+          renderCloudItemsList(profile, [], idxRes.files || [], {
+            showPath: true,
+            emptyText: 'No GIS files found.'
+          });
+          if (statusEl) {
+            statusEl.style.color = 'var(--fg-muted)';
+            statusEl.textContent = `Indexed ${(idxRes.files || []).length} file(s) across ${idxRes.folderCount || 1} folder(s)`;
+          }
+        }
+      } catch (err) {
+        if (statusEl) {
+          statusEl.style.color = 'var(--danger)';
+          statusEl.textContent = 'Index failed: ' + err.message;
+        }
+      } finally {
+        cloudScanBtn.disabled = false;
+        if (typeof endMapBusy === 'function') endMapBusy(busyId);
+      }
+    });
+  }
+
+  // Refresh button: explicitly clears cache and fetches fresh Drive data
+  document.getElementById('btn-cloud-refresh').addEventListener('click', () => {
+    if (isCloudImporting) return;
+    const profile = window.TGISCloud.getActiveProfile();
+    if (!profile || !profile.url) return setCloudHubTab('setup');
+    window.TGISCloud.invalidateFolderCache(profile.id);
+    if (cloudJumpMode === 'recent') cloudJumpMode = 'root';
+    refreshCloudHubBrowser(cloudCurrentFolderId, { forceRefresh: true });
+  });
+
+  // 2-Step Import & Trash Actions for Selected File
+  document.getElementById('btn-cloud-import-selected').addEventListener('click', () => {
+    if (isCloudImporting || !cloudSelectedFile) return;
+    const profile = window.TGISCloud.getActiveProfile();
+    if (!profile || !profile.url) return setCloudHubTab('setup');
+    loadCloudFileIntoProject(profile, cloudSelectedFile, cloudCurrentFolderId);
+  });
+
+  document.getElementById('btn-cloud-import-cancel').addEventListener('click', () => {
+    if (cloudImportAbortCtrl) cloudImportAbortCtrl.abort();
+  });
+
+  document.getElementById('btn-cloud-trash-selected').addEventListener('click', async () => {
+    if (isCloudImporting || !cloudSelectedFile) return;
+    const profile = window.TGISCloud.getActiveProfile();
+    if (!profile || !profile.url) return setCloudHubTab('setup');
+    const item = cloudSelectedFile;
+    if (!confirm(`Move "${item.name}" to Google Drive Trash?`)) return;
+    const statusEl = document.getElementById('cloud-browser-status');
+    statusEl.style.color = 'var(--accent)';
+    statusEl.textContent = `Moving "${item.name}" to Trash…`;
+    try {
+      await window.TGISCloud.trashFile(profile, item.id);
+      cloudSelectedFile = null;
+      renderCloudSelectionBar();
+      if (cloudJumpMode === 'recent') renderCloudSearchOrRecentView();
+      else await refreshCloudHubBrowser(cloudCurrentFolderId, { forceRefresh: true });
+      showStatus(`Moved "${item.name}" to Google Drive Trash`, false);
+    } catch (err) {
+      statusEl.style.color = 'var(--danger)';
+      statusEl.textContent = 'Trash failed: ' + err.message;
+    }
+  });
+
   document.getElementById('btn-cloud-new-folder').addEventListener('click', async () => {
+    if (isCloudImporting) return;
     const profile = window.TGISCloud.getActiveProfile();
     if (!profile || !profile.url) return setCloudHubTab('setup');
     const name = (window.TGISPlatform && window.TGISPlatform.promptText)
@@ -843,70 +1308,45 @@ function bindEvents() {
     statusEl.textContent = `Creating folder "${name.trim()}"…`;
     try {
       await window.TGISCloud.createFolder(profile, cloudCurrentFolderId, name.trim());
-      await refreshCloudHubBrowser(cloudCurrentFolderId);
+      await refreshCloudHubBrowser(cloudCurrentFolderId, { forceRefresh: true });
     } catch (err) {
       statusEl.style.color = 'var(--danger)';
       statusEl.textContent = 'Create folder failed: ' + err.message;
     }
   });
+
   document.getElementById('btn-cloud-save-active-layer').addEventListener('click', async () => {
+    if (isCloudImporting) return;
     const profile = window.TGISCloud.getActiveProfile();
     const act = activeLayer(currentProject());
     if (!act) { showStatus('No active layer to save.', true); return; }
     const ok = await saveLayerToStorage(act, { profile, folderId: cloudCurrentFolderId, folderFiles: cloudCurrentFiles });
-    if (ok) await refreshCloudHubBrowser(cloudCurrentFolderId);
+    if (ok) await refreshCloudHubBrowser(cloudCurrentFolderId, { forceRefresh: true });
   });
+
   document.getElementById('btn-cloud-save-project').addEventListener('click', async () => {
+    if (isCloudImporting) return;
     const profile = window.TGISCloud.getActiveProfile();
     if (!profile || !profile.url) return setCloudHubTab('setup');
-    const projData = currentProject();
-    const statusEl = document.getElementById('cloud-browser-status');
-    const safeName = `${window.TGISIO.sanitizeFilename(projData.name, 'TGIS_Project')}.json`;
-    const smart = buildSmartCloudProjectJson(projData);
-    const kbSize = (new Blob([smart.json]).size / 1024).toFixed(0);
-    statusEl.style.color = 'var(--accent)';
-    statusEl.textContent = `Saving "${safeName}" (${kbSize} KB${smart.strippedRefs ? ', Smart Lite' : ''}) to Google Drive…`;
-    try {
-      const folderId = cloudCurrentFolderId || profile.projectsFolderId || profile.rootFolderId || '';
-      const safeLower = safeName.toLowerCase();
-      let targetFileId = '';
-      const nameMatch = cloudCurrentFiles.find((f) => String(f.name || '').toLowerCase() === safeLower);
-      if (nameMatch && nameMatch.id) {
-        targetFileId = nameMatch.id;
-      } else if (
-        projData.cloud &&
-        projData.cloud.profileId === profile.id &&
-        projData.cloud.folderId === folderId &&
-        String(projData.cloud.fileName || '').toLowerCase() === safeLower &&
-        projData.cloud.fileId
-      ) {
-        targetFileId = projData.cloud.fileId;
-      }
-      const isOverwrite = Boolean(targetFileId);
-      const res = await window.TGISCloud.saveTextFile(profile, {
-        fileId: targetFileId,
-        folderId,
-        fileName: safeName,
-        mimeType: 'application/json',
-        content: smart.json,
-        force: true
-      });
-      const savedFile = (res && res.file) || {};
-      projData.cloud = {
-        profileId: profile.id,
-        fileId: savedFile.id || targetFileId,
-        folderId,
-        fileName: savedFile.name || safeName,
-        updatedAt: savedFile.updatedAt || new Date().toISOString()
-      };
-      saveStore();
-      await refreshCloudHubBrowser(cloudCurrentFolderId);
-      showStatus(`${isOverwrite ? 'Overwrote' : 'Saved'} "${projData.cloud.fileName}" (${kbSize} KB) on ${profile.name}`, false);
-    } catch (err) {
-      statusEl.style.color = 'var(--danger)';
-      statusEl.textContent = 'Project save failed: ' + err.message;
-    }
+    await saveProjectToCloud(currentProject(), {
+      profile,
+      folderId: cloudCurrentFolderId || undefined
+    });
   });
+
+  const saveProjCopyBtn = document.getElementById('btn-cloud-save-project-copy');
+  if (saveProjCopyBtn) {
+    saveProjCopyBtn.addEventListener('click', async () => {
+      if (isCloudImporting) return;
+      const profile = window.TGISCloud.getActiveProfile();
+      if (!profile || !profile.url) return setCloudHubTab('setup');
+      await saveProjectToCloud(currentProject(), {
+        profile,
+        folderId: cloudCurrentFolderId || undefined,
+        saveAsNew: true
+      });
+    });
+  }
 
   // Cloud Setup Tab Listeners
   document.getElementById('cloud-setup-profile-select').addEventListener('change', (e) => {
@@ -926,7 +1366,7 @@ function bindEvents() {
   });
   document.getElementById('btn-cloud-save-test').addEventListener('click', async () => {
     const statusEl = document.getElementById('cloud-setup-status');
-    const name = (document.getElementById('cloud-setup-name').value || '').trim() || 'ถังกลางแผนก';
+    const name = (document.getElementById('cloud-setup-name').value || '').trim() || 'Team Drive';
     const url = (document.getElementById('cloud-setup-url').value || '').trim();
     const pin = (document.getElementById('cloud-setup-pin').value || '').trim();
     if (!url) {
@@ -2146,7 +2586,7 @@ function bindEvents() {
       const defaultFid = prof.layersFolderId || prof.rootFolderId || '';
       sel.innerHTML = `<option value="${escapeXml(defaultFid)}">Layers/ (Default)</option>`;
       try {
-        const listRes = await window.TGISCloud.listFolder(prof, defaultFid);
+        const listRes = await window.TGISCloud.listFolder(prof, defaultFid, { useCache: true });
         const subs = listRes.folders || [];
         sel.innerHTML = `<option value="${escapeXml(defaultFid)}">${escapeXml((listRes.folder && listRes.folder.name) || 'Layers')}/ (Root)</option>` +
           subs.map((sf) => `<option value="${escapeXml(sf.id)}">${escapeXml((listRes.folder && listRes.folder.name) || 'Layers')}/${escapeXml(sf.name)}</option>`).join('');

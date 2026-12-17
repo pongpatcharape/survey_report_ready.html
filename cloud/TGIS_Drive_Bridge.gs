@@ -129,8 +129,11 @@ function doPost(e) {
     }
 
     if (action === 'list') {
-      ensureSubfolder(root, 'Layers');
-      ensureSubfolder(root, 'Projects');
+      const isRootReq = !req.folderId || req.folderId === root.getId();
+      if (isRootReq) {
+        ensureSubfolder(root, 'Layers');
+        ensureSubfolder(root, 'Projects');
+      }
       const folder = resolveSafeFolder(req.folderId, root);
 
       const folders = [];
@@ -169,6 +172,70 @@ function doPost(e) {
         breadcrumb: buildBreadcrumb(folder, root),
         folders,
         files
+      });
+    }
+
+    if (action === 'listIndex') {
+      const maxDepth = Math.min(5, Math.max(1, Number(req.maxDepth) || 4));
+      const maxFiles = Math.min(500, Math.max(50, Number(req.maxFiles) || 400));
+      const maxFolders = 60;
+      const queue = [{ folder: root, path: root.getName(), depth: 0 }];
+      const visited = {};
+      const files = [];
+      let folderCount = 0;
+      let truncated = false;
+
+      while (queue.length > 0 && folderCount < maxFolders) {
+        const cur = queue.shift();
+        const curId = cur.folder.getId();
+        if (visited[curId]) continue;
+        visited[curId] = true;
+        folderCount++;
+
+        const fiIt = cur.folder.getFiles();
+        while (fiIt.hasNext()) {
+          if (files.length >= maxFiles) {
+            truncated = true;
+            break;
+          }
+          const fl = fiIt.next();
+          if (fl.isTrashed()) continue;
+          const fname = fl.getName();
+          if (!ALLOWED_EXT_RE.test(fname)) continue;
+          files.push({
+            id: fl.getId(),
+            name: fname,
+            size: fl.getSize(),
+            mimeType: fl.getMimeType(),
+            updatedAt: fl.getLastUpdated().toISOString(),
+            folderId: curId,
+            folderPath: cur.path
+          });
+        }
+        if (truncated) break;
+
+        if (cur.depth < maxDepth) {
+          const fIt = cur.folder.getFolders();
+          while (fIt.hasNext()) {
+            const sf = fIt.next();
+            if (sf.isTrashed()) continue;
+            queue.push({
+              folder: sf,
+              path: cur.path + ' / ' + sf.getName(),
+              depth: cur.depth + 1
+            });
+          }
+        }
+      }
+      if (queue.length > 0) truncated = true;
+      files.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+      return jsonOut({
+        ok: true,
+        root: { id: root.getId(), name: root.getName() },
+        files,
+        folderCount,
+        truncated
       });
     }
 

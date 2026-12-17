@@ -166,7 +166,9 @@ function createProject(name, opts) {
       fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif"
     },
     layers: [],
-    layoutElements: createDefaultLayoutElements(pageW, pageH, margin)
+    layoutElements: createDefaultLayoutElements(pageW, pageH, margin),
+    projectDriveFileId: '',
+    cloud: null
   };
 }
 
@@ -496,6 +498,20 @@ function normalizeLoadedStore(parsed) {
     }
     p.groupStates = (p.groupStates && typeof p.groupStates === 'object') ? p.groupStates : {};
     p.layerGroups = Array.isArray(p.layerGroups) ? p.layerGroups.map((g) => String(g || '').trim()).filter(Boolean) : [];
+    const legacyCloudFileId = (p.cloud && typeof p.cloud === 'object' && p.cloud.fileId)
+      ? String(p.cloud.fileId).trim()
+      : '';
+    p.projectDriveFileId = typeof p.projectDriveFileId === 'string'
+      ? p.projectDriveFileId.trim()
+      : (p.projectDriveFileId ? String(p.projectDriveFileId).trim() : '');
+    if (!p.projectDriveFileId && legacyCloudFileId) {
+      p.projectDriveFileId = legacyCloudFileId;
+    }
+    if (p.cloud && typeof p.cloud === 'object') {
+      if (!p.cloud.fileId && p.projectDriveFileId) p.cloud.fileId = p.projectDriveFileId;
+    } else {
+      p.cloud = p.projectDriveFileId ? { provider: 'gdrive', fileId: p.projectDriveFileId } : null;
+    }
     p.pageConfig = { preset: 'a4_portrait', w: 830, h: 1170, margin: 48, ...(p.pageConfig || {}) };
     p.reportMapView = { zoom: 1, panX: 0, panY: 0, ...(p.reportMapView || {}) };
     p.basemap = { enabled: false, opacity: 0.65, ...(p.basemap || {}) };
@@ -726,6 +742,7 @@ function handleIdbSaveOutcome(ok) {
 
 function saveStore(immediate) {
   if (typeof refreshLayerCloudBadges === 'function') refreshLayerCloudBadges();
+  if (typeof refreshProjectCloudStatusUI === 'function') refreshProjectCloudStatusUI();
   // Primary: High-capacity IndexedDB (supports hundreds of MB on iPad Safari/PWA)
   // Avoid synchronous JSON.stringify(store) to localStorage on every interaction —
   // datasets like province.json (>5MB) exceed localStorage quota and freeze the UI thread.

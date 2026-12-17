@@ -50,6 +50,7 @@
       <div class="topbar-divider">
         <div class="project-cluster">
           <select id="project-select" aria-label="Select Project"></select>
+          <button id="btn-topbar-save-project" type="button" class="touch-btn sm icon-btn topbar-proj-cloud-btn" title="Save project to Google Drive" aria-label="Save Project to Google Drive"><span aria-hidden="true" class="ms-icon" style="font-size:16px;">cloud_upload</span></button>
           <button id="btn-new-project" type="button" class="touch-btn sm icon-btn" title="New Project" aria-label="New Project"><span aria-hidden="true" class="ms-icon" style="font-size:16px;">add</span></button>
           <button id="btn-manage-project" type="button" class="touch-btn sm icon-btn" title="Manage Project (Rename, Clone, Delete)" aria-label="Manage Project"><span aria-hidden="true" class="ms-icon" style="font-size:16px;">more_horiz</span></button>
         </div>
@@ -1722,53 +1723,111 @@
 
       <div class="attr-modal-body" style="padding:14px;display:flex;flex-direction:column;gap:12px;">
         <!-- TAB 1: GOOGLE DRIVE CLOUD HUB BROWSER -->
-        <div id="cloud-tab-browser" style="display:flex;flex-direction:column;gap:10px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);">
-            <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:190px;">
-              <span class="field-label" style="margin:0;white-space:nowrap;">Profile:</span>
-              <select id="cloud-active-profile-select" style="flex:1;min-width:130px;background:var(--bg-panel);font-weight:650;"></select>
+        <div id="cloud-tab-browser" style="display:flex;flex-direction:column;gap:9px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 9px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);">
+            <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:170px;">
+              <span class="field-label" style="margin:0;white-space:nowrap;">Profile</span>
+              <select id="cloud-active-profile-select" style="flex:1;min-width:120px;background:var(--bg-panel);font-weight:650;"></select>
             </div>
-            <div style="display:flex;gap:5px;flex-wrap:nowrap;">
-              <button id="btn-cloud-new-folder" type="button" class="touch-btn sm" title="Create Subfolder in Current Folder">
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:nowrap;">
+              <span id="cloud-cache-badge" class="cloud-cache-badge hidden" title="Cached folder listing"></span>
+              <button id="btn-cloud-new-folder" type="button" class="touch-btn sm" title="New Subfolder">
                 <span aria-hidden="true" class="ms-icon" style="font-size:15px;">create_new_folder</span>
                 <span>Folder</span>
               </button>
-              <button id="btn-cloud-refresh" type="button" class="touch-btn sm" title="Refresh Folder">
+              <button id="btn-cloud-refresh" type="button" class="touch-btn sm" title="Refresh from Google Drive (clear cache)" aria-label="Refresh">
                 <span aria-hidden="true" class="ms-icon" style="font-size:15px;">refresh</span>
               </button>
             </div>
           </div>
 
-          <div id="cloud-not-configured-box" style="padding:16px;border-radius:10px;border:1px dashed var(--bd-hairline);background:var(--bg-subtle);text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;">
-            <span aria-hidden="true" class="ms-icon" style="font-size:32px;color:var(--accent);">cloud_off</span>
-            <div style="font-weight:700;font-size:14px;">ยังไม่ได้เชื่อมต่อ Google Drive Cloud Hub</div>
-            <p class="muted-hint" style="margin:0;max-width:440px;">
-              เชื่อมต่อโฟลเดอร์งานกลางของแผนก หรือโฟลเดอร์ Google Drive ส่วนตัว เพื่อเปิดไฟล์และกด Save ทับได้ทันทีจากทุกเครื่อง
-            </p>
+          <div id="cloud-not-configured-box" style="padding:20px 16px;border-radius:10px;border:1px dashed var(--bd-hairline);background:var(--bg-subtle);text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;">
+            <span aria-hidden="true" class="ms-icon" style="font-size:30px;color:var(--accent);">cloud_off</span>
+            <div style="font-weight:700;font-size:13.5px;">Google Drive Not Connected</div>
             <button id="btn-cloud-goto-setup" type="button" class="touch-btn active sm">
               <span aria-hidden="true" class="ms-icon" style="font-size:15px;">settings</span>
-              <span>ตั้งค่าการเชื่อมต่อ (Setup)</span>
+              <span>Open Setup</span>
             </button>
           </div>
 
           <div id="cloud-browser-panel" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
-            <!-- Breadcrumb Navigation -->
-            <div id="cloud-breadcrumb" style="display:flex;align-items:center;gap:2px;flex-wrap:wrap;padding:5px 8px;border-radius:8px;background:var(--bg-subtle);border:1px solid var(--bd-hairline);min-height:32px;"></div>
-
-            <!-- Folder & File Items -->
-            <div id="cloud-items-list" style="max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:2px 0;"></div>
-
-            <!-- Quick Save Actions to Current Folder -->
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--bd-hairline);">
-              <span id="cloud-browser-status" style="font-size:12px;color:var(--fg-muted);flex:1;min-width:160px;"></span>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button id="btn-cloud-save-active-layer" type="button" class="touch-btn soft-active sm" title="Save Active Layer (.geojson) into this folder">
-                  <span aria-hidden="true" class="ms-icon" style="font-size:15px;">cloud_upload</span>
-                  <span>Save Active Layer Here</span>
+            <!-- Quick-Jump & Search Strip -->
+            <div class="cloud-quick-bar">
+              <div class="toolbar-seg" role="group" aria-label="Quick Folders">
+                <button type="button" class="touch-btn sm active" data-cloud-jump="root" title="Root Folder">Root</button>
+                <button type="button" class="touch-btn sm" data-cloud-jump="layers" title="Layers Folder">Layers</button>
+                <button type="button" class="touch-btn sm" data-cloud-jump="projects" title="Projects Folder">Projects</button>
+                <button type="button" class="touch-btn sm" data-cloud-jump="recent" title="Recently Opened or Saved Files">Recent</button>
+              </div>
+              <div class="cloud-search-wrap">
+                <span aria-hidden="true" class="ms-icon cloud-search-icon">search</span>
+                <input id="cloud-search-input" type="search" placeholder="Search files…" autocomplete="off" aria-label="Search Drive Files">
+                <button id="btn-cloud-scan-all" type="button" class="cloud-scan-btn" title="Index all subfolders for instant search" aria-label="Index All Subfolders">
+                  <span aria-hidden="true" class="ms-icon" style="font-size:15px;">manage_search</span>
                 </button>
-                <button id="btn-cloud-save-project" type="button" class="touch-btn active sm" title="Save Full Project (.json) into this folder">
+              </div>
+            </div>
+
+            <!-- Breadcrumb Navigation -->
+            <div id="cloud-breadcrumb" style="display:flex;align-items:center;gap:2px;flex-wrap:wrap;padding:4px 8px;border-radius:8px;background:var(--bg-subtle);border:1px solid var(--bd-hairline);min-height:30px;"></div>
+
+            <!-- Folder & File Items (Tap to select; Import from bottom bar) -->
+            <div id="cloud-items-list" style="max-height:230px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;padding:2px 0;"></div>
+
+            <!-- 2-Step File Selection & Import Progress Bar -->
+            <div id="cloud-import-bar" class="cloud-import-bar hidden">
+              <div id="cloud-import-ready-view" class="cloud-import-row">
+                <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+                  <span aria-hidden="true" class="ms-icon" style="font-size:18px;color:var(--accent);flex-shrink:0;">description</span>
+                  <div style="min-width:0;">
+                    <div id="cloud-selected-name" style="font-weight:650;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
+                    <div id="cloud-selected-meta" style="font-size:11px;color:var(--fg-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                  <button id="btn-cloud-trash-selected" type="button" class="touch-btn danger sm" title="Move selected file to Drive Trash" aria-label="Move to Trash" style="min-height:28px;padding:2px 7px;">
+                    <span aria-hidden="true" class="ms-icon" style="font-size:15px;">delete</span>
+                  </button>
+                  <button id="btn-cloud-import-selected" type="button" class="touch-btn active sm" style="min-height:28px;padding:3px 12px;">
+                    <span aria-hidden="true" class="ms-icon" style="font-size:15px;">download</span>
+                    <span>Import</span>
+                  </button>
+                </div>
+              </div>
+              <div id="cloud-import-progress-view" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <span id="cloud-import-phase-label" style="font-size:12px;font-weight:600;color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+                  <button id="btn-cloud-import-cancel" type="button" class="touch-btn sm" style="min-height:24px;padding:1px 8px;font-size:11.5px;">Cancel</button>
+                </div>
+                <div class="cloud-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+                  <div id="cloud-import-progress-fill" class="cloud-progress-fill"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Layer Action & Status Row -->
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--bd-hairline);">
+              <span id="cloud-browser-status" style="font-size:12px;color:var(--fg-muted);flex:1;min-width:140px;"></span>
+              <button id="btn-cloud-save-active-layer" type="button" class="touch-btn soft-active sm" title="Save active layer (.geojson) into this folder">
+                <span aria-hidden="true" class="ms-icon" style="font-size:15px;">cloud_upload</span>
+                <span>Save Active Layer</span>
+              </button>
+            </div>
+
+            <!-- Dedicated Full-Project Sync Row (Independent from Layer Sync) -->
+            <div id="cloud-project-status-bar" class="cloud-project-bar">
+              <div style="display:flex;align-items:center;gap:7px;min-width:0;flex:1;">
+                <span id="cloud-project-status-pill" class="cloud-status-pill">Local</span>
+                <span id="cloud-project-file-label" class="cloud-project-file-label"></span>
+              </div>
+              <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                <button id="btn-cloud-save-project-copy" type="button" class="touch-btn sm hidden" title="Save as a new copy in the current folder">
+                  <span aria-hidden="true" class="ms-icon" style="font-size:15px;">file_copy</span>
+                  <span>Save Copy</span>
+                </button>
+                <button id="btn-cloud-save-project" type="button" class="touch-btn active sm" title="Save full project (.json) to Google Drive">
                   <span aria-hidden="true" class="ms-icon" style="font-size:15px;">save</span>
-                  <span>Save Project Here</span>
+                  <span>Save Project</span>
                 </button>
               </div>
             </div>
@@ -1792,11 +1851,11 @@
             <div class="grid-2">
               <div>
                 <label class="field-label" for="cloud-setup-name">Profile Name</label>
-                <input id="cloud-setup-name" type="text" placeholder="เช่น ถังกลางแผนก / Drive ส่วนตัว" style="background:var(--bg-panel);">
+                <input id="cloud-setup-name" type="text" placeholder="e.g. Team Drive / Personal Drive" style="background:var(--bg-panel);">
               </div>
               <div>
                 <label class="field-label" for="cloud-setup-pin">Passcode / PIN</label>
-                <input id="cloud-setup-pin" type="password" placeholder="รหัสผ่านที่ตั้งไว้ใน Apps Script" style="background:var(--bg-panel);">
+                <input id="cloud-setup-pin" type="password" placeholder="Passcode from Apps Script" style="background:var(--bg-panel);">
               </div>
             </div>
 
@@ -1824,22 +1883,22 @@
             <div id="cloud-setup-status" style="font-size:12.5px;color:var(--fg-muted);min-height:16px;"></div>
           </div>
 
-          <!-- Built-in 4-Step Guide & 1-Click Copy Apps Script for Personal or Team Drive -->
-          <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-panel);display:flex;flex-direction:column;gap:7px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-              <div style="font-weight:700;font-size:13.5px;">สร้างถังข้อมูลบน Google Drive ของคุณเอง (3 นาที)</div>
-              <button id="btn-cloud-copy-script" type="button" class="touch-btn soft-active sm">
+          <!-- Collapsible Apps Script Setup Guide (Clean & Compact) -->
+          <details class="cloud-guide-details">
+            <summary>
+              <span>Apps Script Bridge Setup</span>
+              <button id="btn-cloud-copy-script" type="button" class="touch-btn soft-active sm" onclick="event.stopPropagation();">
                 <span aria-hidden="true" class="ms-icon" style="font-size:15px;">content_copy</span>
-                <span>Copy Apps Script (.gs)</span>
+                <span>Copy Script (.gs)</span>
               </button>
-            </div>
-            <ol style="margin:0;padding-left:18px;font-size:12px;color:var(--fg-secondary);line-height:1.55;">
-              <li>สร้างโฟลเดอร์ใน Google Drive (เช่น <code>TGIS_Central_Hub</code>) แล้วคัดลอกรหัสหลัง <code>/folders/</code></li>
-              <li>เปิด <code>script.google.com</code> → New project → กด <b>Copy Apps Script</b> ด้านบนมาวาง → ใส่ <code>ROOT_FOLDER_ID</code> และ <code>DEPARTMENT_PIN</code></li>
-              <li>กด <b>Deploy → New deployment → Web app</b> (Execute as: <b>Me</b>, Who has access: <b>Anyone</b>)</li>
-              <li>นำ Web app URL และ PIN มากรอกด้านบนแล้วกด <b>Save &amp; Test Connection</b> (สามารถสร้างหลายโปรไฟล์เพื่อสลับระหว่าง <b>ถังกลางแผนก</b> กับ <b>Drive ส่วนตัว</b> ได้ทันที)</li>
+            </summary>
+            <ol style="margin:8px 0 0 0;padding-left:18px;font-size:12px;color:var(--fg-secondary);line-height:1.55;">
+              <li>Create a Google Drive folder and copy its ID after <code>/folders/</code>.</li>
+              <li>Open <code>script.google.com</code> → New project → paste the script → set <code>ROOT_FOLDER_ID</code> and <code>DEPARTMENT_PIN</code>.</li>
+              <li>Deploy → New deployment → Web app (Execute as: <b>Me</b>, Access: <b>Anyone</b>).</li>
+              <li>Paste the Web app URL and PIN above, then click <b>Save &amp; Test Connection</b>.</li>
             </ol>
-          </div>
+          </details>
         </div>
 
         <!-- TAB 3: PUBLIC DRIVE LINK, LOCAL FILES & GITHUB PRESETS (EXISTING) -->
@@ -2224,15 +2283,15 @@
         <div style="display:flex;flex-direction:column;gap:7px;">
           <button id="btn-conflict-pull" type="button" class="touch-btn soft-active" style="justify-content:flex-start;">
             <span aria-hidden="true" class="ms-icon" style="font-size:17px;">cloud_download</span>
-            <span>Pull Latest from Drive (ดึงเวอร์ชันล่าสุดมาแทน)</span>
+            <span>Pull Latest from Drive</span>
           </button>
           <button id="btn-conflict-overwrite" type="button" class="touch-btn danger" style="justify-content:flex-start;">
             <span aria-hidden="true" class="ms-icon" style="font-size:17px;">cloud_upload</span>
-            <span>Overwrite Drive File (บันทึกเวอร์ชันของคุณทับ)</span>
+            <span>Overwrite Drive File</span>
           </button>
           <button id="btn-conflict-copy" type="button" class="touch-btn" style="justify-content:flex-start;">
             <span aria-hidden="true" class="ms-icon" style="font-size:17px;">file_copy</span>
-            <span>Save as New Copy (บันทึกแยกเป็นไฟล์ใหม่)</span>
+            <span>Save as New Copy</span>
           </button>
         </div>
       </div>

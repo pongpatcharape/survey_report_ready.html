@@ -100,7 +100,8 @@ function doGet() {
   return jsonOut({
     ok: true,
     service: 'TGIS Drive Cloud Hub Bridge',
-    version: 1,
+    version: 2,
+    supportsMeta: true,
     configured: Boolean(ROOT_FOLDER_ID && ROOT_FOLDER_ID !== 'PASTE_YOUR_GOOGLE_DRIVE_FOLDER_ID_HERE')
   });
 }
@@ -129,8 +130,11 @@ function doPost(e) {
     }
 
     if (action === 'list') {
-      ensureSubfolder(root, 'Layers');
-      ensureSubfolder(root, 'Projects');
+      const isRootReq = !req.folderId || req.folderId === root.getId();
+      if (isRootReq) {
+        ensureSubfolder(root, 'Layers');
+        ensureSubfolder(root, 'Projects');
+      }
       const folder = resolveSafeFolder(req.folderId, root);
 
       const folders = [];
@@ -172,6 +176,70 @@ function doPost(e) {
       });
     }
 
+    if (action === 'listIndex') {
+      const maxDepth = Math.min(5, Math.max(1, Number(req.maxDepth) || 4));
+      const maxFiles = Math.min(500, Math.max(50, Number(req.maxFiles) || 400));
+      const maxFolders = 60;
+      const queue = [{ folder: root, path: root.getName(), depth: 0 }];
+      const visited = {};
+      const files = [];
+      let folderCount = 0;
+      let truncated = false;
+
+      while (queue.length > 0 && folderCount < maxFolders) {
+        const cur = queue.shift();
+        const curId = cur.folder.getId();
+        if (visited[curId]) continue;
+        visited[curId] = true;
+        folderCount++;
+
+        const fiIt = cur.folder.getFiles();
+        while (fiIt.hasNext()) {
+          if (files.length >= maxFiles) {
+            truncated = true;
+            break;
+          }
+          const fl = fiIt.next();
+          if (fl.isTrashed()) continue;
+          const fname = fl.getName();
+          if (!ALLOWED_EXT_RE.test(fname)) continue;
+          files.push({
+            id: fl.getId(),
+            name: fname,
+            size: fl.getSize(),
+            mimeType: fl.getMimeType(),
+            updatedAt: fl.getLastUpdated().toISOString(),
+            folderId: curId,
+            folderPath: cur.path
+          });
+        }
+        if (truncated) break;
+
+        if (cur.depth < maxDepth) {
+          const fIt = cur.folder.getFolders();
+          while (fIt.hasNext()) {
+            const sf = fIt.next();
+            if (sf.isTrashed()) continue;
+            queue.push({
+              folder: sf,
+              path: cur.path + ' / ' + sf.getName(),
+              depth: cur.depth + 1
+            });
+          }
+        }
+      }
+      if (queue.length > 0) truncated = true;
+      files.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+      return jsonOut({
+        ok: true,
+        root: { id: root.getId(), name: root.getName() },
+        files,
+        folderCount,
+        truncated
+      });
+    }
+
     if (action === 'createFolder') {
       const parent = resolveSafeFolder(req.parentId, root);
       const cleanName = String(req.name || '').trim().replace(/[\/\\:*?"<>|]+/g, '_');
@@ -183,6 +251,31 @@ function doPost(e) {
           id: created.getId(),
           name: created.getName(),
           updatedAt: created.getLastUpdated().toISOString()
+        }
+      });
+    }
+
+    if (action === 'getFileMeta') {
+      const fileId = String(req.fileId || '').trim();
+      if (!fileId) return jsonOut({ ok: false, error: 'fileId is required.' });
+      const file = DriveApp.getFileById(fileId);
+      if (file.isTrashed() || !isFileInsideRoot(file, root.getId())) {
+        return jsonOut({ ok: false, notFound: true, error: 'Access denied or file not found in Cloud Hub.' });
+      }
+      let parentId = '';
+      try {
+        const pIt = file.getParents();
+        if (pIt.hasNext()) parentId = pIt.next().getId();
+      } catch (_) {}
+      return jsonOut({
+        ok: true,
+        file: {
+          id: file.getId(),
+          name: file.getName(),
+          size: file.getSize(),
+          mimeType: file.getMimeType(),
+          updatedAt: file.getLastUpdated().toISOString(),
+          folderId: parentId
         }
       });
     }
@@ -257,8 +350,11 @@ function doPost(e) {
           });
         } else {
           existing.setContent(content);
-          if (req.fileName && String(req.fileName).trim() && String(req.fileName).trim() !== existing.getName()) {
-            existing.setName(String(req.fileName).trim());
+          if (req.fileName && String(req.fileName).trim()) {
+            const safeRename = String(req.fileName).trim().replace(/[\/\\:*?"<>|]+/g, '_');
+            if (ALLOWED_EXT_RE.test(safeRename) && safeRename !== existing.getName()) {
+              existing.setName(safeRename);
+            }
           }
           return jsonOut({
             ok: true,

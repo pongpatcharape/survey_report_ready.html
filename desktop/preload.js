@@ -13,6 +13,20 @@ contextBridge.exposeInMainWorld('tgisDesktop', {
   /** Save binary/text file using native Windows Save Dialog */
   saveFile: (payload) => ipcRenderer.invoke('tgis:save-file', payload),
 
+  /** Last remembered GeoPackage save directory */
+  getLastGpkgDir: () => ipcRenderer.invoke('tgis:get-last-gpkg-dir'),
+
+  /** PC Desktop Catalog Panel APIs (Read-Only GeoPackage & Folder Tree) */
+  catalogGetFolders: () => ipcRenderer.invoke('tgis:catalog-get-folders'),
+  catalogPickFolder: () => ipcRenderer.invoke('tgis:catalog-pick-folder'),
+  catalogRemoveFolder: (folderPath) => ipcRenderer.invoke('tgis:catalog-remove-folder', folderPath),
+  catalogListDir: (dirPath) => ipcRenderer.invoke('tgis:catalog-list-dir', dirPath),
+  catalogInspectGpkg: (filePath) => ipcRenderer.invoke('tgis:catalog-inspect-gpkg', filePath),
+  catalogReadGpkgLayer: (filePath, tableName) => ipcRenderer.invoke('tgis:catalog-read-gpkg-layer', { filePath, tableName }),
+  catalogWriteGpkgLayer: (payload) => ipcRenderer.invoke('tgis:catalog-write-gpkg-layer', payload),
+  catalogReadGisFile: (filePath) => ipcRenderer.invoke('tgis:catalog-read-gis-file', filePath),
+  catalogRevealPath: (targetPath) => ipcRenderer.invoke('tgis:catalog-reveal-path', targetPath),
+
   /** Export current Print Layout page directly to PDF via Chromium printToPDF */
   exportPdf: (options) => ipcRenderer.invoke('tgis:export-pdf', options),
 

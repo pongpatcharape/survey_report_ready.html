@@ -50,183 +50,23 @@
   }
 
   // --------------------------------------------------------------------------
-  // 1. CRC-32 & ZIP Writer / Reader (UTF-8 Thai-safe, Stored + Deflate)
+  // 1. CRC-32 & ZIP Writer / Reader (delegated to shared js/zip-utils.js TGISZip)
   // --------------------------------------------------------------------------
-  const CRC32_TABLE = (() => {
-    const t = new Uint32Array(256);
-    for (let i = 0; i < 256; i++) {
-      let c = i;
-      for (let j = 0; j < 8; j++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
-      t[i] = c >>> 0;
-    }
-    return t;
-  })();
+  function getZip() {
+    if (!global.TGISZip) throw new Error('TGISZip (zip-utils.js) is required.');
+    return global.TGISZip;
+  }
 
   function crc32(bytes) {
-    let c = 0xffffffff;
-    for (let i = 0; i < bytes.length; i++) c = CRC32_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
-    return (c ^ 0xffffffff) >>> 0;
+    return getZip().crc32(bytes);
   }
 
   function buildZipBytes(entries) {
-    const now = new Date();
-    const dosTime = ((now.getHours() & 0x1f) << 11) | ((now.getMinutes() & 0x3f) << 5) | ((now.getSeconds() >> 1) & 0x1f);
-    const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) & 0x7f) << 9) | (((now.getMonth() + 1) & 0xf) << 5) | (now.getDate() & 0x1f);
-
-    const localParts = [];
-    const centralParts = [];
-    let offset = 0;
-
-    entries.forEach((entry) => {
-      const nameBytes = textEnc.encode(entry.name);
-      const dataBytes = entry.data instanceof Uint8Array
-        ? entry.data
-        : (entry.data instanceof ArrayBuffer ? new Uint8Array(entry.data) : textEnc.encode(String(entry.data)));
-      const crc = crc32(dataBytes);
-      const size = dataBytes.length;
-
-      const lh = new Uint8Array(30 + nameBytes.length);
-      const lv = new DataView(lh.buffer);
-      lv.setUint32(0, 0x04034b50, true);
-      lv.setUint16(4, 20, true);
-      lv.setUint16(6, 0x0800, true);
-      lv.setUint16(8, 0, true);
-      lv.setUint16(10, dosTime, true);
-      lv.setUint16(12, dosDate, true);
-      lv.setUint32(14, crc, true);
-      lv.setUint32(18, size, true);
-      lv.setUint32(22, size, true);
-      lv.setUint16(26, nameBytes.length, true);
-      lv.setUint16(28, 0, true);
-      lh.set(nameBytes, 30);
-
-      localParts.push(lh, dataBytes);
-
-      const ch = new Uint8Array(46 + nameBytes.length);
-      const cv = new DataView(ch.buffer);
-      cv.setUint32(0, 0x02014b50, true);
-      cv.setUint16(4, 20, true);
-      cv.setUint16(6, 20, true);
-      cv.setUint16(8, 0x0800, true);
-      cv.setUint16(10, 0, true);
-      cv.setUint16(12, dosTime, true);
-      cv.setUint16(14, dosDate, true);
-      cv.setUint32(16, crc, true);
-      cv.setUint32(20, size, true);
-      cv.setUint32(24, size, true);
-      cv.setUint16(28, nameBytes.length, true);
-      cv.setUint16(30, 0, true);
-      cv.setUint16(32, 0, true);
-      cv.setUint16(34, 0, true);
-      cv.setUint16(36, 0, true);
-      cv.setUint32(38, 0, true);
-      cv.setUint32(42, offset, true);
-      ch.set(nameBytes, 46);
-      centralParts.push(ch);
-
-      offset += lh.length + size;
-    });
-
-    const centralSize = centralParts.reduce((s, p) => s + p.length, 0);
-    const eocd = new Uint8Array(22);
-    const ev = new DataView(eocd.buffer);
-    ev.setUint32(0, 0x06054b50, true);
-    ev.setUint16(4, 0, true);
-    ev.setUint16(6, 0, true);
-    ev.setUint16(8, entries.length, true);
-    ev.setUint16(10, entries.length, true);
-    ev.setUint32(12, centralSize, true);
-    ev.setUint32(16, offset, true);
-    ev.setUint16(20, 0, true);
-
-    const totalLen = offset + centralSize + 22;
-    const out = new Uint8Array(totalLen);
-    let pos = 0;
-    for (const p of localParts) { out.set(p, pos); pos += p.length; }
-    for (const p of centralParts) { out.set(p, pos); pos += p.length; }
-    out.set(eocd, pos);
-    return out;
-  }
-
-  async function inflateRawBytes(compressed) {
-    if (typeof DecompressionStream !== 'undefined') {
-      const ds = new DecompressionStream('deflate-raw');
-      const writer = ds.writable.getWriter();
-      writer.write(compressed);
-      writer.close();
-      const chunks = [];
-      const reader = ds.readable.getReader();
-      let total = 0;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        chunks.push(value);
-        total += value.length;
-      }
-      const out = new Uint8Array(total);
-      let off = 0;
-      for (const c of chunks) { out.set(c, off); off += c.length; }
-      return out;
-    }
-    throw new Error('This browser does not support deflate-raw DecompressionStream for compressed ZIP/KMZ.');
+    return getZip().buildZipBytes(entries);
   }
 
   async function readZipEntries(arrayBuffer) {
-    const bytes = arrayBuffer instanceof Uint8Array ? arrayBuffer : new Uint8Array(arrayBuffer);
-    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-
-    // Find End of Central Directory (0x06054b50) scanning backwards
-    let eocdPos = -1;
-    const minPos = Math.max(0, bytes.length - 65557);
-    for (let i = bytes.length - 22; i >= minPos; i--) {
-      if (dv.getUint32(i, true) === 0x06054b50) {
-        eocdPos = i;
-        break;
-      }
-    }
-    if (eocdPos < 0) throw new Error('Invalid ZIP/KMZ archive (missing EOCD signature).');
-
-    const totalEntries = dv.getUint16(eocdPos + 10, true);
-    const cdOffset = dv.getUint32(eocdPos + 16, true);
-    const result = [];
-    let pos = cdOffset;
-
-    for (let i = 0; i < totalEntries; i++) {
-      if (pos + 46 > bytes.length || dv.getUint32(pos, true) !== 0x02014b50) break;
-      const flags = dv.getUint16(pos + 8, true);
-      const method = dv.getUint16(pos + 10, true);
-      const compSize = dv.getUint32(pos + 20, true);
-      const nameLen = dv.getUint16(pos + 28, true);
-      const extraLen = dv.getUint16(pos + 30, true);
-      const commentLen = dv.getUint16(pos + 32, true);
-      const localOff = dv.getUint32(pos + 42, true);
-
-      const rawName = bytes.subarray(pos + 46, pos + 46 + nameLen);
-      const name = (flags & 0x0800) ? textDecUtf8.decode(rawName) : decodeSmartText(rawName);
-      pos += 46 + nameLen + extraLen + commentLen;
-
-      if (name.endsWith('/') || name.startsWith('__MACOSX/')) continue;
-
-      if (localOff + 30 > bytes.length || dv.getUint32(localOff, true) !== 0x04034b50) continue;
-      const lNameLen = dv.getUint16(localOff + 26, true);
-      const lExtraLen = dv.getUint16(localOff + 28, true);
-      const dataStart = localOff + 30 + lNameLen + lExtraLen;
-      if (dataStart < 0 || dataStart + compSize > bytes.length) {
-        throw new Error(`Corrupted or truncated ZIP entry "${name}".`);
-      }
-      const slice = bytes.subarray(dataStart, dataStart + compSize);
-
-      let data;
-      if (method === 0) {
-        data = new Uint8Array(slice);
-      } else if (method === 8) {
-        data = await inflateRawBytes(slice);
-      } else {
-        throw new Error(`Unsupported ZIP compression method (${method}) for "${name}"`);
-      }
-      result.push({ name, data });
-    }
-    return result;
+    return getZip().readZipEntries(arrayBuffer);
   }
 
   function isValidUtf8Bytes(bytes) {
@@ -329,8 +169,26 @@
     return out;
   }
 
+  const xmlTagIndexCache = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+
   function allByLocalName(root, localName) {
     const target = localName.toLowerCase();
+    if (xmlTagIndexCache && root && typeof root === 'object') {
+      let byTag = xmlTagIndexCache.get(root);
+      if (!byTag) {
+        byTag = new Map();
+        const all = root.getElementsByTagName('*');
+        for (let i = 0; i < all.length; i++) {
+          const el = all[i];
+          const k = (el.localName || el.nodeName).toLowerCase();
+          let arr = byTag.get(k);
+          if (!arr) { arr = []; byTag.set(k, arr); }
+          arr.push(el);
+        }
+        xmlTagIndexCache.set(root, byTag);
+      }
+      return byTag.get(target) || [];
+    }
     const all = root.getElementsByTagName('*');
     const out = [];
     for (let i = 0; i < all.length; i++) {
@@ -556,12 +414,16 @@
     return { layers, groupName: isMixed ? baseName : '' };
   }
 
-  async function parseKmzBytes(arrayBuffer, filename) {
+  async function unzipKmzToKmlText(arrayBuffer, filename) {
     const entries = await readZipEntries(arrayBuffer);
     const kmlEntry = entries.find((e) => /^doc\.kml$/i.test(e.name)) ||
       entries.find((e) => /\.kml$/i.test(e.name));
     if (!kmlEntry) throw new Error(`No .kml file found inside KMZ "${filename}".`);
-    const kmlText = decodeSmartText(kmlEntry.data);
+    return decodeSmartText(kmlEntry.data);
+  }
+
+  async function parseKmzBytes(arrayBuffer, filename) {
+    const kmlText = await runIoWorkerOrLocal('unzipKmzToKmlText', unzipKmzToKmlText, [arrayBuffer, filename]);
     return parseKmlText(kmlText, filename);
   }
 
@@ -700,10 +562,28 @@
   function detectPrjUtmZone(prjText) {
     const t = String(prjText || '');
     if (!t) return null;
-    if (/UTM[_\s]*Zone[_\s]*47N|EPSG.*?32647|Zone_47N/i.test(t)) return 47;
-    if (/UTM[_\s]*Zone[_\s]*48N|EPSG.*?32648|Zone_48N/i.test(t)) return 48;
+    if (/UTM[_\s]*Zone[_\s]*47N|EPSG.*?32647|EPSG.*?24047|Zone_47N/i.test(t)) return 47;
+    if (/UTM[_\s]*Zone[_\s]*48N|EPSG.*?32648|EPSG.*?24048|Zone_48N/i.test(t)) return 48;
     const m = t.match(/UTM[_\s]*Zone[_\s]*(\d{1,2})N/i);
     if (m) return parseInt(m[1], 10);
+    return null;
+  }
+
+  function detectPrjCrs(prjText) {
+    const t = String(prjText || '');
+    if (!t) return null;
+    if (/3857|900913|Pseudo[\s_-]*Mercator|Popular[\s_-]*Visualisation|Web[\s_-]*Mercator/i.test(t)) {
+      return { datum: 'webmercator', srsId: 3857, utmZone: null };
+    }
+    const isIndian1975 = /Indian[\s_-]*1975|Everest|EPSG.*?24047|EPSG.*?24048|EPSG.*?4240/i.test(t);
+    const zone = detectPrjUtmZone(t);
+    if (isIndian1975) {
+      if (zone) return { datum: 'indian1975', srsId: zone === 48 ? 24048 : 24047, utmZone: zone };
+      return { datum: 'indian1975', srsId: 4240, utmZone: null };
+    }
+    if (zone) {
+      return { datum: 'wgs84', srsId: 32600 + zone, utmZone: zone };
+    }
     return null;
   }
 
@@ -829,10 +709,38 @@
       if (!outers.length) {
         // Fallback: some non-compliant SHPs store CCW outers
         holes.forEach((r) => outers.push([r]));
-      } else {
+      } else if (holes.length) {
+        const computeRingBox = (ring) => {
+          if (global.TGISSpatialIndex && global.TGISSpatialIndex.bboxOfRing) {
+            return global.TGISSpatialIndex.bboxOfRing(ring);
+          }
+          let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+          for (let i = 0; i < ring.length; i++) {
+            const p = ring[i];
+            if (p[0] < minX) minX = p[0];
+            if (p[1] < minY) minY = p[1];
+            if (p[0] > maxX) maxX = p[0];
+            if (p[1] > maxY) maxY = p[1];
+          }
+          return [minX, minY, maxX, maxY];
+        };
+        const outerMeta = outers.map((o) => ({ poly: o, bbox: computeRingBox(o[0]) }));
+        const outerIdx = (global.TGISSpatialIndex && outerMeta.length >= 24)
+          ? global.TGISSpatialIndex.createSpatialIndex(outerMeta, (m) => m.bbox)
+          : null;
         holes.forEach((h) => {
           const testPt = h[0];
-          const parent = outers.find((o) => pointInRingSimple(testPt, o[0]));
+          const cands = outerIdx ? outerIdx.queryPoint(testPt[0], testPt[1]) : outerMeta;
+          let parent = null;
+          for (let i = 0; i < cands.length; i++) {
+            const c = cands[i];
+            const b = c.bbox;
+            if (!outerIdx && (testPt[0] < b[0] || testPt[0] > b[2] || testPt[1] < b[1] || testPt[1] > b[3])) continue;
+            if (pointInRingSimple(testPt, c.poly[0])) {
+              parent = c.poly;
+              break;
+            }
+          }
           if (parent) parent.push(h);
           else outers.push([h]);
         });
@@ -856,11 +764,30 @@
     const maxX = dv.getFloat64(52, true);
     const maxY = dv.getFloat64(60, true);
 
-    let utmZone = detectPrjUtmZone(prjText);
-    if (!utmZone && (Math.abs(minX) > 180 || Math.abs(maxX) > 180 || Math.abs(minY) > 90 || Math.abs(maxY) > 90)) {
-      utmZone = Number(defaultUtmZone) || 47;
+    const prjCrs = detectPrjCrs(prjText);
+    const isOutsideWgs84 = Math.abs(minX) > 180 || Math.abs(maxX) > 180 || Math.abs(minY) > 90 || Math.abs(maxY) > 90;
+    let utmZone = (prjCrs && prjCrs.utmZone) || null;
+    let coordTransform = null;
+
+    if (prjCrs && prjCrs.datum === 'webmercator') {
+      coordTransform = (x, y) => geo.webMercatorToWgs84(x, y);
+    } else if (prjCrs && prjCrs.datum === 'indian1975') {
+      if (isOutsideWgs84) {
+        utmZone = utmZone || Number(defaultUtmZone) || 47;
+        coordTransform = (x, y) => geo.indian1975UtmToWgs84(x, y, utmZone);
+      } else {
+        coordTransform = (x, y) => geo.indian1975GeoToWgs84(x, y);
+      }
+    } else if (utmZone) {
+      coordTransform = (x, y) => geo.utmToWgs84(x, y, utmZone);
+    } else if (isOutsideWgs84) {
+      if ((Math.abs(minX) > 1000000 || Math.abs(maxX) > 1000000) && Math.abs(maxX) <= 20037508.5 && Math.abs(maxY) <= 20037508.5) {
+        coordTransform = (x, y) => geo.webMercatorToWgs84(x, y);
+      } else {
+        utmZone = Number(defaultUtmZone) || 47;
+        coordTransform = (x, y) => geo.utmToWgs84(x, y, utmZone);
+      }
     }
-    const coordTransform = utmZone ? ((x, y) => geo.utmToWgs84(x, y, utmZone)) : null;
 
     const dbfRows = dbfBytes ? parseDbfBytes(dbfBytes, cpgText) : [];
     const features = [];
@@ -1195,57 +1122,203 @@
   }
 
   // --------------------------------------------------------------------------
-  // 4. CSV Coordinate Parser & Point Builder
+  // 4. Tabular Coordinate Parser (CSV / TXT / TSV / XLSX) & Point Builder
   // --------------------------------------------------------------------------
-  function parseCsvText(rawText) {
-    const text = String(rawText || '').replace(/^\uFEFF/, '');
-    const firstLine = (text.split(/\r?\n/)[0] || '');
-    const semiCnt = (firstLine.match(/;/g) || []).length;
-    const tabCnt = (firstLine.match(/\t/g) || []).length;
-    const commaCnt = (firstLine.match(/,/g) || []).length;
-    const delim = tabCnt > commaCnt && tabCnt >= semiCnt ? '\t' : (semiCnt > commaCnt ? ';' : ',');
+  function normalizeTableHeaders(rawHeaderRow, colCount) {
+    const used = new Set();
+    const out = [];
+    const len = Math.max(colCount || 0, Array.isArray(rawHeaderRow) ? rawHeaderRow.length : 0);
+    for (let i = 0; i < len; i++) {
+      const base = (rawHeaderRow && rawHeaderRow[i] !== undefined && String(rawHeaderRow[i]).trim() !== '')
+        ? String(rawHeaderRow[i]).trim()
+        : `Col_${i + 1}`;
+      let uniq = base;
+      let n = 2;
+      while (used.has(uniq)) uniq = `${base}_${n++}`;
+      used.add(uniq);
+      out.push(uniq);
+    }
+    return out;
+  }
 
+  function extractTableFromRawRows(rawRows, hasHeader) {
+    const nonEmpty = (Array.isArray(rawRows) ? rawRows : []).filter((r) =>
+      Array.isArray(r) && r.some((c) => c !== undefined && c !== null && String(c).trim() !== '')
+    );
+    const useHeader = hasHeader !== false;
+    if (useHeader && nonEmpty.length < 2) {
+      throw new Error('Table must have at least a header row and 1 data row (or uncheck "First row is header").');
+    }
+    if (!useHeader && nonEmpty.length < 1) {
+      throw new Error('Table has no data rows.');
+    }
+    let maxCols = 0;
+    for (let i = 0; i < nonEmpty.length; i++) {
+      if (nonEmpty[i].length > maxCols) maxCols = nonEmpty[i].length;
+    }
+    const headers = useHeader
+      ? normalizeTableHeaders(nonEmpty[0], maxCols)
+      : normalizeTableHeaders([], maxCols);
+    const body = useHeader ? nonEmpty.slice(1) : nonEmpty;
+    const dataRows = body.map((r) => {
+      const obj = {};
+      for (let i = 0; i < headers.length; i++) {
+        const v = r[i];
+        obj[headers[i]] = (v !== undefined && v !== null) ? String(v).trim() : '';
+      }
+      return obj;
+    });
+    return { headers, rows: dataRows, hasHeader: useHeader, rawRowCount: nonEmpty.length };
+  }
+
+  function detectTextDelimiter(text) {
+    const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 5);
+    if (!lines.length) return ',';
+    const candidates = ['\t', ';', ',', '|'];
+    const counts = { '\t': 0, ';': 0, ',': 0, '|': 0 };
+    for (let li = 0; li < lines.length; li++) {
+      const line = lines[li];
+      let inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') { inQ = !inQ; continue; }
+        if (!inQ && counts[ch] !== undefined) counts[ch]++;
+      }
+    }
+    let bestDelim = ',';
+    let bestCnt = 0;
+    for (let i = 0; i < candidates.length; i++) {
+      const d = candidates[i];
+      if (counts[d] > bestCnt) {
+        bestCnt = counts[d];
+        bestDelim = d;
+      }
+    }
+    if (bestCnt > 0) return bestDelim;
+    // No standard delimiter found -> check whitespace-separated survey TXT
+    const wsCols = lines[0].split(/\s+/).filter(Boolean).length;
+    if (wsCols >= 2) return ' ';
+    return ',';
+  }
+
+  function parseWhitespaceRows(text) {
+    const lines = String(text || '').split(/\r?\n/);
     const rows = [];
-    let row = [];
-    let field = '';
-    let inQuotes = false;
-    for (let i = 0; i < text.length; i++) {
-      const ch = text[i];
-      if (inQuotes) {
-        if (ch === '"') {
-          if (text[i + 1] === '"') { field += '"'; i++; }
-          else inQuotes = false;
-        } else {
-          field += ch;
-        }
-      } else {
-        if (ch === '"') {
+    for (let li = 0; li < lines.length; li++) {
+      const line = lines[li].trim();
+      if (!line) continue;
+      const row = [];
+      let field = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQuotes) {
+          if (ch === '"') {
+            if (line[i + 1] === '"') { field += '"'; i++; }
+            else inQuotes = false;
+          } else {
+            field += ch;
+          }
+        } else if (ch === '"' && field === '') {
           inQuotes = true;
-        } else if (ch === delim) {
-          row.push(field.trim());
-          field = '';
-        } else if (ch === '\r' || ch === '\n') {
-          if (ch === '\r' && text[i + 1] === '\n') i++;
-          row.push(field.trim());
-          if (row.some((c) => c !== '')) rows.push(row);
-          row = [];
-          field = '';
+        } else if (ch === ' ' || ch === '\t') {
+          if (field !== '') {
+            row.push(field.trim());
+            field = '';
+          }
         } else {
           field += ch;
         }
       }
+      if (field !== '') row.push(field.trim());
+      if (row.length) rows.push(row);
     }
-    row.push(field.trim());
-    if (row.some((c) => c !== '')) rows.push(row);
+    return rows;
+  }
 
-    if (rows.length < 2) throw new Error('CSV must have at least a header row and 1 data row.');
-    const headers = rows[0].map((h, i) => h || `Col_${i + 1}`);
-    const dataRows = rows.slice(1).map((r) => {
-      const obj = {};
-      headers.forEach((h, i) => { obj[h] = r[i] !== undefined ? r[i] : ''; });
-      return obj;
-    });
-    return { headers, rows: dataRows, delimiter: delim };
+  function parseCsvText(rawText, opts) {
+    const o = opts || {};
+    const text = String(rawText || '').replace(/^\uFEFF/, '');
+    const reqDelim = o.delimiter && o.delimiter !== 'auto' ? o.delimiter : null;
+    const delim = reqDelim || detectTextDelimiter(text);
+    const hasHeader = o.hasHeader !== false;
+
+    let rows;
+    if (delim === ' ') {
+      rows = parseWhitespaceRows(text);
+    } else {
+      rows = [];
+      let row = [];
+      let field = '';
+      let inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (inQuotes) {
+          if (ch === '"') {
+            if (text[i + 1] === '"') { field += '"'; i++; }
+            else inQuotes = false;
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '"' && field.trim() === '') {
+            inQuotes = true;
+            field = '';
+          } else if (ch === delim) {
+            row.push(field.trim());
+            field = '';
+          } else if (ch === '\r' || ch === '\n') {
+            if (ch === '\r' && text[i + 1] === '\n') i++;
+            row.push(field.trim());
+            if (row.some((c) => c !== '')) rows.push(row);
+            row = [];
+            field = '';
+          } else {
+            field += ch;
+          }
+        }
+      }
+      row.push(field.trim());
+      if (row.some((c) => c !== '')) rows.push(row);
+    }
+
+    const extracted = extractTableFromRawRows(rows, hasHeader);
+    return {
+      headers: extracted.headers,
+      rows: extracted.rows,
+      delimiter: delim,
+      hasHeader: extracted.hasHeader,
+      rawRowCount: extracted.rawRowCount
+    };
+  }
+
+  function parseCoordScalar(rawVal) {
+    const s = String(rawVal ?? '').trim();
+    if (!s) return null;
+    // Fast path: plain decimal number (optional thousands separator like 587,420.5)
+    const cleanNum = /^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(s) ? s.replace(/,/g, '') : s;
+    if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(cleanNum)) {
+      const n = parseFloat(cleanNum);
+      if (isFinite(n)) return { value: n, isDms: false, dir: '' };
+    }
+    // DMS path: reuse TGISField.parseDmsToken when available, plus standalone fallback for Worker/Node
+    if (global.TGISField && typeof global.TGISField.parseDmsToken === 'function') {
+      const parsed = global.TGISField.parseDmsToken(s);
+      if (parsed && isFinite(parsed.dd)) {
+        return { value: parsed.dd, isDms: true, dir: parsed.dir || '' };
+      }
+    }
+    const m = s.match(/^([NSEW])?\s*([+-]?\d+(?:\.\d+)?)\s*(?:[°ºd\s]\s*(\d+(?:\.\d+)?))?\s*(?:['′’m\s]\s*(\d+(?:\.\d+)?))?\s*(?:["″”s])?\s*([NSEW])?$/i);
+    if (!m) return null;
+    const dir = (m[1] || m[5] || '').toUpperCase();
+    const deg = parseFloat(m[2]);
+    const min = m[3] !== undefined ? parseFloat(m[3]) : 0;
+    const sec = m[4] !== undefined ? parseFloat(m[4]) : 0;
+    if (!isFinite(deg) || !isFinite(min) || !isFinite(sec)) return null;
+    if (min >= 60 || sec >= 60) return null;
+    let dd = Math.abs(deg) + min / 60 + sec / 3600;
+    if (deg < 0 || dir === 'S' || dir === 'W') dd = -dd;
+    return { value: dd, isDms: Boolean(dir || m[3] !== undefined), dir };
   }
 
   function detectCsvCoordConfig(headers, rows, defaultUtmZone) {
@@ -1256,32 +1329,72 @@
       }
       return '';
     };
-    const xCol = findCol([
-      /^(lon|lng|long|longitude|centroid_lon|lon_dd)$/i,
+    let xCol = findCol([
+      /^(lon|lng|long|longitude|centroid_lon|lon_dd|lon_dms)$/i,
       /^(easting|utm_e|utm_x|coord_x|^e$|^x$)$/i,
       /(longitude|lon|lng|easting|ลองจิจูด|ตะวันออก)/i
-    ]) || headers[0] || '';
-    const yCol = findCol([
-      /^(lat|latitude|centroid_lat|lat_dd)$/i,
+    ]);
+    let yCol = findCol([
+      /^(lat|latitude|centroid_lat|lat_dd|lat_dms)$/i,
       /^(northing|utm_n|utm_y|coord_y|^n$|^y$)$/i,
       /(latitude|lat|northing|ละติจูด|เหนือ)/i
-    ]) || headers[1] || headers[0] || '';
+    ]);
+
+    const sample = rows.slice(0, 20);
+    // Fallback for headerless or non-standard column names: inspect sample coordinate values
+    if ((!xCol || !yCol) && headers.length >= 2 && sample.length > 0) {
+      const colStats = headers.map((h) => {
+        let valid = 0, ewHits = 0, nsHits = 0, sumAbs = 0, utmE = 0, utmN = 0, lonLike = 0, latLike = 0;
+        for (let i = 0; i < sample.length; i++) {
+          const p = parseCoordScalar(sample[i][h]);
+          if (!p) continue;
+          valid++;
+          sumAbs += Math.abs(p.value);
+          if (p.dir === 'E' || p.dir === 'W') ewHits++;
+          if (p.dir === 'N' || p.dir === 'S') nsHits++;
+          if (p.value >= 100000 && p.value <= 900000) utmE++;
+          if (p.value > 900000 && p.value <= 10000000) utmN++;
+          if (p.value >= 90 && p.value <= 180) lonLike++;
+          if (p.value >= -90 && p.value <= 90) latLike++;
+        }
+        return { h, valid, ewHits, nsHits, avgAbs: valid ? sumAbs / valid : 0, utmE, utmN, lonLike, latLike };
+      }).filter((s) => s.valid >= Math.max(1, Math.floor(sample.length * 0.5)));
+
+      if (!xCol) {
+        const ew = colStats.find((s) => s.ewHits > 0 && s.h !== yCol);
+        const ue = colStats.find((s) => s.utmE > 0 && s.utmN === 0 && s.h !== yCol);
+        const ll = colStats.find((s) => s.lonLike > 0 && s.h !== yCol);
+        xCol = (ew || ue || ll || colStats.find((s) => s.h !== yCol) || { h: headers[0] || '' }).h;
+      }
+      if (!yCol) {
+        const ns = colStats.find((s) => s.nsHits > 0 && s.h !== xCol);
+        const un = colStats.find((s) => s.utmN > 0 && s.h !== xCol);
+        const la = colStats.find((s) => s.latLike > 0 && s.lonLike === 0 && s.h !== xCol);
+        yCol = (ns || un || la || colStats.find((s) => s.h !== xCol) || { h: headers[1] || headers[0] || '' }).h;
+      }
+    }
+
+    if (!xCol) xCol = headers[0] || '';
+    if (!yCol) yCol = headers[1] || headers[0] || '';
 
     // Guess CRS from sample values
     let crs = 'wgs84';
-    const sample = rows.slice(0, 20);
     let utmHits = 0;
+    let dmsHits = 0;
     for (let i = 0; i < sample.length; i++) {
-      const xv = parseFloat(sample[i][xCol]);
-      const yv = parseFloat(sample[i][yCol]);
-      if (isFinite(xv) && isFinite(yv) && (Math.abs(xv) > 180 || Math.abs(yv) > 90)) {
-        utmHits++;
+      const px = parseCoordScalar(sample[i][xCol]);
+      const py = parseCoordScalar(sample[i][yCol]);
+      if (px && py) {
+        if (px.isDms || py.isDms) dmsHits++;
+        if (Math.abs(px.value) > 180 || Math.abs(py.value) > 90) {
+          utmHits++;
+        }
       }
     }
     if (utmHits > 0) {
       crs = (Number(defaultUtmZone) === 48) ? 'utm48' : 'utm47';
     }
-    return { xCol, yCol, crs };
+    return { xCol, yCol, crs, isDms: dmsHits > 0 };
   }
 
   function buildPointFeaturesFromCsv(headers, rows, opts) {
@@ -1289,38 +1402,297 @@
     const xCol = opts.xCol;
     const yCol = opts.yCol;
     const crs = opts.crs || 'wgs84';
+    const selectedFields = Array.isArray(opts.selectedFields)
+      ? opts.selectedFields
+      : (opts.selectedFields instanceof Set ? Array.from(opts.selectedFields) : null);
     const features = [];
     let skipped = 0;
     const nowIso = new Date().toISOString();
 
     rows.forEach((r) => {
-      const rawX = parseFloat(String(r[xCol] ?? '').replace(/,/g, ''));
-      const rawY = parseFloat(String(r[yCol] ?? '').replace(/,/g, ''));
-      if (!isFinite(rawX) || !isFinite(rawY)) { skipped++; return; }
+      const px = parseCoordScalar(r[xCol]);
+      const py = parseCoordScalar(r[yCol]);
+      if (!px || !py) { skipped++; return; }
 
+      let rawX = px.value;
+      let rawY = py.value;
       let lon = rawX, lat = rawY;
       if (crs === 'utm47' || crs === 'utm48') {
         const zone = crs === 'utm48' ? 48 : 47;
         [lon, lat] = geo.utmToWgs84(rawX, rawY, zone);
+      } else if (px.dir && py.dir) {
+        // Auto-correct if user mapped Lat(N/S) into X and Lon(E/W) into Y
+        if ((px.dir === 'N' || px.dir === 'S') && (py.dir === 'E' || py.dir === 'W')) {
+          lat = rawX;
+          lon = rawY;
+        }
       }
       if (!isFinite(lon) || !isFinite(lat) || lon < -180 || lon > 180 || lat < -90 || lat > 90) {
         skipped++;
         return;
       }
+      const userProps = {};
+      if (selectedFields) {
+        for (let i = 0; i < selectedFields.length; i++) {
+          const k = selectedFields[i];
+          if (k in r) userProps[k] = r[k];
+        }
+      } else {
+        Object.assign(userProps, r);
+      }
       features.push({
         type: 'Feature',
         properties: {
-          uid: makeUid('csv'),
+          uid: makeUid('pt'),
           deleted: false,
           updated: nowIso,
-          ...r
+          ...userProps
         },
-        geometry: { type: 'MultiPoint', coordinates: [[lon, lat]] }
+        geometry: { type: 'MultiPoint', coordinates: [[+lon.toFixed(7), +lat.toFixed(7)]] }
       });
     });
 
     if (!features.length) throw new Error('No valid coordinate rows found with the selected X/Y columns and CRS.');
     return { features, skipped };
+  }
+
+  // --------------------------------------------------------------------------
+  // 4b. Pure-JS Offline Excel (.xlsx) Reader (OOXML via TGISZip)
+  // --------------------------------------------------------------------------
+  function xlsxColLettersToIndex(letters) {
+    let idx = 0;
+    const up = String(letters || '').toUpperCase();
+    for (let i = 0; i < up.length; i++) {
+      const code = up.charCodeAt(i);
+      if (code >= 65 && code <= 90) {
+        idx = idx * 26 + (code - 64);
+      }
+    }
+    return Math.max(0, idx - 1);
+  }
+
+  function xmlUnescape(str) {
+    return String(str || '')
+      .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+      .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&amp;/g, '&');
+  }
+
+  function parseXlsxXmlDoc(xmlStr) {
+    if (typeof DOMParser !== 'undefined') {
+      const doc = new DOMParser().parseFromString(xmlStr, 'application/xml');
+      if (!doc.getElementsByTagName('parsererror').length) return doc;
+    }
+    return null;
+  }
+
+  function parseXlsxSharedStrings(xmlStr) {
+    const out = [];
+    if (!xmlStr) return out;
+    const doc = parseXlsxXmlDoc(xmlStr);
+    if (doc) {
+      const sis = allByLocalName(doc, 'si');
+      for (let i = 0; i < sis.length; i++) {
+        const ts = allByLocalName(sis[i], 't');
+        let s = '';
+        for (let j = 0; j < ts.length; j++) s += ts[j].textContent || '';
+        out.push(s);
+      }
+      return out;
+    }
+    // Regex fallback (Node / Worker without DOMParser)
+    const siRe = /<si\b[^>]*>([\s\S]*?)<\/si>/gi;
+    let m;
+    while ((m = siRe.exec(xmlStr)) !== null) {
+      const tRe = /<t(?:\s+[^>]*)?>([\s\S]*?)<\/t>/gi;
+      let s = '';
+      let tm;
+      while ((tm = tRe.exec(m[1])) !== null) s += xmlUnescape(tm[1]);
+      out.push(s);
+    }
+    return out;
+  }
+
+  function parseXlsxWorksheetRows(xmlStr, sharedStrings) {
+    const rawRows = [];
+    if (!xmlStr) return rawRows;
+    const doc = parseXlsxXmlDoc(xmlStr);
+    if (doc) {
+      const rowEls = allByLocalName(doc, 'row');
+      for (let ri = 0; ri < rowEls.length; ri++) {
+        const cells = childrenByLocalName(rowEls[ri], 'c');
+        const arr = [];
+        let fallbackCol = 0;
+        for (let ci = 0; ci < cells.length; ci++) {
+          const c = cells[ci];
+          const ref = c.getAttribute('r') || '';
+          const colMatch = ref.match(/^([A-Za-z]+)/);
+          const colIdx = colMatch ? xlsxColLettersToIndex(colMatch[1]) : fallbackCol;
+          fallbackCol = colIdx + 1;
+          const t = c.getAttribute('t') || '';
+          let val = '';
+          if (t === 's') {
+            const vEl = childByLocalName(c, 'v');
+            const si = vEl ? parseInt(vEl.textContent, 10) : -1;
+            val = (si >= 0 && sharedStrings[si] !== undefined) ? sharedStrings[si] : '';
+          } else if (t === 'inlineStr') {
+            const isEl = childByLocalName(c, 'is');
+            if (isEl) {
+              const ts = allByLocalName(isEl, 't');
+              val = ts.map((el) => el.textContent || '').join('');
+            }
+          } else if (t === 'b') {
+            const vEl = childByLocalName(c, 'v');
+            val = (vEl && vEl.textContent.trim() === '1') ? 'TRUE' : 'FALSE';
+          } else if (t === 'e') {
+            val = '';
+          } else {
+            const vEl = childByLocalName(c, 'v');
+            val = vEl ? (vEl.textContent || '') : '';
+          }
+          arr[colIdx] = val;
+        }
+        if (arr.some((v) => v !== undefined && v !== null && String(v).trim() !== '')) {
+          for (let k = 0; k < arr.length; k++) if (arr[k] === undefined) arr[k] = '';
+          rawRows.push(arr);
+        }
+      }
+      return rawRows;
+    }
+
+    // Regex fallback (Node / Worker without DOMParser)
+    const rowRe = /<row\b[^>]*>([\s\S]*?)<\/row>/gi;
+    let rm;
+    while ((rm = rowRe.exec(xmlStr)) !== null) {
+      const arr = [];
+      let fallbackCol = 0;
+      const cellRe = /<c\b([^>]*)(?:\/>|>([\s\S]*?)<\/c>)/gi;
+      let cm;
+      while ((cm = cellRe.exec(rm[1])) !== null) {
+        const attrs = cm[1] || '';
+        const body = cm[2] || '';
+        const refM = attrs.match(/\br="([A-Za-z]+)\d+"/i);
+        const colIdx = refM ? xlsxColLettersToIndex(refM[1]) : fallbackCol;
+        fallbackCol = colIdx + 1;
+        const typeM = attrs.match(/\bt="([^"]+)"/i);
+        const t = typeM ? typeM[1] : '';
+        let val = '';
+        if (t === 's') {
+          const vm = body.match(/<v[^>]*>([\s\S]*?)<\/v>/i);
+          const si = vm ? parseInt(vm[1], 10) : -1;
+          val = (si >= 0 && sharedStrings[si] !== undefined) ? sharedStrings[si] : '';
+        } else if (t === 'inlineStr') {
+          const tRe = /<t(?:\s+[^>]*)?>([\s\S]*?)<\/t>/gi;
+          let tm;
+          while ((tm = tRe.exec(body)) !== null) val += xmlUnescape(tm[1]);
+        } else if (t === 'b') {
+          const vm = body.match(/<v[^>]*>([\s\S]*?)<\/v>/i);
+          val = (vm && vm[1].trim() === '1') ? 'TRUE' : 'FALSE';
+        } else if (t !== 'e') {
+          const vm = body.match(/<v[^>]*>([\s\S]*?)<\/v>/i);
+          val = vm ? xmlUnescape(vm[1]) : '';
+        }
+        arr[colIdx] = val;
+      }
+      if (arr.some((v) => v !== undefined && v !== null && String(v).trim() !== '')) {
+        for (let k = 0; k < arr.length; k++) if (arr[k] === undefined) arr[k] = '';
+        rawRows.push(arr);
+      }
+    }
+    return rawRows;
+  }
+
+  async function parseXlsxArrayBuffer(arrayBuffer) {
+    const entries = await readZipEntries(arrayBuffer);
+    const byPath = new Map();
+    for (let i = 0; i < entries.length; i++) {
+      const norm = String(entries[i].name || '').replace(/\\/g, '/').replace(/^\/+/, '').toLowerCase();
+      byPath.set(norm, entries[i].data);
+    }
+
+    const ssEntry = byPath.get('xl/sharedstrings.xml');
+    const sharedStrings = ssEntry ? parseXlsxSharedStrings(decodeSmartText(ssEntry)) : [];
+
+    // Resolve sheet names & target paths from workbook.xml + workbook.xml.rels
+    const relMap = new Map();
+    const relsBytes = byPath.get('xl/_rels/workbook.xml.rels');
+    if (relsBytes) {
+      const relsXml = decodeSmartText(relsBytes);
+      const doc = parseXlsxXmlDoc(relsXml);
+      if (doc) {
+        allByLocalName(doc, 'Relationship').forEach((el) => {
+          const id = el.getAttribute('Id') || '';
+          const target = el.getAttribute('Target') || '';
+          if (id && target) relMap.set(id, target);
+        });
+      } else {
+        const re = /<Relationship\b[^>]*>/gi;
+        let m;
+        while ((m = re.exec(relsXml)) !== null) {
+          const idM = m[0].match(/\bId="([^"]+)"/i);
+          const tgM = m[0].match(/\bTarget="([^"]+)"/i);
+          if (idM && tgM) relMap.set(idM[1], tgM[1]);
+        }
+      }
+    }
+
+    const sheetSpecs = [];
+    const wbBytes = byPath.get('xl/workbook.xml');
+    if (wbBytes) {
+      const wbXml = decodeSmartText(wbBytes);
+      const doc = parseXlsxXmlDoc(wbXml);
+      if (doc) {
+        allByLocalName(doc, 'sheet').forEach((el, idx) => {
+          const name = el.getAttribute('name') || `Sheet${idx + 1}`;
+          const rid = el.getAttribute('r:id') || el.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || '';
+          let target = relMap.get(rid) || `worksheets/sheet${idx + 1}.xml`;
+          target = target.replace(/\\/g, '/').replace(/^\/+/, '');
+          if (!target.toLowerCase().startsWith('xl/')) target = 'xl/' + target.replace(/^\.\.\//, '');
+          sheetSpecs.push({ name, path: target.toLowerCase() });
+        });
+      } else {
+        const re = /<sheet\b[^>]*>/gi;
+        let m;
+        let idx = 0;
+        while ((m = re.exec(wbXml)) !== null) {
+          idx++;
+          const nm = m[0].match(/\bname="([^"]+)"/i);
+          const ridM = m[0].match(/\br:id="([^"]+)"/i);
+          const name = nm ? xmlUnescape(nm[1]) : `Sheet${idx}`;
+          let target = (ridM && relMap.get(ridM[1])) || `worksheets/sheet${idx}.xml`;
+          target = target.replace(/\\/g, '/').replace(/^\/+/, '');
+          if (!target.toLowerCase().startsWith('xl/')) target = 'xl/' + target.replace(/^\.\.\//, '');
+          sheetSpecs.push({ name, path: target.toLowerCase() });
+        }
+      }
+    }
+
+    // Fallback: discover any xl/worksheets/sheet*.xml if workbook.xml didn't map them
+    if (!sheetSpecs.length) {
+      Array.from(byPath.keys())
+        .filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(k))
+        .sort()
+        .forEach((p, idx) => sheetSpecs.push({ name: `Sheet${idx + 1}`, path: p }));
+    }
+
+    const sheets = [];
+    for (let i = 0; i < sheetSpecs.length; i++) {
+      const sp = sheetSpecs[i];
+      const bytes = byPath.get(sp.path);
+      if (!bytes) continue;
+      const xml = decodeSmartText(bytes);
+      const rawRows = parseXlsxWorksheetRows(xml, sharedStrings);
+      sheets.push({ name: sp.name, rawRows });
+    }
+
+    if (!sheets.length) {
+      throw new Error('No readable worksheet found inside this .xlsx file.');
+    }
+    return { sheets };
   }
 
   // --------------------------------------------------------------------------
@@ -1730,26 +2102,86 @@ ${trks.join('\n')}
     }
   }
 
+  async function runIoWorkerOrLocal(methodName, localFn, args) {
+    if (!global.TGIS_IS_WORKER && global.TGISSpatialIndex && global.TGISSpatialIndex.canUseWorker()) {
+      try {
+        return await global.TGISSpatialIndex.runGisWorkerTask('io', methodName, args);
+      } catch (err) {
+        const msg = (err && err.message) || '';
+        if (msg && !/GIS_WORKER_UNAVAILABLE|GIS Worker|Unsupported|clone|serialize/i.test(msg)) {
+          throw err;
+        }
+      }
+    }
+    return localFn.apply(null, args);
+  }
+
+  async function parseShapefileZipWithWorker(arrayBuffer, filename, defaultUtmZone) {
+    return runIoWorkerOrLocal('parseShapefileZip', parseShapefileZip, [arrayBuffer, filename, defaultUtmZone]);
+  }
+
+  async function parseSingleShapefileAsync(shpBytes, dbfBytes, prjText, cpgText, layerName, defaultUtmZone) {
+    return runIoWorkerOrLocal('parseSingleShapefile', parseSingleShapefile, [shpBytes, dbfBytes, prjText, cpgText, layerName, defaultUtmZone]);
+  }
+
+  async function parseCsvTextAsync(rawText, opts) {
+    return runIoWorkerOrLocal('parseCsvText', parseCsvText, opts ? [rawText, opts] : [rawText]);
+  }
+
+  async function exportLayersToShapefileZipAsync(layers) {
+    return runIoWorkerOrLocal('exportLayersToShapefileZip', exportLayersToShapefileZip, [layers]);
+  }
+
+  async function exportLayersToKmlAsync(layers, docTitle) {
+    return runIoWorkerOrLocal('exportLayersToKml', exportLayersToKml, [layers, docTitle]);
+  }
+
+  async function exportLayersToKmzAsync(layers, docTitle) {
+    return runIoWorkerOrLocal('exportLayersToKmz', exportLayersToKmz, [layers, docTitle]);
+  }
+
+  async function exportLayersToGeoJsonPackageAsync(layers, projectName) {
+    return runIoWorkerOrLocal('exportLayersToGeoJsonPackage', exportLayersToGeoJsonPackage, [layers, projectName]);
+  }
+
+  async function exportLayersToGpxAsync(layers, docTitle) {
+    return runIoWorkerOrLocal('exportLayersToGpx', exportLayersToGpx, [layers, docTitle]);
+  }
+
   global.TGISIO = {
     sanitizeFilename,
     stripExt,
     decodeSmartText,
     buildZipBytes,
     readZipEntries,
+    unzipKmzToKmlText,
     parseKmlText,
     parseKmzBytes,
     exportLayersToKml,
     exportLayersToKmz,
     parseSingleShapefile,
-    parseShapefileZip,
+    parseShapefileZip: parseShapefileZipWithWorker,
     exportLayersToShapefileZip,
     parseCsvText,
+    extractTableFromRawRows,
+    parseXlsxArrayBuffer,
+    parseCoordScalar,
     detectCsvCoordConfig,
     buildPointFeaturesFromCsv,
     parseGpxText,
     exportLayersToGpx,
     exportLayersToGeoJsonPackage,
     ensureSqlJs,
-    exportLayersToGpkgBytes
+    sanitizeGpkgIdent,
+    quoteSqlIdent,
+    GPKG_WGS84_WKT,
+    exportLayersToGpkgBytes,
+    parseSingleShapefileAsync,
+    parseCsvTextAsync,
+    exportLayersToShapefileZipAsync,
+    exportLayersToKmlAsync,
+    exportLayersToKmzAsync,
+    exportLayersToGeoJsonPackageAsync,
+    exportLayersToGpxAsync
   };
 })(typeof window !== 'undefined' ? window : globalThis);

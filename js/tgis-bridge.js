@@ -13,9 +13,16 @@
   const MAX_AGE_MS = 30 * 60 * 1000;
   const IDB_TIMEOUT_MS = 4000;
 
+  const bridgeStore = (global.TGISStorage && typeof global.TGISStorage.createIdbStore === 'function')
+    ? global.TGISStorage.createIdbStore({ dbName: DB_NAME, storeName: STORE_NAME, version: 1, timeoutMs: IDB_TIMEOUT_MS })
+    : null;
+
   let dbPromise = null;
 
   function withTimeout(promise, ms, fallbackVal) {
+    if (global.TGISStorage && typeof global.TGISStorage.withTimeout === 'function') {
+      return global.TGISStorage.withTimeout(promise, ms, fallbackVal);
+    }
     return new Promise((resolve) => {
       let done = false;
       const t = setTimeout(() => {
@@ -30,8 +37,9 @@
   }
 
   function openBridgeDb() {
+    if (bridgeStore) return bridgeStore.open();
     if (dbPromise) return dbPromise;
-    dbPromise = withTimeout(new Promise((resolve) => {
+    const pending = withTimeout(new Promise((resolve) => {
       if (!global.indexedDB) return resolve(null);
       try {
         const req = global.indexedDB.open(DB_NAME, 1);
@@ -41,14 +49,38 @@
             db.createObjectStore(STORE_NAME);
           }
         };
-        req.onsuccess = () => resolve(req.result);
+        req.onsuccess = () => {
+          const db = req.result;
+          db.onclose = () => { if (dbPromise === pending) dbPromise = null; };
+          db.onversionchange = () => {
+            try { db.close(); } catch (_) {}
+            if (dbPromise === pending) dbPromise = null;
+          };
+          resolve(db);
+        };
         req.onerror = () => resolve(null);
         req.onblocked = () => resolve(null);
       } catch (_) {
         resolve(null);
       }
-    }), IDB_TIMEOUT_MS, null);
+    }), IDB_TIMEOUT_MS, null).then((db) => {
+      if (!db && dbPromise === pending) {
+        dbPromise = null;
+      }
+      return db;
+    });
+    dbPromise = pending;
     return dbPromise;
+  }
+
+  function writeLocalFallback(direction, rec) {
+    try {
+      global.localStorage.setItem(LS_FALLBACK_PREFIX + direction, JSON.stringify(rec));
+      return true;
+    } catch (err) {
+      console.warn('[TGISBridge] localStorage fallback failed:', err);
+      return false;
+    }
   }
 
   async function pushHandoff(direction, payload) {
@@ -57,10 +89,14 @@
       createdAt: Date.now(),
       payload: payload || {}
     };
+    if (bridgeStore) {
+      const ok = await bridgeStore.put(rec, rec.direction);
+      if (ok) return true;
+      return writeLocalFallback(rec.direction, rec);
+    }
     const db = await openBridgeDb();
     if (!db) {
-      try { global.localStorage.setItem(LS_FALLBACK_PREFIX + rec.direction, JSON.stringify(rec)); } catch (_) {}
-      return true;
+      return writeLocalFallback(rec.direction, rec);
     }
     const ok = await withTimeout(new Promise((resolve) => {
       try {
@@ -73,32 +109,37 @@
         resolve(false);
       }
     }), IDB_TIMEOUT_MS, false);
-    if (!ok) {
-      try { global.localStorage.setItem(LS_FALLBACK_PREFIX + rec.direction, JSON.stringify(rec)); } catch (_) {}
-    }
-    return true;
+    if (ok) return true;
+    return writeLocalFallback(rec.direction, rec);
   }
 
   async function consumeHandoff(direction) {
     const key = String(direction || '');
-    const db = await openBridgeDb();
     let rec = null;
-    if (db) {
-      rec = await withTimeout(new Promise((resolve) => {
-        try {
-          const tx = db.transaction(STORE_NAME, 'readwrite');
-          const store = tx.objectStore(STORE_NAME);
-          const getReq = store.get(key);
-          getReq.onsuccess = () => {
-            const val = getReq.result || null;
-            if (val) store.delete(key);
-            resolve(val);
-          };
-          getReq.onerror = () => resolve(null);
-        } catch (_) {
-          resolve(null);
-        }
-      }), IDB_TIMEOUT_MS, null);
+    if (bridgeStore) {
+      rec = await bridgeStore.getAndDelete(key);
+    } else {
+      const db = await openBridgeDb();
+      if (db) {
+        rec = await withTimeout(new Promise((resolve) => {
+          try {
+            const tx = db.transaction(STORE_NAME, 'readwrite');
+            const store = tx.objectStore(STORE_NAME);
+            let fetched = null;
+            const getReq = store.get(key);
+            getReq.onsuccess = () => {
+              fetched = getReq.result || null;
+              if (fetched) store.delete(key);
+            };
+            getReq.onerror = () => { fetched = null; };
+            tx.oncomplete = () => resolve(fetched);
+            tx.onerror = () => resolve(null);
+            tx.onabort = () => resolve(null);
+          } catch (_) {
+            resolve(null);
+          }
+        }), IDB_TIMEOUT_MS, null);
+      }
     }
     if (!rec) {
       try {
@@ -112,6 +153,9 @@
   }
 
   function haversineMeters(lon1, lat1, lon2, lat2) {
+    if (global.TGISGeo && typeof global.TGISGeo.haversineMeters === 'function') {
+      return global.TGISGeo.haversineMeters(lon1, lat1, lon2, lat2);
+    }
     const R = 6371000;
     const toRad = (d) => d * Math.PI / 180;
     const dLat = toRad(lat2 - lat1);

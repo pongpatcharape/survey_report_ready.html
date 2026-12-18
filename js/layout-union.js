@@ -11,6 +11,7 @@
   'use strict';
 
   const TPL_STORAGE_KEY = 'tgis_layout_templates_v1';
+  const MAX_IMG_CACHE = 32;
   const imgCache = new Map();
   const l7018CentroidCache = new WeakMap();
   const SAFE_DATA_IMAGE_RE = /^data:image\/(png|jpe?g|webp|gif|svg\+xml);base64,/i;
@@ -29,6 +30,9 @@
   }
 
   function haversineM(lon1, lat1, lon2, lat2) {
+    if (global.TGISGeo && typeof global.TGISGeo.haversineMeters === 'function') {
+      return global.TGISGeo.haversineMeters(lon1, lat1, lon2, lat2);
+    }
     const R = 6371000;
     const rad = Math.PI / 180;
     const dLat = (lat2 - lat1) * rad;
@@ -236,21 +240,45 @@
   function getLoadedImage(dataUrl, onLoaded) {
     if (!isSafeImageDataUrl(dataUrl)) return null;
     let entry = imgCache.get(dataUrl);
-    if (!entry) {
-      const img = new Image();
-      entry = { img, loaded: false, failed: false };
-      img.onload = () => {
-        entry.loaded = true;
-        if (typeof onLoaded === 'function') onLoaded();
-      };
-      img.onerror = () => {
-        entry.failed = true;
-        imgCache.delete(dataUrl);
-        if (typeof onLoaded === 'function') onLoaded();
-      };
-      img.src = dataUrl;
+    if (entry) {
+      // Promote LRU entry
+      imgCache.delete(dataUrl);
       imgCache.set(dataUrl, entry);
+      if (!entry.loaded && !entry.failed && typeof onLoaded === 'function' && entry.listeners) {
+        entry.listeners.add(onLoaded);
+      }
+      return entry.loaded ? entry.img : null;
     }
+    if (imgCache.size >= MAX_IMG_CACHE) {
+      const oldestKey = imgCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        const evicted = imgCache.get(oldestKey);
+        imgCache.delete(oldestKey);
+        if (evicted && evicted.listeners) evicted.listeners.clear();
+        if (evicted && evicted.img) {
+          try { evicted.img.src = ''; } catch (_) {}
+        }
+      }
+    }
+    const img = new Image();
+    const listeners = new Set();
+    if (typeof onLoaded === 'function') listeners.add(onLoaded);
+    entry = { img, loaded: false, failed: false, listeners };
+    img.onload = () => {
+      entry.loaded = true;
+      const cbs = Array.from(entry.listeners);
+      entry.listeners.clear();
+      for (const cb of cbs) { try { cb(); } catch (_) {} }
+    };
+    img.onerror = () => {
+      entry.failed = true;
+      imgCache.delete(dataUrl);
+      const cbs = Array.from(entry.listeners);
+      entry.listeners.clear();
+      for (const cb of cbs) { try { cb(); } catch (_) {} }
+    };
+    img.src = dataUrl;
+    imgCache.set(dataUrl, entry);
     return entry.loaded ? entry.img : null;
   }
 

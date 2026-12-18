@@ -18,33 +18,37 @@
   const BASEMAP_STYLES = {
     esri_sat: {
       id: 'esri_sat',
-      label: 'Esri Satellite (ดาวเทียม)',
+      label: 'Esri Satellite',
       urls: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
-      maxZoom: 18,
+      maxZoom: 19,
+      layerMaxZooms: [19],
       attribution: 'Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community'
     },
     esri_hybrid: {
       id: 'esri_hybrid',
-      label: 'Satellite + Labels (ดาวเทียม+ชื่อสถานที่)',
+      label: 'Satellite + Labels',
       urls: [
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
         'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'
       ],
-      maxZoom: 18,
+      maxZoom: 19,
+      layerMaxZooms: [19, 18],
       attribution: 'Imagery & Labels: Esri, Maxar, Earthstar Geographics'
     },
     osm_street: {
       id: 'osm_street',
-      label: 'OpenStreetMap (แผนที่ถนน)',
+      label: 'OpenStreetMap',
       urls: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-      maxZoom: 18,
+      maxZoom: 19,
+      layerMaxZooms: [19],
       attribution: '© OpenStreetMap contributors'
     },
     esri_topo: {
       id: 'esri_topo',
-      label: 'Esri Topo (ภูมิประเทศ)',
+      label: 'Esri Topo',
       urls: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'],
-      maxZoom: 18,
+      maxZoom: 19,
+      layerMaxZooms: [19],
       attribution: 'Map: Esri, USGS, NOAA, Garmin, OpenStreetMap'
     }
   };
@@ -203,7 +207,6 @@
         }
 
         if (bestScore > 0) {
-          const m = geo ? geo.computeFeatureMetrics(f) : { minLon: 100, maxLon: 100, minLat: 15, maxLat: 15, centroid: [100, 15] };
           const primaryLabel = (lblField && props[lblField]) || props.Block_Code || props.Sheet_dash || props.SHEET_NAME || props.PROV_NAMT || props.Name || props.name || matchedValue;
           hits.push({
             score: bestScore,
@@ -214,21 +217,31 @@
             label: String(primaryLabel),
             matchedField,
             matchedValue,
-            bounds: { minLon: m.minLon, maxLon: m.maxLon, minLat: m.minLat, maxLat: m.maxLat },
-            centroid: m.centroid || [(m.minLon + m.maxLon) / 2, (m.minLat + m.maxLat) / 2]
+            _feat: f
           });
         }
       }
     }
 
     hits.sort((a, b) => b.score - a.score || a.label.localeCompare(b.label, 'th', { numeric: true }));
-    return hits.slice(0, maxHits);
+    const topHits = hits.slice(0, maxHits);
+    for (let i = 0; i < topHits.length; i++) {
+      const h = topHits[i];
+      const m = geo ? geo.computeFeatureMetrics(h._feat) : { minLon: 100, maxLon: 100, minLat: 15, maxLat: 15, centroid: [100, 15] };
+      h.bounds = { minLon: m.minLon, maxLon: m.maxLon, minLat: m.minLat, maxLat: m.maxLat };
+      h.centroid = m.centroid || [(m.minLon + m.maxLon) / 2, (m.minLat + m.maxLat) / 2];
+      delete h._feat;
+    }
+    return topHits;
   }
 
   // --------------------------------------------------------------------------
   // 4. Geodesic Interactive Measurement Engine (Distance, Azimuth, Area)
   // --------------------------------------------------------------------------
   function haversineDistanceMeters(p1, p2) {
+    if (global.TGISGeo && typeof global.TGISGeo.haversineMeters === 'function') {
+      return global.TGISGeo.haversineMeters(p1[0], p1[1], p2[0], p2[1]);
+    }
     const lon1 = p1[0] * DEG2RAD, lat1 = p1[1] * DEG2RAD;
     const lon2 = p2[0] * DEG2RAD, lat2 = p2[1] * DEG2RAD;
     const dLat = lat2 - lat1;
@@ -258,7 +271,7 @@
     const remAfterRai = totalWah - rai * 400;
     const ngan = Math.floor(remAfterRai / 100);
     const wah = remAfterRai - ngan * 100;
-    return `${rai.toLocaleString('en-US')} ไร่ ${ngan} งาน ${wah} ตร.ว.`;
+    return `${rai.toLocaleString('en-US')} Rai ${ngan} Ngan ${wah} sq.wa`;
   }
 
   function formatDistLabel(meters) {
@@ -322,6 +335,7 @@
     BASEMAP_STYLES,
     getBasemapStyle,
     listBasemapStyles,
+    parseDmsToken,
     parseCoordinateQuery,
     normalizeSearchToken,
     searchProjectFeatures,

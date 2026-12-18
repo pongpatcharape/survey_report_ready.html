@@ -69,22 +69,34 @@
    * - On PC Electron Desktop App: opens Native Windows Save Dialog & writes directly to disk.
    * - On iPad / Web PWA: triggers clean browser download synchronously inside user gesture.
    */
-  async function saveFile(filename, data, mimeType) {
+  async function saveFile(filename, data, mimeType, options) {
     const safeName = String(filename || 'TGIS_Export').trim() || 'TGIS_Export';
+    const opts = options && typeof options === 'object' ? options : {};
     const desktop = getDesktopApi();
     if (desktop && typeof desktop.saveFile === 'function') {
       try {
         const bytes = await toUint8Array(data);
-        const res = await desktop.saveFile({
+        const payload = {
           filename: safeName,
           bytes,
           mimeType: mimeType || (data && data.type) || 'application/octet-stream'
-        });
+        };
+        if (opts.defaultDir) payload.defaultDir = String(opts.defaultDir);
+        if (opts.category) payload.category = String(opts.category);
+        if (opts.title) payload.title = String(opts.title);
+
+        const res = await desktop.saveFile(payload);
         if (res && res.cancelled) {
           return { ok: false, cancelled: true, mode: 'electron-dialog' };
         }
         if (res && res.ok) {
-          return { ok: true, mode: 'electron-dialog', path: res.filePath, filename: safeName };
+          return {
+            ok: true,
+            mode: 'electron-dialog',
+            path: res.filePath,
+            dirPath: res.dirPath || '',
+            filename: safeName
+          };
         }
         throw new Error((res && res.error) || 'Desktop save failed');
       } catch (err) {
@@ -96,6 +108,29 @@
       ? data
       : new Blob([data], { type: mimeType || 'application/octet-stream' });
     return browserDownloadBlob(safeName, blob);
+  }
+
+  /**
+   * Desktop-only Catalog & Read-Only GeoPackage API accessor.
+   * Always returns null on iPad Safari, tablet, or standard web browsers.
+   */
+  function getDesktopCatalogApi() {
+    const desktop = getDesktopApi();
+    if (!desktop || typeof desktop.catalogGetFolders !== 'function') return null;
+    return {
+      getLastGpkgDir: () => typeof desktop.getLastGpkgDir === 'function' ? desktop.getLastGpkgDir() : Promise.resolve({ ok: false }),
+      getFolders: () => desktop.catalogGetFolders(),
+      pickFolder: () => desktop.catalogPickFolder(),
+      removeFolder: (folderPath) => desktop.catalogRemoveFolder(folderPath),
+      listDir: (dirPath) => desktop.catalogListDir(dirPath),
+      inspectGpkg: (filePath) => desktop.catalogInspectGpkg(filePath),
+      readGpkgLayer: (filePath, tableName) => desktop.catalogReadGpkgLayer(filePath, tableName),
+      writeGpkgLayer: typeof desktop.catalogWriteGpkgLayer === 'function'
+        ? (payload) => desktop.catalogWriteGpkgLayer(payload)
+        : null,
+      readGisFile: (filePath) => desktop.catalogReadGisFile(filePath),
+      revealPath: (targetPath) => desktop.catalogRevealPath(targetPath)
+    };
   }
 
   /**
@@ -361,21 +396,18 @@
 
     const curUrl = (info && info.url) || '';
     const lastSync = (info && info.syncedAt)
-      ? `อัปเดตล่าสุด: ${new Date(info.syncedAt).toLocaleString('th-TH')} (${info.version || '-'})`
-      : 'ยังไม่ได้ซิงก์จากเว็บ (กำลังใช้ไฟล์ออฟไลน์ในตัว .exe)';
+      ? `Last synced: ${new Date(info.syncedAt).toLocaleString()} (${info.version || '-'})`
+      : 'Not synced (using bundled offline build)';
 
     card.innerHTML = `
-      <div style="font-size:16px;font-weight:700;margin-bottom:6px;">ตั้งค่า Auto Web-Sync (อัปเดตตามเว็บอัตโนมัติ)</div>
-      <div style="color:#64748b;font-size:12.5px;margin-bottom:14px;line-height:1.5;">
-        ใส่ลิงก์เว็บหลักของ TGIS (เช่น GitHub Pages) เพื่อให้แอป Desktop ตรวจสอบและดาวน์โหลดโค้ดเว็บเวอร์ชันใหม่มาแคชไว้ในเครื่องอัตโนมัติเมื่อต่อเน็ต (ยังใช้งานออฟไลน์ได้ 100% เหมือนเดิม)
-      </div>
-      <label style="display:block;font-weight:600;margin-bottom:6px;">Web URL (ลงท้ายด้วย / หรือไม่ต้องมีก็ได้)</label>
+      <div style="font-size:16px;font-weight:700;margin-bottom:10px;">Auto Web-Sync</div>
+      <label style="display:block;font-weight:600;margin-bottom:6px;">Web URL</label>
       <input id="tgis-websync-input" type="url" placeholder="https://username.github.io/tgis/"
         style="width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;outline:none;box-sizing:border-box;">
       <div id="tgis-websync-status" style="margin-top:8px;font-size:12px;color:#475569;"></div>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
-        <button id="tgis-websync-cancel" type="button" style="padding:8px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;cursor:pointer;font-weight:600;">ปิด</button>
-        <button id="tgis-websync-save" type="button" style="padding:8px 14px;border-radius:8px;border:none;background:#2457a7;color:#fff;cursor:pointer;font-weight:600;">บันทึกและตรวจอัปเดต</button>
+        <button id="tgis-websync-cancel" type="button" style="padding:8px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#334155;cursor:pointer;font-weight:600;">Close</button>
+        <button id="tgis-websync-save" type="button" style="padding:8px 14px;border-radius:8px;border:none;background:#2457a7;color:#fff;cursor:pointer;font-weight:600;">Save &amp; Check</button>
       </div>
     `;
 
@@ -398,41 +430,41 @@
     saveBtn.addEventListener('click', async () => {
       const nextUrl = inputEl.value.trim();
       saveBtn.disabled = true;
-      saveBtn.textContent = 'กำลังตรวจสอบ...';
+      saveBtn.textContent = 'Checking...';
       statusEl.style.color = '#2457a7';
-      statusEl.textContent = nextUrl ? 'กำลังบันทึกและตรวจสอบเวอร์ชันจากเว็บ...' : 'กำลังปิด Auto Web-Sync...';
+      statusEl.textContent = nextUrl ? 'Saving URL and checking for updates...' : 'Disabling Auto Web-Sync...';
       try {
         const res = await desktop.setWebSyncUrl(nextUrl);
         if (!res || !res.ok) {
           statusEl.style.color = '#c2414b';
-          statusEl.textContent = (res && res.error) || 'ไม่สามารถบันทึก URL ได้';
+          statusEl.textContent = (res && res.error) || 'Failed to save URL';
           saveBtn.disabled = false;
-          saveBtn.textContent = 'บันทึกและตรวจอัปเดต';
+          saveBtn.textContent = 'Save & Check';
           return;
         }
         if (!nextUrl) {
           closeModal();
-          showBridgeToast('ปิดการซิงก์อัตโนมัติจากเว็บแล้ว');
+          showBridgeToast('Auto Web-Sync disabled');
           return;
         }
         const syncRes = await desktop.checkWebUpdate({ manual: true });
         closeModal();
         if (syncRes && syncRes.updated) {
           showBridgeToast(
-            `อัปเดตเว็บใหม่พร้อมแล้ว (${syncRes.version || 'latest'})`,
-            'รีโหลดเลย',
+            `Web update ready (${syncRes.version || 'latest'})`,
+            'Reload',
             () => global.location.reload()
           );
         } else if (syncRes && syncRes.ok) {
-          showBridgeToast(`เป็นเวอร์ชันล่าสุดแล้ว (${syncRes.version || 'up-to-date'})`);
+          showBridgeToast(`Already up to date (${syncRes.version || 'latest'})`);
         } else {
-          showBridgeToast(`บันทึก URL แล้ว แต่ตรวจอัปเดตไม่สำเร็จ: ${(syncRes && syncRes.error) || 'ตรวจสอบเน็ต/URL'}`);
+          showBridgeToast(`URL saved, update check failed: ${(syncRes && syncRes.error) || 'check network or URL'}`);
         }
       } catch (err) {
         statusEl.style.color = '#c2414b';
         statusEl.textContent = 'Error: ' + err.message;
         saveBtn.disabled = false;
-        saveBtn.textContent = 'บันทึกและตรวจอัปเดต';
+        saveBtn.textContent = 'Save & Check';
       }
     });
   }
@@ -479,8 +511,8 @@
         desktop.onWebUpdateReady((info) => {
           const ver = (info && info.version) ? ` (${info.version})` : '';
           showBridgeToast(
-            `ดาวน์โหลดอัปเดต TGIS จากเว็บแล้ว${ver}`,
-            'รีโหลดอัปเดต',
+            `TGIS update downloaded${ver}`,
+            'Reload',
             () => global.location.reload()
           );
         });
@@ -506,17 +538,59 @@
     // 3) Register Service Worker ONLY outside Electron Desktop App (Electron reads from local disk / web-cache)
     if (!isDesktopApp() && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
       global.addEventListener('load', () => {
+        let updateToastShown = false;
+        let reloadingForUpdate = false;
+        let lastSwUpdateCheckAt = Date.now();
+        const hadInitialController = Boolean(navigator.serviceWorker.controller);
+
+        const triggerReloadForSw = (reg) => {
+          if (reloadingForUpdate) return;
+          reloadingForUpdate = true;
+          if (reg && reg.waiting) {
+            try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
+            setTimeout(() => global.location.reload(), 650);
+          } else {
+            global.location.reload();
+          }
+        };
+
+        const promptSwUpdate = (reg) => {
+          if (updateToastShown || reloadingForUpdate) return;
+          updateToastShown = true;
+          showBridgeToast('New TGIS update available', 'Reload', () => {
+            triggerReloadForSw(reg);
+          });
+        };
+
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (reloadingForUpdate) {
+            global.location.reload();
+          } else if (hadInitialController) {
+            promptSwUpdate(null);
+          }
+        });
+
         navigator.serviceWorker.register('./sw.js').then((reg) => {
+          // Catch an update that finished installing while the PWA was previously closed
+          if (reg.waiting && navigator.serviceWorker.controller) {
+            promptSwUpdate(reg);
+          }
           reg.addEventListener('updatefound', () => {
             const next = reg.installing;
             if (!next) return;
             next.addEventListener('statechange', () => {
               if (next.state === 'installed' && navigator.serviceWorker.controller) {
-                showBridgeToast('มี TGIS เวอร์ชันใหม่พร้อมใช้งานแล้ว', 'รีโหลดอัปเดต', () => {
-                  global.location.reload();
-                });
+                promptSwUpdate(reg);
               }
             });
+          });
+          // Re-check for SW updates when resuming a standalone iPad Home Screen PWA
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState !== 'visible') return;
+            const now = Date.now();
+            if ((now - lastSwUpdateCheckAt) < 60000) return;
+            lastSwUpdateCheckAt = now;
+            reg.update().catch(() => {});
           });
         }).catch(() => {});
       });
@@ -530,6 +604,7 @@
     isStandalonePWA,
     getRuntimeName,
     saveFile,
+    getDesktopCatalogApi,
     printOrExportPdf,
     openFlightIndex,
     requestPersistentStorage,

@@ -154,10 +154,10 @@
     ];
 
     const cornersRaw = [
-      { key: 'NW', name: 'NW (บน-ซ้าย)', coord: newNw },
-      { key: 'NE', name: 'NE (บน-ขวา)', coord: newNe },
-      { key: 'SE', name: 'SE (ล่าง-ขวา)', coord: newSe },
-      { key: 'SW', name: 'SW (ล่าง-ซ้าย)', coord: newSw }
+      { key: 'NW', name: 'NW (Top-Left)', coord: newNw },
+      { key: 'NE', name: 'NE (Top-Right)', coord: newNe },
+      { key: 'SE', name: 'SE (Bottom-Right)', coord: newSe },
+      { key: 'SW', name: 'SW (Bottom-Left)', coord: newSw }
     ];
 
     const dmsResults = {};
@@ -344,112 +344,16 @@
   }
 
   // --------------------------------------------------------------------------
-  // 3. Pure-JS ZIP Packager (PKZIP 2.0 STORE + exact CRC-32 + UTF-8 flag)
+  // 3. ZIP Packager (delegated to shared js/zip-utils.js TGISZip)
   // --------------------------------------------------------------------------
-  const CRC32_TABLE = (() => {
-    const t = new Uint32Array(256);
-    for (let i = 0; i < 256; i++) {
-      let c = i;
-      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
-      t[i] = c >>> 0;
-    }
-    return t;
-  })();
-
-  function crc32(bytes) {
-    let c = 0xffffffff;
-    for (let i = 0; i < bytes.length; i++) {
-      c = CRC32_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
-    }
-    return (c ^ 0xffffffff) >>> 0;
-  }
-
-  function encodeUtf8(str) {
-    return new TextEncoder().encode(String(str));
-  }
-
   function buildZipBytes(entries) {
-    const now = new Date();
-    const dosTime = ((now.getHours() & 0x1f) << 11) | ((now.getMinutes() & 0x3f) << 5) | ((now.getSeconds() >> 1) & 0x1f);
-    const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) & 0x7f) << 9) | (((now.getMonth() + 1) & 0x0f) << 5) | (now.getDate() & 0x1f);
-
-    const localParts = [];
-    const centralParts = [];
-    let offset = 0;
-
-    for (let i = 0; i < entries.length; i++) {
-      const nameBytes = encodeUtf8(entries[i].name);
-      const dataBytes = entries[i].data instanceof Uint8Array ? entries[i].data : encodeUtf8(entries[i].data);
-      const checksum = crc32(dataBytes);
-      const len = dataBytes.length;
-
-      // Local File Header (30 bytes + name)
-      const lh = new Uint8Array(30 + nameBytes.length);
-      const ldv = new DataView(lh.buffer);
-      ldv.setUint32(0, 0x04034b50, true);
-      ldv.setUint16(4, 20, true);      // version needed
-      ldv.setUint16(6, 0x0800, true);  // UTF-8 filename flag
-      ldv.setUint16(8, 0, true);       // STORE (no compression)
-      ldv.setUint16(10, dosTime, true);
-      ldv.setUint16(12, dosDate, true);
-      ldv.setUint32(14, checksum, true);
-      ldv.setUint32(18, len, true);
-      ldv.setUint32(22, len, true);
-      ldv.setUint16(26, nameBytes.length, true);
-      ldv.setUint16(28, 0, true);
-      lh.set(nameBytes, 30);
-
-      localParts.push(lh, dataBytes);
-
-      // Central Directory Header (46 bytes + name)
-      const ch = new Uint8Array(46 + nameBytes.length);
-      const cdv = new DataView(ch.buffer);
-      cdv.setUint32(0, 0x02014b50, true);
-      cdv.setUint16(4, 20, true);
-      cdv.setUint16(6, 20, true);
-      cdv.setUint16(8, 0x0800, true);
-      cdv.setUint16(10, 0, true);
-      cdv.setUint16(12, dosTime, true);
-      cdv.setUint16(14, dosDate, true);
-      cdv.setUint32(16, checksum, true);
-      cdv.setUint32(20, len, true);
-      cdv.setUint32(24, len, true);
-      cdv.setUint16(28, nameBytes.length, true);
-      cdv.setUint16(30, 0, true);
-      cdv.setUint16(32, 0, true);
-      cdv.setUint16(34, 0, true);
-      cdv.setUint16(36, 0, true);
-      cdv.setUint32(38, 0, true);
-      cdv.setUint32(42, offset, true);
-      ch.set(nameBytes, 46);
-
-      centralParts.push(ch);
-      offset += lh.length + dataBytes.length;
+    if (global.TGISZip && typeof global.TGISZip.buildZipBytes === 'function') {
+      return global.TGISZip.buildZipBytes(entries);
     }
-
-    const centralOffset = offset;
-    let centralSize = 0;
-    centralParts.forEach((p) => { centralSize += p.length; });
-
-    // End of Central Directory (22 bytes)
-    const eocd = new Uint8Array(22);
-    const edv = new DataView(eocd.buffer);
-    edv.setUint32(0, 0x06054b50, true);
-    edv.setUint16(4, 0, true);
-    edv.setUint16(6, 0, true);
-    edv.setUint16(8, entries.length, true);
-    edv.setUint16(10, entries.length, true);
-    edv.setUint32(12, centralSize, true);
-    edv.setUint32(16, centralOffset, true);
-    edv.setUint16(20, 0, true);
-
-    const totalLen = centralOffset + centralSize + eocd.length;
-    const out = new Uint8Array(totalLen);
-    let pos = 0;
-    localParts.forEach((p) => { out.set(p, pos); pos += p.length; });
-    centralParts.forEach((p) => { out.set(p, pos); pos += p.length; });
-    out.set(eocd, pos);
-    return out;
+    if (global.TGISIO && typeof global.TGISIO.buildZipBytes === 'function') {
+      return global.TGISIO.buildZipBytes(entries);
+    }
+    throw new Error('TGISZip (zip-utils.js) is required to build ZIP archives.');
   }
 
   // --------------------------------------------------------------------------

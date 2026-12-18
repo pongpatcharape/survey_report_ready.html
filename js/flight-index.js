@@ -37,14 +37,14 @@
   }
 
   function haversineMeters(lon1, lat1, lon2, lat2) {
+    if (global.TGISGeo && typeof global.TGISGeo.haversineMeters === 'function') {
+      return global.TGISGeo.haversineMeters(lon1, lat1, lon2, lat2);
+    }
     const R = 6371000;
     const toRad = Math.PI / 180;
     const dLat = (lat2 - lat1) * toRad;
     const dLon = (lon2 - lon1) * toRad;
-    const a =
-      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos(lat1 * toRad) * Math.cos(lat2 * toRad) *
-      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * toRad) * Math.cos(lat2 * toRad) * Math.sin(dLon / 2) ** 2;
     return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 

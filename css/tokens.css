@@ -11,13 +11,13 @@
   --bg-low: #f2f4f7;
   --fg-main: #111827;
   --fg-secondary: #4b5563;
-  --fg-muted: #6b7280;
+  --fg-muted: #525c6b;
   --bd-hairline: #e6e8ec;
   --accent: #2457a7;
   --accent-deep: #15366b;
   --accent-soft: #eef4fc;
   --danger: #c2414b;
-  --success: #0e8a6d;
+  --success: #0b755c;
   --topbar-h: 50px;
   --nav-h: 56px;
 
@@ -30,17 +30,17 @@
   --ui-bg-glass: rgba(255, 255, 255, 0.94);
   --ui-bg-glass-strong: rgba(255, 255, 255, 0.98);
 
-  /* --- v2 Semantic Typography Colors (Editorial Contrast) --- */
+  /* --- v2 Semantic Typography Colors (Editorial Contrast — WCAG AA >= 4.5:1) --- */
   --ui-fg-primary: #111827;
   --ui-fg-secondary: #4b5563;
-  --ui-fg-muted: #6b7280;
-  --ui-fg-subtle: #9ca3af;
+  --ui-fg-muted: #525c6b;
+  --ui-fg-subtle: #5b6472;
   --ui-fg-on-accent: #ffffff;
 
   /* --- v2 Semantic Hairline Borders --- */
   --ui-border-subtle: #f0f2f5;
   --ui-border-default: #e6e8ec;
-  --ui-border-strong: #d0d5dd;
+  --ui-border-strong: #b8c0cc;
   --ui-border-focus: rgba(36, 87, 167, 0.45);
 
   /* --- v2 Brand & Semantic Accents (TGIS Navy-Blue · Restrained Single-CTA) --- */
@@ -51,7 +51,7 @@
   --ui-accent-soft-hover: #e1ecfa;
   --ui-accent-ring: rgba(36, 87, 167, 0.14);
 
-  --ui-success: #0e8a6d;
+  --ui-success: #0b755c;
   --ui-success-soft: #ecfdf5;
   --ui-warning: #b45309;
   --ui-warning-soft: #fffbeb;
@@ -126,15 +126,18 @@
   --ui-z-drag: 9999;
 }
 
-/* Adaptive Dual-Mode: Automatic Touch Ergonomics on iPad / Touchscreens */
+/* Adaptive Dual-Mode: Balanced & Clean Touch Ergonomics on iPad / Touchscreens */
 @media (pointer: coarse) {
   :root {
-    --ui-topbar-h: 54px;
-    --ui-control-h-sm: 36px;
-    --ui-control-h-md: 40px;
-    --ui-control-h-lg: 44px;
-    --ui-icon-sm: 17px;
-    --ui-icon-md: 20px;
+    --ui-topbar-h: 50px;
+    --ui-control-h-sm: 34px;
+    --ui-control-h-md: 38px;
+    --ui-control-h-lg: 40px;
+    --ui-dock-left-rail-w: 50px;
+    --ui-dock-right-rail-w: 50px;
+    --ui-icon-sm: 16px;
+    --ui-icon-md: 18px;
+    --nav-h: 52px;
   }
 }
 

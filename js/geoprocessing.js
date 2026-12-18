@@ -219,10 +219,26 @@
       else holes.push(r);
     });
 
-    // Attach holes to their containing outer ring
+    // Attach holes to their containing outer ring (bbox prefilter avoids O(H*O*V))
+    const outerBboxes = outers.map((o) => {
+      if (global.TGISSpatialIndex && global.TGISSpatialIndex.bboxOfRing) {
+        return global.TGISSpatialIndex.bboxOfRing(o[0]);
+      }
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      const r = o[0];
+      for (let i = 0; i < r.length; i++) {
+        if (r[i][0] < minX) minX = r[i][0];
+        if (r[i][1] < minY) minY = r[i][1];
+        if (r[i][0] > maxX) maxX = r[i][0];
+        if (r[i][1] > maxY) maxY = r[i][1];
+      }
+      return [minX, minY, maxX, maxY];
+    });
     holes.forEach((h) => {
       const pt = h[0];
       for (let i = 0; i < outers.length; i++) {
+        const b = outerBboxes[i];
+        if (pt[0] < b[0] || pt[0] > b[2] || pt[1] < b[1] || pt[1] > b[3]) continue;
         if (pointInRing(outers[i][0], pt[0], pt[1])) {
           outers[i].push(h);
           return;
@@ -297,17 +313,40 @@
   function clipOrEraseLineByMask(multiLineCoords, maskMultiPolys, keepInside) {
     const geo = getGeo();
     const maskEdges = [];
+    const maskMeta = [];
     maskMultiPolys.forEach((mp) => {
+      let mMinX = Infinity, mMinY = Infinity, mMaxX = -Infinity, mMaxY = -Infinity;
       mp.forEach((poly) => {
         poly.forEach((ring) => {
           for (let i = 0; i < ring.length - 1; i++) {
-            maskEdges.push([ring[i], ring[i + 1]]);
+            const p0 = ring[i], p1 = ring[i + 1];
+            const minX = p0[0] < p1[0] ? p0[0] : p1[0];
+            const maxX = p0[0] > p1[0] ? p0[0] : p1[0];
+            const minY = p0[1] < p1[1] ? p0[1] : p1[1];
+            const maxY = p0[1] > p1[1] ? p0[1] : p1[1];
+            if (minX < mMinX) mMinX = minX;
+            if (minY < mMinY) mMinY = minY;
+            if (maxX > mMaxX) mMaxX = maxX;
+            if (maxY > mMaxY) mMaxY = maxY;
+            maskEdges.push({ a: p0, b: p1, minX, minY, maxX, maxY });
           }
         });
       });
+      if (isFinite(mMinX)) maskMeta.push({ mp, minX: mMinX, minY: mMinY, maxX: mMaxX, maxY: mMaxY });
     });
 
-    const isInsideAnyMask = (lon, lat) => maskMultiPolys.some((mp) => pointInMultiPolygon(mp, lon, lat));
+    const edgeIndex = (global.TGISSpatialIndex && maskEdges.length >= 32)
+      ? global.TGISSpatialIndex.createSpatialIndex(maskEdges, (e) => [e.minX, e.minY, e.maxX, e.maxY])
+      : null;
+
+    const isInsideAnyMask = (lon, lat) => {
+      for (let i = 0; i < maskMeta.length; i++) {
+        const mm = maskMeta[i];
+        if (lon < mm.minX || lon > mm.maxX || lat < mm.minY || lat > mm.maxY) continue;
+        if (pointInMultiPolygon(mm.mp, lon, lat)) return true;
+      }
+      return false;
+    };
     const outLines = [];
 
     multiLineCoords.forEach((line) => {
@@ -319,9 +358,16 @@
 
       for (let i = 0; i < line.length - 1; i++) {
         const a = line[i], b = line[i + 1];
+        const sMinX = a[0] < b[0] ? a[0] : b[0];
+        const sMaxX = a[0] > b[0] ? a[0] : b[0];
+        const sMinY = a[1] < b[1] ? a[1] : b[1];
+        const sMaxY = a[1] > b[1] ? a[1] : b[1];
         const ts = [0, 1];
-        for (let ei = 0; ei < maskEdges.length; ei++) {
-          const hit = geo.segmentIntersection(a, b, maskEdges[ei][0], maskEdges[ei][1]);
+        const candEdges = edgeIndex ? edgeIndex.query(sMinX, sMinY, sMaxX, sMaxY) : maskEdges;
+        for (let ei = 0; ei < candEdges.length; ei++) {
+          const edge = candEdges[ei];
+          if (!edgeIndex && (edge.maxX < sMinX || edge.minX > sMaxX || edge.maxY < sMinY || edge.minY > sMaxY)) continue;
+          const hit = geo.segmentIntersection(a, b, edge.a, edge.b);
           if (hit && hit.t > 1e-9 && hit.t < 1 - 1e-9) {
             ts.push(hit.t);
           }
@@ -359,13 +405,24 @@
     return outLines;
   }
 
-  // Exact polygon boolean wrappers (uses polygon-clipping when loaded, clean pure-JS fallback when offline)
+  // Exact polygon boolean wrappers (chunked to prevent >65k argument stack overflow)
+  const PC_ARG_CHUNK = 256;
+
   async function polyUnion(multiPolyList) {
     if (!multiPolyList.length) return [];
+    if (multiPolyList.length === 1) return cloneCoords(multiPolyList[0]);
     const pc = await tryEnsurePolygonClipping();
     if (pc) {
       try {
-        return pc.union(...multiPolyList) || [];
+        if (multiPolyList.length <= PC_ARG_CHUNK) {
+          return pc.union.apply(pc, multiPolyList) || [];
+        }
+        let acc = pc.union.apply(pc, multiPolyList.slice(0, PC_ARG_CHUNK)) || [];
+        for (let i = PC_ARG_CHUNK; i < multiPolyList.length; i += PC_ARG_CHUNK) {
+          const chunk = multiPolyList.slice(i, i + PC_ARG_CHUNK);
+          acc = pc.union.apply(pc, [acc].concat(chunk)) || [];
+        }
+        return acc;
       } catch (_) {}
     }
     return pureSharedEdgeUnion(multiPolyList);
@@ -406,7 +463,16 @@
     const pc = await tryEnsurePolygonClipping();
     if (pc) {
       try {
-        return pc.difference(mpA, ...maskList) || [];
+        if (maskList.length <= PC_ARG_CHUNK) {
+          return pc.difference.apply(pc, [mpA].concat(maskList)) || [];
+        }
+        let acc = mpA;
+        for (let i = 0; i < maskList.length; i += PC_ARG_CHUNK) {
+          if (!acc || !acc.length) return [];
+          const chunk = maskList.slice(i, i + PC_ARG_CHUNK);
+          acc = pc.difference.apply(pc, [acc].concat(chunk)) || [];
+        }
+        return acc;
       } catch (_) {}
     }
     // Pure-JS fallback: if an entire mask ring sits strictly inside mpA, punch it as a hole;
@@ -719,6 +785,9 @@
     if (kindB !== 'polygon') throw new Error('Second (Overlay) layer in Intersect must be a Polygon layer.');
 
     const metricsB = featuresB.map((fb) => ({ feat: fb, m: geo.computeFeatureMetrics(fb), mp: toMultiPolyCoords(fb.geometry) }));
+    const indexB = (global.TGISSpatialIndex && metricsB.length >= 16)
+      ? global.TGISSpatialIndex.createSpatialIndex(metricsB, (item) => item.m)
+      : null;
     const outFeatures = [];
     let idx = 0;
 
@@ -726,10 +795,11 @@
       const fa = featuresA[i];
       const ma = geo.computeFeatureMetrics(fa);
       const propsA = cleanUserProps(fa.properties);
+      const candidates = indexB ? indexB.query(ma.minLon, ma.minLat, ma.maxLon, ma.maxLat) : metricsB;
 
-      for (let j = 0; j < metricsB.length; j++) {
-        const itemB = metricsB[j];
-        if (!bboxIntersects(ma, itemB.m)) continue;
+      for (let j = 0; j < candidates.length; j++) {
+        const itemB = candidates[j];
+        if (!indexB && !bboxIntersects(ma, itemB.m)) continue;
 
         let outGeom = null;
         if (kindA === 'point') {
@@ -854,6 +924,9 @@
       m: geo.computeFeatureMetrics(jf),
       mp: toMultiPolyCoords(jf.geometry)
     }));
+    const joinIndex = (global.TGISSpatialIndex && joinMeta.length >= 16)
+      ? global.TGISSpatialIndex.createSpatialIndex(joinMeta, (item) => item.m)
+      : null;
 
     const outFeatures = [];
     let idx = 0;
@@ -864,10 +937,12 @@
       const tKind = geo.geomKindOf(tf.geometry);
       let matched = null;
       let bestOverlapArea = -1;
+      const candidates = joinIndex ? joinIndex.query(tm.minLon, tm.minLat, tm.maxLon, tm.maxLat) : joinMeta;
+      const tfMp = tKind === 'polygon' ? toMultiPolyCoords(tf.geometry) : null;
 
-      for (let j = 0; j < joinMeta.length; j++) {
-        const jm = joinMeta[j];
-        if (!bboxIntersects(tm, jm.m)) continue;
+      for (let j = 0; j < candidates.length; j++) {
+        const jm = candidates[j];
+        if (!joinIndex && !bboxIntersects(tm, jm.m)) continue;
 
         if (tKind === 'point') {
           const pts = toMultiPointCoords(tf.geometry);
@@ -882,17 +957,14 @@
             if (len > bestOverlapArea) { bestOverlapArea = len; matched = jm.feat; }
           }
         } else {
-          // Prefer centroid-in-polygon or largest intersection area
-          if (pointInMultiPolygon(jm.mp, tm.centroid.lon, tm.centroid.lat)) {
-            const inter = await polyIntersection(toMultiPolyCoords(tf.geometry), jm.mp);
-            const a = inter.length ? geo.computeFeatureMetrics({ geometry: { type: 'MultiPolygon', coordinates: inter } }).areaSqKm : 0.0001;
+          // Single intersection evaluation; fall back to tiny centroid match score if offline fallback returns empty
+          const inter = await polyIntersection(tfMp, jm.mp);
+          if (inter && inter.length) {
+            const a = geo.computeFeatureMetrics({ geometry: { type: 'MultiPolygon', coordinates: inter } }).areaSqKm;
             if (a > bestOverlapArea) { bestOverlapArea = a; matched = jm.feat; }
-          } else {
-            const inter = await polyIntersection(toMultiPolyCoords(tf.geometry), jm.mp);
-            if (inter.length) {
-              const a = geo.computeFeatureMetrics({ geometry: { type: 'MultiPolygon', coordinates: inter } }).areaSqKm;
-              if (a > bestOverlapArea) { bestOverlapArea = a; matched = jm.feat; }
-            }
+          } else if (bestOverlapArea < 0 && pointInMultiPolygon(jm.mp, tm.centroid.lon, tm.centroid.lat)) {
+            bestOverlapArea = 0.0001;
+            matched = jm.feat;
           }
         }
       }
@@ -918,16 +990,34 @@
     return { features: outFeatures, geometryType: geo.inferLayerGeomType(targetFeatures, 'polygon') };
   }
 
+  function wrapWithWorkerFallback(methodName, localFn) {
+    return async function (...args) {
+      if (!global.TGIS_IS_WORKER && global.TGISSpatialIndex && global.TGISSpatialIndex.canUseWorker()) {
+        try {
+          return await global.TGISSpatialIndex.runGisWorkerTask('geoprocessing', methodName, args);
+        } catch (err) {
+          // Fall back silently to main thread if Worker fails or is blocked;
+          // rethrow genuine domain/validation errors produced inside the Worker.
+          const msg = (err && err.message) || '';
+          if (msg && !/GIS_WORKER_UNAVAILABLE|GIS Worker|Unsupported|clone|serialize/i.test(msg)) {
+            throw err;
+          }
+        }
+      }
+      return localFn.apply(null, args);
+    };
+  }
+
   global.TGISGeoprocessing = {
     tryEnsurePolygonClipping,
     polyUnion,
     pureSharedEdgeUnion,
-    runDissolve,
-    runMerge,
-    runClip,
-    runErase,
-    runIntersect,
-    runBuffer,
-    runSpatialJoin
+    runDissolve: wrapWithWorkerFallback('runDissolve', runDissolve),
+    runMerge: wrapWithWorkerFallback('runMerge', runMerge),
+    runClip: wrapWithWorkerFallback('runClip', runClip),
+    runErase: wrapWithWorkerFallback('runErase', runErase),
+    runIntersect: wrapWithWorkerFallback('runIntersect', runIntersect),
+    runBuffer: wrapWithWorkerFallback('runBuffer', runBuffer),
+    runSpatialJoin: wrapWithWorkerFallback('runSpatialJoin', runSpatialJoin)
   };
 })(typeof window !== 'undefined' ? window : globalThis);

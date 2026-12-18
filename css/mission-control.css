@@ -891,11 +891,27 @@ html, body {
   margin-top: 2px;
 }
 
-/* LOS Header Unit Toggle & Tactile Height Sliders */
+/* LOS Zero-Scroll Compact Drawer Layout */
+.mc-drawer-los .mc-drawer-hd {
+  padding: 8px 12px;
+}
+
+.mc-los-body {
+  padding: 10px 12px;
+  gap: 8px;
+  overflow: hidden;
+}
+
+@media (max-height: 520px) {
+  .mc-los-body {
+    overflow-y: auto;
+  }
+}
+
 .mc-los-hd-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
 }
 
 .mc-unit-seg {
@@ -903,7 +919,7 @@ html, body {
   align-items: center;
   background: var(--ui-bg-muted);
   border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-sm);
+  border-radius: 7px;
   padding: 2px;
   gap: 2px;
 }
@@ -914,11 +930,11 @@ html, body {
   background: transparent;
   color: var(--ui-fg-secondary);
   font-family: var(--ui-font-mono);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
-  min-width: 30px;
-  height: 24px;
-  padding: 0 8px;
+  min-width: 28px;
+  height: 22px;
+  padding: 0 7px;
   border-radius: 5px;
   cursor: pointer;
   transition: all 130ms ease;
@@ -935,57 +951,136 @@ html, body {
   box-shadow: var(--ui-shadow-xs);
 }
 
-.mc-los-slider-card {
-  display: flex;
-  flex-direction: column;
+/* Row 1: Compact Base (B) / Target (T) inline pills */
+.mc-los-pts-row {
   gap: 8px;
-  padding: 8px 10px 9px;
-  background: var(--ui-bg-subtle);
-  border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-sm);
 }
 
-.mc-los-slider-hd {
+.mc-los-pt-pill {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 5px;
+  height: 30px;
+  padding: 2px 3px 2px 6px;
+  background: var(--ui-bg-surface);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-sm);
+  min-width: 0;
 }
 
-.mc-los-slider-hd label {
-  font-size: 12px;
+.mc-los-pt-tag {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--ui-font-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.mc-los-pt-tag.is-base {
+  background: #2563eb;
+}
+
+.mc-los-pt-tag.is-target {
+  background: #9333ea;
+}
+
+.mc-los-pt-pill input[type="text"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px !important;
+  min-height: 0 !important;
+  padding: 0 2px !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-family: var(--ui-font-mono);
+  font-size: 11.5px;
+  color: var(--ui-fg-primary);
+}
+
+.mc-los-pt-set {
+  flex: 0 0 auto;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--ui-border-default);
+  border-radius: 5px;
+  background: var(--ui-bg-subtle);
+  color: var(--ui-fg-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.mc-los-pt-set:hover {
+  background: var(--ui-accent-soft);
+  border-color: rgba(36, 87, 167, 0.35);
+  color: var(--ui-accent);
+}
+
+/* Row 2: Slim 2-Row Full-Width Height Sliders (Ref-Matched 4px Track + Crisp Ring Thumb) */
+.mc-los-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px;
+  background: var(--ui-bg-surface);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-md, 10px);
+  box-shadow: var(--ui-shadow-xs);
+}
+
+.mc-los-slider-row {
+  display: grid;
+  grid-template-columns: 52px 1fr 68px;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+}
+
+.mc-los-slider-row label {
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--ui-fg-secondary);
+  white-space: nowrap;
 }
 
 .mc-los-num-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 7px 0 4px;
-  height: 26px;
-  background: var(--ui-bg-surface);
+  justify-content: flex-end;
+  gap: 3px;
+  padding: 0 6px 0 3px;
+  height: 22px;
+  background: var(--ui-bg-subtle);
   border: 1px solid var(--ui-border-default);
   border-radius: 6px;
-  transition: border-color 120ms ease, box-shadow 120ms ease;
+  transition: border-color 120ms ease, box-shadow 120ms ease, background 120ms ease;
 }
 
 .mc-los-num-wrap:focus-within {
+  background: var(--ui-bg-surface);
   border-color: var(--ui-border-focus);
-  box-shadow: 0 0 0 2.5px var(--ui-accent-ring);
+  box-shadow: 0 0 0 2px var(--ui-accent-ring);
 }
 
 .mc-los-num-wrap input[type="number"] {
-  width: 56px;
+  width: 40px;
   min-height: 0 !important;
-  height: 22px !important;
-  padding: 0 2px !important;
+  height: 19px !important;
+  padding: 0 1px !important;
   border: none !important;
   background: transparent !important;
   box-shadow: none !important;
   text-align: right;
   font-family: var(--ui-font-mono);
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 700;
   color: var(--ui-fg-primary);
   appearance: textfield;
@@ -1000,91 +1095,220 @@ html, body {
 
 .mc-los-unit-lbl {
   font-family: var(--ui-font-mono);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   color: var(--ui-fg-muted);
   user-select: none;
 }
 
-.mc-range {
+/* Dedicated 4px Visual Track Wrapper — immune to global input[type="range"] height */
+.mc-range-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 22px;
+  --mc-thumb-size: 14px;
+}
+
+.mc-range-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 4px;
+  border-radius: 999px;
+  background: #e5eaf2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.mc-range-fill {
+  height: 100%;
+  width: var(--mc-range-pct, 0%);
+  background: var(--ui-accent);
+  border-radius: 999px;
+}
+
+.mc-range-bubble {
+  position: absolute;
+  bottom: calc(50% + 11px);
+  left: calc(var(--mc-thumb-size) * 0.5 + (100% - var(--mc-thumb-size)) * var(--mc-range-frac, 0));
+  transform: translateX(-50%) translateY(2px);
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--ui-bg-surface);
+  border: 1px solid var(--ui-border-default);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+  font-family: var(--ui-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--ui-fg-primary);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease, transform 120ms ease;
+  z-index: 6;
+}
+
+.mc-range-wrap:hover .mc-range-bubble,
+.mc-range-wrap.is-dragging .mc-range-bubble {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.mc-app .mc-los-sliders input[type="range"].mc-range {
+  position: relative;
+  z-index: 2;
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 5px;
-  margin: 2px 0;
-  border-radius: 999px;
-  background: linear-gradient(
-    to right,
-    var(--ui-accent) 0%,
-    var(--ui-accent) var(--mc-range-pct, 0%),
-    #dbe3ef var(--mc-range-pct, 0%),
-    #dbe3ef 100%
-  );
-  outline: none;
+  height: 22px !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
   cursor: pointer;
 }
 
-.mc-range::-webkit-slider-thumb {
+.mc-app .mc-los-sliders input[type="range"].mc-range::-webkit-slider-runnable-track {
+  height: 4px;
+  background: transparent;
+  border: none;
+}
+
+.mc-app .mc-los-sliders input[type="range"].mc-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 16px;
-  height: 16px;
+  width: var(--mc-thumb-size);
+  height: var(--mc-thumb-size);
+  margin-top: calc((4px - var(--mc-thumb-size)) / 2);
   border-radius: 50%;
   background: var(--ui-accent);
-  border: 2px solid #ffffff;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(36, 87, 167, 0.18);
   cursor: pointer;
-  transition: transform 110ms ease, box-shadow 110ms ease;
+  transition: transform 100ms ease, box-shadow 100ms ease;
 }
 
-.mc-range::-webkit-slider-thumb:hover,
-.mc-range:active::-webkit-slider-thumb {
+.mc-app .mc-los-sliders input[type="range"].mc-range:hover::-webkit-slider-thumb,
+.mc-app .mc-los-sliders input[type="range"].mc-range:active::-webkit-slider-thumb {
   transform: scale(1.12);
-  box-shadow: 0 0 0 3px var(--ui-accent-ring), 0 1px 4px rgba(15, 23, 42, 0.28);
+  box-shadow: 0 0 0 3px var(--ui-accent-ring), 0 1px 4px rgba(15, 23, 42, 0.3);
 }
 
-.mc-range::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
+.mc-app .mc-los-sliders input[type="range"].mc-range::-moz-range-track {
+  height: 4px;
+  background: transparent;
+  border: none;
+}
+
+.mc-app .mc-los-sliders input[type="range"].mc-range::-moz-range-thumb {
+  width: var(--mc-thumb-size);
+  height: var(--mc-thumb-size);
   border-radius: 50%;
   background: var(--ui-accent);
-  border: 2px solid #ffffff;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(36, 87, 167, 0.18);
   cursor: pointer;
 }
 
-@media (pointer: coarse) {
-  .mc-unit-btn {
-    min-width: 34px;
-    height: 28px;
-    font-size: 12px;
-  }
-  .mc-los-num-wrap {
-    height: 30px;
-  }
-  .mc-range {
-    height: 6px;
-    margin: 4px 0;
-  }
-  .mc-range::-webkit-slider-thumb {
-    width: 22px;
-    height: 22px;
-  }
-  .mc-range::-moz-range-thumb {
-    width: 22px;
-    height: 22px;
-  }
+/* Row 3: Compact Action Bar */
+.mc-los-actions-row .touch-btn.sm {
+  min-height: 29px;
+  height: 29px;
+  font-size: 12px;
 }
 
-/* LOS Chart Container */
+/* Row 4: Unified Status + KPI Summary Strip */
+.mc-los-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 9px;
+  background: var(--ui-bg-subtle);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-sm);
+  min-height: 30px;
+  flex-wrap: wrap;
+}
+
+.mc-los-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.mc-los-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.mc-los-status.is-safe {
+  background: var(--ui-success-soft);
+  color: var(--ui-success);
+}
+
+.mc-los-status.is-danger {
+  background: var(--ui-danger-soft);
+  color: var(--ui-danger);
+}
+
+.mc-los-status.is-warn {
+  background: var(--ui-warning-soft);
+  color: var(--ui-warning);
+}
+
+.mc-los-kpi-inline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.mc-los-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.mc-los-stat .k {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--ui-fg-muted);
+}
+
+.mc-los-stat .v {
+  font-family: var(--ui-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ui-fg-primary);
+}
+
+/* Row 5: Flex Chart Container w/ Floating Mini Controls */
 .mc-los-canvas-wrap {
   border: 1px solid var(--ui-border-default);
   border-radius: var(--ui-radius-sm);
   background: #f8fafc;
   overflow: hidden;
-  flex: 1 1 360px;
-  min-height: 320px;
-  max-height: 560px;
+  flex: 1 1 0;
+  min-height: 180px;
   position: relative;
 }
 
@@ -1094,35 +1318,91 @@ html, body {
   height: 100%;
 }
 
-.mc-los-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.mc-los-kpi {
-  background: var(--ui-bg-subtle);
+.mc-los-chart-tools {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(6px);
   border: 1px solid var(--ui-border-default);
-  border-radius: var(--ui-radius-sm);
-  padding: 8px 10px;
-  text-align: center;
+  border-radius: 7px;
+  box-shadow: var(--ui-shadow-xs);
+  z-index: 4;
 }
 
-.mc-los-kpi .k {
-  display: block;
+.mc-los-tool-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ui-fg-secondary);
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 110ms ease, color 110ms ease;
+}
+
+.mc-los-tool-btn.is-text {
+  width: auto;
+  padding: 0 7px;
   font-size: 11px;
-  text-transform: uppercase;
-  color: var(--ui-fg-muted);
-  font-weight: 650;
+  font-weight: 600;
 }
 
-.mc-los-kpi .v {
-  display: block;
-  font-size: 13.5px;
-  font-weight: 700;
-  font-family: var(--ui-font-mono);
+.mc-los-tool-btn:hover {
+  background: var(--ui-bg-muted);
   color: var(--ui-fg-primary);
-  margin-top: 3px;
+}
+
+.mc-los-tool-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--ui-border-default);
+  margin: 0 2px;
+}
+
+@media (pointer: coarse) {
+  .mc-unit-btn {
+    min-width: 30px;
+    height: 26px;
+    font-size: 11.5px;
+  }
+  .mc-los-pt-pill {
+    height: 32px;
+  }
+  .mc-los-pt-set {
+    height: 24px;
+    padding: 0 9px;
+  }
+  .mc-los-slider-row {
+    min-height: 28px;
+  }
+  .mc-los-num-wrap {
+    height: 25px;
+  }
+  .mc-range-wrap {
+    height: 26px;
+    --mc-thumb-size: 16px;
+  }
+  .mc-app .mc-los-sliders input[type="range"].mc-range {
+    height: 26px !important;
+  }
+  .mc-los-actions-row .touch-btn.sm {
+    min-height: 32px;
+    height: 32px;
+  }
+  .mc-los-tool-btn {
+    width: 28px;
+    height: 26px;
+  }
 }
 
 /* Saved Missions & Presets List Items */

@@ -1537,11 +1537,20 @@
     return unit === 'ft' ? n * FT_TO_M : n;
   }
 
-  function setRangeFill(el, value, min, max) {
+  function setRangeFill(el, value, min, max, labelText) {
     if (!el) return;
     const span = Math.max(1e-6, max - min);
-    const pct = Math.max(0, Math.min(100, ((value - min) / span) * 100));
-    el.style.setProperty('--mc-range-pct', `${pct.toFixed(1)}%`);
+    const frac = Math.max(0, Math.min(1, (value - min) / span));
+    const pct = frac * 100;
+    const wrap = el.closest ? el.closest('.mc-range-wrap') : null;
+    if (wrap) {
+      wrap.style.setProperty('--mc-range-pct', `${pct.toFixed(2)}%`);
+      wrap.style.setProperty('--mc-range-frac', frac.toFixed(4));
+      const bub = wrap.querySelector('.mc-range-bubble');
+      if (bub && labelText !== undefined) bub.textContent = labelText;
+    } else {
+      el.style.setProperty('--mc-range-pct', `${pct.toFixed(2)}%`);
+    }
   }
 
   function formatClearanceDisplay(clearanceM, unit) {
@@ -1581,7 +1590,7 @@
       rngAnt.step = String(cfg.ant.step);
       const clampedAnt = Math.max(cfg.ant.min, Math.min(cfg.ant.max, antDisp));
       rngAnt.value = String(clampedAnt);
-      setRangeFill(rngAnt, clampedAnt, cfg.ant.min, cfg.ant.max);
+      setRangeFill(rngAnt, clampedAnt, cfg.ant.min, cfg.ant.max, `${antDisp} ${unit}`);
     }
     const inpAnt = $('inp-los-ant');
     if (inpAnt && skipInputId !== 'inp-los-ant') {
@@ -1595,7 +1604,7 @@
       rngAgl.step = String(cfg.agl.step);
       const clampedAgl = Math.max(cfg.agl.min, Math.min(cfg.agl.max, aglDisp));
       rngAgl.value = String(clampedAgl);
-      setRangeFill(rngAgl, clampedAgl, cfg.agl.min, cfg.agl.max);
+      setRangeFill(rngAgl, clampedAgl, cfg.agl.min, cfg.agl.max, `${aglDisp} ${unit}`);
     }
     const inpAgl = $('inp-los-agl');
     if (inpAgl && skipInputId !== 'inp-los-agl') {
@@ -1611,10 +1620,10 @@
     if ($('los-kpi-clear')) $('los-kpi-clear').textContent = formatClearanceDisplay(res.minClearanceM, state.losUnit);
     const banner = $('los-status-banner');
     if (banner) {
-      banner.className = `mc-alert-banner ${res.isBlocked ? 'is-danger' : 'is-safe'}`;
+      banner.className = `mc-los-status ${res.isBlocked ? 'is-danger' : 'is-safe'}`;
       banner.textContent = res.isBlocked
-        ? `Obstructed — ${res.obstructionsCount} terrain hit(s)`
-        : 'Clear Line-of-Sight';
+        ? `Obstructed (${res.obstructionsCount})`
+        : 'Clear LOS';
     }
   }
 
@@ -1712,8 +1721,8 @@
     const drAlt = Math.max(0, Number(state.losAglM) || 0);
     const banner = $('los-status-banner');
     if (banner) {
-      banner.className = 'mc-alert-banner is-warn';
-      banner.textContent = 'Analyzing terrain profile…';
+      banner.className = 'mc-los-status is-warn';
+      banner.textContent = 'Analyzing…';
     }
 
     const res = await global.TGISMissionUav.analyzeUavLos(state.losBase, state.losTarget, {
@@ -1728,8 +1737,8 @@
       state.losResult = null;
       if ($('los-kpi-clear')) $('los-kpi-clear').textContent = '-';
       if (banner) {
-        banner.className = 'mc-alert-banner is-danger';
-        banner.textContent = res.offline ? 'Offline — LOS elevation requires internet.' : (res.error || 'LOS failed');
+        banner.className = 'mc-los-status is-danger';
+        banner.textContent = res.offline ? 'Offline' : (res.error || 'LOS failed');
       }
       scheduleRender();
       return;
@@ -2906,6 +2915,20 @@
     $('btn-los-unit-m')?.addEventListener('click', () => setLosUnit('m'));
     $('btn-los-unit-ft')?.addEventListener('click', () => setLosUnit('ft'));
 
+    ['rng-los-ant', 'rng-los-agl'].forEach((id) => {
+      const el = $(id);
+      const wrap = el?.closest('.mc-range-wrap');
+      if (!el || !wrap) return;
+      const startDrag = () => wrap.classList.add('is-dragging');
+      const endDrag = () => wrap.classList.remove('is-dragging');
+      el.addEventListener('pointerdown', startDrag);
+      el.addEventListener('touchstart', startDrag, { passive: true });
+      el.addEventListener('pointerup', endDrag);
+      el.addEventListener('pointercancel', endDrag);
+      el.addEventListener('touchend', endDrag);
+      el.addEventListener('blur', endDrag);
+    });
+
     $('rng-los-ant')?.addEventListener('input', (e) => {
       const val = parseFloat(e.target.value);
       if (!isFinite(val)) return;
@@ -2981,8 +3004,8 @@
       if ($('los-kpi-az')) $('los-kpi-az').textContent = '-';
       if ($('los-kpi-clear')) $('los-kpi-clear').textContent = '-';
       if ($('los-status-banner')) {
-        $('los-status-banner').className = 'mc-alert-banner is-warn';
-        $('los-status-banner').textContent = 'Set Base and Target points to analyze LOS.';
+        $('los-status-banner').className = 'mc-los-status is-warn';
+        $('los-status-banner').textContent = 'Pick B & T';
       }
       const cvs = $('mc-los-canvas');
       if (cvs) cvs.getContext('2d')?.clearRect(0, 0, cvs.width, cvs.height);

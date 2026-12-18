@@ -899,7 +899,7 @@
     const yMin = yMinDisp / unitFactor;
     const yMax = yMaxDisp / unitFactor;
 
-    const padL = unit === 'ft' ? 60 : 52, padR = 18, padT = 26, padB = 34;
+    const padL = unit === 'ft' ? 60 : 52, padR = 16, padT = 34, padB = 30;
     const pw = Math.max(40, cssW - padL - padR);
     const ph = Math.max(40, cssH - padT - padB);
     const sx = (km) => padL + ((km - xMin) / (xMax - xMin)) * pw;
@@ -940,7 +940,7 @@
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       let lx = padL;
-      const ly = 13;
+      const ly = 17;
       const drawLegendItem = (color, dashed, label) => {
         ctx.strokeStyle = color;
         ctx.lineWidth = 2.2;

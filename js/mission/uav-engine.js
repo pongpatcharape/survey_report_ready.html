@@ -784,6 +784,73 @@
   }
 
   /**
+   * Instant synchronous LOS recalculation when Antenna or Drone AGL changes
+   * without re-fetching SRTM terrain elevations.
+   */
+  function recomputeUavLosFromProfile(losResult, antennaHeightM, droneAltAglM) {
+    if (!losResult || !losResult.ok || !Array.isArray(losResult.profile) || losResult.profile.length < 2) {
+      return losResult;
+    }
+    const antM = Math.max(0, isFinite(Number(antennaHeightM)) ? Number(antennaHeightM) : 0);
+    const aglM = Math.max(0, isFinite(Number(droneAltAglM)) ? Number(droneAltAglM) : 0);
+    const srcProfile = losResult.profile;
+    const n = srcProfile.length;
+    const zStartMsl = srcProfile[0].terrainM + antM;
+    const zEndMsl = srcProfile[n - 1].terrainM + aglM;
+
+    const profile = [];
+    const obstructions = [];
+    let isBlocked = false;
+    let minClearanceM = Infinity;
+
+    for (let i = 0; i < n; i++) {
+      const pt = srcProfile[i];
+      const frac = i / (n - 1);
+      const losAltMsl = zStartMsl + frac * (zEndMsl - zStartMsl);
+      const terrainAltMsl = pt.terrainM;
+      const clearanceM = losAltMsl - terrainAltMsl;
+      if (clearanceM < minClearanceM) minClearanceM = clearanceM;
+      const blocked = terrainAltMsl > losAltMsl;
+      if (blocked) {
+        isBlocked = true;
+        obstructions.push({
+          distanceM: pt.distanceM,
+          terrainM: terrainAltMsl,
+          losM: Math.round(losAltMsl * 10) / 10,
+          deficitM: Math.round((terrainAltMsl - losAltMsl) * 10) / 10,
+          coord: pt.coord
+        });
+      }
+      profile.push({
+        distanceM: pt.distanceM,
+        terrainM: terrainAltMsl,
+        losM: Math.round(losAltMsl * 10) / 10,
+        blocked,
+        coord: pt.coord
+      });
+    }
+
+    return {
+      ...losResult,
+      isBlocked,
+      minClearanceM: Math.round(minClearanceM * 10) / 10,
+      baseInfo: {
+        ...(losResult.baseInfo || {}),
+        antennaHeightM: Math.round(antM * 100) / 100,
+        totalAntennaMsl: Math.round(zStartMsl * 10) / 10
+      },
+      targetInfo: {
+        ...(losResult.targetInfo || {}),
+        droneAltAglM: Math.round(aglM * 100) / 100,
+        totalDroneMsl: Math.round(zEndMsl * 10) / 10
+      },
+      profile,
+      obstructions,
+      obstructionsCount: obstructions.length
+    };
+  }
+
+  /**
    * Native Canvas 2D renderer for UAV LOS Elevation Profile (zero Chart.js CDN,
    * crisp HiDPI & touch-zoom/pan friendly on iPad Safari & Desktop).
    */
@@ -807,6 +874,8 @@
     const profile = losResult.profile;
     const totalKm = Math.max(0.001, (losResult.totalDistanceM || profile[profile.length - 1].distanceM || 1) / 1000);
     const v = viewState || {};
+    const unit = v.unit === 'ft' ? 'ft' : 'm';
+    const unitFactor = unit === 'ft' ? 3.280839895 : 1;
     const hasXMin = typeof v.xMin === 'number' && Number.isFinite(v.xMin);
     const hasXMax = typeof v.xMax === 'number' && Number.isFinite(v.xMax);
     const xMin = hasXMin ? Math.max(0, Math.min(totalKm - 0.001, v.xMin)) : 0;
@@ -820,10 +889,17 @@
       if (p.losM > maxElev) maxElev = p.losM;
       if (p.terrainM < minElev) minElev = p.terrainM;
     }
-    const yMin = Math.max(0, Math.floor((Math.min(minElev, 0) - 10) / 20) * 20);
-    const yMax = Math.ceil((maxElev + 35) / 50) * 50;
+    const maxDisp = maxElev * unitFactor;
+    const minDisp = Math.min(minElev, 0) * unitFactor;
+    const yStepMin = unit === 'ft' ? 50 : 20;
+    const yStepMax = unit === 'ft' ? 200 : 50;
+    const yPadTop = unit === 'ft' ? 120 : 35;
+    const yMinDisp = Math.max(0, Math.floor((minDisp - yStepMin * 0.5) / yStepMin) * yStepMin);
+    const yMaxDisp = Math.ceil((maxDisp + yPadTop) / yStepMax) * yStepMax;
+    const yMin = yMinDisp / unitFactor;
+    const yMax = yMaxDisp / unitFactor;
 
-    const padL = 52, padR = 18, padT = 26, padB = 34;
+    const padL = unit === 'ft' ? 60 : 52, padR = 18, padT = 26, padB = 34;
     const pw = Math.max(40, cssW - padL - padR);
     const ph = Math.max(40, cssH - padT - padB);
     const sx = (km) => padL + ((km - xMin) / (xMax - xMin)) * pw;
@@ -840,11 +916,11 @@
     ctx.lineWidth = 1;
     const yTicks = ph >= 260 ? 6 : 4;
     for (let i = 0; i <= yTicks; i++) {
-      const val = Math.round(yMin + ((yMax - yMin) * i) / yTicks);
-      const y = sy(val);
+      const valDisp = Math.round(yMinDisp + ((yMaxDisp - yMinDisp) * i) / yTicks);
+      const y = sy(valDisp / unitFactor);
       ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(cssW - padR, y); ctx.stroke();
       ctx.textAlign = 'right';
-      ctx.fillText(`${val}m`, padL - 7, y + 3.5);
+      ctx.fillText(`${valDisp} ${unit}`, padL - 7, y + 3.5);
     }
 
     // X ticks
@@ -878,7 +954,7 @@
         ctx.fillText(label, lx + 20, ly + 0.5);
         lx += 26 + ctx.measureText(label).width;
       };
-      drawLegendItem('#dc2626', false, 'Terrain (MSL)');
+      drawLegendItem('#dc2626', false, `Terrain (MSL, ${unit})`);
       drawLegendItem(losResult.isBlocked ? '#dc2626' : '#059669', true, 'LOS Ray');
       ctx.restore();
     }
@@ -1095,6 +1171,7 @@ ${pinsXml}
     samplePolygonElevationPoints,
     computePolygonElevation,
     analyzeUavLos,
+    recomputeUavLosFromProfile,
     renderLosProfileCanvas,
     buildUavMissionKml,
     buildUavBufferKml,

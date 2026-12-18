@@ -14,6 +14,12 @@
   const LS_DRAFT = 'tgis_mc_draft_v1';
   const LS_MISSIONS = 'tgis_mc_missions_v1';
   const LS_PRESETS = 'tgis_mc_presets_v1';
+  const M_TO_FT = 3.280839895;
+  const FT_TO_M = 0.3048;
+  const LOS_RANGE_CFG = {
+    m:  { ant: { min: 0, max: 50,   step: 1  }, agl: { min: 0, max: 900,  step: 50 } },
+    ft: { ant: { min: 0, max: 160,  step: 5  }, agl: { min: 0, max: 3000, step: 50 } }
+  };
 
   const DEFAULT_DRONES = [
     {
@@ -60,6 +66,9 @@
     savedBasePoint: null, // { lat, lng, antennaHeight }
     losResult: null,
     losView: { xMin: null, xMax: null },
+    losUnit: 'm',        // 'm' | 'ft'
+    losAntennaM: 5,      // canonical meters
+    losAglM: 100,        // canonical meters
     // Airspace & Layout
     airspaceOpen: false,
     losOpen: false,
@@ -118,7 +127,10 @@
         uavPoints: state.uavPoints,
         losBase: state.losBase,
         losTarget: state.losTarget,
-        savedBasePoint: state.savedBasePoint
+        savedBasePoint: state.savedBasePoint,
+        losUnit: state.losUnit,
+        losAntennaM: state.losAntennaM,
+        losAglM: state.losAglM
       };
       localStorage.setItem(LS_DRAFT, JSON.stringify(payload));
     } catch (_) {}
@@ -146,6 +158,9 @@
       if (Array.isArray(d.losBase) && d.losBase.length === 2) state.losBase = d.losBase;
       if (Array.isArray(d.losTarget) && d.losTarget.length === 2) state.losTarget = d.losTarget;
       if (d.savedBasePoint) state.savedBasePoint = d.savedBasePoint;
+      if (d.losUnit === 'ft' || d.losUnit === 'm') state.losUnit = d.losUnit;
+      if (isFinite(Number(d.losAntennaM)) && Number(d.losAntennaM) >= 0) state.losAntennaM = Number(d.losAntennaM);
+      if (isFinite(Number(d.losAglM)) && Number(d.losAglM) >= 0) state.losAglM = Number(d.losAglM);
       if (d.mode === 'uav' || d.mode === 'airplane') state.mode = d.mode;
     } catch (_) {}
   }
@@ -1511,17 +1526,139 @@
   // --------------------------------------------------------------------------
   // UAV LOS Drawer & Interactive Chart Controls
   // --------------------------------------------------------------------------
+  function metersToLosDisplay(meters, unit) {
+    const m = Math.max(0, Number(meters) || 0);
+    if (unit === 'ft') return Math.round(m * M_TO_FT);
+    return Math.round(m * 10) / 10;
+  }
+
+  function losDisplayToMeters(val, unit) {
+    const n = Math.max(0, Number(val) || 0);
+    return unit === 'ft' ? n * FT_TO_M : n;
+  }
+
+  function setRangeFill(el, value, min, max) {
+    if (!el) return;
+    const span = Math.max(1e-6, max - min);
+    const pct = Math.max(0, Math.min(100, ((value - min) / span) * 100));
+    el.style.setProperty('--mc-range-pct', `${pct.toFixed(1)}%`);
+  }
+
+  function formatClearanceDisplay(clearanceM, unit) {
+    if (!isFinite(clearanceM)) return '-';
+    const val = unit === 'ft'
+      ? Math.round(clearanceM * M_TO_FT)
+      : Math.round(clearanceM * 10) / 10;
+    return `${val >= 0 ? '+' : ''}${val} ${unit}`;
+  }
+
+  function syncLosHeightControlsUI(skipInputId) {
+    const unit = state.losUnit === 'ft' ? 'ft' : 'm';
+    const cfg = LOS_RANGE_CFG[unit];
+
+    const btnM = $('btn-los-unit-m');
+    const btnFt = $('btn-los-unit-ft');
+    if (btnM) {
+      btnM.classList.toggle('active', unit === 'm');
+      btnM.setAttribute('aria-checked', unit === 'm' ? 'true' : 'false');
+    }
+    if (btnFt) {
+      btnFt.classList.toggle('active', unit === 'ft');
+      btnFt.setAttribute('aria-checked', unit === 'ft' ? 'true' : 'false');
+    }
+
+    document.querySelectorAll('#drawer-los .mc-los-unit-lbl').forEach((el) => {
+      el.textContent = unit;
+    });
+
+    const antDisp = metersToLosDisplay(state.losAntennaM, unit);
+    const aglDisp = metersToLosDisplay(state.losAglM, unit);
+
+    const rngAnt = $('rng-los-ant');
+    if (rngAnt) {
+      rngAnt.min = String(cfg.ant.min);
+      rngAnt.max = String(cfg.ant.max);
+      rngAnt.step = String(cfg.ant.step);
+      const clampedAnt = Math.max(cfg.ant.min, Math.min(cfg.ant.max, antDisp));
+      rngAnt.value = String(clampedAnt);
+      setRangeFill(rngAnt, clampedAnt, cfg.ant.min, cfg.ant.max);
+    }
+    const inpAnt = $('inp-los-ant');
+    if (inpAnt && skipInputId !== 'inp-los-ant') {
+      inpAnt.value = String(antDisp);
+    }
+
+    const rngAgl = $('rng-los-agl');
+    if (rngAgl) {
+      rngAgl.min = String(cfg.agl.min);
+      rngAgl.max = String(cfg.agl.max);
+      rngAgl.step = String(cfg.agl.step);
+      const clampedAgl = Math.max(cfg.agl.min, Math.min(cfg.agl.max, aglDisp));
+      rngAgl.value = String(clampedAgl);
+      setRangeFill(rngAgl, clampedAgl, cfg.agl.min, cfg.agl.max);
+    }
+    const inpAgl = $('inp-los-agl');
+    if (inpAgl && skipInputId !== 'inp-los-agl') {
+      inpAgl.value = String(aglDisp);
+    }
+  }
+
+  function updateLosReadoutsUI() {
+    const res = state.losResult;
+    if (!res || !res.ok) return;
+    if ($('los-kpi-dist')) $('los-kpi-dist').textContent = res.totalDistanceM ? `${(res.totalDistanceM / 1000).toFixed(2)} km` : '-';
+    if ($('los-kpi-az')) $('los-kpi-az').textContent = isFinite(res.azimuthDeg) ? `${res.azimuthDeg.toFixed(1)}° ${res.compass || ''}` : '-';
+    if ($('los-kpi-clear')) $('los-kpi-clear').textContent = formatClearanceDisplay(res.minClearanceM, state.losUnit);
+    const banner = $('los-status-banner');
+    if (banner) {
+      banner.className = `mc-alert-banner ${res.isBlocked ? 'is-danger' : 'is-safe'}`;
+      banner.textContent = res.isBlocked
+        ? `Obstructed — ${res.obstructionsCount} terrain hit(s)`
+        : 'Clear Line-of-Sight';
+    }
+  }
+
+  function applyLiveLosHeights() {
+    if (!state.losResult || !state.losResult.ok) return;
+    if (global.TGISMissionUav && typeof global.TGISMissionUav.recomputeUavLosFromProfile === 'function') {
+      state.losResult = global.TGISMissionUav.recomputeUavLosFromProfile(
+        state.losResult,
+        state.losAntennaM,
+        state.losAglM
+      );
+      updateLosReadoutsUI();
+      redrawLosChart();
+      scheduleRender();
+    }
+  }
+
+  function setLosUnit(unit) {
+    const next = unit === 'ft' ? 'ft' : 'm';
+    if (state.losUnit === next) return;
+    state.losUnit = next;
+    syncLosHeightControlsUI();
+    if (state.losResult && state.losResult.ok) {
+      updateLosReadoutsUI();
+      redrawLosChart();
+    }
+    saveDraft();
+  }
+
   function syncLosInputsUI() {
     const bEl = $('inp-los-base');
     const tEl = $('inp-los-target');
     if (bEl) bEl.value = state.losBase ? `${state.losBase[1].toFixed(5)}, ${state.losBase[0].toFixed(5)}` : '';
     if (tEl) tEl.value = state.losTarget ? `${state.losTarget[1].toFixed(5)}, ${state.losTarget[0].toFixed(5)}` : '';
+    syncLosHeightControlsUI();
   }
 
   function redrawLosChart() {
     const cvs = $('mc-los-canvas');
     if (!cvs || !state.losResult || !state.losResult.ok) return;
-    global.TGISMissionUav.renderLosProfileCanvas(cvs, state.losResult, state.losView);
+    global.TGISMissionUav.renderLosProfileCanvas(cvs, state.losResult, {
+      ...state.losView,
+      unit: state.losUnit
+    });
   }
 
   function setSidebarCollapsed(collapsed) {
@@ -1571,8 +1708,8 @@
       setStatus('Set both Base (B) and Target (T) points on map first.', 'error');
       return;
     }
-    const antH = parseFloat($('inp-los-ant')?.value || '5');
-    const drAlt = parseFloat($('inp-los-agl')?.value || '120');
+    const antH = Math.max(0, Number(state.losAntennaM) || 0);
+    const drAlt = Math.max(0, Number(state.losAglM) || 0);
     const banner = $('los-status-banner');
     if (banner) {
       banner.className = 'mc-alert-banner is-warn';
@@ -1600,13 +1737,7 @@
 
     state.losResult = res;
     state.losView = { xMin: null, xMax: null };
-    if ($('los-kpi-clear')) $('los-kpi-clear').textContent = `${res.minClearanceM >= 0 ? '+' : ''}${res.minClearanceM} m`;
-    if (banner) {
-      banner.className = `mc-alert-banner ${res.isBlocked ? 'is-danger' : 'is-safe'}`;
-      banner.textContent = res.isBlocked
-        ? `Obstructed — ${res.obstructionsCount} terrain hit(s)`
-        : 'Clear Line-of-Sight';
-    }
+    updateLosReadoutsUI();
     redrawLosChart();
     requestAnimationFrame(() => redrawLosChart());
     scheduleRender();
@@ -1766,6 +1897,9 @@
           state.losBase = m.losBase || null;
           state.losTarget = m.losTarget || null;
           state.savedBasePoint = m.savedBasePoint || null;
+          if (m.savedBasePoint && isFinite(Number(m.savedBasePoint.antennaHeight)) && Number(m.savedBasePoint.antennaHeight) >= 0) {
+            state.losAntennaM = Number(m.savedBasePoint.antennaHeight);
+          }
           syncLosInputsUI();
           await generateUavArea();
         }
@@ -2769,6 +2903,49 @@
     });
 
     // LOS drawer actions
+    $('btn-los-unit-m')?.addEventListener('click', () => setLosUnit('m'));
+    $('btn-los-unit-ft')?.addEventListener('click', () => setLosUnit('ft'));
+
+    $('rng-los-ant')?.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (!isFinite(val)) return;
+      state.losAntennaM = losDisplayToMeters(val, state.losUnit);
+      syncLosHeightControlsUI();
+      applyLiveLosHeights();
+    });
+    $('rng-los-ant')?.addEventListener('change', saveDraft);
+    $('inp-los-ant')?.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (!isFinite(val) || val < 0) return;
+      state.losAntennaM = losDisplayToMeters(val, state.losUnit);
+      syncLosHeightControlsUI('inp-los-ant');
+      applyLiveLosHeights();
+    });
+    $('inp-los-ant')?.addEventListener('change', () => {
+      syncLosHeightControlsUI();
+      saveDraft();
+    });
+
+    $('rng-los-agl')?.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (!isFinite(val)) return;
+      state.losAglM = losDisplayToMeters(val, state.losUnit);
+      syncLosHeightControlsUI();
+      applyLiveLosHeights();
+    });
+    $('rng-los-agl')?.addEventListener('change', saveDraft);
+    $('inp-los-agl')?.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      if (!isFinite(val) || val < 0) return;
+      state.losAglM = losDisplayToMeters(val, state.losUnit);
+      syncLosHeightControlsUI('inp-los-agl');
+      applyLiveLosHeights();
+    });
+    $('inp-los-agl')?.addEventListener('change', () => {
+      syncLosHeightControlsUI();
+      saveDraft();
+    });
+
     $('btn-los-pick-base')?.addEventListener('click', () => {
       state.losPickMode = 'base';
       mapCanvas?.classList.add('is-picking');
@@ -2788,7 +2965,7 @@
       state.savedBasePoint = {
         lat: state.losBase[1],
         lng: state.losBase[0],
-        antennaHeight: parseFloat($('inp-los-ant')?.value || '5')
+        antennaHeight: Math.round(state.losAntennaM * 100) / 100
       };
       saveDraft();
       setStatus('Base Point saved (included in UAV Excel export).', 'ok');

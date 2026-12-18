@@ -339,7 +339,13 @@
             <svg class="mc-ico sm" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--ui-accent);" aria-hidden="true" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
             <span>Flight Path LOS</span>
           </div>
-          <button id="btn-los-close" type="button" class="touch-btn sm">Close</button>
+          <div class="mc-los-hd-actions">
+            <div class="mc-unit-seg" role="radiogroup" aria-label="Altitude Unit">
+              <button id="btn-los-unit-m" type="button" class="mc-unit-btn active" role="radio" aria-checked="true">m</button>
+              <button id="btn-los-unit-ft" type="button" class="mc-unit-btn" role="radio" aria-checked="false">ft</button>
+            </div>
+            <button id="btn-los-close" type="button" class="touch-btn sm">Close</button>
+          </div>
         </div>
         <div class="mc-drawer-body">
           <div class="mc-grid-2">
@@ -360,13 +366,25 @@
           </div>
 
           <div class="mc-grid-2">
-            <div class="mc-field">
-              <label for="inp-los-ant">Antenna (m)</label>
-              <input id="inp-los-ant" type="number" min="0" step="1" value="5">
+            <div class="mc-los-slider-card">
+              <div class="mc-los-slider-hd">
+                <label for="inp-los-ant">Antenna</label>
+                <div class="mc-los-num-wrap">
+                  <input id="inp-los-ant" type="number" min="0" step="any" value="5" aria-label="Antenna Height">
+                  <span class="mc-los-unit-lbl">m</span>
+                </div>
+              </div>
+              <input id="rng-los-ant" type="range" class="mc-range" min="0" max="50" step="1" value="5" aria-label="Antenna Height Slider">
             </div>
-            <div class="mc-field">
-              <label for="inp-los-agl">AGL (m)</label>
-              <input id="inp-los-agl" type="number" min="10" step="10" value="120">
+            <div class="mc-los-slider-card">
+              <div class="mc-los-slider-hd">
+                <label for="inp-los-agl">AGL</label>
+                <div class="mc-los-num-wrap">
+                  <input id="inp-los-agl" type="number" min="0" step="any" value="100" aria-label="Drone AGL Altitude">
+                  <span class="mc-los-unit-lbl">m</span>
+                </div>
+              </div>
+              <input id="rng-los-agl" type="range" class="mc-range" min="0" max="900" step="50" value="100" aria-label="Drone AGL Altitude Slider">
             </div>
           </div>
 

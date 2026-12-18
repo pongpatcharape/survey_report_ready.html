@@ -116,14 +116,14 @@ html, body {
   outline-offset: -2px;
 }
 .ui-brand-mark {
-  height: 26px;
+  height: 28px;
   width: auto;
   display: block;
   flex-shrink: 0;
 }
 .ui-brand-wordmark {
   font-family: var(--font-ui);
-  font-size: 15.5px;
+  font-size: 16px;
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1;

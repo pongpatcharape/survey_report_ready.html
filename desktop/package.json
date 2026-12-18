@@ -34,6 +34,7 @@
         "filter": [
           "index.html",
           "flight-index.html",
+          "mission-control.html",
           "manifest.json",
           "sw.js",
           "logo.png",
@@ -41,6 +42,8 @@
           "index_l7018.json",
           "css/**/*",
           "js/**/*",
+          "data/**/*",
+          "forms/**/*",
           "vendor/**/*",
           "icons/**/*",
           "cloud/**/*"

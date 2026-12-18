@@ -99,6 +99,28 @@
     return `${deg}° ${min}' ${sec.toFixed(2)}" ${dir}`;
   }
 
+  /**
+   * Compact ICAO/NOTAM DMS format used in Thai official NOTAM forms:
+   * e.g. 13.7563 -> "134522.68N", 100.5018 -> "1003006.48E"
+   */
+  function ddToCompactDms(dd, isLatitude) {
+    const dir = isLatitude ? (dd >= 0 ? 'N' : 'S') : (dd >= 0 ? 'E' : 'W');
+    const abs = Math.abs(Number(dd) || 0);
+    let deg = Math.floor(abs);
+    const minDec = (abs - deg) * 60;
+    let min = Math.floor(minDec);
+    let sec = (minDec - min) * 60;
+    if (Number(sec.toFixed(2)) >= 60) {
+      sec = 0;
+      min += 1;
+      if (min >= 60) { min = 0; deg += 1; }
+    }
+    const dStr = String(deg).padStart(isLatitude ? 2 : 3, '0');
+    const mStr = String(min).padStart(2, '0');
+    const sStr = sec.toFixed(2).padStart(5, '0');
+    return `${dStr}${mStr}${sStr}${dir}`;
+  }
+
   // --------------------------------------------------------------------------
   // 1. Core Geodesic NOTAM Calculation (exact match to ArcGIS Pro script)
   // --------------------------------------------------------------------------
@@ -488,6 +510,154 @@
     ]);
   }
 
+  /**
+   * Reusable pure-JS offline styled Excel (.xlsx) builder for Mission Control
+   * (supports optional metadata header rows + styled table section).
+   */
+  function buildStyledTableXlsxBytes(opts) {
+    const o = opts && typeof opts === 'object' ? opts : {};
+    const sheetName = String(o.sheetName || 'Sheet1').replace(/[\\/?*[\]:]/g, '_').slice(0, 31) || 'Sheet1';
+    const showGridLines = o.showGridLines !== false ? '1' : '0';
+    const headerFillRgb = String(o.headerFillRgb || 'FFD96B27').replace(/^#/, '').toUpperCase();
+    const fullHeaderArgb = headerFillRgb.length === 6 ? `FF${headerFillRgb}` : headerFillRgb;
+    const colWidths = Array.isArray(o.colWidths) && o.colWidths.length ? o.colWidths : [22, 22, 22, 18, 18];
+    const metaRows = Array.isArray(o.metaRows) ? o.metaRows : [];
+    const tableHeader = Array.isArray(o.tableHeader) ? o.tableHeader : [];
+    const tableRows = Array.isArray(o.tableRows) ? o.tableRows : [];
+
+    const colLetter = (idx) => {
+      let n = idx + 1;
+      let s = '';
+      while (n > 0) {
+        const rem = (n - 1) % 26;
+        s = String.fromCharCode(65 + rem) + s;
+        n = Math.floor((n - 1) / 26);
+      }
+      return s;
+    };
+
+    const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+</Types>`;
+
+    const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>`;
+
+    const workbookXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets>
+    <sheet name="${escXml(sheetName)}" sheetId="1" r:id="rId1"/>
+  </sheets>
+</workbook>`;
+
+    const wbRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`;
+
+    // Styles:
+    // 0: default, 1: bold meta key, 2: meta value, 3: table header, 4: table text cell, 5: table numeric 6-dec cell
+    const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <numFmts count="1">
+    <numFmt numFmtId="164" formatCode="0.000000"/>
+  </numFmts>
+  <fonts count="3">
+    <font><sz val="11"/><color rgb="FF0F172A"/><name val="Calibri"/></font>
+    <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+    <font><b/><sz val="11"/><color rgb="FF0F172A"/><name val="Calibri"/></font>
+  </fonts>
+  <fills count="3">
+    <fill><patternFill patternType="none"/></fill>
+    <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="${escXml(fullHeaderArgb)}"/><bgColor indexed="64"/></patternFill></fill>
+  </fills>
+  <borders count="2">
+    <border><left/><right/><top/><bottom/><diagonal/></border>
+    <border>
+      <left style="thin"><color rgb="FFD9D9D9"/></left>
+      <right style="thin"><color rgb="FFD9D9D9"/></right>
+      <top style="thin"><color rgb="FFD9D9D9"/></top>
+      <bottom style="thin"><color rgb="FFD9D9D9"/></bottom>
+      <diagonal/>
+    </border>
+  </borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="6">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+    <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+  </cellXfs>
+</styleSheet>`;
+
+    const cellXml = (r, cIdx, val, styleIdx, numStyleIdx) => {
+      const ref = `${colLetter(cIdx)}${r}`;
+      if (typeof val === 'number' && isFinite(val)) {
+        return `<c r="${ref}" s="${numStyleIdx !== undefined ? numStyleIdx : styleIdx}"><v>${val}</v></c>`;
+      }
+      return `<c r="${ref}" t="inlineStr" s="${styleIdx}"><is><t>${escXml(val ?? '')}</t></is></c>`;
+    };
+
+    const rowXmlParts = [];
+    let curRow = 1;
+    for (let i = 0; i < metaRows.length; i++) {
+      const rArr = Array.isArray(metaRows[i]) ? metaRows[i] : [];
+      if (!rArr.length) {
+        curRow++;
+        continue;
+      }
+      const cells = rArr.map((v, ci) => cellXml(curRow, ci, v, ci === 0 ? 1 : 2, 2)).join('');
+      rowXmlParts.push(`<row r="${curRow}" ht="20" customHeight="1">${cells}</row>`);
+      curRow++;
+    }
+    if (metaRows.length && tableHeader.length) {
+      curRow++; // blank separator row
+    }
+    if (tableHeader.length) {
+      const cells = tableHeader.map((v, ci) => cellXml(curRow, ci, v, 3, 3)).join('');
+      rowXmlParts.push(`<row r="${curRow}" ht="23" customHeight="1">${cells}</row>`);
+      curRow++;
+    }
+    for (let i = 0; i < tableRows.length; i++) {
+      const rArr = Array.isArray(tableRows[i]) ? tableRows[i] : [];
+      const cells = rArr.map((v, ci) => cellXml(curRow, ci, v, 4, 5)).join('');
+      rowXmlParts.push(`<row r="${curRow}" ht="20" customHeight="1">${cells}</row>`);
+      curRow++;
+    }
+
+    const colsXml = colWidths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${Number(w) || 18}" customWidth="1"/>`).join('\n    ');
+    const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetViews>
+    <sheetView tabSelected="1" workbookViewId="0" showGridLines="${showGridLines}"/>
+  </sheetViews>
+  <cols>
+    ${colsXml}
+  </cols>
+  <sheetData>${rowXmlParts.join('')}</sheetData>
+</worksheet>`;
+
+    return buildZipBytes([
+      { name: '[Content_Types].xml', data: contentTypes },
+      { name: '_rels/.rels', data: rootRels },
+      { name: 'xl/workbook.xml', data: workbookXml },
+      { name: 'xl/_rels/workbook.xml.rels', data: wbRels },
+      { name: 'xl/styles.xml', data: stylesXml },
+      { name: 'xl/worksheets/sheet1.xml', data: sheetXml }
+    ]);
+  }
+
   async function dissolveInputPolygons(inputFeatures) {
     let origDissolvedCoords = [];
     if (global.TGISGeoprocessing && typeof global.TGISGeoprocessing.runDissolve === 'function') {
@@ -579,6 +749,7 @@
 
   global.TGISNotam = {
     ddToDms,
+    ddToCompactDms,
     sanitizeFilename,
     normalizeSheetCode,
     detectSheetField,
@@ -590,6 +761,7 @@
     buildOriginalYellowKml,
     buildCombinedNotamKml,
     buildStyledNotamXlsxBytes,
+    buildStyledTableXlsxBytes,
     buildZipBytes,
     buildNotamZipPackage,
     formatNotamCopyText

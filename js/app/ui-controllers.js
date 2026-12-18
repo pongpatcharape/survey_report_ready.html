@@ -3546,6 +3546,82 @@ function bindEvents() {
     }
   });
 
+  document.getElementById('btn-notam-open-mc')?.addEventListener('click', async () => {
+    const statusEl = document.getElementById('notam-status');
+    const comp = getCurrentNotamComputation();
+    if (comp.error) {
+      if (statusEl) {
+        statusEl.style.color = 'var(--danger)';
+        statusEl.textContent = comp.error;
+      }
+      return;
+    }
+    if (!window.TGISBridge || typeof window.TGISBridge.pushHandoff !== 'function') {
+      window.location.href = './mission-control.html';
+      return;
+    }
+
+    const r = comp.result;
+    const isL7018Sheets = Array.isArray(r.sheets) && r.sheets.length > 0 &&
+      r.sheets.every((s) => /^\d{4}[1-4]$/.test(String(s || '')));
+
+    let payload = null;
+    if (isL7018Sheets) {
+      const rawBlock = String(r.blockCode || 'NOTAM_A01').trim();
+      const baseCode = /^notam_/i.test(rawBlock) ? rawBlock : `NOTAM_${rawBlock}`;
+      payload = {
+        source: 'overview',
+        mode: 'airplane',
+        blockCode: baseCode,
+        sheets: r.sheets.slice(),
+        offsetNsNm: r.offsetNsNm,
+        offsetEwNm: r.offsetEwNm
+      };
+    } else {
+      // Custom polygon layer -> open directly in UAV mode with its outer ring
+      let ring = null;
+      for (const f of (comp.feats || [])) {
+        const g = f && f.geometry;
+        if (!g || !g.coordinates) continue;
+        if (g.type === 'Polygon' && Array.isArray(g.coordinates[0]) && g.coordinates[0].length >= 3) {
+          ring = g.coordinates[0];
+          break;
+        }
+        if (g.type === 'MultiPolygon' && g.coordinates[0] && g.coordinates[0][0] && g.coordinates[0][0].length >= 3) {
+          ring = g.coordinates[0][0];
+          break;
+        }
+      }
+      if (!ring) {
+        if (statusEl) {
+          statusEl.style.color = 'var(--danger)';
+          statusEl.textContent = 'No valid polygon geometry to send.';
+        }
+        return;
+      }
+      const open = ring.map((c) => [+Number(c[0]).toFixed(6), +Number(c[1]).toFixed(6)]);
+      if (open.length > 1 && open[0][0] === open[open.length - 1][0] && open[0][1] === open[open.length - 1][1]) {
+        open.pop();
+      }
+      payload = {
+        source: 'overview',
+        mode: 'uav',
+        missionName: (comp.lyr && comp.lyr.name) || r.safeName || 'UAV_Mission_01',
+        uavPoints: open
+      };
+    }
+
+    const ok = await window.TGISBridge.pushHandoff('to-mission', payload);
+    if (!ok) {
+      if (statusEl) {
+        statusEl.style.color = 'var(--danger)';
+        statusEl.textContent = 'Bridge storage unavailable.';
+      }
+      return;
+    }
+    window.location.href = './mission-control.html?bridge=from-overview';
+  });
+
   // Map Toolbar Controls (Select · Create · Edit · Clear · Multi-Select)
   document.querySelectorAll('[data-map-mode]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -5555,6 +5631,7 @@ async function applyFlightIndexBridgeHandoff(payload) {
   }
 
   const importedLayers = [];
+  const zoomFeats = [];
   let updatedCount = 0;
   let createdCount = 0;
   const nowIso = new Date().toISOString();
@@ -5574,38 +5651,88 @@ async function applyFlightIndexBridgeHandoff(payload) {
       normFeats.push({ type: 'Feature', properties: props, geometry: mp });
     }
     if (!normFeats.length) continue;
+    zoomFeats.push(...normFeats);
 
     const st = spec.style || {};
-    const existing = spec.bridgeKey
+    let existing = spec.bridgeKey
       ? proj.layers.find((l) => l.bridgeKey && l.bridgeKey === spec.bridgeKey)
       : null;
+    if (!existing && spec.matchLayerName && spec.name) {
+      const targetName = String(spec.name).trim().toLowerCase();
+      const targetGeom = spec.geometryType || '';
+      existing = proj.layers.find((l) =>
+        String(l.name || '').trim().toLowerCase() === targetName &&
+        (!targetGeom || layerGeomType(l) === targetGeom)
+      ) || null;
+      if (existing && spec.bridgeKey) existing.bridgeKey = spec.bridgeKey;
+    }
 
     if (existing) {
-      existing.name = spec.name || existing.name;
-      existing.group = String(spec.group || groupName || existing.group || '').trim();
-      existing.geometryType = spec.geometryType || existing.geometryType;
-      existing.features = normFeats;
-      existing.visible = true;
-      if (typeof invalidateLayerSpatialIndex === 'function') invalidateLayerSpatialIndex(existing);
-      if (existing.symbology) {
-        existing.symbology.mode = st.mode || existing.symbology.mode || 'single';
-        if (existing.symbology.single) {
-          if (st.fillColor) existing.symbology.single.fillColor = st.fillColor;
-          if (st.fillOpacity !== undefined) existing.symbology.single.fillOpacity = st.fillOpacity;
-          if (st.strokeColor) existing.symbology.single.strokeColor = st.strokeColor;
-          if (st.strokeWidth !== undefined) existing.symbology.single.strokeWidth = st.strokeWidth;
-          if (st.pointSize !== undefined) existing.symbology.single.pointSize = st.pointSize;
+      if (spec.mergeMode === 'upsert') {
+        // Merge features into the existing shared layer (upsert by key field, preserving all other missions)
+        existing.features = Array.isArray(existing.features) ? existing.features : [];
+        const keyField = String(spec.upsertKeyField || '').trim();
+        if (keyField) {
+          const incomingKeys = new Set(
+            normFeats
+              .map((f) => String((f.properties && f.properties[keyField]) || '').trim().toLowerCase())
+              .filter(Boolean)
+          );
+          if (incomingKeys.size) {
+            // Preserve uid for 1-to-1 single-feature replacements
+            if (normFeats.length === 1) {
+              const onlyKey = Array.from(incomingKeys)[0];
+              const matchFeat = existing.features.find((f) =>
+                !f.properties?.deleted &&
+                String((f.properties && f.properties[keyField]) || '').trim().toLowerCase() === onlyKey
+              );
+              if (matchFeat && matchFeat.properties && matchFeat.properties.uid) {
+                normFeats[0].properties.uid = matchFeat.properties.uid;
+              }
+            }
+            existing.features = existing.features.filter((f) => {
+              if (f.properties?.deleted) return true;
+              const k = String((f.properties && f.properties[keyField]) || '').trim().toLowerCase();
+              return !incomingKeys.has(k);
+            });
+          }
         }
-        if (st.mode === 'categorized' && existing.symbology.categorized) {
-          existing.symbology.categorized.field = st.catField || 'flight';
-          existing.symbology.categorized.strokeWidth = st.catStrokeWidth !== undefined ? st.catStrokeWidth : 2.6;
-          existing.symbology.categorized.categories = Array.isArray(st.categories) ? st.categories : [];
+        existing.features.push(...normFeats);
+        if (spec.fieldSchema && typeof spec.fieldSchema === 'object') {
+          existing.fieldSchema = { ...(existing.fieldSchema || {}), ...JSON.parse(JSON.stringify(spec.fieldSchema)) };
         }
-      }
-      if (spec.labelConfig && typeof spec.labelConfig === 'object') {
-        existing.labels = { ...(existing.labels || {}), ...spec.labelConfig };
-      } else if (spec.labelField && existing.labels) {
-        existing.labels.field = spec.labelField;
+        if (!existing.group && (spec.group || groupName)) {
+          existing.group = String(spec.group || groupName || '').trim();
+        }
+        existing.visible = true;
+        if (typeof invalidateLayerSpatialIndex === 'function') invalidateLayerSpatialIndex(existing);
+      } else {
+        existing.name = spec.name || existing.name;
+        existing.group = String(spec.group || groupName || existing.group || '').trim();
+        existing.geometryType = spec.geometryType || existing.geometryType;
+        existing.features = normFeats;
+        existing.visible = true;
+        if (typeof invalidateLayerSpatialIndex === 'function') invalidateLayerSpatialIndex(existing);
+        if (existing.symbology) {
+          existing.symbology.mode = st.mode || existing.symbology.mode || 'single';
+          if (existing.symbology.single) {
+            if (st.fillColor) existing.symbology.single.fillColor = st.fillColor;
+            if (st.fillOpacity !== undefined) existing.symbology.single.fillOpacity = st.fillOpacity;
+            if (st.strokeColor) existing.symbology.single.strokeColor = st.strokeColor;
+            if (st.strokeWidth !== undefined) existing.symbology.single.strokeWidth = st.strokeWidth;
+            if (st.pointSize !== undefined) existing.symbology.single.pointSize = st.pointSize;
+          }
+          if (st.mode === 'categorized' && existing.symbology.categorized) {
+            existing.symbology.categorized.field = st.catField || 'flight';
+            existing.symbology.categorized.strokeWidth = st.catStrokeWidth !== undefined ? st.catStrokeWidth : 2.6;
+            existing.symbology.categorized.categories = Array.isArray(st.categories) ? st.categories : [];
+          }
+        }
+        if (spec.labelConfig && typeof spec.labelConfig === 'object') {
+          existing.labels = { ...(existing.labels || {}), ...spec.labelConfig };
+        } else if (spec.labelField && existing.labels) {
+          existing.labels.field = spec.labelField;
+        }
       }
       importedLayers.push(existing);
       updatedCount++;
@@ -5613,6 +5740,7 @@ async function applyFlightIndexBridgeHandoff(payload) {
       const newLyr = createDefaultLayer(spec.name || 'Flight Index Layer', normFeats, {
         group: String(spec.group || groupName || '').trim(),
         geometryType: spec.geometryType || 'line',
+        fieldSchema: spec.fieldSchema,
         mode: st.mode || 'single',
         fillColor: st.fillColor,
         fillOpacity: st.fillOpacity,
@@ -5684,13 +5812,15 @@ async function applyFlightIndexBridgeHandoff(payload) {
     if (typeof refreshProjectCloudStatusUI === 'function') refreshProjectCloudStatusUI();
     setActivePage('map');
     renderMapPage();
-    zoomToLayers(proj, importedLayers);
+    zoomToLayers(proj, zoomFeats.length ? [{ features: zoomFeats }] : importedLayers);
     markLayoutDirty();
+    const srcLabel = payload.source === 'mission-control' ? 'Mission Control' : 'Flight Index';
+    const ctxName = payload.codeStr || payload.groupName || 'Block';
     const summary = updatedCount && !createdCount
-      ? `Updated ${updatedCount} Flight Index layer${updatedCount > 1 ? 's' : ''} (${payload.codeStr || 'Block'})`
+      ? `Updated ${updatedCount} ${srcLabel} layer${updatedCount > 1 ? 's' : ''} (${ctxName})`
       : createdCount && !updatedCount
-        ? `Imported ${createdCount} Flight Index layer${createdCount > 1 ? 's' : ''} (${payload.codeStr || 'Block'})`
-        : `Synced ${importedLayers.length} Flight Index layers (${createdCount} new, ${updatedCount} updated)`;
+        ? `Imported ${createdCount} ${srcLabel} layer${createdCount > 1 ? 's' : ''} (${ctxName})`
+        : `Synced ${importedLayers.length} ${srcLabel} layers (${createdCount} new, ${updatedCount} updated)`;
     showStatus(summary, false);
   }
   return importedLayers.length;

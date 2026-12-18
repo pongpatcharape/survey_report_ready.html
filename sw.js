@@ -1,19 +1,27 @@
-const CACHE_NAME = 'tgis-geostudio-pwa-v50';
+const CACHE_NAME = 'tgis-geostudio-pwa-v61';
 const CORE_SHELL_URLS = new Set([
   './index.html',
   './flight-index.html',
+  './mission-control.html',
+  './css/components.css',
+  './css/mission-control.css',
   './js/platform-bridge.js',
   './js/app/state-store.js',
   './js/app/ui-controllers.js',
   './js/flight/fi-state.js',
-  './js/flight/fi-ui.js'
+  './js/flight/fi-ui.js',
+  './js/mission/form-compositor.js',
+  './js/mission/official-forms.js',
+  './js/mission/mc-ui.js'
 ]);
 const NAV_NETWORK_TIMEOUT_MS = 2500;
+const ASSET_NETWORK_TIMEOUT_MS = 1800;
 const INSTALL_BATCH_SIZE = 12;
 const APP_SHELL = [
   './',
   './index.html',
   './flight-index.html',
+  './mission-control.html',
   './css/tokens.css',
   './css/base.css',
   './css/components.css',
@@ -21,6 +29,7 @@ const APP_SHELL = [
   './css/modals.css',
   './css/layout-print.css',
   './css/flight-index.css',
+  './css/mission-control.css',
   './js/platform-bridge.js',
   './js/spatial-index.js',
   './js/zip-utils.js',
@@ -49,6 +58,11 @@ const APP_SHELL = [
   './js/flight/fi-layout-composer.js',
   './js/flight/fi-export.js',
   './js/flight/fi-ui.js',
+  './js/mission/uav-engine.js',
+  './js/mission/airspace-engine.js',
+  './js/mission/form-compositor.js',
+  './js/mission/official-forms.js',
+  './js/mission/mc-ui.js',
   './cloud/TGIS_Drive_Bridge.gs',
   './manifest.json',
   './logo.png',
@@ -218,10 +232,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for immutable local vendor/fonts/icons & reference JSONs (including lazy-cached province.json)
+  // Cache-first for immutable local vendor/fonts/icons & reference JSONs / form assets (lazy-cached)
   if (
     url.pathname.includes('/vendor/') ||
     url.pathname.includes('/icons/') ||
+    url.pathname.includes('/data/') ||
+    url.pathname.includes('/forms/') ||
     url.pathname.endsWith('/province.json') ||
     url.pathname.endsWith('/index_l7018.json')
   ) {
@@ -244,10 +260,12 @@ self.addEventListener('fetch', (event) => {
   const normalizedKey = getNormalizedCacheKey(url);
   const isHtmlNav = req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/');
 
-  // Network-First (2.5s timeout) for HTML navigation so iPad Safari gets the latest release immediately when online,
+  // Network-First (2.5s timeout) for HTML navigation so iPad Safari & PC get the latest release immediately when online,
   // while falling back cleanly to the matching cached page offline or on slow field cellular.
   if (isHtmlNav) {
-    const fallbackShell = url.pathname.endsWith('/flight-index.html') ? './flight-index.html' : './index.html';
+    const fallbackShell = url.pathname.endsWith('/flight-index.html')
+      ? './flight-index.html'
+      : (url.pathname.endsWith('/mission-control.html') ? './mission-control.html' : './index.html');
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
         fetchWithTimeout(req, { cache: 'no-cache' }, NAV_NETWORK_TIMEOUT_MS).then((resp) => {
@@ -266,25 +284,20 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Stale-While-Revalidate for JS/CSS/JSON using normalized cache key (zero query-string cache poisoning)
+  // Network-First (1.8s timeout) for local JS/CSS so updated HTML NEVER pairs with stale CSS/JS,
+  // while falling back immediately to cache when offline.
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) =>
-      cache.match(normalizedKey).then((directHit) =>
-        directHit || cache.match(req, { ignoreSearch: true })
-      ).then((cached) => {
-        const netPromise = fetch(req, { cache: 'no-cache' }).then((resp) => {
-          if (resp && resp.ok) {
-            safeCachePut(cache, normalizedKey, resp.clone());
-          }
-          return resp;
-        }).catch(() => cached || Response.error());
-
-        if (cached) {
-          event.waitUntil(netPromise);
-          return cached;
+      fetchWithTimeout(req, { cache: 'no-cache' }, ASSET_NETWORK_TIMEOUT_MS).then((resp) => {
+        if (resp && resp.ok) {
+          safeCachePut(cache, normalizedKey, resp.clone());
         }
-        return netPromise;
-      })
+        return resp;
+      }).catch(() =>
+        cache.match(normalizedKey)
+          .then((directHit) => directHit || cache.match(req, { ignoreSearch: true }))
+          .then((hit) => hit || Response.error())
+      )
     ).catch(() => fetch(req).catch(() => Response.error()))
   );
 });

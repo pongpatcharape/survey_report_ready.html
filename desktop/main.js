@@ -162,9 +162,9 @@ function normalizeSyncBaseUrl(raw) {
   if (u.protocol !== 'https:' && !(u.protocol === 'http:' && isLocal)) {
     throw new Error('Only https:// URLs (or http://localhost for local testing) are allowed');
   }
-  // Strip trailing index.html or flight-index.html if user pasted full page URL
+  // Strip trailing index.html, flight-index.html, or mission-control.html if user pasted full page URL
   let p = u.pathname || '/';
-  p = p.replace(/\/(index|flight-index)\.html$/i, '/');
+  p = p.replace(/\/(index|flight-index|mission-control)\.html$/i, '/');
   if (!p.endsWith('/')) p += '/';
   u.pathname = p;
   u.search = '';
@@ -373,7 +373,7 @@ async function checkWebUpdate(options = {}) {
 
     // Also fingerprint core HTML & modular JS headers so updates are caught even if CACHE_NAME wasn't bumped
     let pageStamp = '';
-    for (const corePage of ['index.html', 'flight-index.html', 'js/app/ui-controllers.js', 'js/flight/fi-ui.js']) {
+    for (const corePage of ['index.html', 'flight-index.html', 'mission-control.html', 'js/app/ui-controllers.js', 'js/flight/fi-ui.js', 'js/mission/mc-ui.js']) {
       try {
         const headResp = await fetchWithTimeout(`${baseUrl}${corePage}${bust}`, 8000, 'HEAD');
         if (headResp.ok) {
@@ -402,9 +402,9 @@ async function checkWebUpdate(options = {}) {
 
     // 2) Decide which files to download (always sync code/HTML/JS/manifest; skip heavy immutable vendor/data if already local)
     const defaultCore = [
-      'index.html', 'flight-index.html', 'manifest.json', 'sw.js',
+      'index.html', 'flight-index.html', 'mission-control.html', 'manifest.json', 'sw.js',
       'css/tokens.css', 'css/base.css', 'css/components.css',
-      'css/workspace.css', 'css/modals.css', 'css/layout-print.css', 'css/flight-index.css',
+      'css/workspace.css', 'css/modals.css', 'css/layout-print.css', 'css/flight-index.css', 'css/mission-control.css',
       'js/platform-bridge.js', 'js/spatial-index.js', 'js/zip-utils.js', 'js/storage-idb.js',
       'js/basemap-tiles.js', 'js/gis-worker.js', 'js/geometry-core.js', 'js/geoprocessing.js',
       'js/notam.js', 'js/attribute-studio.js', 'js/io-formats.js', 'js/cloud-hub.js', 'js/tgis-bridge.js',
@@ -414,6 +414,8 @@ async function checkWebUpdate(options = {}) {
       'js/app/desktop-catalog.js',
       'js/flight/fi-state.js', 'js/flight/fi-map-renderer.js', 'js/flight/fi-layout-composer.js',
       'js/flight/fi-export.js', 'js/flight/fi-ui.js',
+      'js/mission/uav-engine.js', 'js/mission/airspace-engine.js',
+      'js/mission/form-compositor.js', 'js/mission/official-forms.js', 'js/mission/mc-ui.js',
       'cloud/TGIS_Drive_Bridge.gs'
     ];
     const manifestFiles = parsed.files.length

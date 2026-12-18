@@ -295,8 +295,9 @@
       return isProjected ? indian1975UtmToWgs84(x, y, ctx.utmZone) : indian1975GeoToWgs84(x, y);
     }
     if (isProjected) {
-      // Auto-detect Web Mercator (EPSG:3857) when Easting exceeds UTM bounds (> 1,000,000 m)
-      if (!ctx.srsId && Math.abs(x) > 1000000 && Math.abs(x) <= 20037508.5 && Math.abs(y) <= 20037508.5) {
+      // Auto-detect Web Mercator (EPSG:3857) ONLY when |x| > 2,000,000 m so extended UTM
+      // datasets (e.g. Thailand province.json UTM 47N reaching ~1,213,659 m in Ubon) stay UTM.
+      if (!ctx.srsId && Math.abs(x) > 2000000 && Math.abs(x) <= 20037508.5 && Math.abs(y) <= 20037508.5) {
         return webMercatorToWgs84(x, y);
       }
       return utmToWgs84(x, y, ctx.utmZone);

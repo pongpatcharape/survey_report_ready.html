@@ -1,0 +1,1338 @@
+/* ============================================================================
+ * TGIS Mission Control — Studio Stylesheet (css/mission-control.css)
+ * Matches TGIS GeoWorkspace (index.html) scale, typography & spacing cleanly.
+ * ============================================================================ */
+
+html, body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--ui-bg-canvas);
+  color: var(--ui-fg-primary);
+  font-family: var(--ui-font-sans);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+.mc-app {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+}
+
+/* ── TOPBAR (Matches index.html & flight-index.html 50px height 1:1) ── */
+.mc-topbar {
+  height: var(--ui-topbar-h, 50px);
+  min-height: var(--ui-topbar-h, 50px);
+  background: var(--ui-bg-surface);
+  border-bottom: 1px solid var(--ui-border-default);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 14px;
+  flex-shrink: 0;
+  z-index: 40;
+}
+
+.mc-top-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Segmented Mode Switcher (Matches index.html .mode-switcher 1:1) */
+.mc-mode-seg {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-bg-muted);
+  border: 1px solid var(--ui-border-subtle);
+  gap: 2px;
+}
+
+.mc-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ui-fg-secondary);
+  font-size: var(--ui-text-xs, 11.5px);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+
+.mc-mode-btn:hover {
+  color: var(--ui-fg-primary);
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.mc-mode-btn.active {
+  background: var(--ui-bg-surface);
+  color: var(--ui-accent);
+  box-shadow: var(--ui-shadow-xs);
+}
+
+/* Comfortable readable controls inside sidebar & drawers */
+.mc-app .touch-btn.sm {
+  min-height: 32px;
+  padding: 0 11px;
+  font-size: 12.5px;
+  gap: 6px;
+}
+
+.mc-app .touch-btn.sm.icon-btn {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+/* Compact Topbar buttons (must stay AFTER .mc-app .touch-btn.sm so cascade wins!) */
+.mc-app .mc-topbar .touch-btn.sm {
+  min-height: 28px;
+  height: 28px;
+  padding: 0 9px;
+  font-size: var(--ui-text-xs, 11.5px);
+  gap: 5px;
+  border-radius: 7px;
+}
+
+.mc-app .mc-topbar .touch-btn.sm.icon-btn {
+  width: 28px;
+  min-width: 28px;
+  padding: 0 !important;
+  justify-content: center;
+}
+
+.mc-app input[type="text"],
+.mc-app input[type="number"],
+.mc-app input[type="date"],
+.mc-app input[type="time"],
+.mc-app input[type="email"],
+.mc-app select {
+  min-height: 32px;
+  height: 32px;
+  padding: 4px 10px;
+  font-size: 13px;
+  border-radius: var(--ui-radius-sm);
+  border: 1px solid var(--ui-border-default);
+  background: var(--ui-bg-surface);
+  color: var(--ui-fg-primary);
+}
+
+.mc-app input:focus,
+.mc-app select:focus {
+  border-color: var(--ui-border-focus);
+  box-shadow: 0 0 0 3px var(--ui-accent-ring);
+  outline: none;
+}
+
+@media (pointer: coarse) {
+  .mc-app .touch-btn.sm {
+    min-height: 36px;
+  }
+  .mc-app .touch-btn.sm.icon-btn {
+    width: 36px;
+  }
+  .mc-app .mc-topbar .touch-btn.sm {
+    min-height: 32px;
+    height: 32px;
+  }
+  .mc-app .mc-topbar .touch-btn.sm.icon-btn {
+    width: 32px;
+    min-width: 32px;
+  }
+  .mc-mode-btn {
+    height: 28px;
+  }
+  .mc-app input[type="text"],
+  .mc-app input[type="number"],
+  .mc-app input[type="date"],
+  .mc-app input[type="time"],
+  .mc-app input[type="email"],
+  .mc-app select {
+    min-height: 36px;
+    height: 36px;
+  }
+}
+
+/* Topbar Airspace Active Pill */
+#btn-mc-airspace.is-airspace-on {
+  background: var(--ui-danger-soft);
+  border-color: rgba(194, 65, 75, 0.45);
+  color: var(--ui-danger);
+}
+
+/* ── MAIN WORKSPACE GRID ── */
+.mc-workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
+  padding: 10px;
+  gap: 10px;
+  overflow: hidden;
+}
+
+/* Left Workbench Sidebar (316px — matches TGIS Flight Index clean density) */
+.mc-sidebar {
+  width: 316px;
+  flex-shrink: 0;
+  background: var(--ui-bg-surface);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-lg);
+  box-shadow: var(--ui-shadow-xs);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 25;
+}
+
+.mc-sidebar.is-collapsed {
+  display: none;
+}
+
+.mc-app.is-sidebar-collapsed .mc-mobile-toggle {
+  display: inline-flex;
+}
+
+.mc-sidebar-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mc-panel-root {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mc-subsec {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ui-border-subtle);
+}
+
+.mc-sec-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ui-fg-muted);
+}
+
+.mc-inline-action {
+  appearance: none;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 2px 7px;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ui-fg-muted);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.mc-inline-action:hover {
+  background: var(--ui-bg-muted);
+  border-color: var(--ui-border-default);
+  color: var(--ui-fg-primary);
+}
+
+.mc-count-badge {
+  font-family: var(--ui-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ui-accent);
+  background: var(--ui-accent-soft);
+  padding: 0 6px;
+  border-radius: 999px;
+  line-height: 18px;
+}
+
+.mc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mc-output-preview {
+  font-family: var(--ui-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ui-fg-muted);
+  padding: 1px 2px 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mc-field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ui-fg-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.mc-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* Unified 24-Hour Time Picker (never renders OS locale AM/PM) */
+.mc-time24 {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-bg-surface);
+  overflow: hidden;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.mc-time24:focus-within {
+  border-color: var(--ui-border-focus);
+  box-shadow: 0 0 0 3px var(--ui-accent-ring);
+}
+
+.mc-time24 select {
+  flex: 1;
+  min-width: 0;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  padding: 0 6px !important;
+  text-align: center;
+  font-family: var(--ui-font-mono);
+  font-size: 13px !important;
+  font-weight: 600;
+  color: var(--ui-fg-primary);
+  cursor: pointer;
+}
+
+.mc-time24-sep {
+  font-family: var(--ui-font-mono);
+  font-weight: 700;
+  color: var(--ui-fg-muted);
+  padding: 0 1px;
+  user-select: none;
+}
+
+@media (pointer: coarse) {
+  .mc-time24 {
+    height: 36px;
+  }
+}
+
+.mc-grid-uav-params {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 8px;
+  align-items: end;
+}
+
+.mc-stat-field {
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-bg-subtle);
+  color: var(--ui-fg-primary);
+  font-family: var(--ui-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (pointer: coarse) {
+  .mc-stat-field {
+    height: 36px;
+  }
+}
+
+.mc-btn-row {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+
+.mc-btn-row > .touch-btn {
+  flex: 1;
+  justify-content: center;
+}
+
+.mc-btn-row > .touch-btn.is-icon-fixed {
+  flex: 0 0 auto;
+  padding: 0 9px;
+}
+
+/* L7018 Multi-select Chips & Dropdown */
+.mc-sheet-picker {
+  position: relative;
+}
+
+.mc-sheet-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 36px;
+  max-height: 76px;
+  overflow-y: auto;
+  padding: 4px 7px;
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-bg-subtle);
+  align-items: center;
+}
+
+.mc-sheet-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--ui-accent-soft);
+  border: 1px solid rgba(36, 87, 167, 0.22);
+  color: var(--ui-accent);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-family: var(--ui-font-mono);
+}
+
+.mc-sheet-chip button {
+  background: none;
+  border: none;
+  color: var(--ui-accent);
+  opacity: 0.7;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 1px;
+  cursor: pointer;
+}
+
+.mc-sheet-chip button:hover {
+  opacity: 1;
+}
+
+.mc-sheet-input {
+  flex: 1;
+  min-width: 90px;
+  border: none !important;
+  background: transparent !important;
+  padding: 1px 3px !important;
+  min-height: 24px !important;
+  height: 24px !important;
+  font-size: 12.5px !important;
+  outline: none;
+  box-shadow: none !important;
+}
+
+.mc-sheet-dropdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  max-height: 200px;
+  overflow-y: auto;
+  background: var(--ui-bg-surface);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-sm);
+  box-shadow: var(--ui-shadow-md);
+  z-index: 60;
+  padding: 4px;
+}
+
+.mc-sheet-opt {
+  width: 100%;
+  text-align: left;
+  padding: 6px 9px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-family: var(--ui-font-mono);
+  color: var(--ui-fg-primary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mc-sheet-opt:hover {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+
+.mc-sheet-opt.is-selected {
+  color: var(--ui-accent);
+  font-weight: 700;
+}
+
+/* Metric / DMS Readout Box (Compact Quiet Card) */
+.mc-info-card {
+  background: var(--ui-bg-subtle);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-sm);
+  padding: 8px 10px;
+  font-size: 11.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mc-info-card-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ui-fg-secondary);
+  margin-bottom: 1px;
+}
+
+.mc-dms-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mc-dms-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: var(--ui-font-mono);
+  font-size: 11px;
+  color: var(--ui-fg-secondary);
+}
+
+.mc-dms-row b {
+  color: var(--ui-fg-primary);
+}
+
+/* Compact Terrain & LOS Strip (1 single clean row) */
+.mc-terrain-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.mc-elev-compact {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.mc-elev-compact .k {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ui-fg-muted);
+}
+
+.mc-elev-compact .v {
+  font-family: var(--ui-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ui-fg-primary);
+  white-space: nowrap;
+}
+
+.mc-los-btn {
+  flex: 0 0 auto;
+  padding: 0 12px !important;
+  color: var(--ui-accent) !important;
+  border-color: rgba(36, 87, 167, 0.25) !important;
+  background: var(--ui-accent-soft) !important;
+}
+
+.mc-los-btn:hover {
+  background: var(--ui-accent-soft-hover) !important;
+}
+
+/* Compact Official Document Row (Select + Open side-by-side) */
+.mc-doc-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.mc-doc-row select {
+  flex: 1;
+  min-width: 0;
+}
+
+.mc-doc-open-btn {
+  flex: 0 0 auto;
+  padding: 0 11px !important;
+}
+
+@media (pointer: coarse) {
+  .mc-elev-compact {
+    height: 36px;
+  }
+}
+
+/* Ultra-Quiet Status Footer (semantic dot instead of loud solid fill) */
+.mc-sidebar-footer {
+  padding: 8px 13px;
+  border-top: 1px solid var(--ui-border-subtle);
+  background: var(--ui-bg-subtle);
+  font-size: 11.5px;
+  color: var(--ui-fg-muted);
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mc-sidebar-footer::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ui-border-strong);
+  flex-shrink: 0;
+}
+
+.mc-sidebar-footer.is-error {
+  color: var(--ui-danger);
+  background: var(--ui-bg-subtle);
+}
+
+.mc-sidebar-footer.is-error::before {
+  background: var(--ui-danger);
+}
+
+.mc-sidebar-footer.is-ok {
+  color: var(--ui-fg-secondary);
+  background: var(--ui-bg-subtle);
+}
+
+.mc-sidebar-footer.is-ok::before {
+  background: var(--ui-success);
+}
+
+/* ── CENTER MAP STAGE ── */
+.mc-stage {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  border-radius: var(--ui-radius-lg);
+  border: 1px solid var(--ui-border-default);
+  box-shadow: var(--ui-shadow-xs);
+  background: #e5ebf1;
+  overflow: hidden;
+}
+
+#mc-map-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+#mc-map-canvas.is-panning {
+  cursor: grabbing;
+}
+
+#mc-map-canvas.is-picking {
+  cursor: crosshair;
+}
+
+/* Floating Map Controls */
+.mc-map-controls-tr {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 15;
+}
+
+.mc-map-fab {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--ui-radius-sm);
+  border: 1px solid var(--ui-border-default);
+  background: var(--ui-bg-glass-strong);
+  color: var(--ui-fg-primary);
+  box-shadow: var(--ui-shadow-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.mc-map-fab:hover {
+  background: var(--ui-bg-surface);
+  border-color: var(--ui-border-strong);
+}
+
+.mc-map-controls-bl {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  z-index: 15;
+}
+
+.mc-floating-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-bg-glass-strong);
+  border: 1px solid var(--ui-border-default);
+  box-shadow: var(--ui-shadow-sm);
+  font-size: 12.5px;
+  color: var(--ui-fg-secondary);
+}
+
+.mc-floating-pill select {
+  border: none !important;
+  background: transparent !important;
+  font-size: 12.5px !important;
+  font-weight: 650;
+  color: var(--ui-fg-primary);
+  padding: 0 2px !important;
+  min-height: 24px !important;
+  cursor: pointer;
+  outline: none;
+}
+
+.mc-coord-pill {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  padding: 5px 11px;
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-bg-glass-strong);
+  border: 1px solid var(--ui-border-default);
+  box-shadow: var(--ui-shadow-sm);
+  font-family: var(--ui-font-mono);
+  font-size: 12px;
+  color: var(--ui-fg-secondary);
+  pointer-events: none;
+  z-index: 15;
+}
+
+/* ── RIGHT DRAWERS (Airspace & Police / UAV LOS Profile) ── */
+.mc-drawer {
+  width: 368px;
+  flex-shrink: 0;
+  background: var(--ui-bg-surface);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-lg);
+  box-shadow: var(--ui-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 25;
+}
+
+.mc-drawer.is-wide {
+  width: clamp(560px, 50vw, 820px);
+}
+
+.mc-drawer-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--ui-border-default);
+  background: var(--ui-bg-subtle);
+}
+
+.mc-drawer-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ui-fg-primary);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.mc-drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Airspace Badges & Cards */
+.mc-alert-banner {
+  padding: 10px 12px;
+  border-radius: var(--ui-radius-sm);
+  font-size: 13px;
+  font-weight: 650;
+  border: 1px solid transparent;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mc-alert-banner.is-safe {
+  background: var(--ui-success-soft);
+  border-color: rgba(11, 117, 92, 0.3);
+  color: var(--ui-success);
+}
+
+.mc-alert-banner.is-danger {
+  background: var(--ui-danger-soft);
+  border-color: rgba(194, 65, 75, 0.35);
+  color: var(--ui-danger);
+}
+
+.mc-alert-banner.is-warn {
+  background: var(--ui-warning-soft);
+  border-color: rgba(180, 83, 9, 0.3);
+  color: var(--ui-warning);
+}
+
+.mc-zone-card {
+  background: var(--ui-bg-subtle);
+  border: 1px solid var(--ui-border-default);
+  border-left: 3px solid var(--ui-danger);
+  border-radius: var(--ui-radius-sm);
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+.mc-zone-card.is-aero {
+  border-left-color: var(--ui-warning);
+}
+
+.mc-police-card {
+  background: var(--ui-bg-subtle);
+  border: 1px solid var(--ui-border-default);
+  border-left: 3px solid var(--ui-accent);
+  border-radius: var(--ui-radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.mc-police-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 650;
+}
+
+.mc-police-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+/* LOS Chart Container */
+.mc-los-canvas-wrap {
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-sm);
+  background: #f8fafc;
+  overflow: hidden;
+  flex: 1 1 360px;
+  min-height: 320px;
+  max-height: 560px;
+  position: relative;
+}
+
+#mc-los-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mc-los-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.mc-los-kpi {
+  background: var(--ui-bg-subtle);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-sm);
+  padding: 8px 10px;
+  text-align: center;
+}
+
+.mc-los-kpi .k {
+  display: block;
+  font-size: 11px;
+  text-transform: uppercase;
+  color: var(--ui-fg-muted);
+  font-weight: 650;
+}
+
+.mc-los-kpi .v {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+  font-family: var(--ui-font-mono);
+  color: var(--ui-fg-primary);
+  margin-top: 3px;
+}
+
+/* Saved Missions & Presets List Items */
+.mc-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-sm);
+  background: var(--ui-bg-subtle);
+}
+
+.mc-list-item:hover {
+  border-color: var(--ui-border-strong);
+}
+
+.mc-pill-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.mc-pill-tag.is-air {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+}
+
+.mc-pill-tag.is-uav {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+/* Mobile / iPad Responsive Drawer Behavior */
+.mc-mobile-toggle {
+  display: none;
+}
+
+.mc-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.35);
+  z-index: 22;
+}
+
+@media (max-width: 980px) {
+  .mc-mobile-toggle {
+    display: inline-flex;
+  }
+  .mc-workspace {
+    padding: 0;
+    gap: 0;
+  }
+  .mc-stage {
+    border-radius: 0;
+    border: none;
+  }
+  .mc-sidebar {
+    position: fixed;
+    left: 0;
+    top: 54px;
+    bottom: 0;
+    width: min(350px, 88vw);
+    border-radius: 0;
+    border-left: none;
+    box-shadow: var(--ui-shadow-lg);
+    transform: translateX(0);
+    transition: transform 220ms ease;
+  }
+  .mc-sidebar.is-collapsed {
+    display: flex;
+    transform: translateX(-105%);
+  }
+  .mc-drawer {
+    position: fixed;
+    right: 0;
+    top: 54px;
+    bottom: 0;
+    width: min(400px, 92vw);
+    border-radius: 0;
+    border-right: none;
+    box-shadow: var(--ui-shadow-lg);
+  }
+  .mc-drawer.is-wide {
+    position: fixed;
+    right: 0;
+    top: 54px;
+    bottom: 0;
+    width: min(680px, 95vw);
+    border-radius: 0;
+    border-right: none;
+    box-shadow: var(--ui-shadow-lg);
+  }
+  .mc-top-lbl-hide-sm {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-sidebar,
+  .mc-mode-btn,
+  .studio-switcher-btn {
+    transition: none !important;
+  }
+}
+
+/* ============================================================================
+ * PHASE 3: DIRECT-ON-PAPER OFFLINE A4 FORM PREVIEW MODAL (TGIS Clean Light)
+ * ============================================================================ */
+.mc-fp-shell {
+  width: min(1040px, 96vw);
+  height: min(94dvh, 960px);
+  background: var(--ui-bg-canvas);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-lg);
+  box-shadow: var(--ui-shadow-modal);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: width 160ms ease, height 160ms ease, border-radius 160ms ease;
+}
+
+.mc-fp-shell.is-fullscreen {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+  border: none;
+}
+
+.mc-fp-shell.is-fullscreen .mc-fp-paper {
+  width: min(1160px, 96vw);
+}
+
+.mc-fp-topbar {
+  min-height: 48px;
+  padding: 8px 14px;
+  background: var(--ui-bg-surface);
+  border-bottom: 1px solid var(--ui-border-default);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.mc-fp-title-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mc-fp-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ui-fg-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mc-fp-subtitle {
+  font-size: 11px;
+  color: var(--ui-fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mc-fp-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.mc-fp-actions .touch-btn.sm {
+  min-height: 29px;
+  height: 29px;
+  padding: 0 9px;
+  font-size: 11.5px;
+  gap: 5px;
+}
+
+.mc-fp-cal-wrap {
+  position: relative;
+}
+
+.mc-fp-cal-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  width: 230px;
+  padding: 12px;
+  background: var(--ui-bg-surface);
+  border: 1px solid var(--ui-border-default);
+  border-radius: var(--ui-radius-md);
+  box-shadow: var(--ui-shadow-lg);
+  z-index: 90;
+}
+
+.mc-fp-cal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ui-fg-secondary);
+  margin-bottom: 2px;
+}
+
+.mc-fp-cal-val {
+  font-family: var(--ui-font-mono);
+  color: var(--ui-accent);
+  font-weight: 700;
+}
+
+.mc-fp-stage {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 18px 14px 24px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  background: #e9edf2;
+}
+
+.mc-fp-paper {
+  position: relative;
+  width: min(790px, 100%);
+  aspect-ratio: 1654 / 2339;
+  background: #ffffff;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.08);
+  border-radius: 3px;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+#fp-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mc-fp-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+}
+
+.mc-fp-hotspot {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 3px;
+  transition: background-color 110ms ease, border-color 110ms ease, box-shadow 110ms ease;
+}
+
+/* Text & Multiline Direct-on-Paper Hotspots */
+.mc-fp-hotspot.is-text {
+  background: rgba(36, 87, 167, 0.055);
+  border: 1px dashed rgba(36, 87, 167, 0.32);
+  color: transparent;
+  caret-color: var(--ui-accent);
+  font-family: 'Sarabun', sans-serif;
+  font-size: 13px;
+  padding: 0 3px;
+  margin: 0;
+  outline: none;
+  cursor: text;
+  min-height: 0 !important;
+  height: auto;
+  resize: none;
+}
+
+.mc-fp-hotspot.is-text:hover {
+  background: rgba(36, 87, 167, 0.11);
+  border-color: rgba(36, 87, 167, 0.58);
+}
+
+.mc-fp-hotspot.is-text.is-editing,
+.mc-fp-hotspot.is-text:focus {
+  background: rgba(255, 255, 255, 0.97);
+  border: 1.5px solid var(--ui-accent);
+  box-shadow: 0 0 0 3px rgba(36, 87, 167, 0.18), 0 4px 14px rgba(15, 23, 42, 0.14);
+  color: var(--ui-fg-primary);
+  z-index: 20;
+  min-height: 26px !important;
+  padding: 2px 6px;
+}
+
+.mc-fp-hotspot.is-multiline.is-editing,
+.mc-fp-hotspot.is-multiline:focus {
+  line-height: 1.45;
+  padding: 5px 8px;
+  min-height: 84px !important;
+  overflow-y: auto;
+}
+
+/* Checkbox Direct-on-Paper Hotspots */
+.mc-fp-hotspot.is-check {
+  background: rgba(36, 87, 167, 0.07);
+  border: 1px dashed rgba(36, 87, 167, 0.42);
+  padding: 0;
+  cursor: pointer;
+}
+
+.mc-fp-hotspot.is-check:hover {
+  background: rgba(36, 87, 167, 0.16);
+  border-color: var(--ui-accent);
+}
+
+/* Hide guides mode — spotless paper preview, still clickable to edit! */
+.mc-fp-overlay.is-guides-off .mc-fp-hotspot:not(:focus):not(.is-editing) {
+  background: transparent;
+  border-color: transparent;
+}
+
+.mc-fp-overlay.is-guides-off .mc-fp-hotspot:hover:not(:focus):not(.is-editing) {
+  background: rgba(36, 87, 167, 0.07);
+  border: 1px dashed rgba(36, 87, 167, 0.35);
+}
+
+.mc-fp-footer {
+  padding: 7px 14px;
+  background: var(--ui-bg-surface);
+  border-top: 1px solid var(--ui-border-default);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--ui-fg-muted);
+  flex-shrink: 0;
+}
+
+.mc-fp-meta {
+  font-family: var(--ui-font-mono);
+  font-size: 11px;
+  color: var(--ui-fg-subtle);
+  white-space: nowrap;
+}
+
+@media (pointer: coarse) {
+  .mc-fp-actions .touch-btn.sm {
+    min-height: 34px;
+    height: 34px;
+  }
+  /* 16px on focused touch input prevents iPadOS Safari auto-zoom */
+  .mc-fp-hotspot.is-text:focus,
+  .mc-fp-hotspot.is-text.is-editing {
+    font-size: 16px;
+    min-height: 34px !important;
+  }
+}
+
+/* Dedicated A4 Print Output (Only shown during form print) */
+.mc-form-print-sheet {
+  display: none;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  body.is-printing-form .mc-app,
+  body.is-printing-form .attr-modal-backdrop {
+    display: none !important;
+  }
+  body.is-printing-form {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  body.is-printing-form .mc-form-print-sheet {
+    display: block !important;
+    width: 210mm;
+    height: 297mm;
+    margin: 0;
+    padding: 0;
+  }
+  body.is-printing-form #mc-form-print-img {
+    display: block;
+    width: 210mm;
+    height: 297mm;
+    object-fit: fill;
+  }
+}

@@ -597,6 +597,45 @@
     }
   }
 
+  function initStudioSwitcher() {
+    const wire = () => {
+      const wraps = document.querySelectorAll('.studio-switcher-wrap');
+      if (!wraps.length) return;
+      wraps.forEach((wrap) => {
+        if (wrap.dataset.switcherWired === '1') return;
+        const btn = wrap.querySelector('.studio-switcher-btn');
+        const menu = wrap.querySelector('.studio-switcher-menu');
+        if (!btn || !menu) return;
+        wrap.dataset.switcherWired = '1';
+
+        const setOpen = (open) => {
+          menu.classList.toggle('hidden', !open);
+          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        };
+
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const willOpen = menu.classList.contains('hidden');
+          setOpen(willOpen);
+        });
+        document.addEventListener('click', (e) => {
+          if (!wrap.contains(e.target)) setOpen(false);
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && !menu.classList.contains('hidden')) {
+            setOpen(false);
+            btn.focus();
+          }
+        });
+      });
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', wire, { once: true });
+    } else {
+      wire();
+    }
+  }
+
   // Expose globally
   global.TGISPlatform = {
     isDesktopApp,
@@ -611,8 +650,10 @@
     dispatchExternalFiles,
     showBridgeToast,
     promptText,
-    showWebSyncConfigModal
+    showWebSyncConfigModal,
+    initStudioSwitcher
   };
 
   initPlatformIntegration();
+  initStudioSwitcher();
 })(window);

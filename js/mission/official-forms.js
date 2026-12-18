@@ -607,17 +607,25 @@
 
           // Header text
           ctx.fillStyle = '#0f172a';
-          ctx.font = `700 ${pxLabel(42).toFixed(2)}px "Sarabun", sans-serif`;
-          ctx.textAlign = 'center';
+          const hdrPx = pxLabel(42);
+          const hdrFont = `700 ${hdrPx.toFixed(2)}px "Sarabun", sans-serif`;
+          ctx.font = hdrFont;
           ctx.textBaseline = 'middle';
           cx = tx;
           for (let c = 0; c < headers.length; c++) {
-            ctx.fillText(headers[c], cx + colWidths[c] * 0.5, ty + hdrH * 0.52);
+            if (typeof env.drawAlignedText === 'function') {
+              env.drawAlignedText(ctx, headers[c], cx, colWidths[c], ty + hdrH * 0.52, 'center', hdrFont, hdrPx);
+            } else {
+              ctx.textAlign = 'center';
+              ctx.fillText(headers[c], cx + colWidths[c] * 0.5, ty + hdrH * 0.52);
+            }
             cx += colWidths[c];
           }
 
           // Data rows
-          ctx.font = `400 ${pxLabel(40).toFixed(2)}px "Sarabun", sans-serif`;
+          const rowPx = pxLabel(40);
+          const rowFont = `400 ${rowPx.toFixed(2)}px "Sarabun", sans-serif`;
+          ctx.font = rowFont;
           ctx.fillStyle = '#111827';
           for (let r = 0; r < coordRows.length; r++) {
             const row = coordRows[r];
@@ -625,7 +633,12 @@
             const rowMidY = ty + hdrH + r * rH + rH * 0.52;
             cx = tx;
             for (let c = 0; c < vals.length; c++) {
-              ctx.fillText(vals[c], cx + colWidths[c] * 0.5, rowMidY);
+              if (typeof env.drawAlignedText === 'function') {
+                env.drawAlignedText(ctx, vals[c], cx, colWidths[c], rowMidY, 'center', rowFont, rowPx);
+              } else {
+                ctx.textAlign = 'center';
+                ctx.fillText(vals[c], cx + colWidths[c] * 0.5, rowMidY);
+              }
               cx += colWidths[c];
             }
           }
@@ -634,11 +647,20 @@
         // Signature block static scaffold
         ctx.textBaseline = 'alphabetic';
         ctx.fillStyle = '#111827';
-        ctx.textAlign = 'center';
-        const sigCenterX = 1580 * SX;
-        ctx.font = `400 ${pxLabel(50).toFixed(2)}px "Sarabun", sans-serif`;
-        ctx.fillText('ขอแสดงความนับถือ', sigCenterX, (signTopYRef + dy + 42) * SY);
-        ctx.fillText('...................................................................', sigCenterX, (signTopYRef + dy + 215) * SY);
+        const sigPx = pxLabel(50);
+        const sigFont = `400 ${sigPx.toFixed(2)}px "Sarabun", sans-serif`;
+        const sigBoxLeft = 1180 * SX;
+        const sigBoxW = 800 * SX;
+        if (typeof env.drawAlignedText === 'function') {
+          env.drawAlignedText(ctx, 'ขอแสดงความนับถือ', sigBoxLeft, sigBoxW, (signTopYRef + dy + 42) * SY, 'center', sigFont, sigPx);
+          env.drawAlignedText(ctx, '...................................................................', sigBoxLeft, sigBoxW, (signTopYRef + dy + 215) * SY, 'center', sigFont, sigPx);
+        } else {
+          ctx.textAlign = 'center';
+          ctx.font = sigFont;
+          const sigCenterX = 1580 * SX;
+          ctx.fillText('ขอแสดงความนับถือ', sigCenterX, (signTopYRef + dy + 42) * SY);
+          ctx.fillText('...................................................................', sigCenterX, (signTopYRef + dy + 215) * SY);
+        }
 
         ctx.restore();
       },

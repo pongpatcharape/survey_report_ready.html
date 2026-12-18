@@ -29,6 +29,9 @@
 
   const imageCache = new Map();
   let fontsReadyPromise = null;
+  let inkProbeCanvas = null;
+  let inkProbeCtx = null;
+  const inkBoundsCache = new Map();
 
   // Active preview session state
   let activeSpec = null;
@@ -168,6 +171,136 @@
     return out;
   }
 
+  /**
+   * Measures exact rendered ink bounds for a string using textAlign='left' on a tiny
+   * offscreen canvas. Completely bypasses WebKit/iPadOS Safari's complex-script (Thai)
+   * Canvas 2D textAlign='center'/'right' and measureText discrepancies.
+   * Falls back seamlessly to ctx.measureText() in headless/mock test environments.
+   */
+  function measureVisualTextBounds(ctx, text, fontStr, pxSize, maxW) {
+    const str = String(text ?? '');
+    ctx.font = fontStr;
+    ctx.textAlign = 'left';
+    const advanceW = Math.max(0, Number(ctx.measureText(str).width) || 0);
+    if (!str) {
+      return { inkWidth: 0, leftBearing: 0, rightExtent: 0, centerOffset: 0, advanceW: 0 };
+    }
+
+    const cacheKey = `${fontStr}\u0000${str}`;
+    const cached = inkBoundsCache.get(cacheKey);
+    if (cached) return cached;
+
+    let result = null;
+    if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+      try {
+        if (!inkProbeCanvas) {
+          inkProbeCanvas = document.createElement('canvas');
+          inkProbeCtx = inkProbeCanvas.getContext('2d', { willReadFrequently: true });
+        }
+        if (inkProbeCtx && typeof inkProbeCtx.getImageData === 'function') {
+          const px = Math.max(8, Number(pxSize) || 24);
+          const pad = Math.max(24, Math.ceil(px * 1.4));
+          const estW = Math.max(advanceW * 1.35, str.length * px * 0.95, Number(maxW) || 0, px * 4);
+          const cw = Math.min(2048, Math.max(128, Math.ceil(estW + pad * 2)));
+          const ch = Math.min(256, Math.max(64, Math.ceil(px * 2.8)));
+          const baseY = Math.ceil(px * 1.65);
+
+          if (inkProbeCanvas.width !== cw || inkProbeCanvas.height !== ch) {
+            inkProbeCanvas.width = cw;
+            inkProbeCanvas.height = ch;
+          } else {
+            inkProbeCtx.clearRect(0, 0, cw, ch);
+          }
+
+          inkProbeCtx.save();
+          inkProbeCtx.setTransform(1, 0, 0, 1, 0, 0);
+          inkProbeCtx.font = fontStr;
+          inkProbeCtx.textAlign = 'left';
+          inkProbeCtx.textBaseline = 'alphabetic';
+          inkProbeCtx.fillStyle = '#000000';
+          inkProbeCtx.fillText(str, pad, baseY);
+          inkProbeCtx.restore();
+
+          const data = inkProbeCtx.getImageData(0, 0, cw, ch).data;
+          let minX = cw;
+          let maxX = -1;
+
+          outerLeft:
+          for (let x = 0; x < cw; x++) {
+            let idx = x * 4 + 3;
+            for (let y = 0; y < ch; y++) {
+              if (data[idx] > 12) {
+                minX = x;
+                break outerLeft;
+              }
+              idx += cw * 4;
+            }
+          }
+
+          if (minX < cw) {
+            outerRight:
+            for (let x = cw - 1; x >= minX; x--) {
+              let idx = x * 4 + 3;
+              for (let y = 0; y < ch; y++) {
+                if (data[idx] > 12) {
+                  maxX = x;
+                  break outerRight;
+                }
+                idx += cw * 4;
+              }
+            }
+          }
+
+          if (maxX >= minX) {
+            const leftBearing = minX - pad;
+            const rightExtent = (maxX + 1) - pad;
+            const inkWidth = Math.max(1, rightExtent - leftBearing);
+            result = {
+              inkWidth,
+              leftBearing,
+              rightExtent,
+              centerOffset: (leftBearing + rightExtent) * 0.5,
+              advanceW: Math.max(advanceW, rightExtent)
+            };
+          }
+        }
+      } catch (_) {
+        result = null;
+      }
+    }
+
+    if (!result) {
+      result = {
+        inkWidth: advanceW,
+        leftBearing: 0,
+        rightExtent: advanceW,
+        centerOffset: advanceW * 0.5,
+        advanceW
+      };
+    }
+
+    if (inkBoundsCache.size >= 300) inkBoundsCache.clear();
+    inkBoundsCache.set(cacheKey, result);
+    return result;
+  }
+
+  function drawAlignedText(ctx, text, boxLeft, boxW, drawY, align, fontStr, pxSize) {
+    const str = String(text ?? '');
+    if (!str) return;
+    const a = align || 'left';
+    ctx.font = fontStr;
+    ctx.textAlign = 'left';
+    let drawX = boxLeft;
+    if (a === 'center') {
+      const bounds = measureVisualTextBounds(ctx, str, fontStr, pxSize, boxW);
+      drawX = (boxLeft + boxW * 0.5) - bounds.centerOffset;
+    } else if (a === 'right') {
+      const bounds = measureVisualTextBounds(ctx, str, fontStr, pxSize, boxW);
+      drawX = (boxLeft + boxW) - bounds.rightExtent;
+    }
+    ctx.fillText(str, drawX, drawY);
+  }
+
   function drawSingleLineField(ctx, field, rawText, cal) {
     const text = String(rawText ?? '').trim();
     if (!text) return;
@@ -175,27 +308,35 @@
     const weight = field.bold ? '700' : (field.weight || '400');
     const opticalRatio = field.rawFontPx ? 1.0 : SARABUN_OPTICAL_RATIO;
     let px = refFont * opticalRatio * (cal.fontScale || 1.0) * SX;
-    const maxW = Math.max(20, (field.w || 300) * SX);
+    const boxLeft = field.x * SX;
+    const boxW = (field.w || 300) * SX;
+    const maxW = Math.max(20, boxW);
+    let fontStr = `${weight} ${px.toFixed(2)}px "Sarabun", sans-serif`;
 
     ctx.save();
     ctx.fillStyle = field.color || '#111827';
     ctx.textBaseline = 'alphabetic';
-    ctx.font = `${weight} ${px.toFixed(2)}px "Sarabun", sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.font = fontStr;
 
-    // Auto-fit slightly down if text is longer than field width (never overflows into next column)
-    const measured = ctx.measureText(text).width;
+    // Measure actual rendered ink width (accurate for Thai complex shaping on iPadOS Safari)
+    let bounds = measureVisualTextBounds(ctx, text, fontStr, px, maxW);
+    const measured = Math.max(bounds.inkWidth, bounds.advanceW);
     if (measured > maxW && measured > 0) {
       const shrink = Math.max(0.62, (maxW - 2) / measured);
       px = px * shrink;
-      ctx.font = `${weight} ${px.toFixed(2)}px "Sarabun", sans-serif`;
+      fontStr = `${weight} ${px.toFixed(2)}px "Sarabun", sans-serif`;
+      ctx.font = fontStr;
+      bounds = measureVisualTextBounds(ctx, text, fontStr, px, maxW);
     }
 
     const align = field.align || 'left';
-    ctx.textAlign = align;
-
-    let drawX = field.x * SX;
-    if (align === 'center') drawX = (field.x + (field.w || 0) * 0.5) * SX;
-    else if (align === 'right') drawX = (field.x + (field.w || 0)) * SX;
+    let drawX = boxLeft;
+    if (align === 'center') {
+      drawX = (boxLeft + boxW * 0.5) - bounds.centerOffset;
+    } else if (align === 'right') {
+      drawX = (boxLeft + boxW) - bounds.rightExtent;
+    }
 
     const boxH = field.h || refFont;
     const baselineFrac = field.baselineFrac !== undefined ? field.baselineFrac : 0.78;
@@ -213,23 +354,26 @@
     const opticalRatio = field.rawFontPx ? 1.0 : SARABUN_OPTICAL_RATIO;
     const px = refFont * opticalRatio * (cal.fontScale || 1.0) * SX;
     const lineHeightPx = px * (field.lineHeight || 1.48);
-    const maxW = Math.max(40, (field.w || 1600) * SX);
+    const boxLeft = field.x * SX;
+    const boxW = (field.w || 1600) * SX;
+    const maxW = Math.max(40, boxW);
     const maxLines = field.maxLines || 20;
+    const fontStr = `${weight} ${px.toFixed(2)}px "Sarabun", sans-serif`;
+    const align = field.align || 'left';
 
     ctx.save();
     ctx.fillStyle = field.color || '#111827';
     ctx.textBaseline = 'alphabetic';
-    ctx.textAlign = field.align || 'left';
-    ctx.font = `${weight} ${px.toFixed(2)}px "Sarabun", sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.font = fontStr;
 
     const lines = wrapLinesToWidth(ctx, text, maxW).slice(0, maxLines);
-    let drawX = field.x * SX;
-    if (field.align === 'center') drawX = (field.x + (field.w || 0) * 0.5) * SX;
-    else if (field.align === 'right') drawX = (field.x + (field.w || 0)) * SX;
-
     let curY = (field.y + (cal.dy || 0)) * SY + px * 0.92;
     for (let i = 0; i < lines.length; i++) {
-      if (lines[i]) ctx.fillText(lines[i], drawX, curY);
+      if (lines[i]) {
+        if (align === 'left') ctx.fillText(lines[i], boxLeft, curY);
+        else drawAlignedText(ctx, lines[i], boxLeft, boxW, curY, align, fontStr, px);
+      }
       curY += lineHeightPx;
     }
     ctx.restore();
@@ -273,7 +417,9 @@
         A4_W, A4_H, REF_W, REF_H, SX, SY,
         values: vals,
         cal: c,
-        wrapLinesToWidth
+        wrapLinesToWidth,
+        measureVisualTextBounds,
+        drawAlignedText
       });
     }
 
@@ -731,6 +877,8 @@
     SY,
     ensureSarabunReady,
     loadBackgroundImage,
+    measureVisualTextBounds,
+    drawAlignedText,
     wrapLinesToWidth,
     renderFormToCanvas,
     parseJpegDimensions,

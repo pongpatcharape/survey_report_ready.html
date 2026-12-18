@@ -63,7 +63,7 @@
     // Airspace & Layout
     airspaceOpen: false,
     losOpen: false,
-    sidebarCollapsedByLos: false,
+    sidebarCollapsedByDrawer: false,
     airspaceResult: null,
     // Hover
     hoverSheetCode: null,
@@ -1468,16 +1468,42 @@
     }
   }
 
-  function setAirspaceOpen(open) {
+  function hasAnyRightDrawerOpen() {
+    return Boolean(state.airspaceOpen || state.losOpen);
+  }
+
+  function syncSidebarForRightDrawers(wasAnyOpen) {
+    const isAnyOpen = hasAnyRightDrawerOpen();
+    const sb = $('mc-sidebar');
+    if (isAnyOpen) {
+      if (sb && !sb.classList.contains('is-collapsed')) {
+        state.sidebarCollapsedByDrawer = true;
+      }
+      setSidebarCollapsed(true);
+    } else if (wasAnyOpen && state.sidebarCollapsedByDrawer) {
+      state.sidebarCollapsedByDrawer = false;
+      setSidebarCollapsed(false);
+    }
+  }
+
+  function setAirspaceOpen(open, opts) {
+    const internal = Boolean(opts && opts.internal);
+    const wasAnyOpen = hasAnyRightDrawerOpen();
     state.airspaceOpen = Boolean(open);
-    if (state.airspaceOpen) setLosOpen(false);
+    if (state.airspaceOpen && state.losOpen) {
+      setLosOpen(false, { internal: true });
+    }
     $('drawer-airspace')?.classList.toggle('hidden', !state.airspaceOpen);
     const btn = $('btn-mc-airspace');
     if (btn) {
       btn.classList.toggle('is-airspace-on', state.airspaceOpen);
       btn.setAttribute('aria-pressed', state.airspaceOpen ? 'true' : 'false');
     }
-    setTimeout(resizeMapCanvas, 30);
+    if (!internal) {
+      syncSidebarForRightDrawers(wasAnyOpen);
+    }
+    requestAnimationFrame(() => resizeMapCanvas());
+    setTimeout(resizeMapCanvas, 50);
     if (state.airspaceOpen) runAirspaceAnalysis();
     else scheduleRender();
   }
@@ -1513,32 +1539,23 @@
     });
   }
 
-  function setLosOpen(open) {
-    const nextOpen = Boolean(open);
-    const wasOpen = state.losOpen;
-    state.losOpen = nextOpen;
+  function setLosOpen(open, opts) {
+    const internal = Boolean(opts && opts.internal);
+    const wasAnyOpen = hasAnyRightDrawerOpen();
+    state.losOpen = Boolean(open);
     if (state.losOpen) {
-      if (state.airspaceOpen) setAirspaceOpen(false);
-      // Auto-collapse left sidebar when opening LOS so the expanded graph & map have full width
-      const sb = $('mc-sidebar');
-      if (!wasOpen && sb && !sb.classList.contains('is-collapsed')) {
-        state.sidebarCollapsedByLos = true;
-      }
-      setSidebarCollapsed(true);
+      if (state.airspaceOpen) setAirspaceOpen(false, { internal: true });
       if (state.uavPoints.length >= 3 && state.uavMinElev === null) {
         refreshUavElevation(false);
       }
     } else {
       state.losPickMode = 'none';
       mapCanvas?.classList.remove('is-picking');
-      if (state.sidebarCollapsedByLos) {
-        state.sidebarCollapsedByLos = false;
-        if (window.innerWidth > 980) {
-          setSidebarCollapsed(false);
-        }
-      }
     }
     $('drawer-los')?.classList.toggle('hidden', !state.losOpen);
+    if (!internal) {
+      syncSidebarForRightDrawers(wasAnyOpen);
+    }
     requestAnimationFrame(() => {
       resizeMapCanvas();
       redrawLosChart();
@@ -2609,12 +2626,12 @@
   function wireEvents() {
     // Studio Switcher dropdown is wired uniformly across all 3 studios by js/platform-bridge.js
 
-    // Sidebar toggle (works on both narrow viewports and desktop when LOS auto-collapses it)
+    // Sidebar toggle (works on both narrow viewports and desktop when a right drawer auto-collapses it)
     const sb = $('mc-sidebar');
     const bd = $('mc-sidebar-backdrop');
     $('btn-mc-sidebar-toggle')?.addEventListener('click', () => {
       const currentlyCollapsed = sb ? sb.classList.contains('is-collapsed') : false;
-      state.sidebarCollapsedByLos = false;
+      state.sidebarCollapsedByDrawer = false;
       setSidebarCollapsed(!currentlyCollapsed);
     });
     bd?.addEventListener('click', () => setSidebarCollapsed(true));

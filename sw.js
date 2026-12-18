@@ -1,4 +1,15 @@
-const CACHE_NAME = 'tgis-geostudio-pwa-v49';
+const CACHE_NAME = 'tgis-geostudio-pwa-v50';
+const CORE_SHELL_URLS = new Set([
+  './index.html',
+  './flight-index.html',
+  './js/platform-bridge.js',
+  './js/app/state-store.js',
+  './js/app/ui-controllers.js',
+  './js/flight/fi-state.js',
+  './js/flight/fi-ui.js'
+]);
+const NAV_NETWORK_TIMEOUT_MS = 2500;
+const INSTALL_BATCH_SIZE = 12;
 const APP_SHELL = [
   './',
   './index.html',
@@ -89,24 +100,83 @@ const APP_SHELL = [
   './vendor/fonts/font_24.woff2'
 ];
 
-function safeCachePut(cache, req, resp) {
-  return cache.put(req, resp).catch((err) => {
-    console.warn('[TGIS SW] cache.put failed (quota or network):', req && req.url, err);
+function safeCachePut(cache, key, resp) {
+  return cache.put(key, resp).catch((err) => {
+    const label = typeof key === 'string' ? key : (key && key.url);
+    console.warn('[TGIS SW] cache.put failed (quota or network):', label, err);
   });
 }
 
+function getNormalizedCacheKey(url) {
+  return url.origin + url.pathname;
+}
+
+function fetchWithTimeout(req, init, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = setTimeout(() => {
+      if (controller) {
+        try { controller.abort(); } catch (_) {}
+      }
+      reject(new Error('SW network timeout'));
+    }, timeoutMs);
+    const opts = controller ? { ...(init || {}), signal: controller.signal } : (init || {});
+    fetch(req, opts).then((resp) => {
+      clearTimeout(timer);
+      resolve(resp);
+    }, (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+  });
+}
+
+async function precacheAppShell(cache) {
+  let failedTotal = 0;
+  let coreFailed = 0;
+  for (let i = 0; i < APP_SHELL.length; i += INSTALL_BATCH_SIZE) {
+    const batch = APP_SHELL.slice(i, i + INSTALL_BATCH_SIZE);
+    const results = await Promise.allSettled(
+      batch.map(async (url) => {
+        const resp = await fetch(new Request(url, { cache: 'reload' }));
+        if (!resp || !resp.ok) {
+          throw new Error(`HTTP ${resp ? resp.status : 'ERR'} for ${url}`);
+        }
+        await cache.put(url, resp);
+      })
+    );
+    results.forEach((r, idx) => {
+      if (r.status === 'rejected') {
+        failedTotal++;
+        if (CORE_SHELL_URLS.has(batch[idx])) coreFailed++;
+      }
+    });
+  }
+  if (failedTotal > 0) {
+    console.warn(`[TGIS SW] ${failedTotal} APP_SHELL asset(s) failed to precache during install (core: ${coreFailed}).`);
+  }
+  return { failedTotal, coreFailed };
+}
+
+self.addEventListener('message', (event) => {
+  if (event && event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      Promise.allSettled(APP_SHELL.map((url) => cache.add(url))).then((results) => {
-        const failed = results.filter((r) => r.status === 'rejected').length;
-        if (failed > 0) {
-          console.warn(`[TGIS SW] ${failed} APP_SHELL asset(s) failed to precache during install.`);
+    caches.open(CACHE_NAME)
+      .then((cache) => precacheAppShell(cache))
+      .then(({ coreFailed }) => {
+        // Activate immediately only when all critical HTML/JS shell files precached cleanly
+        if (coreFailed === 0) {
+          return self.skipWaiting();
         }
       })
-    ).catch((err) => {
-      console.warn('[TGIS SW] Install cache open failed:', err);
-    }).then(() => self.skipWaiting())
+      .catch((err) => {
+        console.warn('[TGIS SW] Install cache open failed:', err);
+      })
   );
 });
 
@@ -170,17 +240,44 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Stale-While-Revalidate for HTML & JS: opens instantly (<50ms) on iPad even on slow field cellular,
-  // while quietly refreshing the cache in the background for next reload!
-  event.respondWith(
-    caches.open(CACHE_NAME).then((cache) =>
-      cache.match(req, { ignoreSearch: true }).then((cached) => {
-        const netPromise = fetch(req, { cache: 'no-cache' }).then((resp) => {
+  // Normalize cache key (strip ?bridge=... query strings so bare app-shell entries are always refreshed)
+  const normalizedKey = getNormalizedCacheKey(url);
+  const isHtmlNav = req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/');
+
+  // Network-First (2.5s timeout) for HTML navigation so iPad Safari gets the latest release immediately when online,
+  // while falling back cleanly to the matching cached page offline or on slow field cellular.
+  if (isHtmlNav) {
+    const fallbackShell = url.pathname.endsWith('/flight-index.html') ? './flight-index.html' : './index.html';
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        fetchWithTimeout(req, { cache: 'no-cache' }, NAV_NETWORK_TIMEOUT_MS).then((resp) => {
           if (resp && resp.ok) {
-            safeCachePut(cache, req, resp.clone());
+            safeCachePut(cache, normalizedKey, resp.clone());
           }
           return resp;
-        }).catch(() => cached || (req.mode === 'navigate' ? cache.match('./index.html') : Response.error()));
+        }).catch(() =>
+          cache.match(normalizedKey)
+            .then((hit) => hit || cache.match(req, { ignoreSearch: true }))
+            .then((hit) => hit || cache.match(fallbackShell))
+            .then((hit) => hit || Response.error())
+        )
+      ).catch(() => fetch(req).catch(() => Response.error()))
+    );
+    return;
+  }
+
+  // Stale-While-Revalidate for JS/CSS/JSON using normalized cache key (zero query-string cache poisoning)
+  event.respondWith(
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(normalizedKey).then((directHit) =>
+        directHit || cache.match(req, { ignoreSearch: true })
+      ).then((cached) => {
+        const netPromise = fetch(req, { cache: 'no-cache' }).then((resp) => {
+          if (resp && resp.ok) {
+            safeCachePut(cache, normalizedKey, resp.clone());
+          }
+          return resp;
+        }).catch(() => cached || Response.error());
 
         if (cached) {
           event.waitUntil(netPromise);

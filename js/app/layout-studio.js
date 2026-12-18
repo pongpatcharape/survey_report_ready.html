@@ -802,8 +802,8 @@ function renderLayoutSidebar(projData, vars) {
     ].map(([w, lbl]) => `<option value="${w}" ${Number(selectedW) === w ? 'selected' : ''}>${lbl}</option>`).join('');
 
     const fontOpts = (selectedF) => [
-      ['', 'Report Default (ตามตั้งค่าหน้า)'],
-      ["'Sarabun', 'TH Sarabun New', sans-serif", 'Sarabun (ราชการ)'],
+      ['', 'Report Default'],
+      ["'Sarabun', 'TH Sarabun New', sans-serif", 'Sarabun (Official)'],
       ["'Inter', 'IBM Plex Sans Thai', sans-serif", 'Inter + IBM Plex Thai'],
       ["'Plus Jakarta Sans', 'Anuphan', sans-serif", 'Plus Jakarta + Anuphan'],
       ["'Inter', sans-serif", 'Inter (EN)'],
@@ -897,7 +897,6 @@ function renderLayoutSidebar(projData, vars) {
             <span class="insp-color-hex" data-hex-for="el-extra-color">${escapeXml(selEl.color || '#0f172a')}</span>
           </div>
         </div>
-        <div class="muted-hint">หมุนอัตโนมัติตามค่า Map Rotation โดยตัว N ตั้งตรงเสมอ</div>
       `;
     } else if (elType === 'adjoining_grid') {
       const sheetsStr = Array.isArray(selEl.sheets) ? selEl.sheets.join(', ') : String(selEl.sheets || '');
@@ -920,7 +919,6 @@ function renderLayoutSidebar(projData, vars) {
             <span class="insp-color-hex" data-hex-for="el-extra-color">${escapeXml(selEl.color || '#0f172a')}</span>
           </div>
         </div>
-        <div class="muted-hint">คำนวณระยะทางจริง (m / km) ตามมาตราส่วนแผนที่อัตโนมัติ</div>
       `;
     } else if (elType === 'image') {
       contentHtml += `
@@ -931,8 +929,8 @@ function renderLayoutSidebar(projData, vars) {
         <div>
           <label class="field-label">Image Fit</label>
           <select id="el-img-fit">
-            <option value="contain" ${selEl.fit !== 'cover' ? 'selected' : ''}>Contain (สมส่วน)</option>
-            <option value="cover" ${selEl.fit === 'cover' ? 'selected' : ''}>Cover (เต็มกรอบ)</option>
+            <option value="contain" ${selEl.fit !== 'cover' ? 'selected' : ''}>Contain</option>
+            <option value="cover" ${selEl.fit === 'cover' ? 'selected' : ''}>Cover</option>
           </select>
         </div>
       `;
@@ -1108,7 +1106,7 @@ function renderLayoutSidebar(projData, vars) {
           </div>
           <label class="touch-btn sm" style="justify-content:flex-start;gap:7px;">
             <input id="el-frame-transparent" type="checkbox" class="lyr-vis-chk" ${selEl.transparentBg ? 'checked' : ''}>
-            <span>Transparent Background (โปร่งใส)</span>
+            <span>Transparent Background</span>
           </label>
         </div>
       `;
@@ -1606,7 +1604,24 @@ function enterPaperViewMode() {
   }
 }
 
+// Prevent native Windows/Chromium middle-click autoscroll icon on Print Layout SVG
+reportSvg.addEventListener('mousedown', (e) => {
+  if (e.button === 1) e.preventDefault();
+});
+reportSvg.addEventListener('auxclick', (e) => {
+  if (e.button === 1) e.preventDefault();
+});
+
+function isReportPalmTouch(e) {
+  return Boolean(e && e.pointerType === 'touch' && ((e.width || 0) > 70 || (e.height || 0) > 70));
+}
+
 reportSvg.addEventListener('pointerdown', (e) => {
+  const ptrType = e.pointerType || 'mouse';
+  const isMiddleMouse = ptrType === 'mouse' && e.button === 1;
+  if (ptrType === 'mouse' && e.button !== 0 && !isMiddleMouse) return;
+  if (isReportPalmTouch(e)) return;
+
   const projData = currentProject();
   const [sx, sy] = svgPoint(reportSvg, e.clientX, e.clientY);
 
@@ -1617,6 +1632,31 @@ reportSvg.addEventListener('pointerdown', (e) => {
     repDrag = null;
     repPinched = true;
     repPinchTarget = reportInteractionMode === 'map' ? 'map' : 'paper';
+    return;
+  }
+
+  // PC Mouse Middle-Button (Scroll-wheel press) -> Pan Map (in Map mode) or Pan Paper (in Paper/zoomed Box mode)
+  if (isMiddleMouse) {
+    if (e.cancelable) e.preventDefault();
+    if (reportInteractionMode === 'map') {
+      try { reportSvg.setPointerCapture(e.pointerId); } catch (_) {}
+      reportSvg.style.cursor = 'grabbing';
+      const view = projData.reportMapView || (projData.reportMapView = { zoom: 1, panX: 0, panY: 0 });
+      repDrag = { kind: 'pan-map', startX: sx, startY: sy, origPanX: Number(view.panX) || 0, origPanY: Number(view.panY) || 0, moved: false };
+    } else if (reportInteractionMode === 'paper' || paperView.scale > 1.01) {
+      try { reportSvg.setPointerCapture(e.pointerId); } catch (_) {}
+      reportSvg.style.cursor = 'grabbing';
+      repDrag = {
+        kind: 'pan-paper',
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        origTx: paperView.tx,
+        origTy: paperView.ty,
+        moved: false
+      };
+    } else {
+      repPointers.delete(e.pointerId);
+    }
     return;
   }
 
@@ -1731,6 +1771,10 @@ reportSvg.addEventListener('pointerdown', (e) => {
 });
 
 reportSvg.addEventListener('pointermove', (e) => {
+  if (isReportPalmTouch(e)) {
+    if (repPointers.has(e.pointerId)) handleReportPointerEnd(e);
+    return;
+  }
   const projData = currentProject();
   const fr = getReportFrame(projData);
   const pageW = fr.pageW;
@@ -1975,6 +2019,30 @@ function handleReportPointerEnd(e) {
 
 reportSvg.addEventListener('pointerup', handleReportPointerEnd);
 reportSvg.addEventListener('pointercancel', handleReportPointerEnd);
+reportSvg.addEventListener('lostpointercapture', handleReportPointerEnd);
+const handleGlobalReportPointerEnd = (e) => {
+  if (e.target === reportSvg || (reportSvg && reportSvg.contains && reportSvg.contains(e.target))) return;
+  if (repPointers.has(e.pointerId)) {
+    handleReportPointerEnd(e);
+  }
+};
+window.addEventListener('pointerup', handleGlobalReportPointerEnd, true);
+window.addEventListener('pointercancel', handleGlobalReportPointerEnd, true);
+window.addEventListener('blur', () => {
+  if (repPointers.size === 0 && !repDrag && !repPinched) return;
+  repPointers.forEach((_, pid) => {
+    try {
+      if (reportSvg.hasPointerCapture && reportSvg.hasPointerCapture(pid)) {
+        reportSvg.releasePointerCapture(pid);
+      }
+    } catch (_) {}
+  });
+  repPointers.clear();
+  repDrag = null;
+  repPinched = false;
+  activeSnapGuides = { cx: false, cy: false, frameCx: false, badge: '' };
+  reportSvg.style.cursor = (reportInteractionMode === 'map' || reportInteractionMode === 'paper') ? 'grab' : 'default';
+});
 reportSvg.addEventListener('wheel', (e) => {
   e.preventDefault();
   if (reportInteractionMode === 'paper' || reportInteractionMode === 'box' || e.ctrlKey || e.metaKey) {
@@ -2598,14 +2666,27 @@ window.__tgisExportReportPdf = exportReportPdf;
   if (zoomOutBtn) zoomOutBtn.addEventListener('click', () => stepPaperZoom(-1));
   if (resetBtn) resetBtn.addEventListener('click', () => setLayoutPaperZoom(1, { autoEnterPaper: false }));
 
-  // Allow dragging from gray stage backdrop outside SVG when in Paper mode
+  // Allow dragging from gray stage backdrop outside SVG when in Paper mode (or middle-button when zoomed)
+  stage.addEventListener('mousedown', (e) => {
+    if (e.button === 1) e.preventDefault();
+  });
+  stage.addEventListener('auxclick', (e) => {
+    if (e.button === 1) e.preventDefault();
+  });
   stage.addEventListener('pointerdown', (e) => {
-    if (e.target !== stage || reportInteractionMode !== 'paper') return;
+    const ptrType = e.pointerType || 'mouse';
+    const isMiddleMouse = ptrType === 'mouse' && e.button === 1;
+    if (ptrType === 'mouse' && e.button !== 0 && !isMiddleMouse) return;
+    if (e.target !== stage) return;
+    if (!isMiddleMouse && reportInteractionMode !== 'paper') return;
+    if (isMiddleMouse && reportInteractionMode !== 'paper' && paperView.scale <= 1.01) return;
+    if (isMiddleMouse && e.cancelable) e.preventDefault();
     const startX = e.clientX;
     const startY = e.clientY;
     const origTx = paperView.tx;
     const origTy = paperView.ty;
     let moved = false;
+    stage.classList.add('is-paper-panning');
     try { stage.setPointerCapture(e.pointerId); } catch (_) {}
     const onMove = (ev) => {
       const dx = ev.clientX - startX;
@@ -2616,15 +2697,20 @@ window.__tgisExportReportPdf = exportReportPdf;
       applyPaperViewTransform(false);
     };
     const onUp = (ev) => {
+      stage.classList.remove('is-paper-panning');
       stage.removeEventListener('pointermove', onMove);
       stage.removeEventListener('pointerup', onUp);
       stage.removeEventListener('pointercancel', onUp);
-      try { if (stage.hasPointerCapture(ev.pointerId)) stage.releasePointerCapture(ev.pointerId); } catch (_) {}
+      window.removeEventListener('blur', onUp);
+      if (ev && ev.pointerId !== undefined) {
+        try { if (stage.hasPointerCapture(ev.pointerId)) stage.releasePointerCapture(ev.pointerId); } catch (_) {}
+      }
       if (moved) applyPaperViewTransform(0);
     };
     stage.addEventListener('pointermove', onMove);
     stage.addEventListener('pointerup', onUp);
     stage.addEventListener('pointercancel', onUp);
+    window.addEventListener('blur', onUp);
   });
 
   syncPaperZoomHudUI();

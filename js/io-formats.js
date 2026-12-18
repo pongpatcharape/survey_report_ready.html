@@ -562,10 +562,28 @@
   function detectPrjUtmZone(prjText) {
     const t = String(prjText || '');
     if (!t) return null;
-    if (/UTM[_\s]*Zone[_\s]*47N|EPSG.*?32647|Zone_47N/i.test(t)) return 47;
-    if (/UTM[_\s]*Zone[_\s]*48N|EPSG.*?32648|Zone_48N/i.test(t)) return 48;
+    if (/UTM[_\s]*Zone[_\s]*47N|EPSG.*?32647|EPSG.*?24047|Zone_47N/i.test(t)) return 47;
+    if (/UTM[_\s]*Zone[_\s]*48N|EPSG.*?32648|EPSG.*?24048|Zone_48N/i.test(t)) return 48;
     const m = t.match(/UTM[_\s]*Zone[_\s]*(\d{1,2})N/i);
     if (m) return parseInt(m[1], 10);
+    return null;
+  }
+
+  function detectPrjCrs(prjText) {
+    const t = String(prjText || '');
+    if (!t) return null;
+    if (/3857|900913|Pseudo[\s_-]*Mercator|Popular[\s_-]*Visualisation|Web[\s_-]*Mercator/i.test(t)) {
+      return { datum: 'webmercator', srsId: 3857, utmZone: null };
+    }
+    const isIndian1975 = /Indian[\s_-]*1975|Everest|EPSG.*?24047|EPSG.*?24048|EPSG.*?4240/i.test(t);
+    const zone = detectPrjUtmZone(t);
+    if (isIndian1975) {
+      if (zone) return { datum: 'indian1975', srsId: zone === 48 ? 24048 : 24047, utmZone: zone };
+      return { datum: 'indian1975', srsId: 4240, utmZone: null };
+    }
+    if (zone) {
+      return { datum: 'wgs84', srsId: 32600 + zone, utmZone: zone };
+    }
     return null;
   }
 
@@ -746,11 +764,30 @@
     const maxX = dv.getFloat64(52, true);
     const maxY = dv.getFloat64(60, true);
 
-    let utmZone = detectPrjUtmZone(prjText);
-    if (!utmZone && (Math.abs(minX) > 180 || Math.abs(maxX) > 180 || Math.abs(minY) > 90 || Math.abs(maxY) > 90)) {
-      utmZone = Number(defaultUtmZone) || 47;
+    const prjCrs = detectPrjCrs(prjText);
+    const isOutsideWgs84 = Math.abs(minX) > 180 || Math.abs(maxX) > 180 || Math.abs(minY) > 90 || Math.abs(maxY) > 90;
+    let utmZone = (prjCrs && prjCrs.utmZone) || null;
+    let coordTransform = null;
+
+    if (prjCrs && prjCrs.datum === 'webmercator') {
+      coordTransform = (x, y) => geo.webMercatorToWgs84(x, y);
+    } else if (prjCrs && prjCrs.datum === 'indian1975') {
+      if (isOutsideWgs84) {
+        utmZone = utmZone || Number(defaultUtmZone) || 47;
+        coordTransform = (x, y) => geo.indian1975UtmToWgs84(x, y, utmZone);
+      } else {
+        coordTransform = (x, y) => geo.indian1975GeoToWgs84(x, y);
+      }
+    } else if (utmZone) {
+      coordTransform = (x, y) => geo.utmToWgs84(x, y, utmZone);
+    } else if (isOutsideWgs84) {
+      if ((Math.abs(minX) > 1000000 || Math.abs(maxX) > 1000000) && Math.abs(maxX) <= 20037508.5 && Math.abs(maxY) <= 20037508.5) {
+        coordTransform = (x, y) => geo.webMercatorToWgs84(x, y);
+      } else {
+        utmZone = Number(defaultUtmZone) || 47;
+        coordTransform = (x, y) => geo.utmToWgs84(x, y, utmZone);
+      }
     }
-    const coordTransform = utmZone ? ((x, y) => geo.utmToWgs84(x, y, utmZone)) : null;
 
     const dbfRows = dbfBytes ? parseDbfBytes(dbfBytes, cpgText) : [];
     const features = [];

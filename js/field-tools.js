@@ -18,7 +18,7 @@
   const BASEMAP_STYLES = {
     esri_sat: {
       id: 'esri_sat',
-      label: 'Esri Satellite (ดาวเทียม)',
+      label: 'Esri Satellite',
       urls: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
       maxZoom: 19,
       layerMaxZooms: [19],
@@ -26,7 +26,7 @@
     },
     esri_hybrid: {
       id: 'esri_hybrid',
-      label: 'Satellite + Labels (ดาวเทียม+ชื่อสถานที่)',
+      label: 'Satellite + Labels',
       urls: [
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
         'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'
@@ -37,7 +37,7 @@
     },
     osm_street: {
       id: 'osm_street',
-      label: 'OpenStreetMap (แผนที่ถนน)',
+      label: 'OpenStreetMap',
       urls: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
       maxZoom: 19,
       layerMaxZooms: [19],
@@ -45,7 +45,7 @@
     },
     esri_topo: {
       id: 'esri_topo',
-      label: 'Esri Topo (ภูมิประเทศ)',
+      label: 'Esri Topo',
       urls: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'],
       maxZoom: 19,
       layerMaxZooms: [19],
@@ -271,7 +271,7 @@
     const remAfterRai = totalWah - rai * 400;
     const ngan = Math.floor(remAfterRai / 100);
     const wah = remAfterRai - ngan * 100;
-    return `${rai.toLocaleString('en-US')} ไร่ ${ngan} งาน ${wah} ตร.ว.`;
+    return `${rai.toLocaleString('en-US')} Rai ${ngan} Ngan ${wah} sq.wa`;
   }
 
   function formatDistLabel(meters) {

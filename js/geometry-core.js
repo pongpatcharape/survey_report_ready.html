@@ -15,6 +15,15 @@
   const WGS84_E = Math.sqrt(WGS84_E2);
   const EARTH_R = 6371007.1809;
 
+  // Indian 1975 (Everest 1830 - 1937 Adjustment) & Official Thailand Geocentric Shift (EPSG:1215)
+  const EVEREST_A = 6377276.345;
+  const EVEREST_F = 1 / 300.8017;
+  const EVEREST_E2 = EVEREST_F * (2 - EVEREST_F);
+  const IND75_TO_WGS84_DX = 210.0;
+  const IND75_TO_WGS84_DY = 814.0;
+  const IND75_TO_WGS84_DZ = 289.0;
+  const WEB_MERCATOR_HALF_WORLD = 20037508.342789244;
+
   function authLatTerm(latDeg) {
     const s = Math.sin(latDeg * DEG2RAD);
     return (1 - WGS84_E2) * (
@@ -25,16 +34,22 @@
   const QP_TERM = authLatTerm(90);
 
   // --------------------------------------------------------------------------
-  // Coordinate Conversions: UTM 47N/48N <-> WGS84 & Vincenty Geodesic Direct
+  // Coordinate Conversions: WGS84 UTM, Indian 1975 (Everest 1830), EPSG:3857
   // --------------------------------------------------------------------------
-  function utmToWgs84(easting, northing, zone) {
-    const z = Number(zone) === 48 ? 48 : 47;
+  function normalizeUtmZone(zone) {
+    const n = Number(zone);
+    if (Number.isInteger(n) && n >= 1 && n <= 60) return n;
+    return n === 48 ? 48 : 47;
+  }
+
+  function utmToGeographicOnEllipsoid(easting, northing, zone, a, e2) {
+    const z = normalizeUtmZone(zone);
     const k0 = 0.9996;
-    const e1 = (1 - Math.sqrt(1 - WGS84_E2)) / (1 + Math.sqrt(1 - WGS84_E2));
+    const e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
     const x = easting - 500000.0;
     const y = northing;
     const M = y / k0;
-    const mu = M / (WGS84_A * (1 - WGS84_E2 / 4 - 3 * WGS84_E2 * WGS84_E2 / 64 - 5 * Math.pow(WGS84_E2, 3) / 256));
+    const mu = M / (a * (1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * Math.pow(e2, 3) / 256));
 
     const phi1 = mu
       + (3 * e1 / 2 - 27 * Math.pow(e1, 3) / 32) * Math.sin(2 * mu)
@@ -45,11 +60,11 @@
     const sin1 = Math.sin(phi1);
     const cos1 = Math.cos(phi1);
     const tan1 = Math.tan(phi1);
-    const ep2 = WGS84_E2 / (1 - WGS84_E2);
+    const ep2 = e2 / (1 - e2);
     const C1 = ep2 * cos1 * cos1;
     const T1 = tan1 * tan1;
-    const N1 = WGS84_A / Math.sqrt(1 - WGS84_E2 * sin1 * sin1);
-    const R1 = WGS84_A * (1 - WGS84_E2) / Math.pow(1 - WGS84_E2 * sin1 * sin1, 1.5);
+    const N1 = a / Math.sqrt(1 - e2 * sin1 * sin1);
+    const R1 = a * (1 - e2) / Math.pow(1 - e2 * sin1 * sin1, 1.5);
     const D = x / (N1 * k0);
 
     const latRad = phi1 - (N1 * tan1 / R1) * (
@@ -58,35 +73,35 @@
       + (61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * ep2 - 3 * C1 * C1) * Math.pow(D, 6) / 720
     );
 
-    const lon0 = (z === 48 ? 105.0 : 99.0) * DEG2RAD;
+    const lon0 = (z * 6 - 183) * DEG2RAD;
     const lonRad = lon0 + (
       D
       - (1 + 2 * T1 + C1) * Math.pow(D, 3) / 6
       + (5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * ep2 + 24 * T1 * T1) * Math.pow(D, 5) / 120
     ) / cos1;
 
-    return [+(lonRad / DEG2RAD).toFixed(6), +(latRad / DEG2RAD).toFixed(6)];
+    return [lonRad / DEG2RAD, latRad / DEG2RAD];
   }
 
-  function wgs84ToUtm(lon, lat, zone) {
-    const z = Number(zone) === 48 ? 48 : 47;
+  function geographicToUtmOnEllipsoid(lon, lat, zone, a, e2) {
+    const z = normalizeUtmZone(zone);
     const k0 = 0.9996;
-    const ep2 = WGS84_E2 / (1 - WGS84_E2);
+    const ep2 = e2 / (1 - e2);
     const phi = lat * DEG2RAD;
     const lam = lon * DEG2RAD;
-    const lon0 = (z === 48 ? 105.0 : 99.0) * DEG2RAD;
+    const lon0 = (z * 6 - 183) * DEG2RAD;
     const sinP = Math.sin(phi);
     const cosP = Math.cos(phi);
     const tanP = Math.tan(phi);
-    const N = WGS84_A / Math.sqrt(1 - WGS84_E2 * sinP * sinP);
+    const N = a / Math.sqrt(1 - e2 * sinP * sinP);
     const T = tanP * tanP;
     const C = ep2 * cosP * cosP;
     const A = cosP * (lam - lon0);
-    const M = WGS84_A * (
-      (1 - WGS84_E2 / 4 - 3 * WGS84_E2 * WGS84_E2 / 64 - 5 * Math.pow(WGS84_E2, 3) / 256) * phi
-      - (3 * WGS84_E2 / 8 + 3 * WGS84_E2 * WGS84_E2 / 32 + 45 * Math.pow(WGS84_E2, 3) / 1024) * Math.sin(2 * phi)
-      + (15 * WGS84_E2 * WGS84_E2 / 256 + 45 * Math.pow(WGS84_E2, 3) / 1024) * Math.sin(4 * phi)
-      - (35 * Math.pow(WGS84_E2, 3) / 3072) * Math.sin(6 * phi)
+    const M = a * (
+      (1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * Math.pow(e2, 3) / 256) * phi
+      - (3 * e2 / 8 + 3 * e2 * e2 / 32 + 45 * Math.pow(e2, 3) / 1024) * Math.sin(2 * phi)
+      + (15 * e2 * e2 / 256 + 45 * Math.pow(e2, 3) / 1024) * Math.sin(4 * phi)
+      - (35 * Math.pow(e2, 3) / 3072) * Math.sin(6 * phi)
     );
     const easting = 500000.0 + k0 * N * (
       A
@@ -102,6 +117,92 @@
     );
     if (lat < 0) northing += 10000000.0;
     return { easting, northing, zone: z };
+  }
+
+  function geodeticToEcef(lonDeg, latDeg, a, e2) {
+    const phi = latDeg * DEG2RAD;
+    const lam = lonDeg * DEG2RAD;
+    const sinP = Math.sin(phi);
+    const cosP = Math.cos(phi);
+    const N = a / Math.sqrt(1 - e2 * sinP * sinP);
+    return [
+      N * cosP * Math.cos(lam),
+      N * cosP * Math.sin(lam),
+      N * (1 - e2) * sinP
+    ];
+  }
+
+  function ecefToGeodetic(X, Y, Z, a, e2) {
+    const p = Math.hypot(X, Y);
+    const lon = Math.atan2(Y, X);
+    let lat = Math.atan2(Z, p * (1 - e2));
+    for (let iter = 0; iter < 12; iter++) {
+      const sinP = Math.sin(lat);
+      const N = a / Math.sqrt(1 - e2 * sinP * sinP);
+      const nextLat = Math.atan2(Z + e2 * N * sinP, p);
+      if (Math.abs(nextLat - lat) < 1e-12) {
+        lat = nextLat;
+        break;
+      }
+      lat = nextLat;
+    }
+    return [lon / DEG2RAD, lat / DEG2RAD];
+  }
+
+  function indian1975GeoToWgs84(lon, lat) {
+    const [X, Y, Z] = geodeticToEcef(lon, lat, EVEREST_A, EVEREST_E2);
+    const [wLon, wLat] = ecefToGeodetic(
+      X + IND75_TO_WGS84_DX,
+      Y + IND75_TO_WGS84_DY,
+      Z + IND75_TO_WGS84_DZ,
+      WGS84_A,
+      WGS84_E2
+    );
+    return [+wLon.toFixed(6), +wLat.toFixed(6)];
+  }
+
+  function wgs84GeoToIndian1975(lon, lat) {
+    const [X, Y, Z] = geodeticToEcef(lon, lat, WGS84_A, WGS84_E2);
+    const [iLon, iLat] = ecefToGeodetic(
+      X - IND75_TO_WGS84_DX,
+      Y - IND75_TO_WGS84_DY,
+      Z - IND75_TO_WGS84_DZ,
+      EVEREST_A,
+      EVEREST_E2
+    );
+    return [+iLon.toFixed(6), +iLat.toFixed(6)];
+  }
+
+  function indian1975UtmToWgs84(easting, northing, zone) {
+    const [iLon, iLat] = utmToGeographicOnEllipsoid(easting, northing, zone, EVEREST_A, EVEREST_E2);
+    return indian1975GeoToWgs84(iLon, iLat);
+  }
+
+  function wgs84ToIndian1975Utm(lon, lat, zone) {
+    const [iLon, iLat] = wgs84GeoToIndian1975(lon, lat);
+    return geographicToUtmOnEllipsoid(iLon, iLat, zone, EVEREST_A, EVEREST_E2);
+  }
+
+  function webMercatorToWgs84(x, y) {
+    const lon = (x / WEB_MERCATOR_HALF_WORLD) * 180.0;
+    const lat = (2 * Math.atan(Math.exp((y / WEB_MERCATOR_HALF_WORLD) * Math.PI)) - Math.PI / 2) / DEG2RAD;
+    return [+lon.toFixed(6), +lat.toFixed(6)];
+  }
+
+  function wgs84ToWebMercator(lon, lat) {
+    const clampedLat = Math.max(-85.05112878, Math.min(85.05112878, lat));
+    const x = (lon / 180.0) * WEB_MERCATOR_HALF_WORLD;
+    const y = Math.log(Math.tan((90.0 + clampedLat) * DEG2RAD / 2)) * (WEB_MERCATOR_HALF_WORLD / Math.PI);
+    return [x, y];
+  }
+
+  function utmToWgs84(easting, northing, zone) {
+    const [lon, lat] = utmToGeographicOnEllipsoid(easting, northing, zone, WGS84_A, WGS84_E2);
+    return [+lon.toFixed(6), +lat.toFixed(6)];
+  }
+
+  function wgs84ToUtm(lon, lat, zone) {
+    return geographicToUtmOnEllipsoid(lon, lat, zone, WGS84_A, WGS84_E2);
   }
 
   function vincentyDirect(lonDeg, latDeg, azimuthDeg, distMeters) {
@@ -164,20 +265,49 @@
     return 'polygon';
   }
 
-  function convertCoordIfUtm(pt, utmZone) {
+  function resolveCrsContext(utmZoneOrOpts) {
+    if (utmZoneOrOpts && typeof utmZoneOrOpts === 'object') {
+      const srsId = Number(utmZoneOrOpts.srsId) || 0;
+      const datum = String(utmZoneOrOpts.datum || '').toLowerCase();
+      let zone = normalizeUtmZone(utmZoneOrOpts.utmZone || 47);
+      if (srsId === 24048 || srsId === 32648) zone = 48;
+      else if (srsId === 24047 || srsId === 32647) zone = 47;
+      else if (srsId >= 32601 && srsId <= 32660) zone = srsId - 32600;
+      return { srsId, datum, utmZone: zone };
+    }
+    return { srsId: 0, datum: '', utmZone: normalizeUtmZone(utmZoneOrOpts || 47) };
+  }
+
+  function convertCoordIfUtm(pt, utmZoneOrOpts) {
     const x = Number(pt[0]);
     const y = Number(pt[1]);
     if (!isFinite(x) || !isFinite(y)) return null;
-    if (Math.abs(x) > 100000 || Math.abs(y) > 500000 || Math.abs(x) > 180 || Math.abs(y) > 90) {
-      return utmToWgs84(x, y, utmZone);
+    const ctx = resolveCrsContext(utmZoneOrOpts);
+    const isProjected = Math.abs(x) > 100000 || Math.abs(y) > 500000 || Math.abs(x) > 180 || Math.abs(y) > 90;
+
+    if (ctx.srsId === 3857 || ctx.srsId === 900913 || ctx.datum === 'webmercator') {
+      return isProjected ? webMercatorToWgs84(x, y) : [x, y];
+    }
+    if (ctx.srsId === 4240) {
+      return isProjected ? indian1975UtmToWgs84(x, y, ctx.utmZone) : indian1975GeoToWgs84(x, y);
+    }
+    if (ctx.srsId === 24047 || ctx.srsId === 24048 || ctx.datum === 'indian1975') {
+      return isProjected ? indian1975UtmToWgs84(x, y, ctx.utmZone) : indian1975GeoToWgs84(x, y);
+    }
+    if (isProjected) {
+      // Auto-detect Web Mercator (EPSG:3857) when Easting exceeds UTM bounds (> 1,000,000 m)
+      if (!ctx.srsId && Math.abs(x) > 1000000 && Math.abs(x) <= 20037508.5 && Math.abs(y) <= 20037508.5) {
+        return webMercatorToWgs84(x, y);
+      }
+      return utmToWgs84(x, y, ctx.utmZone);
     }
     return [x, y];
   }
 
-  function convertCoordsArray(arr, utmZone, closeRing) {
+  function convertCoordsArray(arr, utmZoneOrOpts, closeRing) {
     const out = [];
     for (let i = 0; i < arr.length; i++) {
-      const c = convertCoordIfUtm(arr[i], utmZone);
+      const c = convertCoordIfUtm(arr[i], utmZoneOrOpts);
       if (c) out.push(c);
     }
     if (closeRing && out.length >= 3) {
@@ -190,36 +320,36 @@
     return out;
   }
 
-  function normalizeGeometry(geom, utmZone) {
+  function normalizeGeometry(geom, utmZoneOrOpts) {
     if (!geom || !geom.type || !geom.coordinates) return null;
-    const z = utmZone || 47;
+    const crsCtx = utmZoneOrOpts || 47;
     const t = geom.type;
     if (t === 'MultiPolygon' && Array.isArray(geom.coordinates)) {
       const polys = geom.coordinates
-        .map((poly) => (Array.isArray(poly) ? poly.map((r) => convertCoordsArray(r, z, true)).filter((r) => r.length >= 4) : []))
+        .map((poly) => (Array.isArray(poly) ? poly.map((r) => convertCoordsArray(r, crsCtx, true)).filter((r) => r.length >= 4) : []))
         .filter((poly) => poly.length > 0);
       return polys.length ? { type: 'MultiPolygon', coordinates: polys } : null;
     }
     if (t === 'Polygon' && Array.isArray(geom.coordinates)) {
-      const poly = geom.coordinates.map((r) => convertCoordsArray(r, z, true)).filter((r) => r.length >= 4);
+      const poly = geom.coordinates.map((r) => convertCoordsArray(r, crsCtx, true)).filter((r) => r.length >= 4);
       return poly.length ? { type: 'MultiPolygon', coordinates: [poly] } : null;
     }
     if (t === 'MultiLineString' && Array.isArray(geom.coordinates)) {
       const lines = geom.coordinates
-        .map((line) => (Array.isArray(line) ? convertCoordsArray(line, z, false) : []))
+        .map((line) => (Array.isArray(line) ? convertCoordsArray(line, crsCtx, false) : []))
         .filter((line) => line.length >= 2);
       return lines.length ? { type: 'MultiLineString', coordinates: lines } : null;
     }
     if (t === 'LineString' && Array.isArray(geom.coordinates)) {
-      const line = convertCoordsArray(geom.coordinates, z, false);
+      const line = convertCoordsArray(geom.coordinates, crsCtx, false);
       return line.length >= 2 ? { type: 'MultiLineString', coordinates: [line] } : null;
     }
     if (t === 'MultiPoint' && Array.isArray(geom.coordinates)) {
-      const pts = convertCoordsArray(geom.coordinates, z, false);
+      const pts = convertCoordsArray(geom.coordinates, crsCtx, false);
       return pts.length ? { type: 'MultiPoint', coordinates: pts } : null;
     }
     if (t === 'Point' && Array.isArray(geom.coordinates)) {
-      const pt = convertCoordIfUtm(geom.coordinates, z);
+      const pt = convertCoordIfUtm(geom.coordinates, crsCtx);
       return pt ? { type: 'MultiPoint', coordinates: [pt] } : null;
     }
     return null;
@@ -801,6 +931,12 @@
     authLatTerm,
     utmToWgs84,
     wgs84ToUtm,
+    indian1975GeoToWgs84,
+    wgs84GeoToIndian1975,
+    indian1975UtmToWgs84,
+    wgs84ToIndian1975Utm,
+    webMercatorToWgs84,
+    wgs84ToWebMercator,
     vincentyDirect,
     geomKindOf,
     convertCoordIfUtm,

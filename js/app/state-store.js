@@ -380,7 +380,7 @@ async function rehydratePresetLayers(targetStore) {
               properties: { ...f.properties },
               geometry: f.geometry
             }));
-            lyr._repoPreset = { path: presetPath, count: lyr.features.length };
+            lyr._repoPreset = { path: presetPath, count: lyr.features.length, loadedAt: Date.now() };
             delete lyr._dehydratedPresetPath;
           } catch (err) {
             console.warn('[TGIS] Could not rehydrate preset layer:', presetPath, err);
@@ -396,11 +396,6 @@ async function rehydratePresetLayers(targetStore) {
 const workspaceIdbStore = (window.TGISStorage && typeof window.TGISStorage.createIdbStore === 'function')
   ? window.TGISStorage.createIdbStore({ dbName: IDB_NAME, storeName: IDB_STORE, version: 1, timeoutMs: 4000 })
   : null;
-
-function openWorkspaceDb() {
-  if (workspaceIdbStore) return workspaceIdbStore.open();
-  return Promise.resolve(null);
-}
 
 async function readStoreFromIdb() {
   if (!workspaceIdbStore) return null;
@@ -434,104 +429,144 @@ function writeStoreToIdb(snapshotObj) {
   return idbWriteChain;
 }
 
+function normalizeLayer(lyr) {
+  if (!lyr || typeof lyr !== 'object') return createDefaultLayer('Layer', []);
+  if (!lyr.id) lyr.id = 'lyr_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+  if (!lyr.name) lyr.name = 'Untitled Layer';
+  lyr.features = Array.isArray(lyr.features) ? lyr.features : [];
+  if (lyr.visible === undefined) lyr.visible = true;
+  if (!lyr.fieldSchema || typeof lyr.fieldSchema !== 'object') lyr.fieldSchema = {};
+  if (!lyr.geometryType || (lyr.geometryType !== 'point' && lyr.geometryType !== 'line' && lyr.geometryType !== 'polygon')) {
+    lyr.geometryType = window.TGISGeo ? window.TGISGeo.inferLayerGeomType(lyr.features, 'polygon') : 'polygon';
+  }
+  const gType = lyr.geometryType;
+  const rawSym = (lyr.symbology && typeof lyr.symbology === 'object') ? lyr.symbology : {};
+  const rawSingle = (rawSym.single && typeof rawSym.single === 'object') ? rawSym.single : {};
+  const rawCat = (rawSym.categorized && typeof rawSym.categorized === 'object') ? rawSym.categorized : {};
+  lyr.symbology = {
+    mode: rawSym.mode === 'categorized' ? 'categorized' : 'single',
+    single: {
+      fillColor: '#2563eb',
+      fillOpacity: gType === 'point' ? 0.85 : 0.35,
+      strokeColor: gType === 'point' ? '#ffffff' : '#1e3a8a',
+      strokeWidth: gType === 'line' ? 2.4 : 1.6,
+      strokeDash: 'solid',
+      lineCasing: false,
+      lineCasingColor: '#ffffff',
+      lineCasingWidth: 1.5,
+      pointSize: 7,
+      pointShape: 'circle',
+      pointRotation: 0,
+      ...rawSingle
+    },
+    categorized: {
+      field: '',
+      strokeWidth: 1.5,
+      strokeDash: 'solid',
+      lineCasing: false,
+      lineCasingColor: '#ffffff',
+      lineCasingWidth: 1.5,
+      pointSize: 7,
+      pointShape: 'circle',
+      pointRotation: 0,
+      categories: [],
+      ...rawCat,
+      categories: Array.isArray(rawCat.categories) ? rawCat.categories : []
+    }
+  };
+  lyr.labels = {
+    enabled: false,
+    field: '',
+    fontFamily: "'Inter', 'Sarabun', sans-serif",
+    fontSize: 13,
+    color: '#0f172a',
+    haloColor: '#ffffff',
+    haloWidth: 2.5,
+    bold: true,
+    italic: false,
+    uppercase: false,
+    opacity: 1,
+    prefix: '',
+    suffix: '',
+    bgEnabled: false,
+    bgColor: '#ffffff',
+    bgBorderColor: '#cbd5e1',
+    bgOpacity: 0.88,
+    bgPadding: 4,
+    bgRadius: 4,
+    rotation: 0,
+    offsetX: 0,
+    offsetY: 0,
+    align: 'center',
+    minZoom: 0,
+    autoHide: true,
+    avoidOverlap: false,
+    ...(lyr.labels && typeof lyr.labels === 'object' ? lyr.labels : {})
+  };
+  lyr.group = String(lyr.group || '').trim();
+  return lyr;
+}
+
+function normalizeProject(p) {
+  if (!p || typeof p !== 'object') return createProject('Main Project');
+  if (!p.id) p.id = 'proj_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+  if (!p.name) p.name = 'TGIS Project';
+  if (!p.reportDate) p.reportDate = new Date().toISOString().slice(0, 10);
+  if (!Number.isFinite(Number(p.dmsStepDeg)) || Number(p.dmsStepDeg) <= 0) p.dmsStepDeg = 0.5;
+  p.layers = Array.isArray(p.layers) ? p.layers.map((lyr) => normalizeLayer(lyr)) : [];
+  if (p.layers.length && !p.layers.some((l) => l.id === p.activeLayerId)) {
+    p.activeLayerId = p.layers[0].id;
+  } else if (!p.layers.length) {
+    p.activeLayerId = null;
+  }
+  if (p.mapView && Number.isFinite(p.mapView.k) && Number.isFinite(p.mapView.tx) && Number.isFinite(p.mapView.ty)) {
+    p.mapView = { tx: Number(p.mapView.tx), ty: Number(p.mapView.ty), k: Math.min(2000000, Math.max(0.25, Number(p.mapView.k))) };
+  } else {
+    p.mapView = null;
+  }
+  p.groupStates = (p.groupStates && typeof p.groupStates === 'object') ? p.groupStates : {};
+  p.layerGroups = Array.isArray(p.layerGroups) ? p.layerGroups.map((g) => String(g || '').trim()).filter(Boolean) : [];
+  const legacyCloudFileId = (p.cloud && typeof p.cloud === 'object' && p.cloud.fileId)
+    ? String(p.cloud.fileId).trim()
+    : '';
+  p.projectDriveFileId = typeof p.projectDriveFileId === 'string'
+    ? p.projectDriveFileId.trim()
+    : (p.projectDriveFileId ? String(p.projectDriveFileId).trim() : '');
+  if (!p.projectDriveFileId && legacyCloudFileId) {
+    p.projectDriveFileId = legacyCloudFileId;
+  }
+  if (p.cloud && typeof p.cloud === 'object') {
+    if (!p.cloud.fileId && p.projectDriveFileId) p.cloud.fileId = p.projectDriveFileId;
+  } else {
+    p.cloud = p.projectDriveFileId ? { provider: 'gdrive', fileId: p.projectDriveFileId } : null;
+  }
+  p.pageConfig = { preset: 'a4_portrait', w: 830, h: 1170, margin: 48, ...(p.pageConfig || {}) };
+  p.reportMapView = { zoom: 1, panX: 0, panY: 0, ...(p.reportMapView || {}) };
+  p.basemap = { enabled: false, opacity: 0.65, ...(p.basemap || {}) };
+  p.reportOptions = { showDmsGrid: true, gridEdges: { left: true, bottom: true, top: false, right: false }, dmsOffset: 18, fscale: 1.15, fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif", ...(p.reportOptions || {}) };
+  if (p.reportOptions.gridEdges === undefined) p.reportOptions.gridEdges = { left: true, bottom: true, top: false, right: false };
+  if (p.reportOptions.dmsOffset === undefined) p.reportOptions.dmsOffset = 18;
+  if (!Array.isArray(p.layoutElements) || !p.layoutElements.length) {
+    p.layoutElements = createDefaultLayoutElements(p.pageConfig.w, p.pageConfig.h, p.pageConfig.margin);
+  } else {
+    p.layoutElements.forEach((el) => {
+      if (el.label === 'กล่องหัวข้อรายงาน') el.label = 'Report Title Box';
+      if (el.label === 'กล่อง Legend') el.label = 'Legend Box';
+      if (Array.isArray(el.items)) {
+        el.items.forEach((it) => {
+          if (it.text === 'พื้นที่ดำเนินการ ({total} km²)') it.text = 'Operation Area ({total} km²)';
+        });
+      }
+    });
+  }
+  return p;
+}
+
 function normalizeLoadedStore(parsed) {
   if (!parsed || !Array.isArray(parsed.projects) || !parsed.projects.length) {
     return defaultRootStore();
   }
-  parsed.projects.forEach((p) => {
-    p.layers = Array.isArray(p.layers) ? p.layers : [];
-    p.layers.forEach((lyr) => {
-      if (!lyr.geometryType) {
-        lyr.geometryType = window.TGISGeo ? window.TGISGeo.inferLayerGeomType(lyr.features, 'polygon') : 'polygon';
-      }
-      if (lyr.symbology && lyr.symbology.single) {
-        if (lyr.symbology.single.pointSize === undefined) lyr.symbology.single.pointSize = 7;
-        if (!lyr.symbology.single.pointShape) lyr.symbology.single.pointShape = 'circle';
-        if (lyr.symbology.single.pointRotation === undefined) lyr.symbology.single.pointRotation = 0;
-        if (lyr.symbology.single.lineCasing === undefined) lyr.symbology.single.lineCasing = false;
-        if (!lyr.symbology.single.lineCasingColor) lyr.symbology.single.lineCasingColor = '#ffffff';
-        if (lyr.symbology.single.lineCasingWidth === undefined) lyr.symbology.single.lineCasingWidth = 1.5;
-        if (lyr.symbology.categorized) {
-          if (lyr.symbology.categorized.lineCasing === undefined) lyr.symbology.categorized.lineCasing = false;
-          if (!lyr.symbology.categorized.lineCasingColor) lyr.symbology.categorized.lineCasingColor = '#ffffff';
-          if (lyr.symbology.categorized.lineCasingWidth === undefined) lyr.symbology.categorized.lineCasingWidth = 1.5;
-          if (lyr.symbology.categorized.pointSize === undefined) lyr.symbology.categorized.pointSize = 7;
-          if (!lyr.symbology.categorized.pointShape) lyr.symbology.categorized.pointShape = 'circle';
-          if (lyr.symbology.categorized.pointRotation === undefined) lyr.symbology.categorized.pointRotation = 0;
-        }
-      }
-      lyr.labels = {
-        enabled: false,
-        field: '',
-        fontFamily: "'Inter', 'Sarabun', sans-serif",
-        fontSize: 13,
-        color: '#0f172a',
-        haloColor: '#ffffff',
-        haloWidth: 2.5,
-        bold: true,
-        italic: false,
-        uppercase: false,
-        opacity: 1,
-        prefix: '',
-        suffix: '',
-        bgEnabled: false,
-        bgColor: '#ffffff',
-        bgBorderColor: '#cbd5e1',
-        bgOpacity: 0.88,
-        bgPadding: 4,
-        bgRadius: 4,
-        rotation: 0,
-        offsetX: 0,
-        offsetY: 0,
-        align: 'center',
-        minZoom: 0,
-        autoHide: true,
-        avoidOverlap: false,
-        ...(lyr.labels || {})
-      };
-      lyr.group = String(lyr.group || '').trim();
-    });
-    if (p.mapView && Number.isFinite(p.mapView.k) && Number.isFinite(p.mapView.tx) && Number.isFinite(p.mapView.ty)) {
-      p.mapView = { tx: Number(p.mapView.tx), ty: Number(p.mapView.ty), k: Math.min(2000000, Math.max(0.25, Number(p.mapView.k))) };
-    } else {
-      p.mapView = null;
-    }
-    p.groupStates = (p.groupStates && typeof p.groupStates === 'object') ? p.groupStates : {};
-    p.layerGroups = Array.isArray(p.layerGroups) ? p.layerGroups.map((g) => String(g || '').trim()).filter(Boolean) : [];
-    const legacyCloudFileId = (p.cloud && typeof p.cloud === 'object' && p.cloud.fileId)
-      ? String(p.cloud.fileId).trim()
-      : '';
-    p.projectDriveFileId = typeof p.projectDriveFileId === 'string'
-      ? p.projectDriveFileId.trim()
-      : (p.projectDriveFileId ? String(p.projectDriveFileId).trim() : '');
-    if (!p.projectDriveFileId && legacyCloudFileId) {
-      p.projectDriveFileId = legacyCloudFileId;
-    }
-    if (p.cloud && typeof p.cloud === 'object') {
-      if (!p.cloud.fileId && p.projectDriveFileId) p.cloud.fileId = p.projectDriveFileId;
-    } else {
-      p.cloud = p.projectDriveFileId ? { provider: 'gdrive', fileId: p.projectDriveFileId } : null;
-    }
-    p.pageConfig = { preset: 'a4_portrait', w: 830, h: 1170, margin: 48, ...(p.pageConfig || {}) };
-    p.reportMapView = { zoom: 1, panX: 0, panY: 0, ...(p.reportMapView || {}) };
-    p.basemap = { enabled: false, opacity: 0.65, ...(p.basemap || {}) };
-    p.reportOptions = { showDmsGrid: true, gridEdges: { left: true, bottom: true, top: false, right: false }, dmsOffset: 18, fscale: 1.15, fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif", ...(p.reportOptions || {}) };
-    if (p.reportOptions.gridEdges === undefined) p.reportOptions.gridEdges = { left: true, bottom: true, top: false, right: false };
-    if (p.reportOptions.dmsOffset === undefined) p.reportOptions.dmsOffset = 18;
-    if (!Array.isArray(p.layoutElements) || !p.layoutElements.length) {
-      p.layoutElements = createDefaultLayoutElements(p.pageConfig.w, p.pageConfig.h, p.pageConfig.margin);
-    } else {
-      p.layoutElements.forEach((el) => {
-        if (el.label === 'กล่องหัวข้อรายงาน') el.label = 'Report Title Box';
-        if (el.label === 'กล่อง Legend') el.label = 'Legend Box';
-        if (Array.isArray(el.items)) {
-          el.items.forEach((it) => {
-            if (it.text === 'พื้นที่ดำเนินการ ({total} km²)') it.text = 'Operation Area ({total} km²)';
-          });
-        }
-      });
-    }
-  });
+  parsed.projects = parsed.projects.map((p) => normalizeProject(p));
   return {
     activePage: parsed.activePage === 'layout' ? 'layout' : 'map',
     activeProjectId: parsed.projects.some((p) => p.id === parsed.activeProjectId) ? parsed.activeProjectId : parsed.projects[0].id,
@@ -543,6 +578,7 @@ function normalizeLoadedStore(parsed) {
 let store = loadStore();
 let undoStack = [];
 let layoutDirty = true;
+let idbHydrated = false;
 let idbPendingSave = false;
 
 // Map interactive state
@@ -569,12 +605,14 @@ let lastPenSeenAt = 0;
 const PALM_REJECT_MS = 280;
 
 function isTouchPenUiActive() {
-  if (hasSeenTouchOrPen) return true;
   try {
-    return Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-  } catch (_) {
-    return false;
-  }
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+      return true;
+    }
+  } catch (_) {}
+  // On hybrid Windows 2-in-1 devices (primary pointer: fine), only show touch/pen dock
+  // while touch or pen is actively used; revert cleanly when mouse is used.
+  return Boolean(hasSeenTouchOrPen && lastMapPointerType !== 'mouse');
 }
 
 let mapView = { tx: 60, ty: 50, k: 1 };
@@ -743,6 +781,9 @@ function handleIdbSaveOutcome(ok) {
 function saveStore(immediate) {
   if (typeof refreshLayerCloudBadges === 'function') refreshLayerCloudBadges();
   if (typeof refreshProjectCloudStatusUI === 'function') refreshProjectCloudStatusUI();
+  if (typeof window.__tgisCatalogSyncSaveBar === 'function') window.__tgisCatalogSyncSaveBar();
+  // Prevent overwriting existing IndexedDB workspace with blank defaultRootStore() before initial hydration completes
+  if (!idbHydrated) return;
   // Primary: High-capacity IndexedDB (supports hundreds of MB on iPad Safari/PWA)
   // Avoid synchronous JSON.stringify(store) to localStorage on every interaction —
   // datasets like province.json (>5MB) exceed localStorage quota and freeze the UI thread.
@@ -762,6 +803,7 @@ function saveStore(immediate) {
 }
 
 function flushPendingSave() {
+  if (!idbHydrated) return;
   syncMapViewToProject(true);
   if (isNavigatingAway) return;
   if (idbPendingSave) {

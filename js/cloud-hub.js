@@ -20,8 +20,10 @@
   const indexCacheMem = new Map();  // profileId -> { cachedAt, data }
   const inflightFolderReqs = new Map();
   const legacyBridgeProfiles = new Set(); // profiles whose deployed Apps Script lacks `listIndex`
+  const legacyMetaProfiles = new Set();   // profiles whose deployed Apps Script lacks `getFileMeta`
   let sessionCacheHydrated = false;
   let prefetchTimerId = null;
+  let cacheEpoch = 0;
 
   function folderCacheKey(profileId, folderId) {
     return `${String(profileId || '')}::${String(folderId || '__ROOT__')}`;
@@ -107,28 +109,59 @@
 
   function invalidateFolderCache(profileId, folderId) {
     hydrateSessionCache();
+    cacheEpoch += 1;
+    if (prefetchTimerId) {
+      clearTimeout(prefetchTimerId);
+      prefetchTimerId = null;
+    }
     const pid = String(profileId || '');
     if (!pid) {
       folderCacheMem.clear();
       indexCacheMem.clear();
+      inflightFolderReqs.clear();
       persistSessionCache();
       return;
     }
     indexCacheMem.delete(pid);
     if (folderId !== undefined && folderId !== null) {
-      folderCacheMem.delete(folderCacheKey(pid, folderId));
-      // Also clear root alias if root folder was invalidated
+      const fidStr = String(folderId);
+      // Read root alias BEFORE deleting so both '' and <rootFolderId> are invalidated together
       const rootEnt = folderCacheMem.get(folderCacheKey(pid, ''));
-      if (rootEnt && rootEnt.data && rootEnt.data.folder && rootEnt.data.folder.id === folderId) {
-        folderCacheMem.delete(folderCacheKey(pid, ''));
+      const rootRealId = (rootEnt && rootEnt.data && rootEnt.data.folder && rootEnt.data.folder.id) ? String(rootEnt.data.folder.id) : '';
+      const targetKey = folderCacheKey(pid, fidStr);
+      folderCacheMem.delete(targetKey);
+      inflightFolderReqs.delete(targetKey);
+      if (!fidStr && rootRealId) {
+        const realKey = folderCacheKey(pid, rootRealId);
+        folderCacheMem.delete(realKey);
+        inflightFolderReqs.delete(realKey);
+      } else if (fidStr && rootRealId && fidStr === rootRealId) {
+        const aliasKey = folderCacheKey(pid, '');
+        folderCacheMem.delete(aliasKey);
+        inflightFolderReqs.delete(aliasKey);
       }
     } else {
       const prefix = `${pid}::`;
       Array.from(folderCacheMem.keys()).forEach((k) => {
         if (k.startsWith(prefix)) folderCacheMem.delete(k);
       });
+      Array.from(inflightFolderReqs.keys()).forEach((k) => {
+        if (k.startsWith(prefix)) inflightFolderReqs.delete(k);
+      });
     }
     persistSessionCache();
+  }
+
+  // Keep in-memory cache synchronized across concurrent tabs (index.html <-> flight-index.html)
+  if (typeof global.addEventListener === 'function') {
+    global.addEventListener('storage', (ev) => {
+      if (ev && ev.key === DIR_CACHE_STORAGE_KEY) {
+        folderCacheMem.clear();
+        indexCacheMem.clear();
+        sessionCacheHydrated = false;
+        hydrateSessionCache();
+      }
+    });
   }
 
   function formatCacheAge(cachedAt) {
@@ -244,9 +277,59 @@
     return st.profiles.find((p) => p.id === st.activeProfileId) || st.profiles[0] || null;
   }
 
+  function normalizeCloudUrl(raw) {
+    return String(raw || '').trim().replace(/\/+$/, '').toLowerCase();
+  }
+
   function getProfileById(id) {
     if (!id) return getActiveProfile();
     return loadProfileStore().profiles.find((p) => p.id === id) || null;
+  }
+
+  /**
+   * Cross-device profile resolver (PC <-> iPad).
+   * Each device generates its own random `profile.id`, so match in order:
+   * 1) exact profileId, 2) normalized Web App URL, 3) rootFolderId, 4) active profile fallback.
+   */
+  function findMatchingProfile(hint) {
+    const profiles = loadProfileStore().profiles;
+    if (!profiles.length) return null;
+    if (typeof hint === 'string') {
+      return profiles.find((p) => p.id === hint) || getActiveProfile();
+    }
+    const h = (hint && typeof hint === 'object') ? hint : {};
+    if (h.profileId) {
+      const byId = profiles.find((p) => p.id === h.profileId);
+      if (byId) return byId;
+    }
+    const targetUrl = normalizeCloudUrl(h.profileUrl || h.url);
+    if (targetUrl) {
+      const byUrl = profiles.find((p) => normalizeCloudUrl(p.url) === targetUrl);
+      if (byUrl) return byUrl;
+    }
+    const targetRoot = String(h.rootFolderId || '').trim();
+    if (targetRoot) {
+      const byRoot = profiles.find((p) => p.rootFolderId && p.rootFolderId === targetRoot);
+      if (byRoot) return byRoot;
+    }
+    return h.fallbackToActive === false ? null : getActiveProfile();
+  }
+
+  function isSameCloudProfile(metaOrProfileA, profileB) {
+    if (!metaOrProfileA || !profileB) return false;
+    const idA = metaOrProfileA.profileId || metaOrProfileA.id || '';
+    const idB = profileB.id || profileB.profileId || '';
+    if (idA && idB && idA === idB) return true;
+    const urlA = normalizeCloudUrl(metaOrProfileA.profileUrl || metaOrProfileA.url);
+    const urlB = normalizeCloudUrl(profileB.url || profileB.profileUrl);
+    if (urlA && urlB && urlA === urlB) return true;
+    const rootA = String(metaOrProfileA.rootFolderId || '').trim();
+    const rootB = String(profileB.rootFolderId || '').trim();
+    if (rootA && rootB && rootA === rootB) return true;
+    // If only a single Drive profile exists on this device and metadata came from another device
+    // that didn't store profileUrl/rootFolderId yet, treat as same hub so fileId survives cross-device
+    if (!urlA && !rootA && loadProfileStore().profiles.length === 1) return true;
+    return false;
   }
 
   function setActiveProfile(id) {
@@ -262,7 +345,7 @@
     const st = loadProfileStore();
     const clean = {
       id: String(prof.id || ('cp_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5))),
-      name: String(prof.name || 'ถังกลางแผนก').trim() || 'ถังกลางแผนก',
+      name: String(prof.name || 'Shared Drive').trim() || 'Shared Drive',
       url: String(prof.url || '').trim(),
       pin: String(prof.pin || '').trim(),
       rootFolderId: String(prof.rootFolderId || ''),
@@ -291,7 +374,7 @@
   // Share config string WITHOUT PIN so sharing in team chat stays secure
   function encodeShareConfig(prof) {
     const payload = {
-      name: String((prof && prof.name) || 'ถังกลางแผนก').trim(),
+      name: String((prof && prof.name) || 'Shared Drive').trim(),
       url: String((prof && prof.url) || '').trim()
     };
     if (!payload.url) throw new Error('Enter Apps Script Web App URL first.');
@@ -313,7 +396,7 @@
     const parsed = JSON.parse(new TextDecoder('utf-8').decode(bytes));
     if (!parsed || !parsed.url) throw new Error('Config code is missing Web App URL.');
     return {
-      name: String(parsed.name || 'ถังกลางแผนก').trim(),
+      name: String(parsed.name || 'Shared Drive').trim(),
       url: String(parsed.url || '').trim()
     };
   }
@@ -502,6 +585,7 @@
     }
 
     const isBg = Boolean(o.isBackground);
+    const reqEpoch = cacheEpoch;
     const run = (async () => {
       const res = await callBridge(profile, {
         action: 'list',
@@ -514,7 +598,7 @@
         onRetry: o.onRetry,
         signal: o.signal
       });
-      const cachedAt = pid ? setCachedFolderEntry(pid, fid, res) : Date.now();
+      const cachedAt = (pid && reqEpoch === cacheEpoch) ? setCachedFolderEntry(pid, fid, res) : Date.now();
       return { ...res, _fromCache: false, _cachedAt: cachedAt };
     })();
 
@@ -718,6 +802,79 @@
     return res;
   }
 
+  async function getFileMeta(profile, fileId, opts) {
+    const o = opts || {};
+    const fid = String(fileId || '').trim();
+    if (!fid) throw new Error('fileId is required.');
+    const pid = profile && profile.id ? profile.id : '';
+
+    // 1) Fast lightweight Apps Script v2 `getFileMeta` (~200 bytes)
+    if (!legacyMetaProfiles.has(pid)) {
+      try {
+        const res = await callBridge(profile, {
+          action: 'getFileMeta',
+          fileId: fid
+        }, {
+          timeoutMs: o.timeoutMs || 10000,
+          retries: o.retries !== undefined ? o.retries : 0,
+          signal: o.signal
+        });
+        return { ...res, _viaFallback: false };
+      } catch (err) {
+        if (err && err.isUserAbort) throw err;
+        const msg = String((err && err.message) || '');
+        if (/unknown action/i.test(msg)) {
+          if (pid) legacyMetaProfiles.add(pid);
+        } else {
+          throw err;
+        }
+      }
+    }
+
+    // 2) Seamless fallback for existing Apps Script v1 deployments (no redeploy needed!)
+    const candidates = [];
+    const pushCand = (id) => {
+      const s = String(id || '');
+      if (!candidates.includes(s)) candidates.push(s);
+    };
+    if (o.folderId) pushCand(o.folderId);
+    if (o.kind === 'layer' && profile.layersFolderId) pushCand(profile.layersFolderId);
+    if (o.kind !== 'layer' && profile.projectsFolderId) pushCand(profile.projectsFolderId);
+    pushCand(profile.rootFolderId || '');
+
+    for (let i = 0; i < candidates.length; i++) {
+      const folderCand = candidates[i];
+      try {
+        const listRes = await listFolder(profile, folderCand, {
+          useCache: false,
+          forceRefresh: true,
+          isBackground: true,
+          retries: 0,
+          timeoutMs: o.timeoutMs || 12000,
+          signal: o.signal
+        });
+        const hit = (listRes.files || []).find((f) => f && f.id === fid);
+        if (hit) {
+          return {
+            ok: true,
+            file: {
+              id: hit.id,
+              name: hit.name,
+              size: hit.size,
+              mimeType: hit.mimeType,
+              updatedAt: hit.updatedAt,
+              folderId: (listRes.folder && listRes.folder.id) || folderCand
+            },
+            _viaFallback: true
+          };
+        }
+      } catch (err) {
+        if (err && err.isUserAbort) throw err;
+      }
+    }
+    return { ok: false, notFound: true, _viaFallback: true };
+  }
+
   async function readFile(profile, fileId, opts) {
     const o = opts || {};
     return await callBridge(profile, {
@@ -860,18 +1017,26 @@
   // Local Device File Save (File System Access API on PC, Download on iPad)
   // --------------------------------------------------------------------------
   function supportsDirectLocalFileSave() {
+    // Electron Desktop uses native IPC Save Dialog via fallbackDownloadFn, not showSaveFilePicker
+    if (global.TGISPlatform && global.TGISPlatform.isDesktop) return false;
+    if (global.tgisDesktop) return false;
     return typeof global.showSaveFilePicker === 'function';
   }
 
   async function pickLocalFileHandle(suggestedName) {
     if (!supportsDirectLocalFileSave()) return null;
-    return await global.showSaveFilePicker({
-      suggestedName: suggestedName || 'TGIS_Layer.geojson',
-      types: [{
-        description: 'GeoJSON Layer',
-        accept: { 'application/geo+json': ['.geojson', '.json'] }
-      }]
-    });
+    try {
+      return await global.showSaveFilePicker({
+        suggestedName: suggestedName || 'TGIS_Layer.geojson',
+        types: [{
+          description: 'GeoJSON Layer',
+          accept: { 'application/geo+json': ['.geojson', '.json'] }
+        }]
+      });
+    } catch (err) {
+      if (err && err.name === 'AbortError') return null;
+      throw err;
+    }
   }
 
   async function saveLayerToLocalFile(layer, fallbackDownloadFn) {
@@ -912,6 +1077,8 @@
     getProfiles,
     getActiveProfile,
     getProfileById,
+    findMatchingProfile,
+    isSameCloudProfile,
     setActiveProfile,
     upsertProfile,
     deleteProfile,
@@ -929,6 +1096,7 @@
     recordRecentFile,
     removeRecentFile,
     createFolder,
+    getFileMeta,
     readFile,
     saveTextFile,
     saveBinaryFile,

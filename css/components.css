@@ -535,6 +535,11 @@ input[data-lyr-name]:focus {
   border-color: rgba(36, 87, 167, 0.3);
   background: var(--accent-soft);
 }
+.cloud-status-pill.is-update-available {
+  color: var(--ui-info);
+  border-color: rgba(3, 105, 161, 0.35);
+  background: var(--ui-info-soft);
+}
 .cloud-status-pill.is-error {
   color: var(--danger);
   border-color: rgba(194, 65, 75, 0.35);
@@ -565,6 +570,7 @@ input[data-lyr-name]:focus {
 }
 .topbar-proj-cloud-btn.is-dirty::after,
 .topbar-proj-cloud-btn.is-synced::after,
+.topbar-proj-cloud-btn.is-update-available::after,
 .topbar-proj-cloud-btn.is-error::after {
   content: "";
   position: absolute;
@@ -577,6 +583,7 @@ input[data-lyr-name]:focus {
 }
 .topbar-proj-cloud-btn.is-dirty::after { background: #d97706; }
 .topbar-proj-cloud-btn.is-synced::after { background: #16a34a; }
+.topbar-proj-cloud-btn.is-update-available::after { background: var(--ui-info); }
 .topbar-proj-cloud-btn.is-error::after { background: var(--danger); }
 .topbar-proj-cloud-btn.is-saving .ms-icon,
 .ms-icon.is-spin {

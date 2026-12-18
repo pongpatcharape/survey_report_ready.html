@@ -146,7 +146,7 @@ function renderTypedFieldControlHtml(attrName, attrExtra, colName, val, schema, 
     const opts = s.options || [];
     const hasCur = strVal !== '' && opts.some((o) => String(o) === strVal);
     return `<select ${attrName}="${escapeXml(colName)}" ${attrExtra}>
-      <option value="" ${strVal === '' ? 'selected' : ''}>— เลือก —</option>
+      <option value="" ${strVal === '' ? 'selected' : ''}>— Select —</option>
       ${opts.map((o) => `<option value="${escapeXml(o)}" ${strVal === String(o) ? 'selected' : ''}>${escapeXml(o)}</option>`).join('')}
       ${strVal !== '' && !hasCur ? `<option value="${escapeXml(strVal)}" selected>${escapeXml(strVal)}</option>` : ''}
     </select>`;
@@ -262,15 +262,6 @@ function getFeatureRenderStyle(layer, feat) {
     pointShape: s.pointShape || 'circle',
     pointRotation: s.pointRotation !== undefined ? Number(s.pointRotation) : 0
   };
-}
-
-function dashArrayAttr(dashMode, widthPx) {
-  const w = Math.max(1, widthPx);
-  if (dashMode === 'dashed') return `stroke-dasharray="${(w * 4).toFixed(1)} ${(w * 3).toFixed(1)}"`;
-  if (dashMode === 'dotted') return `stroke-dasharray="${w.toFixed(1)} ${(w * 2.2).toFixed(1)}" stroke-linecap="round"`;
-  if (dashMode === 'dashdot') return `stroke-dasharray="${(w * 5).toFixed(1)} ${(w * 2.4).toFixed(1)} ${w.toFixed(1)} ${(w * 2.4).toFixed(1)}" stroke-linecap="round"`;
-  if (dashMode === 'longdash') return `stroke-dasharray="${(w * 8).toFixed(1)} ${(w * 3.5).toFixed(1)}"`;
-  return '';
 }
 
 // =====================================================================
@@ -515,20 +506,6 @@ function getReportProjection(projData) {
   };
 }
 
-function geometryToSvgPath(geom, pxFn, pyFn) {
-  if (!geom || !Array.isArray(geom.coordinates)) return '';
-  const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
-  return polys.map((poly) =>
-    poly.map((ring) => {
-      if (!ring.length) return '';
-      const cmds = ring.map(([lon, lat], idx) =>
-        `${idx === 0 ? 'M' : 'L'}${pxFn(lon).toFixed(1)},${pyFn(lat).toFixed(1)}`
-      );
-      return cmds.join(' ') + 'Z';
-    }).join(' ')
-  ).join(' ');
-}
-
 function pointInRing(ring, lon, lat) {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -608,14 +585,6 @@ function pointInFeature(feat, lon, lat, projArg, pointerType) {
 function featureCentroidPx(feat, pxFn, pyFn) {
   const c = featureCentroidWgs84(feat);
   return [pxFn(c.lon), pyFn(c.lat)];
-}
-
-function featureScreenWidthPx(feat, pxFn) {
-  if (!feat || !feat.geometry) return 0;
-  if (window.TGISGeo.geomKindOf(feat.geometry) === 'point') return 999;
-  const m = getFeatureMetrics(feat);
-  if (!isFinite(m.minLon) || !isFinite(m.maxLon)) return 0;
-  return Math.abs(pxFn(m.maxLon) - pxFn(m.minLon));
 }
 
 const layerSpatialIndexCache = new WeakMap();
@@ -836,7 +805,7 @@ function formatDraftAreaLabel(areaSqKm) {
   const sqM = areaSqKm * 1e6;
   if (sqM < 10000) return `${Math.round(sqM).toLocaleString('en-US')} m²`;
   const rai = areaSqKm * 625;
-  if (areaSqKm < 1) return `${rai.toFixed(2)} ไร่ (${(sqM / 1e6).toFixed(3)} km²)`;
+  if (areaSqKm < 1) return `${rai.toFixed(2)} Rai (${(sqM / 1e6).toFixed(3)} km²)`;
   return `${areaSqKm.toFixed(3)} km²`;
 }
 
@@ -879,7 +848,7 @@ function setLineExtendEnd(end, partIdx) {
   const proj = getEditorProjection(projData);
   renderMapHandlesOnly(projData, ctx.layer, proj);
   renderMapDraftPreviewOnly(projData, ctx.layer, proj);
-  showStatus(`Continue Line: extending from ${lineExtendTarget.end === 'start' ? 'START (จุดเริ่มต้น)' : 'END (จุดสิ้นสุด)'}`, false);
+  showStatus(`Continue Line: extending from ${lineExtendTarget.end === 'start' ? 'START' : 'END'}`, false);
   return true;
 }
 
@@ -2629,6 +2598,7 @@ function markLayerCloudSynced(lyr, patch) {
     ...(patch || {}),
     syncedSig: computeLayerCloudSig(lyr)
   };
+  delete lyr._cloudRemoteNewer;
 }
 
 function refreshLayerCloudBadges() {
@@ -2655,7 +2625,20 @@ let openCloudHubModal = () => {};
 let onCloudProjectSaved = null;
 const savingLayerIds = new Set();
 let isProjectCloudSaving = false;
+let isProjectCloudSyncing = false;
 let projectCloudLastError = '';
+const projectLastSyncCheckMap = new Map(); // projectId -> timestamp ms
+const AUTO_SYNC_COOLDOWN_MS = 15000;
+
+function resolveCloudProfileForMeta(cloudMeta, explicitProfile) {
+  if (explicitProfile && explicitProfile.url) return explicitProfile;
+  if (!window.TGISCloud) return null;
+  if (typeof window.TGISCloud.findMatchingProfile === 'function') {
+    return window.TGISCloud.findMatchingProfile(cloudMeta || {});
+  }
+  return (cloudMeta && cloudMeta.profileId ? window.TGISCloud.getProfileById(cloudMeta.profileId) : null)
+    || window.TGISCloud.getActiveProfile();
+}
 
 function openCloudConflictModal(target, remoteUpdatedAt, onPull, onOverwrite, onCopy, opts) {
   const o = opts || {};
@@ -2744,6 +2727,7 @@ function markProjectCloudSynced(proj, patch) {
     fileId: nextFileId,
     syncedSig: computeProjectCloudSig(proj)
   };
+  delete proj._cloudRemoteNewer;
 }
 
 function refreshProjectCloudStatusUI() {
@@ -2752,20 +2736,26 @@ function refreshProjectCloudStatusUI() {
   const linked = Boolean(fileId);
   const renamed = linked && isProjectRenamedFromCloud(proj);
   const dirty = linked && isProjectCloudDirty(proj);
+  const hasRemoteUpdate = Boolean(linked && proj && proj._cloudRemoteNewer && proj._cloudRemoteNewer.updatedAt);
+  const busy = isProjectCloudSaving || isProjectCloudSyncing;
   const linkedName = (proj && proj.cloud && proj.cloud.fileName) ? String(proj.cloud.fileName) : '';
   const updatedStr = (proj && proj.cloud && proj.cloud.updatedAt && window.TGISCloud)
     ? window.TGISCloud.formatCloudTime(proj.cloud.updatedAt)
+    : '';
+  const remoteTimeStr = (hasRemoteUpdate && window.TGISCloud)
+    ? window.TGISCloud.formatCloudTime(proj._cloudRemoteNewer.updatedAt)
     : '';
   const safeName = getProjectCloudFileName(proj);
 
   // 1. Compact Topbar Project Cloud Save Button (separate from Layer icons)
   const topBtn = document.getElementById('btn-topbar-save-project');
   if (topBtn) {
-    topBtn.disabled = isProjectCloudSaving;
+    topBtn.disabled = busy;
     topBtn.classList.toggle('is-saving', isProjectCloudSaving);
-    topBtn.classList.toggle('is-dirty', !isProjectCloudSaving && !projectCloudLastError && (dirty || renamed));
-    topBtn.classList.toggle('is-synced', !isProjectCloudSaving && !projectCloudLastError && linked && !dirty && !renamed);
-    topBtn.classList.toggle('is-error', !isProjectCloudSaving && Boolean(projectCloudLastError));
+    topBtn.classList.toggle('is-dirty', !busy && !projectCloudLastError && (dirty || renamed));
+    topBtn.classList.toggle('is-synced', !busy && !projectCloudLastError && linked && !dirty && !renamed && !hasRemoteUpdate);
+    topBtn.classList.toggle('is-update-available', !busy && !projectCloudLastError && hasRemoteUpdate && !dirty && !renamed);
+    topBtn.classList.toggle('is-error', !busy && Boolean(projectCloudLastError));
     const iconEl = topBtn.querySelector('.ms-icon');
     if (iconEl) {
       if (isProjectCloudSaving) iconEl.textContent = 'refresh';
@@ -2783,9 +2773,25 @@ function refreshProjectCloudStatusUI() {
     } else if (linked && dirty) {
       topBtn.title = `Unsaved project edits — overwrite "${linkedName || safeName}" on Drive`;
     } else if (linked) {
-      topBtn.title = `Project synced (${linkedName || safeName}${updatedStr ? ' · ' + updatedStr : ''}) — click to save`;
+      topBtn.title = `Project synced (${linkedName || safeName}${updatedStr ? ' · ' + updatedStr : ''}) — click to overwrite`;
     } else {
       topBtn.title = `Save project "${safeName}" to Google Drive`;
+    }
+  }
+
+  // 1b. Compact Topbar Sync / Pull Latest Button (shown only when project is linked to Drive)
+  const syncBtn = document.getElementById('btn-topbar-sync-project');
+  if (syncBtn) {
+    syncBtn.classList.toggle('hidden', !linked);
+    syncBtn.disabled = busy;
+    syncBtn.classList.toggle('is-saving', isProjectCloudSyncing);
+    syncBtn.classList.toggle('is-update-available', !busy && hasRemoteUpdate);
+    if (isProjectCloudSyncing) {
+      syncBtn.title = 'Checking / syncing latest version from Google Drive…';
+    } else if (hasRemoteUpdate) {
+      syncBtn.title = `Update available on Google Drive (${remoteTimeStr}) — click to sync latest`;
+    } else {
+      syncBtn.title = `Check & pull latest "${linkedName || safeName}" from Google Drive`;
     }
   }
 
@@ -2794,15 +2800,22 @@ function refreshProjectCloudStatusUI() {
   const fileEl = document.getElementById('cloud-project-file-label');
   const saveBtn = document.getElementById('btn-cloud-save-project');
   const copyBtn = document.getElementById('btn-cloud-save-project-copy');
+  const pullBtn = document.getElementById('btn-cloud-pull-project');
 
   if (pillEl) {
-    pillEl.classList.remove('is-synced', 'is-dirty', 'is-saving', 'is-error');
+    pillEl.classList.remove('is-synced', 'is-dirty', 'is-saving', 'is-update-available', 'is-error');
     if (isProjectCloudSaving) {
       pillEl.classList.add('is-saving');
       pillEl.textContent = 'Saving…';
+    } else if (isProjectCloudSyncing) {
+      pillEl.classList.add('is-saving');
+      pillEl.textContent = 'Syncing…';
     } else if (projectCloudLastError) {
       pillEl.classList.add('is-error');
       pillEl.textContent = 'Failed';
+    } else if (hasRemoteUpdate) {
+      pillEl.classList.add('is-update-available');
+      pillEl.textContent = 'Update Available';
     } else if (renamed) {
       pillEl.classList.add('is-dirty');
       pillEl.textContent = 'Renamed';
@@ -2821,9 +2834,15 @@ function refreshProjectCloudStatusUI() {
     if (isProjectCloudSaving) {
       fileEl.textContent = `Uploading ${safeName}…`;
       fileEl.title = `Uploading ${safeName} to Google Drive`;
+    } else if (isProjectCloudSyncing) {
+      fileEl.textContent = `Checking ${linkedName || safeName} on Drive…`;
+      fileEl.title = `Checking ${linkedName || safeName} on Google Drive`;
     } else if (projectCloudLastError) {
       fileEl.textContent = projectCloudLastError;
       fileEl.title = projectCloudLastError;
+    } else if (hasRemoteUpdate) {
+      fileEl.textContent = `${linkedName || safeName} · Newer (${remoteTimeStr})`;
+      fileEl.title = `Newer version found on Google Drive (${remoteTimeStr}) — click Pull Update`;
     } else if (renamed) {
       fileEl.textContent = `${safeName} (new file)`;
       fileEl.title = `Renamed from "${linkedName}" — will save as a new Drive file without overwriting the old one`;
@@ -2837,7 +2856,7 @@ function refreshProjectCloudStatusUI() {
   }
 
   if (saveBtn) {
-    saveBtn.disabled = isProjectCloudSaving;
+    saveBtn.disabled = busy;
     if (isProjectCloudSaving) {
       saveBtn.innerHTML = '<span aria-hidden="true" class="ms-icon is-spin" style="font-size:15px;">refresh</span><span>Saving…</span>';
       saveBtn.title = 'Saving project to Google Drive…';
@@ -2853,10 +2872,169 @@ function refreshProjectCloudStatusUI() {
     }
   }
 
+  if (pullBtn) {
+    pullBtn.classList.toggle('hidden', !linked);
+    pullBtn.disabled = busy;
+    pullBtn.classList.toggle('active', hasRemoteUpdate && !busy);
+    if (isProjectCloudSyncing) {
+      pullBtn.innerHTML = '<span aria-hidden="true" class="ms-icon is-spin" style="font-size:15px;">sync</span><span>Syncing…</span>';
+    } else if (hasRemoteUpdate) {
+      pullBtn.innerHTML = '<span aria-hidden="true" class="ms-icon" style="font-size:15px;">cloud_download</span><span>Pull Update</span>';
+    } else {
+      pullBtn.innerHTML = '<span aria-hidden="true" class="ms-icon" style="font-size:15px;">sync</span><span>Sync Latest</span>';
+    }
+  }
+
   if (copyBtn) {
     copyBtn.classList.toggle('hidden', !linked || renamed);
-    copyBtn.disabled = isProjectCloudSaving;
+    copyBtn.disabled = busy;
   }
+}
+
+async function checkAndSyncProjectFromCloud(projData, opts) {
+  const o = opts || {};
+  const proj = projData || (typeof currentProject === 'function' ? currentProject() : null);
+  if (!proj || !window.TGISCloud || typeof window.TGISCloud.getFileMeta !== 'function') return { checked: false };
+  if (isProjectCloudSaving || isProjectCloudSyncing) return { checked: false, busy: true };
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (!o.silent) showStatus('Offline — cannot check Google Drive right now.', true);
+    return { checked: false, offline: true };
+  }
+
+  const now = Date.now();
+  const lastAt = projectLastSyncCheckMap.get(proj.id) || 0;
+  if (!o.forceCheck && (now - lastAt) < AUTO_SYNC_COOLDOWN_MS) {
+    return { checked: false, throttled: true };
+  }
+
+  const fileId = getProjectDriveFileId(proj);
+  const linkedLayers = o.checkLayers !== false
+    ? (proj.layers || []).filter((l) => l && l.cloud && l.cloud.provider === 'gdrive' && l.cloud.fileId)
+    : [];
+
+  if (!fileId && !linkedLayers.length) {
+    if (!o.silent) showStatus('Project is not linked to Google Drive yet.', false);
+    return { checked: false, unlinked: true };
+  }
+
+  projectLastSyncCheckMap.set(proj.id, now);
+  isProjectCloudSyncing = true;
+  if (!o.silent) projectCloudLastError = '';
+  refreshProjectCloudStatusUI();
+
+  let projectPulled = false;
+  let projectRemoteNewer = false;
+  let layersPulled = 0;
+  let layersNeedReview = 0;
+
+  try {
+    // 1) Check full project file on Google Drive
+    if (fileId) {
+      const profile = resolveCloudProfileForMeta(proj.cloud);
+      if (profile && profile.url) {
+        try {
+          const metaRes = await window.TGISCloud.getFileMeta(profile, fileId, {
+            folderId: (proj.cloud && proj.cloud.folderId) || '',
+            kind: 'project',
+            timeoutMs: o.silent ? 10000 : 18000
+          });
+          if (metaRes && metaRes.ok && metaRes.file && metaRes.file.updatedAt) {
+            const rMs = Date.parse(metaRes.file.updatedAt);
+            const lMs = Date.parse((proj.cloud && proj.cloud.updatedAt) || '');
+            const isNewer = isFinite(rMs) && (!isFinite(lMs) || rMs > lMs + 1500);
+
+            if (isNewer) {
+              projectRemoteNewer = true;
+              const dirty = isProjectCloudDirty(proj);
+              if (!dirty && o.autoPullIfClean !== false) {
+                isProjectCloudSyncing = false;
+                projectPulled = await pullProjectFromCloud(proj, { silent: false, auto: true, profile });
+                if (projectPulled) {
+                  // Project pull already refreshed the entire workspace including layers
+                  return { checked: true, projectPulled: true, layersPulled: 0 };
+                }
+              } else {
+                proj._cloudRemoteNewer = {
+                  updatedAt: metaRes.file.updatedAt,
+                  fileName: metaRes.file.name || (proj.cloud && proj.cloud.fileName) || getProjectCloudFileName(proj)
+                };
+                const tStr = window.TGISCloud.formatCloudTime(metaRes.file.updatedAt);
+                if (!o.silent) {
+                  openCloudConflictModal(
+                    proj,
+                    metaRes.file.updatedAt,
+                    () => pullProjectFromCloud(proj, { profile }),
+                    () => saveProjectToCloud(proj, { force: true, profile }),
+                    () => saveProjectToCloud(proj, { saveAsNew: true, force: true, profile }),
+                    { kind: 'project', fileName: proj._cloudRemoteNewer.fileName }
+                  );
+                } else {
+                  showStatus(`Newer version on Drive (${tStr}) — local edits pending, click Sync to resolve`, false);
+                }
+              }
+            } else {
+              delete proj._cloudRemoteNewer;
+              if (!o.silent && !linkedLayers.length) {
+                const tStr = window.TGISCloud.formatCloudTime(metaRes.file.updatedAt);
+                showStatus(`Up to date (${metaRes.file.name || proj.name} · ${tStr})`, false);
+              }
+            }
+          }
+        } catch (err) {
+          if (!o.silent) {
+            projectCloudLastError = (err && err.message) || 'Sync check failed';
+            showStatus('Sync check failed: ' + projectCloudLastError, true);
+          }
+        }
+      } else if (!o.silent) {
+        showStatus('Cloud Hub profile missing — open Setup to reconnect.', true);
+      }
+    }
+
+    // 2) Check Drive-linked individual layers (catches layer-only edits made on iPad/PC)
+    if (linkedLayers.length && !projectPulled) {
+      for (let i = 0; i < linkedLayers.length; i++) {
+        const lyr = linkedLayers[i];
+        if (!lyr || !lyr.cloud || !lyr.cloud.fileId) continue;
+        const lyrProfile = resolveCloudProfileForMeta(lyr.cloud);
+        if (!lyrProfile || !lyrProfile.url) continue;
+        try {
+          const lMeta = await window.TGISCloud.getFileMeta(lyrProfile, lyr.cloud.fileId, {
+            folderId: lyr.cloud.folderId || '',
+            kind: 'layer',
+            timeoutMs: o.silent ? 10000 : 15000
+          });
+          if (lMeta && lMeta.ok && lMeta.file && lMeta.file.updatedAt) {
+            const rMs = Date.parse(lMeta.file.updatedAt);
+            const lMs = Date.parse(lyr.cloud.updatedAt || '');
+            if (isFinite(rMs) && (!isFinite(lMs) || rMs > lMs + 1500)) {
+              if (!isLayerCloudDirty(lyr) && o.autoPullIfClean !== false) {
+                const pulled = await pullLayerFromCloud(lyr, { silent: true, profile: lyrProfile });
+                if (pulled) layersPulled++;
+              } else {
+                lyr._cloudRemoteNewer = { updatedAt: lMeta.file.updatedAt, fileName: lMeta.file.name || lyr.name };
+                layersNeedReview++;
+              }
+            } else {
+              delete lyr._cloudRemoteNewer;
+            }
+          }
+        } catch (_) {}
+      }
+      if (layersPulled > 0) {
+        showStatus(`Synced ${layersPulled} layer(s) from Drive`, false);
+      } else if (layersNeedReview > 0 && !projectRemoteNewer) {
+        showStatus(`Newer layer version on Drive (${layersNeedReview} layer(s) have local edits)`, false);
+      } else if (!o.silent && !fileId && !projectRemoteNewer) {
+        showStatus('All layers are up to date with Drive', false);
+      }
+    }
+  } finally {
+    isProjectCloudSyncing = false;
+    refreshProjectCloudStatusUI();
+  }
+
+  return { checked: true, projectPulled, projectRemoteNewer, layersPulled, layersNeedReview };
 }
 
 async function saveProjectToCloud(projData, opts) {
@@ -2868,9 +3046,7 @@ async function saveProjectToCloud(projData, opts) {
     return false;
   }
 
-  const profile = o.profile
-    || (proj.cloud && proj.cloud.profileId ? window.TGISCloud.getProfileById(proj.cloud.profileId) : null)
-    || window.TGISCloud.getActiveProfile();
+  const profile = resolveCloudProfileForMeta(proj.cloud, o.profile);
   if (!profile || !profile.url) {
     showStatus('Cloud Hub not connected — opening Setup…', true);
     openCloudHubModal('setup');
@@ -2906,7 +3082,8 @@ async function saveProjectToCloud(projData, opts) {
   try {
     // Yield one frame so locked/saving UI renders before serialization of large projects
     await new Promise((r) => setTimeout(r, 16));
-    const smart = buildSmartCloudProjectJson(proj);
+    // When creating a new Drive file (Save Copy / Renamed / First Save), strip any old Drive fileId from payload
+    const smart = buildSmartCloudProjectJson(proj, { stripProjectCloudLink: willCreateNew });
     const byteSize = new Blob([smart.json]).size;
     const kbSize = (byteSize / 1024).toFixed(0);
 
@@ -2928,9 +3105,9 @@ async function saveProjectToCloud(projData, opts) {
       openCloudConflictModal(
         proj,
         res.remoteUpdatedAt,
-        () => pullProjectFromCloud(proj),
-        () => saveProjectToCloud(proj, { ...o, force: true }),
-        () => saveProjectToCloud(proj, { ...o, folderId: targetFolderId, saveAsNew: true, force: true }),
+        () => pullProjectFromCloud(proj, { profile }),
+        () => saveProjectToCloud(proj, { ...o, force: true, profile }),
+        () => saveProjectToCloud(proj, { ...o, folderId: targetFolderId, saveAsNew: true, force: true, profile }),
         { kind: 'project', fileName: res.fileName || fileName }
       );
       return false;
@@ -2941,13 +3118,25 @@ async function saveProjectToCloud(projData, opts) {
     const finalName = savedFile.name || fileName;
     const finalUpdatedAt = savedFile.updatedAt || new Date().toISOString();
 
+    // Sync local project name on Save Copy so it doesn't immediately flip into "Renamed" loop
+    if (isNewCopy && !o.rebindDeleted && !renamed) {
+      const nextProjName = finalName.replace(/\.json$/i, '').trim();
+      if (nextProjName) {
+        proj.name = nextProjName;
+        if (typeof renderProjectDropdown === 'function') renderProjectDropdown();
+      }
+    }
+
     markProjectCloudSynced(proj, {
       profileId: profile.id,
+      profileUrl: profile.url || '',
+      rootFolderId: profile.rootFolderId || '',
       fileId: finalFileId,
       folderId: targetFolderId,
       fileName: finalName,
       updatedAt: finalUpdatedAt
     });
+    projectLastSyncCheckMap.set(proj.id, Date.now());
     if (window.TGISCloud && typeof window.TGISCloud.recordRecentFile === 'function') {
       window.TGISCloud.recordRecentFile(profile.id, {
         id: finalFileId,
@@ -2987,25 +3176,27 @@ async function saveProjectToCloud(projData, opts) {
   return false;
 }
 
-async function pullProjectFromCloud(projData) {
+async function pullProjectFromCloud(projData, opts) {
+  const o = opts || {};
   const proj = projData || (typeof currentProject === 'function' ? currentProject() : null);
   const fileId = getProjectDriveFileId(proj);
   if (!proj || !fileId) {
-    showStatus('This project is not linked to Google Drive.', true);
+    if (!o.silent) showStatus('This project is not linked to Google Drive.', true);
     return false;
   }
   if (isProjectCloudSaving) return false;
-  const profile = (proj.cloud && proj.cloud.profileId ? window.TGISCloud.getProfileById(proj.cloud.profileId) : null)
-    || window.TGISCloud.getActiveProfile();
+  const profile = resolveCloudProfileForMeta(proj.cloud, o.profile);
   if (!profile || !profile.url) {
-    showStatus('Cloud Hub profile missing — open Setup to reconnect.', true);
+    if (!o.silent) showStatus('Cloud Hub profile missing — open Setup to reconnect.', true);
     return false;
   }
 
   isProjectCloudSaving = true;
   projectCloudLastError = '';
   refreshProjectCloudStatusUI();
-  showStatus(`Pulling latest "${proj.name}" from Google Drive…`, false);
+  if (!o.silent) {
+    showStatus(o.auto ? `Syncing latest "${proj.name}" from Drive…` : `Pulling latest "${proj.name}" from Google Drive…`, false);
+  }
   const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('cloud-project-pull', 90000) : 0;
   try {
     const res = await window.TGISCloud.readFile(profile, fileId, { timeoutMs: 90000 });
@@ -3014,30 +3205,49 @@ async function pullProjectFromCloud(projData) {
       throw new Error('Remote file is not a valid TGIS project.');
     }
     await rehydrateSmartProjectPayload(parsed);
-    const remote = parsed.project;
+    const remote = typeof normalizeProject === 'function' ? normalizeProject(parsed.project) : parsed.project;
     const keepId = proj.id;
     const keepFolderId = (proj.cloud && proj.cloud.folderId) || profile.projectsFolderId || profile.rootFolderId || '';
     Object.keys(proj).forEach((k) => { delete proj[k]; });
     Object.assign(proj, remote, { id: keepId });
+    if (typeof normalizeProject === 'function') normalizeProject(proj);
+    // Clear stale pre-pull undo entries belonging to this project
+    if (Array.isArray(undoStack)) {
+      for (let i = undoStack.length - 1; i >= 0; i--) {
+        if (undoStack[i] && undoStack[i].projectId === keepId) undoStack.splice(i, 1);
+      }
+    }
     markProjectCloudSynced(proj, {
       profileId: profile.id,
+      profileUrl: profile.url || '',
+      rootFolderId: profile.rootFolderId || '',
       fileId: res.file.id,
       folderId: keepFolderId,
       fileName: res.file.name,
       updatedAt: res.file.updatedAt
     });
+    projectLastSyncCheckMap.set(proj.id, Date.now());
     selectedFeatureRef = null;
     selectedFeatureRefs = [];
     selectedVertex = null;
+    selectedElementId = proj.layoutElements && proj.layoutElements[0] ? proj.layoutElements[0].id : null;
     saveStore();
     renderProjectDropdown();
     renderMapPage();
     markLayoutDirty();
-    showStatus(`Pulled latest "${res.file.name}"`, false);
+    if (!o.silent) {
+      const tStr = window.TGISCloud.formatCloudTime ? window.TGISCloud.formatCloudTime(res.file.updatedAt) : '';
+      showStatus(
+        o.auto
+          ? `Synced latest from Drive ("${res.file.name}"${tStr ? ' · ' + tStr : ''})`
+          : `Pulled latest "${res.file.name}"${tStr ? ' · ' + tStr : ''}`,
+        false
+      );
+    }
     return true;
   } catch (err) {
     projectCloudLastError = err.message;
-    showStatus('Pull project failed: ' + err.message, true);
+    if (!o.silent) showStatus('Pull project failed: ' + err.message, true);
     return false;
   } finally {
     isProjectCloudSaving = false;
@@ -3068,7 +3278,7 @@ async function saveLayerToStorage(lyr, opts) {
     }
   }
 
-  const profile = o.profile || (lyr.cloud && lyr.cloud.profileId ? window.TGISCloud.getProfileById(lyr.cloud.profileId) : window.TGISCloud.getActiveProfile());
+  const profile = resolveCloudProfileForMeta(lyr.cloud, o.profile);
   if (!profile || !profile.url) {
     showStatus('Cloud Hub not connected — opening Setup…', true);
     openCloudHubModal('setup');
@@ -3079,14 +3289,16 @@ async function saveLayerToStorage(lyr, opts) {
   const targetFolderId = o.folderId || (lyr.cloud && lyr.cloud.folderId) || profile.layersFolderId || profile.rootFolderId || '';
   let fileName = o.fileName || (lyr.cloud && lyr.cloud.fileName) || `${window.TGISIO.sanitizeFilename(lyr.name, 'Layer')}.geojson`;
   if (!/\.(geojson|json)$/i.test(fileName)) fileName += '.geojson';
-  if (isNewCopy) {
+  if (isNewCopy && !o.rebindDeleted) {
     const stamp = new Date().toISOString().slice(11, 16).replace(':', '');
     fileName = fileName.replace(/\.(geojson|json)$/i, `_copy_${stamp}.geojson`);
   }
   let existingFileId = '';
   if (!isNewCopy) {
     const sameFolder = !o.folderId || (lyr.cloud && lyr.cloud.folderId === targetFolderId);
-    const sameProfile = !o.profile || (lyr.cloud && lyr.cloud.profileId === profile.id);
+    const sameProfile = !o.profile || (lyr.cloud && window.TGISCloud.isSameCloudProfile
+      ? window.TGISCloud.isSameCloudProfile(lyr.cloud, profile)
+      : (lyr.cloud && lyr.cloud.profileId === profile.id));
     if (lyr.cloud && lyr.cloud.provider === 'gdrive' && lyr.cloud.fileId && sameFolder && sameProfile) {
       existingFileId = lyr.cloud.fileId;
     } else if (Array.isArray(o.folderFiles)) {
@@ -3099,6 +3311,7 @@ async function saveLayerToStorage(lyr, opts) {
   savingLayerIds.add(lyr.id);
   showStatus(`Saving "${lyr.name}" to Google Drive…`, false);
   const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('cloud-save') : 0;
+  let rebindPrompt = false;
   try {
     const content = window.TGISCloud.serializeLayerForCloud(lyr);
     const res = await window.TGISCloud.saveTextFile(profile, {
@@ -3108,16 +3321,17 @@ async function saveLayerToStorage(lyr, opts) {
       mimeType: 'application/geo+json',
       content,
       expectedUpdatedAt: (!isNewCopy && lyr.cloud) ? (lyr.cloud.updatedAt || '') : '',
-      force: Boolean(o.force)
+      force: Boolean(o.force),
+      overwriteByName: o.overwriteByName !== undefined ? Boolean(o.overwriteByName) : (isNewCopy ? false : undefined)
     });
 
     if (res && res.conflict) {
       openCloudConflictModal(
         lyr,
         res.remoteUpdatedAt,
-        () => pullLayerFromCloud(lyr),
-        () => saveLayerToStorage(lyr, { ...o, force: true }),
-        () => saveLayerToStorage(lyr, { ...o, folderId: targetFolderId, saveAsNew: true }),
+        () => pullLayerFromCloud(lyr, { profile }),
+        () => saveLayerToStorage(lyr, { ...o, force: true, profile }),
+        () => saveLayerToStorage(lyr, { ...o, folderId: targetFolderId, saveAsNew: true, profile }),
         { kind: 'layer', fileName: res.fileName || fileName }
       );
       return false;
@@ -3126,6 +3340,8 @@ async function saveLayerToStorage(lyr, opts) {
     markLayerCloudSynced(lyr, {
       provider: 'gdrive',
       profileId: profile.id,
+      profileUrl: profile.url || '',
+      rootFolderId: profile.rootFolderId || '',
       fileId: res.file.id,
       folderId: targetFolderId,
       fileName: res.file.name,
@@ -3146,25 +3362,37 @@ async function saveLayerToStorage(lyr, opts) {
     showStatus(`Saved "${res.file.name}" to ${profile.name}`, false);
     return true;
   } catch (err) {
-    showStatus('Cloud save failed: ' + err.message, true);
-    return false;
+    const msg = (err && err.message) ? err.message : 'Unknown error';
+    if (!isNewCopy && existingFileId && /not in Cloud Hub or was deleted|not found/i.test(msg)) {
+      rebindPrompt = true;
+    } else {
+      showStatus('Cloud save failed: ' + msg, true);
+    }
   } finally {
     savingLayerIds.delete(lyr.id);
     if (typeof endMapBusy === 'function') endMapBusy(busyId);
   }
+  if (rebindPrompt) {
+    if (confirm(`Linked Drive layer "${fileName}" was deleted or moved. Save as a new file on Google Drive?`)) {
+      return await saveLayerToStorage(lyr, { ...o, profile, saveAsNew: true, rebindDeleted: true, force: true });
+    }
+    showStatus('Linked Drive layer not found — save cancelled', true);
+  }
+  return false;
 }
 
-async function pullLayerFromCloud(lyr) {
+async function pullLayerFromCloud(lyr, opts) {
+  const o = opts || {};
   if (!lyr || !lyr.cloud || lyr.cloud.provider !== 'gdrive' || !lyr.cloud.fileId) {
-    showStatus('This layer is not linked to Google Drive.', true);
+    if (!o.silent) showStatus('This layer is not linked to Google Drive.', true);
     return false;
   }
-  const profile = window.TGISCloud.getProfileById(lyr.cloud.profileId) || window.TGISCloud.getActiveProfile();
+  const profile = resolveCloudProfileForMeta(lyr.cloud, o.profile);
   if (!profile || !profile.url) {
-    showStatus('Cloud Hub profile missing — open Setup to reconnect.', true);
+    if (!o.silent) showStatus('Cloud Hub profile missing — open Setup to reconnect.', true);
     return false;
   }
-  showStatus(`Pulling latest "${lyr.name}" from Google Drive…`, false);
+  if (!o.silent) showStatus(`Pulling latest "${lyr.name}" from Google Drive…`, false);
   const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('cloud-pull') : 0;
   try {
     const res = await window.TGISCloud.readFile(profile, lyr.cloud.fileId);
@@ -3195,9 +3423,13 @@ async function pullLayerFromCloud(lyr) {
       if (meta.fieldSchema) lyr.fieldSchema = meta.fieldSchema;
       if (meta.group !== undefined) lyr.group = String(meta.group || '').trim();
     }
+    if (typeof normalizeLayer === 'function') normalizeLayer(lyr);
+    invalidateLayerSpatialIndex(lyr);
     markLayerCloudSynced(lyr, {
       provider: 'gdrive',
       profileId: profile.id,
+      profileUrl: profile.url || '',
+      rootFolderId: profile.rootFolderId || '',
       fileId: res.file.id,
       fileName: res.file.name,
       updatedAt: res.file.updatedAt
@@ -3206,10 +3438,10 @@ async function pullLayerFromCloud(lyr) {
     syncMapToolbarUI();
     renderMapPage();
     markLayoutDirty();
-    showStatus(`Pulled latest "${res.file.name}" (${nextFeats.length} features)`, false);
+    if (!o.silent) showStatus(`Pulled latest "${res.file.name}" (${nextFeats.length} features)`, false);
     return true;
   } catch (err) {
-    showStatus('Pull from Cloud failed: ' + err.message, true);
+    if (!o.silent) showStatus('Pull from Cloud failed: ' + err.message, true);
     return false;
   } finally {
     if (typeof endMapBusy === 'function') endMapBusy(busyId);
@@ -3299,6 +3531,21 @@ function openLayerActionPopover(anchorEl, projData, lyr) {
     </button>
   `).join('');
 
+  const isDesktopGpkg = Boolean(
+    window.TGISPlatform && window.TGISPlatform.isDesktop &&
+    lyr.localGpkgSource && lyr.localGpkgSource.filePath && lyr.localGpkgSource.tableName
+  );
+  const gpkgDirty = isDesktopGpkg && typeof isLayerGpkgDirty === 'function' && isLayerGpkgDirty(lyr);
+  const gpkgFileShort = isDesktopGpkg ? (lyr.localGpkgSource.fileName || lyr.localGpkgSource.filePath.replace(/^.*[\\/]/, '')) : '';
+  const gpkgSection = isDesktopGpkg ? `
+    <div class="layer-popover-sep"></div>
+    <button type="button" class="layer-popover-item" data-pop-act="gpkg-save" title="${escapeXml(`${gpkgFileShort} › ${lyr.localGpkgSource.tableName}`)}">
+      <span aria-hidden="true" class="ms-icon" style="font-size:16px;color:${gpkgDirty ? '#d97706' : 'var(--accent)'};">save</span>
+      <span>${gpkgDirty ? 'Save .gpkg •' : 'Save .gpkg'}</span>
+      <span style="margin-left:auto;font-size:10.5px;color:var(--fg-muted);max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeXml(lyr.localGpkgSource.tableName)}</span>
+    </button>
+  ` : '';
+
   const isCloudLinked = Boolean(lyr.cloud && lyr.cloud.provider);
   const isGdrive = Boolean(lyr.cloud && lyr.cloud.provider === 'gdrive');
   const dirty = isLayerCloudDirty(lyr);
@@ -3354,6 +3601,7 @@ function openLayerActionPopover(anchorEl, projData, lyr) {
         <span>Send to Flight Index</span>
       </button>
     ` : ''}
+    ${gpkgSection}
     ${cloudSection}
     <div class="layer-popover-sep"></div>
     <div class="layer-popover-lbl">Group</div>
@@ -3408,6 +3656,11 @@ function openLayerActionPopover(anchorEl, projData, lyr) {
         const copy = JSON.parse(JSON.stringify(lyr));
         copy.id = 'lyr_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
         copy.name = `${lyr.name} (Copy)`;
+        // Unlink duplicated layer from original Drive file, local .gpkg table, and Flight Index bridgeKey
+        delete copy.cloud;
+        delete copy.localGpkgSource;
+        delete copy.bridgeKey;
+        delete copy._cloudRemoteNewer;
         pushUndo({ kind: 'layer-add', layerId: copy.id, prevActiveLayerId: prevActive });
         const srcIdx = projData.layers.findIndex((x) => x.id === lyr.id);
         projData.layers.splice(Math.max(0, srcIdx), 0, copy);
@@ -3420,6 +3673,10 @@ function openLayerActionPopover(anchorEl, projData, lyr) {
         openExportModal(lyr.id);
       } else if (act === 'send-flight-index') {
         sendLineLayerToFlightIndex(projData, lyr);
+      } else if (act === 'gpkg-save') {
+        if (typeof window.__tgisCatalogSaveSingleGpkgLayer === 'function') {
+          window.__tgisCatalogSaveSingleGpkgLayer(lyr);
+        }
       } else if (act === 'cloud-save') {
         saveLayerToStorage(lyr);
       } else if (act === 'cloud-pull') {
@@ -3553,7 +3810,12 @@ document.addEventListener('pointerdown', (e) => {
 
 let suppressLayerRowClickUntil = 0;
 
+let activeLayerListDragCleanup = null;
+
 function attachLayerListDrag(layersListEl, projData) {
+  if (typeof activeLayerListDragCleanup === 'function') {
+    activeLayerListDragCleanup();
+  }
   let dragState = null;
 
   function clearIndicators() {
@@ -3562,16 +3824,27 @@ function attachLayerListDrag(layersListEl, projData) {
     });
   }
 
+  function onTouchMove(ev) {
+    if (dragState && dragState.active && ev.cancelable) {
+      ev.preventDefault();
+    }
+  }
+
   function cleanupDrag() {
     if (!dragState) return;
     if (dragState.timer) clearTimeout(dragState.timer);
+    if (dragState.rafId) cancelAnimationFrame(dragState.rafId);
     if (dragState.ghost) dragState.ghost.remove();
     if (dragState.srcEl) dragState.srcEl.classList.remove('is-dragging');
+    layersListEl.classList.remove('is-layer-dragging');
     clearIndicators();
     window.removeEventListener('pointermove', onMove, { passive: false });
+    window.removeEventListener('touchmove', onTouchMove, { passive: false });
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onUp);
+    window.removeEventListener('blur', onUp);
     dragState = null;
+    if (activeLayerListDragCleanup === cleanupDrag) activeLayerListDragCleanup = null;
   }
 
   function activateDrag(x, y) {
@@ -3579,6 +3852,7 @@ function attachLayerListDrag(layersListEl, projData) {
     dragState.active = true;
     closeLayerPopover();
     dragState.srcEl.classList.add('is-dragging');
+    layersListEl.classList.add('is-layer-dragging');
     const ghost = document.createElement('div');
     ghost.className = 'layer-drag-ghost';
     ghost.textContent = dragState.layerName;
@@ -3588,26 +3862,19 @@ function attachLayerListDrag(layersListEl, projData) {
     dragState.ghost = ghost;
   }
 
-  function onMove(e) {
+  function applyDragMoveFrame() {
     if (!dragState) return;
-    const dx = e.clientX - dragState.startX;
-    const dy = e.clientY - dragState.startY;
-    if (!dragState.active) {
-      if (dragState.isTouch) {
-        if (Math.hypot(dx, dy) > 8) cleanupDrag();
-        return;
-      }
-      if (Math.hypot(dx, dy) > 6) activateDrag(e.clientX, e.clientY);
-      else return;
-    }
-    e.preventDefault();
+    dragState.rafId = 0;
+    if (!dragState.active) return;
+    const cx = dragState.lastX;
+    const cy = dragState.lastY;
     if (dragState.ghost) {
-      dragState.ghost.style.left = `${e.clientX + 12}px`;
-      dragState.ghost.style.top = `${e.clientY - 18}px`;
+      dragState.ghost.style.left = `${cx + 12}px`;
+      dragState.ghost.style.top = `${cy - 18}px`;
     }
     clearIndicators();
     dragState.dropTarget = null;
-    const under = document.elementFromPoint(e.clientX, e.clientY);
+    const under = document.elementFromPoint(cx, cy);
     if (!under) return;
     const grpEl = under.closest && under.closest('.layer-group-hdr');
     if (grpEl && layersListEl.contains(grpEl)) {
@@ -3624,7 +3891,7 @@ function attachLayerListDrag(layersListEl, projData) {
       const targetId = rowEl.getAttribute('data-lyr-row');
       if (targetId === dragState.srcId) return;
       const rect = rowEl.getBoundingClientRect();
-      const pos = (e.clientY < rect.top + rect.height / 2) ? 'before' : 'after';
+      const pos = (cy < rect.top + rect.height / 2) ? 'before' : 'after';
       rowEl.classList.add(pos === 'before' ? 'drop-before' : 'drop-after');
       dragState.dropTarget = {
         position: pos,
@@ -3634,13 +3901,34 @@ function attachLayerListDrag(layersListEl, projData) {
     }
   }
 
-  function onUp() {
+  function onMove(e) {
+    if (!dragState || e.pointerId !== dragState.pointerId) return;
+    dragState.lastX = e.clientX;
+    dragState.lastY = e.clientY;
+    const dx = e.clientX - dragState.startX;
+    const dy = e.clientY - dragState.startY;
+    if (!dragState.active) {
+      if (dragState.isTouch) {
+        if (Math.hypot(dx, dy) > 8) cleanupDrag();
+        return;
+      }
+      if (Math.hypot(dx, dy) > 6) activateDrag(e.clientX, e.clientY);
+      else return;
+    }
+    e.preventDefault();
+    if (!dragState.rafId) {
+      dragState.rafId = requestAnimationFrame(applyDragMoveFrame);
+    }
+  }
+
+  function onUp(ev) {
     if (!dragState) return;
+    if (ev && ev.type !== 'blur' && ev.pointerId !== undefined && ev.pointerId !== dragState.pointerId) return;
     const wasActive = dragState.active;
     const srcId = dragState.srcId;
     const dt = dragState.dropTarget;
     cleanupDrag();
-    if (wasActive) {
+    if (wasActive && (!ev || ev.type !== 'blur')) {
       suppressLayerRowClickUntil = Date.now() + 250;
       if (dt) {
         moveLayerInProject(projData, srcId, dt.targetId, dt.position, dt.targetGroup);
@@ -3652,28 +3940,38 @@ function attachLayerListDrag(layersListEl, projData) {
     rowEl.addEventListener('pointerdown', (e) => {
       if (e.button && e.button !== 0) return;
       if (e.target.closest('input, button')) return;
+      if (dragState) cleanupDrag();
       const srcId = rowEl.getAttribute('data-lyr-row');
       const lyr = projData.layers.find((l) => l.id === srcId);
       if (!lyr) return;
       const isTouch = e.pointerType === 'touch';
       dragState = {
+        pointerId: e.pointerId,
         srcId,
         srcEl: rowEl,
         layerName: lyr.name,
         startX: e.clientX,
         startY: e.clientY,
+        lastX: e.clientX,
+        lastY: e.clientY,
         isTouch,
         active: false,
+        rafId: 0,
         ghost: null,
         dropTarget: null,
         timer: isTouch ? setTimeout(() => activateDrag(e.clientX, e.clientY), 210) : null
       };
+      activeLayerListDragCleanup = cleanupDrag;
       window.addEventListener('pointermove', onMove, { passive: false });
+      window.addEventListener('touchmove', onTouchMove, { passive: false });
       window.addEventListener('pointerup', onUp);
       window.addEventListener('pointercancel', onUp);
+      window.addEventListener('blur', onUp);
     });
   });
 }
+
+let pendingFocusLayerRowId = null;
 
 function renderMapSidebar(projData, actLyr) {
   // Active Layer Pill & Category Quick-Chips on Top Map Bar
@@ -3752,11 +4050,15 @@ function renderMapSidebar(projData, actLyr) {
         ? (cloudDirty ? 'Unsaved edits — tap to Save now' : (lyr.cloud.provider === 'localfile' ? 'Local File — tap to Save' : 'Synced with Google Drive — tap to Save'))
         : '';
 
+      const hasGpkg = Boolean(window.TGISPlatform && window.TGISPlatform.isDesktop && lyr.localGpkgSource && lyr.localGpkgSource.filePath && lyr.localGpkgSource.tableName);
+      const gpkgDirty = hasGpkg && typeof isLayerGpkgDirty === 'function' && isLayerGpkgDirty(lyr);
+
       return `
-        <div class="layer-row ${isAct ? 'is-active' : ''} ${inGroup ? 'in-group' : ''} ${isVis ? '' : 'is-hidden-lyr'}" data-lyr-row="${escapeXml(lyr.id)}" data-lyr-group="${escapeXml(lyr.group || '')}">
+        <div class="layer-row ${isAct ? 'is-active' : ''} ${inGroup ? 'in-group' : ''} ${isVis ? '' : 'is-hidden-lyr'}" tabindex="0" role="option" aria-selected="${isAct ? 'true' : 'false'}" data-lyr-row="${escapeXml(lyr.id)}" data-lyr-group="${escapeXml(lyr.group || '')}">
           <input type="checkbox" class="lyr-vis-chk" data-lyr-vis="${escapeXml(lyr.id)}" ${isVis ? 'checked' : ''} title="Toggle Visibility">
           <span class="layer-geom-icon" title="${escapeXml(gKind)} layer">${buildGeomIconSvg(gKind, swatchColor)}</span>
           <span class="layer-row-name" title="${escapeXml(lyr.name)}">${escapeXml(lyr.name)}</span>
+          ${hasGpkg ? `<span class="layer-gpkg-dot${gpkgDirty ? '' : ' hidden'}" title="Unsaved .gpkg edits"></span>` : ''}
           ${hasCloud ? `<button type="button" class="layer-cloud-btn ${cloudDirty ? 'is-dirty' : ''}" data-lyr-cloud-save="${escapeXml(lyr.id)}" title="${escapeXml(cloudTitle)}" aria-label="Save Layer"><span aria-hidden="true" class="ms-icon" style="font-size:14px;">${cloudIcon}</span></button>` : ''}
           <span class="layer-row-cnt tabular-stat">${count}</span>
           <button type="button" class="layer-more-btn" data-lyr-menu="${escapeXml(lyr.id)}" title="Layer Options" aria-label="Layer Options">${MORE_DOTS_SVG}</button>
@@ -3806,6 +4108,12 @@ function renderMapSidebar(projData, actLyr) {
         chunks.push(buildGroupHtml(g, members));
       }
     });
+
+    const prevFocusedRow = (document.activeElement && layersListEl.contains(document.activeElement))
+      ? document.activeElement.closest('[data-lyr-row]')
+      : null;
+    const focusLyrId = pendingFocusLayerRowId || (prevFocusedRow ? prevFocusedRow.getAttribute('data-lyr-row') : null);
+    pendingFocusLayerRowId = null;
 
     layersListEl.innerHTML = chunks.join('');
 
@@ -3857,22 +4165,48 @@ function renderMapSidebar(projData, actLyr) {
       });
     });
 
-    // Tap row to select Active Layer
-    layersListEl.querySelectorAll('[data-lyr-row]').forEach((rowEl) => {
+    // Tap or keyboard Enter/Space on row to select Active Layer; ArrowUp/ArrowDown to navigate
+    const allLayerRows = Array.from(layersListEl.querySelectorAll('[data-lyr-row]'));
+    allLayerRows.forEach((rowEl, idx) => {
+      rowEl.addEventListener('keydown', (e) => {
+        const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+        if (e.key === 'ArrowDown' && allLayerRows[idx + 1]) {
+          e.preventDefault();
+          allLayerRows[idx + 1].focus();
+        } else if (e.key === 'ArrowUp' && allLayerRows[idx - 1]) {
+          e.preventDefault();
+          allLayerRows[idx - 1].focus();
+        } else if ((e.key === 'Enter' || e.key === ' ') && tag !== 'input' && tag !== 'button') {
+          e.preventDefault();
+          const id = rowEl.getAttribute('data-lyr-row');
+          pendingFocusLayerRowId = id;
+          rowEl.click();
+        }
+      });
       rowEl.addEventListener('click', (e) => {
         if (Date.now() < suppressLayerRowClickUntil) return;
         if (e.target.closest('input, button')) return;
         const id = rowEl.getAttribute('data-lyr-row');
         if (projData.activeLayerId !== id) {
+          pendingFocusLayerRowId = id;
           projData.activeLayerId = id;
           selectedVertex = null;
           draftPoints = [];
           saveStore();
           syncMapToolbarUI();
           renderMapPage();
+        } else {
+          try { rowEl.focus({ preventScroll: true }); } catch (_) {}
         }
       });
     });
+
+    if (focusLyrId) {
+      const targetRow = allLayerRows.find((r) => r.getAttribute('data-lyr-row') === focusLyrId);
+      if (targetRow) {
+        try { targetRow.focus({ preventScroll: true }); } catch (_) {}
+      }
+    }
 
     // Quick Save click on Cloud / Local File badge icon
     layersListEl.querySelectorAll('[data-lyr-cloud-save]').forEach((btn) => {
@@ -4410,7 +4744,7 @@ function renderAreaSummaryPanel(projData, actLyr) {
       <div class="ui-kpi-cell ${st.refLyr ? '' : 'is-full'}">
         <span class="ui-kpi-label">Total Area</span>
         <span class="ui-kpi-value" style="color:var(--ui-accent);">${formatNum(st.targetTotal, dec)} km²</span>
-        <span class="ui-kpi-sub">${formatNum(st.targetTotalRai, dec)} ไร่</span>
+        <span class="ui-kpi-sub">${formatNum(st.targetTotalRai, dec)} Rai</span>
       </div>
       ${st.refLyr ? `
         <div class="ui-kpi-cell">
@@ -4634,7 +4968,7 @@ let mapWheelHandlesTimer = null;
 function updateZoomHudReadout() {
   const projData = currentProject();
   updateMapScaleBarHud(projData, getEditorProjection(projData));
-  const hud = document.getElementById('map-coords-hud');
+  const hud = document.getElementById('map-coord-readout');
   if (!hud) return;
   const txt = hud.textContent || '';
   if (txt.includes('Zoom ')) {
@@ -4694,11 +5028,19 @@ function isFreehandEligibleMode() {
 
 function noteMapPointerType(e, isContact) {
   const pt = (e && e.pointerType) || 'mouse';
+  const prevPt = lastMapPointerType;
   lastMapPointerType = pt;
   if (pt === 'pen' || pt === 'touch') {
-    if (!hasSeenTouchOrPen) {
-      hasSeenTouchOrPen = true;
-      document.body.classList.add('has-touch-pen');
+    const needSync = !hasSeenTouchOrPen || !document.body.classList.contains('has-touch-pen') || prevPt === 'mouse';
+    hasSeenTouchOrPen = true;
+    document.body.classList.add('has-touch-pen');
+    if (needSync && typeof syncMapToolbarUI === 'function') syncMapToolbarUI();
+  } else if (pt === 'mouse' && isContact) {
+    let isCoarse = false;
+    try { isCoarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (_) {}
+    if (!isCoarse && document.body.classList.contains('has-touch-pen')) {
+      document.body.classList.remove('has-touch-pen');
+      touchAimPoint = null;
       if (typeof syncMapToolbarUI === 'function') syncMapToolbarUI();
     }
   }
@@ -4751,8 +5093,19 @@ function isLikelyPalmTouch(e) {
 function getTouchAimOffsetSvgY(pointerType) {
   if (pointerType !== 'touch' || stylusInputMode !== 'touch') return 0;
   if (!isMapDrawingSketchMode()) return 0;
-  const ctm = mapSvg.getScreenCTM();
-  const invScaleY = (ctm && ctm.d && Math.abs(ctm.d) > 1e-4) ? (1 / Math.abs(ctm.d)) : 1;
+  const now = performance.now();
+  if (_cachedSvgEl !== mapSvg || !_cachedSvgInvCtm || (now - _cachedSvgCtmAt) > 250) {
+    const ctm = mapSvg.getScreenCTM();
+    if (ctm) {
+      _cachedSvgEl = mapSvg;
+      _cachedSvgInvCtm = ctm.inverse();
+      _cachedSvgPoint = mapSvg.createSVGPoint();
+      _cachedSvgCtmAt = now;
+    }
+  }
+  const invScaleY = (_cachedSvgInvCtm && _cachedSvgInvCtm.d && Math.abs(_cachedSvgInvCtm.d) > 1e-4)
+    ? Math.abs(_cachedSvgInvCtm.d)
+    : 1;
   return 52 * invScaleY;
 }
 
@@ -4856,7 +5209,7 @@ function commitFreehandStroke(rawPts) {
   if (mapMode === 'create' && actLyr) {
     if (drawShape === 'poly') {
       if (simplified.length < 3) {
-        showStatus('ลากเส้นให้ยาวขึ้นอีกเล็กน้อยเพื่อสร้างรูปหลายเหลี่ยม (อย่างน้อย 3 จุด)', true);
+        showStatus('Draw a longer path to form a polygon (at least 3 points)', true);
         renderMapDraftPreviewOnly(projData, actLyr, proj);
         return;
       }
@@ -4934,6 +5287,8 @@ function resetMapGestureState(opts) {
     }
   }
 
+  const wasMovedMiddlePan = !!(activeMapPointer && activeMapPointer.isMiddlePan && activeMapPointer.moved);
+
   mapTouchPointers.clear();
   mapPointers.clear();
   activeMapPointer = null;
@@ -4944,6 +5299,10 @@ function resetMapGestureState(opts) {
   hoverPoint = null;
   if (o.clearTouchAim) {
     touchAimPoint = null;
+  }
+  if (wasMovedMiddlePan) {
+    syncMapViewToProject(false);
+    updateZoomHudReadout();
   }
 
   const projData = currentProject();
@@ -5259,11 +5618,44 @@ function finalizeMapDragCommit() {
   }
 }
 
+// Prevent native Windows/Chromium middle-click autoscroll icon on map stage
+mapSvg.addEventListener('mousedown', (e) => {
+  if (e.button === 1) e.preventDefault();
+});
+mapSvg.addEventListener('auxclick', (e) => {
+  if (e.button === 1) e.preventDefault();
+});
+
 mapSvg.addEventListener('pointerdown', (e) => {
   const ptrType = e.pointerType || 'mouse';
   noteMapPointerType(e, true);
 
-  // Guard PC mouse right/middle buttons so right-click NEVER places a stray vertex
+  // PC Mouse Middle-Button (Scroll-wheel press) -> Pan map in ALL modes (including Create/Edit/Measure)
+  // without placing a stray vertex or canceling active sketch/selection.
+  if (ptrType === 'mouse' && e.button === 1) {
+    if (e.cancelable) e.preventDefault();
+    if (mapDrag) return;
+    cancelPendingHoverReticle();
+    const [sx, sy] = svgPoint(mapSvg, e.clientX, e.clientY);
+    try { mapSvg.setPointerCapture(e.pointerId); } catch (_) {}
+    const prevCursor = mapSvg.style.cursor;
+    mapSvg.style.cursor = 'grabbing';
+    activeMapPointer = {
+      id: e.pointerId,
+      pointerType: 'mouse',
+      sx,
+      sy,
+      clientX: e.clientX,
+      clientY: e.clientY,
+      moved: false,
+      target: e.target,
+      isMiddlePan: true,
+      prevCursor
+    };
+    return;
+  }
+
+  // Guard PC mouse right/other buttons so right-click NEVER places a stray vertex
   if (ptrType === 'mouse' && e.button !== 0) {
     return;
   }
@@ -5540,6 +5932,26 @@ mapSvg.addEventListener('pointermove', (e) => {
 
   const ap = activeMapPointer;
 
+  // ---- PC MOUSE MIDDLE-BUTTON (SCROLL-WHEEL) PAN IN ALL MODES ----
+  if (ap.isMiddlePan) {
+    if (e.buttons === 0) {
+      handleMapPointerEnd(e);
+      return;
+    }
+    if (!ap.moved && Math.hypot(e.clientX - ap.clientX, e.clientY - ap.clientY) >= 2) {
+      ap.moved = true;
+    }
+    if (ap.moved) {
+      mapView.tx += sx - ap.sx;
+      mapView.ty += sy - ap.sy;
+      markMapInteracting(140);
+      renderMapTransformOnly();
+    }
+    ap.sx = sx;
+    ap.sy = sy;
+    return;
+  }
+
   // ---- APPLE PENCIL FREEHAND STREAMING (rAF preview only, zero full redraws) ----
   if (freehandActive && ptrType === 'pen') {
     const proj = getEditorProjection(projData);
@@ -5700,7 +6112,8 @@ function handleMapPointerEnd(e) {
     // Stationary 1-finger tap:
     if (!tp.moved && !tp.pinched && e.type === 'pointerup') {
       // In Pencil-First mode, block accidental finger taps during Create/Edit so fingers only pan/zoom safely
-      if (stylusInputMode === 'pencil' && (mapMode === 'create' || mapMode === 'edit')) {
+      // (still allow 1-finger tap when Measure tool is explicitly active!)
+      if (!measureActive && stylusInputMode === 'pencil' && (mapMode === 'create' || mapMode === 'edit')) {
         return;
       }
       handleMapTap(tp.sx, tp.sy, tp.target, 'touch');
@@ -5712,6 +6125,24 @@ function handleMapPointerEnd(e) {
   if (!activeMapPointer || activeMapPointer.id !== e.pointerId) return;
   const ap = activeMapPointer;
   activeMapPointer = null;
+
+  if (ap.isMiddlePan) {
+    mapSvg.style.cursor = ap.prevCursor || '';
+    if (typeof syncMapToolbarUI === 'function') syncMapToolbarUI();
+    if (ap.moved) {
+      syncMapViewToProject(false);
+      updateZoomHudReadout();
+      const projData = currentProject();
+      const proj = getEditorProjection(projData);
+      const actLyr = activeLayer(projData);
+      renderMapTransformOnly();
+      renderMapHandlesOnly(projData, actLyr, proj);
+      renderMapDraftPreviewOnly(projData, actLyr, proj);
+      renderMapReticleOnly();
+      scheduleMapSettleRender(40);
+    }
+    return;
+  }
 
   if (freehandActive) {
     const pts = freehandPoints;

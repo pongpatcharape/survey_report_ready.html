@@ -51,6 +51,7 @@
         <div class="project-cluster">
           <select id="project-select" aria-label="Select Project"></select>
           <button id="btn-topbar-save-project" type="button" class="touch-btn sm icon-btn topbar-proj-cloud-btn" title="Save project to Google Drive" aria-label="Save Project to Google Drive"><span aria-hidden="true" class="ms-icon" style="font-size:16px;">cloud_upload</span></button>
+          <button id="btn-topbar-sync-project" type="button" class="touch-btn sm icon-btn topbar-proj-cloud-btn hidden" title="Sync latest project from Google Drive" aria-label="Sync Project from Google Drive"><span aria-hidden="true" class="ms-icon" style="font-size:16px;">sync</span></button>
           <button id="btn-new-project" type="button" class="touch-btn sm icon-btn" title="New Project" aria-label="New Project"><span aria-hidden="true" class="ms-icon" style="font-size:16px;">add</span></button>
           <button id="btn-manage-project" type="button" class="touch-btn sm icon-btn" title="Manage Project (Rename, Clone, Delete)" aria-label="Manage Project"><span aria-hidden="true" class="ms-icon" style="font-size:16px;">more_horiz</span></button>
         </div>
@@ -68,7 +69,7 @@
     <div class="topbar-group">
       <label class="ui-search-pill" title="Quick Search &amp; Go-To (Sheet / Attribute / Coords)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="topbar-search-input" type="text" placeholder="ค้นหาแปลง, ระวาง, หรือพิกัด..." autocomplete="off" aria-label="Quick Search">
+        <input id="topbar-search-input" type="text" placeholder="Search features, sheets, or coords…" autocomplete="off" aria-label="Quick Search">
       </label>
 
       <button id="btn-gdrive-import" type="button" class="touch-btn sm ghost" title="Cloud Hub (Google Drive Sync), Shared Link &amp; Repo Presets">
@@ -170,7 +171,7 @@
             <svg class="cat-node-ico is-gpkg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="8" cy="3.8" rx="5.2" ry="2" fill="currentColor" fill-opacity="0.14"/><path d="M2.8 3.8v8.4c0 1.1 2.33 2 5.2 2s5.2-.9 5.2-2V3.8"/><path d="M2.8 8c0 1.1 2.33 2 5.2 2s5.2-.9 5.2-2"/></svg>
             <span id="desktop-gpkg-save-label" class="dgpkg-save-label">-</span>
           </div>
-          <button id="btn-desktop-save-gpkg-back" type="button" class="dgpkg-save-btn" title="บันทึกการแก้ไขกลับลงตารางนี้ในไฟล์ .gpkg (Ctrl+S)">Save .gpkg</button>
+          <button id="btn-desktop-save-gpkg-back" type="button" class="dgpkg-save-btn" title="Save edited .gpkg layers (Ctrl+S)">Save All</button>
         </div>
 
         <div class="panel-card left-layers-section">
@@ -364,11 +365,11 @@
       <!-- Floating Quick Search & Coordinate Go-To Panel -->
       <div id="map-search-panel" class="map-search-panel hidden" role="dialog" aria-label="Quick Search &amp; Go-To">
         <div style="display:flex;align-items:center;gap:5px;">
-          <input id="map-search-input" type="text" placeholder="ระวาง (52441), ชื่อ, หรือพิกัด (DD/DMS/UTM)..." style="flex:1;padding:6px 9px;font-size:13px;">
+          <input id="map-search-input" type="text" placeholder="Sheet (52441), name, or coords (DD/DMS/UTM)…" aria-label="Search features or coordinates" style="flex:1;padding:6px 9px;font-size:13px;">
           <button id="btn-map-search-clear" type="button" class="touch-btn sm" style="min-height:30px;padding:2px 8px;" title="Clear">Clear</button>
         </div>
         <div id="map-search-results" style="max-height:230px;overflow-y:auto;display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--fg-muted);">
-          พิมพ์เลขระวาง (เช่น 52441, 5244 I), ชื่อจังหวัด หรือวางพิกัด DD / DMS / UTM
+          Type a sheet code, name, or DD / DMS / UTM coords
         </div>
         <div id="map-search-pin-row" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:6px;border-top:1px solid var(--bd-hairline);">
           <span id="map-search-pin-lbl" style="font-size:11.5px;font-weight:600;color:#dc2626;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
@@ -394,30 +395,30 @@
       <div id="map-draw-dock" class="map-draw-dock touch-pen-only hidden" role="toolbar" aria-label="Drawing Actions">
         <span id="dock-draw-status" class="draw-dock-status tabular-stat">Pencil</span>
         <span class="draw-dock-sep" aria-hidden="true"></span>
-        <button id="btn-dock-add-pt" type="button" class="touch-btn sm dock-btn-confirm hidden" title="ยืนยันปักจุดที่เป้าเล็ง">
+        <button id="btn-dock-add-pt" type="button" class="touch-btn sm dock-btn-confirm hidden" title="Add point at aim">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>
-          <span>ปักจุด</span>
+          <span>Add Pt</span>
         </button>
-        <button id="btn-dock-undo-pt" type="button" class="touch-btn sm dock-btn-undo hidden" title="ย้อนกลับจุดล่าสุด (Undo Vertex)">
+        <button id="btn-dock-undo-pt" type="button" class="touch-btn sm dock-btn-undo hidden" title="Undo last vertex">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
-          <span>ย้อนจุด</span>
+          <span>Undo</span>
         </button>
-        <button id="btn-dock-finish" type="button" class="touch-btn sm active dock-btn-finish hidden" title="จบการวาด / บันทึก">
+        <button id="btn-dock-finish" type="button" class="touch-btn sm active dock-btn-finish hidden" title="Finish drawing">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-          <span id="dock-finish-lbl">จบการวาด</span>
+          <span id="dock-finish-lbl">Finish</span>
         </button>
-        <button id="btn-dock-del-vtx" type="button" class="touch-btn sm danger dock-btn-del hidden" title="ลบจุด Vertex ที่เลือก">
+        <button id="btn-dock-del-vtx" type="button" class="touch-btn sm danger dock-btn-del hidden" title="Delete selected vertex">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
-          <span>ลบจุด</span>
+          <span>Delete</span>
         </button>
-        <button id="btn-dock-cancel" type="button" class="touch-btn sm danger dock-btn-cancel hidden" title="ยกเลิกเส้นร่าง">
+        <button id="btn-dock-cancel" type="button" class="touch-btn sm danger dock-btn-cancel hidden" title="Cancel sketch">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-          <span>ยกเลิก</span>
+          <span>Cancel</span>
         </button>
       </div>
 
       <!-- Minimal Bottom-Right Loading Spinner (iPad & PC, non-interactive) -->
-      <div id="map-busy-spinner" class="map-busy-spinner" role="status" aria-live="polite" aria-hidden="true" aria-label="กำลังโหลด">
+      <div id="map-busy-spinner" class="map-busy-spinner" role="status" aria-live="polite" aria-hidden="true" aria-label="Loading">
         <svg class="map-busy-ring" viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
           <circle class="map-busy-track" cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.6"></circle>
           <path class="map-busy-arc" d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"></path>
@@ -697,7 +698,7 @@
             <div class="grid-2">
               <div>
                 <label class="field-label" for="lbl-prefix-input">Prefix</label>
-                <input id="lbl-prefix-input" type="text" placeholder="e.g. จ.">
+                <input id="lbl-prefix-input" type="text" placeholder="e.g. Block ">
               </div>
               <div>
                 <label class="field-label" for="lbl-suffix-input">Suffix</label>
@@ -710,11 +711,11 @@
               <select id="lbl-font-select">
                 <option value="'Inter', 'Sarabun', sans-serif">Inter + Sarabun (Default)</option>
                 <option value="'Inter', 'IBM Plex Sans Thai', sans-serif">Inter + IBM Plex Sans Thai</option>
-                <option value="'Sarabun', sans-serif">Sarabun (สารบรรณ / ราชการ)</option>
-                <option value="'IBM Plex Sans Thai', sans-serif">IBM Plex Sans Thai (UI คมชัด)</option>
-                <option value="'Inter', sans-serif">Inter (Modern Sans)</option>
+                <option value="'Sarabun', sans-serif">Sarabun</option>
+                <option value="'IBM Plex Sans Thai', sans-serif">IBM Plex Sans Thai</option>
+                <option value="'Inter', sans-serif">Inter</option>
                 <option value="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'IBM Plex Sans Thai', sans-serif">System UI</option>
-                <option value="ui-monospace, Consolas, 'IBM Plex Sans Thai', monospace">Monospace (รหัสระวาง/พิกัด)</option>
+                <option value="ui-monospace, Consolas, 'IBM Plex Sans Thai', monospace">Monospace</option>
               </select>
             </div>
 
@@ -865,9 +866,9 @@
           <div id="sel-feat-props-list" style="display:flex;flex-direction:column;gap:6px;"></div>
 
           <div style="display:grid;grid-template-columns:5fr 5fr 2fr;gap:5px;">
-            <input id="new-prop-key" type="text" placeholder="New field">
-            <input id="new-prop-val" type="text" placeholder="Value">
-            <button id="btn-add-prop" type="button" class="touch-btn sm">+</button>
+            <input id="new-prop-key" type="text" placeholder="New field" aria-label="New attribute field name">
+            <input id="new-prop-val" type="text" placeholder="Value" aria-label="New attribute value">
+            <button id="btn-add-prop" type="button" class="touch-btn sm" aria-label="Add attribute field">+</button>
           </div>
 
           <div class="grid-2">
@@ -943,7 +944,7 @@
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.8 4.2A1.2 1.2 0 0 1 3 3h3l1.2 1.4h5.8a1.2 1.2 0 0 1 1.2 1.2v6.2a1.2 1.2 0 0 1-1.2 1.2H3a1.2 1.2 0 0 1-1.2-1.2V4.2Z"/><path d="M8 6.8v3.6"/><path d="M6.2 8.6h3.6"/></svg>
               <span>Add Folder</span>
             </button>
-            <button id="btn-catalog-new-gpkg" type="button" class="cat-tool-btn" title="สร้างไฟล์ GeoPackage (.gpkg) ใหม่">
+            <button id="btn-catalog-new-gpkg" type="button" class="cat-tool-btn" title="New GeoPackage (.gpkg)">
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="7.5" cy="3.8" rx="4.5" ry="1.8"/><path d="M3 3.8v7.6c0 1 2 1.8 4.5 1.8"/><path d="M12 3.8v3.2"/><path d="M12 9.2v4.4"/><path d="M9.8 11.4h4.4"/></svg>
               <span>New .gpkg</span>
             </button>
@@ -952,11 +953,10 @@
             </button>
           </div>
           <div class="cat-filter-bar">
-            <input id="catalog-search-input" type="text" placeholder="ค้นหาโฟลเดอร์, .gpkg, Layer…" autocomplete="off" aria-label="Filter Catalog">
-            <button id="btn-catalog-gpkg-only" type="button" class="cat-filter-chip" aria-pressed="false" title="แสดงเฉพาะไฟล์ GeoPackage (.gpkg)">.gpkg</button>
+            <input id="catalog-search-input" type="text" placeholder="Filter folders, .gpkg, layers…" autocomplete="off" aria-label="Filter Catalog">
+            <button id="btn-catalog-gpkg-only" type="button" class="cat-filter-chip" aria-pressed="false" title="Show GeoPackage (.gpkg) only">.gpkg</button>
           </div>
           <div id="catalog-tree-root" class="cat-tree-scroll" role="tree" aria-label="Desktop GIS Catalog"></div>
-          <div class="cat-footer-hint">ดับเบิลคลิกหรือคลิกขวาที่ Layer เพื่อ Add to Map (Read-only)</div>
         </div>
       </div>
 
@@ -1253,7 +1253,7 @@
           <div>
             <label class="field-label" for="report-font-select">Report Default Font</label>
             <select id="report-font-select">
-              <option value="'Sarabun', 'TH Sarabun New', sans-serif">Sarabun / TH Sarabun New (งานพิมพ์)</option>
+              <option value="'Sarabun', 'TH Sarabun New', sans-serif">Sarabun / TH Sarabun New</option>
               <option value="'Inter', 'IBM Plex Sans Thai', sans-serif">Inter + IBM Plex Sans Thai</option>
               <option value="'Inter', -apple-system, BlinkMacSystemFont, sans-serif">Inter</option>
               <option value="Tahoma, 'Inter', sans-serif">Tahoma</option>
@@ -1492,7 +1492,7 @@
         <div class="attr-ribbon-group">
           <label class="attr-search-wrap" title="Search attributes">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input id="attr-search-input" type="text" placeholder="Search rows..." autocomplete="off">
+            <input id="attr-search-input" type="text" placeholder="Search rows..." aria-label="Search attribute rows" autocomplete="off">
           </label>
           <button id="btn-attr-filter-checked" type="button" class="attr-ribbon-btn" title="Show only checked rows">Checked</button>
           <button id="btn-attr-clear-checked" type="button" class="attr-ribbon-btn hidden" title="Uncheck all rows">Clear</button>
@@ -1534,7 +1534,7 @@
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span style="font-size:12px;font-weight:700;color:var(--ui-accent);">Field Calculator</span>
-            <button id="btn-attr-calc-area" type="button" class="calc-chip" title="Create/Update Area_SqKm &amp; Area_Rai">Quick Area (km² + ไร่)</button>
+            <button id="btn-attr-calc-area" type="button" class="calc-chip" title="Create/Update Area_SqKm &amp; Area_Rai">Quick Area (km² + Rai)</button>
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span class="field-label" style="margin:0;">Scope</span>
@@ -1568,8 +1568,8 @@
         <div class="calc-chip-row">
           <span style="font-size:10.5px;font-weight:700;color:var(--fg-muted);margin-right:2px;">Presets</span>
           <button type="button" class="calc-chip" data-calc-preset="area_km2">Area (km²)</button>
-          <button type="button" class="calc-chip" data-calc-preset="area_rai">Area (ไร่)</button>
-          <button type="button" class="calc-chip" data-calc-preset="area_m2">Area (ตร.ม.)</button>
+          <button type="button" class="calc-chip" data-calc-preset="area_rai">Area (Rai)</button>
+          <button type="button" class="calc-chip" data-calc-preset="area_m2">Area (m²)</button>
           <button type="button" class="calc-chip" data-calc-preset="perimeter_km">Perimeter</button>
           <button type="button" class="calc-chip" data-calc-preset="lat">Lat</button>
           <button type="button" class="calc-chip" data-calc-preset="lon">Lon</button>
@@ -1577,7 +1577,7 @@
           <button type="button" class="calc-chip" data-calc-preset="utm_n">UTM N</button>
           <button type="button" class="calc-chip" data-calc-preset="row_no">Row #</button>
           <button type="button" class="calc-chip" data-calc-preset="today">Today</button>
-          <button type="button" class="calc-chip" data-calc-preset="date_th">วันที่ไทย</button>
+          <button type="button" class="calc-chip" data-calc-preset="date_th">Thai Date</button>
         </div>
 
         <div class="calc-chip-row">
@@ -1620,7 +1620,7 @@
           </select>
           <label class="tb-check-row" id="attr-export-area-wrap">
             <input id="attr-csv-inc-area" type="checkbox" class="lyr-vis-chk" checked>
-            <span>Area (km² / ไร่)</span>
+            <span>Area (km² / Rai)</span>
           </label>
           <label class="tb-check-row" id="attr-export-centroid-wrap">
             <input id="attr-csv-inc-centroid" type="checkbox" class="lyr-vis-chk">
@@ -1700,7 +1700,7 @@
       <div id="attr-fx-bar" class="attr-fx-bar">
         <span id="attr-fx-ref" class="attr-fx-ref">—</span>
         <span class="attr-fx-badge" aria-hidden="true">fx</span>
-        <input id="attr-fx-input" class="attr-fx-input" type="text" placeholder="Select a cell or enter value / formula (=SUM(A1:A5), =A1+B1, =ROUND(...))" autocomplete="off" disabled>
+        <input id="attr-fx-input" class="attr-fx-input" type="text" placeholder="Select a cell or enter value / formula (=SUM(A1:A5), =A1+B1, =ROUND(...))" aria-label="Formula or cell value" autocomplete="off" disabled>
         <button id="btn-attr-fx-apply" type="button" class="attr-fx-btn is-apply hidden" title="Apply (Enter)" aria-label="Apply">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
         </button>
@@ -1863,6 +1863,10 @@
                 <span id="cloud-project-file-label" class="cloud-project-file-label"></span>
               </div>
               <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                <button id="btn-cloud-pull-project" type="button" class="touch-btn sm hidden" title="Check and pull latest version from Google Drive">
+                  <span aria-hidden="true" class="ms-icon" style="font-size:15px;">sync</span>
+                  <span>Sync Latest</span>
+                </button>
                 <button id="btn-cloud-save-project-copy" type="button" class="touch-btn sm hidden" title="Save as a new copy in the current folder">
                   <span aria-hidden="true" class="ms-icon" style="font-size:15px;">file_copy</span>
                   <span>Save Copy</span>
@@ -1954,41 +1958,32 @@
           </div>
 
           <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
-            <div style="font-weight:700;font-size:14px;">1. Local / Files App (iPad &amp; Desktop)</div>
-            <p class="muted-hint" style="margin:0;">
-              Pick <code>.gpkg</code>, <code>.geojson</code>, <code>.kml/.kmz</code>, <code>.zip/.shp</code>, <code>.csv</code>, or <code>.gpx</code> files from your device.
-            </p>
+            <div style="font-weight:700;font-size:13.5px;">Local Files</div>
             <button id="btn-gdrive-browse-files" type="button" class="touch-btn active" style="width:100%;">
               <span>Choose File(s)</span>
             </button>
           </div>
 
           <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
-            <div style="font-weight:700;font-size:14px;">2. Google Drive Public Share Link</div>
-            <p class="muted-hint" style="margin:0;">
-              Set file sharing to <b>Anyone with the link</b> in Google Drive, then paste the share URL below:
-            </p>
-            <input id="gdrive-url-input" type="text" placeholder="https://drive.google.com/file/d/1A2B3C.../view?usp=sharing">
+            <div style="font-weight:700;font-size:13.5px;">Google Drive Public Link</div>
+            <input id="gdrive-url-input" type="text" placeholder="https://drive.google.com/file/d/.../view" aria-label="Google Drive public share link">
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <input id="gdrive-layer-name" type="text" placeholder="Layer name (optional)" style="flex:1;min-width:180px;">
+              <input id="gdrive-layer-name" type="text" placeholder="Layer name (optional)" aria-label="Layer name" style="flex:1;min-width:180px;">
               <button id="btn-gdrive-fetch" type="button" class="touch-btn soft-active">
-                <span>Fetch from Drive</span>
+                <span>Fetch</span>
               </button>
             </div>
             <div id="gdrive-modal-status" style="font-size:12.5px;color:var(--fg-muted);min-height:18px;"></div>
           </div>
 
           <div style="padding:12px;border-radius:10px;border:1px solid var(--bd-hairline);background:var(--bg-subtle);display:flex;flex-direction:column;gap:8px;">
-            <div style="font-weight:700;font-size:14px;">3. GitHub Repository Layers</div>
-            <p class="muted-hint" style="margin:0;">
-              Load <code>index_l7018.json</code> and <code>province.json</code> directly from the repository root:
-            </p>
+            <div style="font-weight:700;font-size:13.5px;">GitHub Repository</div>
             <div class="grid-2">
               <button id="btn-fetch-gh-l7018" type="button" class="touch-btn soft-active">
-                <span>Load index_l7018.json</span>
+                <span>index_l7018.json</span>
               </button>
               <button id="btn-fetch-gh-province" type="button" class="touch-btn soft-active">
-                <span>Load province.json</span>
+                <span>province.json</span>
               </button>
             </div>
           </div>
@@ -2224,7 +2219,7 @@
             <div id="proj-del-warning-text" style="font-size:12.5px;color:#7f1d1d;line-height:1.45;"></div>
             <label class="touch-btn sm" style="justify-content:flex-start;white-space:normal;text-align:left;border-color:rgba(194,65,75,0.28);background:#ffffff;color:#7f1d1d;">
               <input id="proj-del-confirm-chk" type="checkbox" style="width:16px;height:16px;accent-color:var(--danger);flex-shrink:0;">
-              <span>ยืนยันการลบโปรเจกต์นี้ถาวร (ไม่สามารถกู้คืนได้)</span>
+              <span>Confirm permanent delete (cannot be undone)</span>
             </label>
             <div style="display:flex;gap:6px;justify-content:flex-end;">
               <button id="btn-proj-del-cancel" type="button" class="touch-btn sm">Cancel</button>
@@ -2548,7 +2543,7 @@
 
               <!-- Live 4-Corner Coordinate Preview -->
               <div id="notam-preview-wrap" style="border-radius:8px;border:1px solid var(--ui-border-default);background:var(--ui-bg-subtle);overflow-x:auto;">
-                <div id="notam-preview-table" style="padding:8px 10px;font-size:11.5px;color:var(--ui-fg-subtle);">No preview</div>
+                <div id="notam-preview-table" style="padding:8px 10px;font-size:11.5px;color:var(--ui-fg-secondary);">No preview</div>
               </div>
 
               <div class="tb-pane-footer">
@@ -2622,27 +2617,9 @@
   </div>
 
   <input id="input-layout-el-img" type="file" accept="image/*" class="hidden">
-  <input id="input-layout-tpl-json" type="file" accept=".json,application/json" class="hidden">
+  <input id="input-layout-tpl-json" type="file" class="hidden">
   <div id="print-sheet-container"><img id="print-sheet-img" alt="TGIS Layout Report"></div>
 
-  <script src="./js/platform-bridge.js"></script>
-  <script src="./js/spatial-index.js"></script>
-  <script src="./js/zip-utils.js"></script>
-  <script src="./js/storage-idb.js"></script>
-  <script src="./js/basemap-tiles.js"></script>
-  <script src="./js/geometry-core.js"></script>
-  <script src="./js/geoprocessing.js"></script>
-  <script src="./js/notam.js"></script>
-  <script src="./js/attribute-studio.js"></script>
-  <script src="./js/io-formats.js"></script>
-  <script src="./js/cloud-hub.js"></script>
-  <script src="./js/tgis-bridge.js"></script>
-  <script src="./js/field-tools.js"></script>
-  <script src="./js/layout-union.js"></script>
-  <script src="./js/app/state-store.js"></script>
-  <script src="./js/app/map-engine.js"></script>
-  <script src="./js/app/layout-studio.js"></script>
-  <script src="./js/app/attribute-panel.js"></script>
   <!-- PC Desktop-Only: New GeoPackage (.gpkg) Modal & Catalog Context Menu -->
   <div id="new-gpkg-modal" class="attr-modal-backdrop hidden desktop-only-flex" role="dialog" aria-modal="true" aria-labelledby="new-gpkg-title">
     <div class="attr-modal-card" style="width:min(480px, 94vw);height:auto;max-height:88dvh;">
@@ -2721,6 +2698,24 @@
   </div>
   <div id="catalog-context-menu" class="cat-ctx-menu hidden" role="menu"></div>
 
+  <script src="./js/platform-bridge.js"></script>
+  <script src="./js/spatial-index.js"></script>
+  <script src="./js/zip-utils.js"></script>
+  <script src="./js/storage-idb.js"></script>
+  <script src="./js/basemap-tiles.js"></script>
+  <script src="./js/geometry-core.js"></script>
+  <script src="./js/geoprocessing.js"></script>
+  <script src="./js/notam.js"></script>
+  <script src="./js/attribute-studio.js"></script>
+  <script src="./js/io-formats.js"></script>
+  <script src="./js/cloud-hub.js"></script>
+  <script src="./js/tgis-bridge.js"></script>
+  <script src="./js/field-tools.js"></script>
+  <script src="./js/layout-union.js"></script>
+  <script src="./js/app/state-store.js"></script>
+  <script src="./js/app/map-engine.js"></script>
+  <script src="./js/app/layout-studio.js"></script>
+  <script src="./js/app/attribute-panel.js"></script>
   <script src="./js/app/io-cloud-bridge.js"></script>
   <script src="./js/app/ui-controllers.js"></script>
   <script src="./js/app/desktop-catalog.js"></script>

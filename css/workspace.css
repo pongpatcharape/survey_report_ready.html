@@ -678,6 +678,10 @@ aside.left-dock .left-basemap-section .card-title {
   position: relative;
   transition: background 0.12s ease, opacity 0.12s ease;
 }
+.layer-row.is-dragging,
+.layers-list.is-layer-dragging .layer-row {
+  touch-action: none;
+}
 .layer-row:hover {
   background: var(--ui-icon-bg, var(--ui-bg-subtle));
 }
@@ -1732,8 +1736,8 @@ aside.sidebar .panel-card {
   }
 }
 
-/* Tablet Portrait & Mobile Bottom Sheets (<= 980px) */
-@media (max-width: 980px) {
+/* Tablet Portrait (including iPad Pro 12.9" at 1024px) & Mobile Bottom Sheets */
+@media (max-width: 980px), (max-width: 1080px) and (orientation: portrait) {
   .status-banner {
     bottom: calc(var(--nav-h) + 12px + env(safe-area-inset-bottom, 0px));
   }
@@ -1961,8 +1965,8 @@ aside.sidebar .panel-card {
   }
 }
 
-/* iPad Portrait Centered Floating Sheet (600px - 980px) */
-@media (min-width: 600px) and (max-width: 980px) {
+/* iPad Portrait Centered Floating Sheet (600px - 980px & iPad Pro Portrait <= 1080px) */
+@media (min-width: 600px) and (max-width: 980px), (min-width: 600px) and (max-width: 1080px) and (orientation: portrait) {
   aside.left-dock,
   aside.sidebar,
   #map-right-dock {
@@ -2112,12 +2116,17 @@ aside.sidebar .panel-card {
   aside.left-dock select,
   aside.left-dock input[type="text"],
   aside.left-dock input[type="number"],
+  aside.left-dock input[type="search"],
   aside.sidebar select,
   aside.sidebar input[type="text"],
   aside.sidebar input[type="number"],
-  aside.sidebar textarea {
-    font-size: 13px;
-    min-height: 34px;
+  aside.sidebar input[type="search"],
+  aside.sidebar textarea,
+  .topbar select,
+  .topbar input[type="text"],
+  .topbar input[type="search"] {
+    font-size: 16px;
+    min-height: 36px;
     padding: 5px 8px;
   }
   .hud-bottom-left {
@@ -2126,9 +2135,20 @@ aside.sidebar .panel-card {
     right: 10px;
   }
   #map-search-input {
-    font-size: 14px !important;
-    min-height: 36px;
+    font-size: 16px !important;
+    min-height: 38px;
     padding: 6px 10px !important;
+  }
+  .dock-toggle-btn {
+    width: 26px;
+    min-width: 26px;
+    min-height: 48px;
+  }
+  .left-sec-icon-btn,
+  .layer-more-btn,
+  .cat-quick-add {
+    min-width: 30px;
+    min-height: 30px;
   }
   .search-hit-item {
     min-height: 38px;
@@ -2136,16 +2156,24 @@ aside.sidebar .panel-card {
   }
 }
 
-/* iPad Landscape Coarse Dock Widths (1 dock open at a time -> balanced breathing room) */
+/* iPad Landscape Coarse Dock Widths & Capsule Scroll Guard (prevents 1024px overflow) */
 @media (pointer: coarse) and (min-width: 981px) and (max-width: 1260px) {
   :root {
     --ui-dock-left-w: 252px;
     --ui-dock-right-w: 296px;
   }
+  #page-map .map-capsule-bar {
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  #page-map .map-capsule-bar::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* iPad Portrait Coarse Map HUD & Toolbar Refinement */
-@media (pointer: coarse) and (max-width: 980px) {
+@media (pointer: coarse) and (max-width: 980px), (pointer: coarse) and (max-width: 1080px) and (orientation: portrait) {
   #page-map .map-capsule-bar {
     overflow-x: auto;
     scrollbar-width: none;
@@ -2296,7 +2324,7 @@ body.has-draw-dock #btn-cancel-reshape {
   display: none !important;
 }
 
-@media (max-width: 980px) {
+@media (max-width: 980px), (max-width: 1080px) and (orientation: portrait) {
   body.has-draw-dock .status-banner {
     bottom: calc(var(--nav-h) + 84px + env(safe-area-inset-bottom, 0px));
   }
@@ -2929,4 +2957,27 @@ html[data-tgis-runtime="desktop-electron"] .right-dock-static-label {
 .dgpkg-save-btn:disabled {
   opacity: 0.6;
   cursor: wait;
+}
+.dgpkg-save-btn.is-synced {
+  background: transparent;
+  color: var(--ui-fg-secondary);
+  border: 1px solid var(--ui-border-default);
+}
+.dgpkg-save-btn.is-synced:hover {
+  background: var(--ui-bg-surface);
+  color: var(--ui-fg-primary);
+}
+.desktop-gpkg-save-bar.has-dirty {
+  background: rgba(217, 119, 6, 0.1);
+  border-bottom-color: rgba(217, 119, 6, 0.22);
+}
+.desktop-gpkg-save-bar.has-dirty .dgpkg-save-label {
+  color: #b45309;
+}
+.layer-gpkg-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #d97706;
+  flex-shrink: 0;
 }

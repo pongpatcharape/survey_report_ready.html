@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0f172a">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#2457a7">
   <title>TGIS — Flight Index Studio</title>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -100,10 +101,10 @@
   <input id="input-eo-files" type="file" multiple class="hidden">
   <input id="input-eo-folder" type="file" webkitdirectory multiple class="hidden">
   <input id="input-shp-files" type="file" multiple class="hidden">
-  <input id="input-ref-poly-files" type="file" multiple accept=".zip,.shp,.dbf,.prj,.cpg,.geojson,.json,.kml,.kmz" class="hidden">
+  <input id="input-ref-poly-files" type="file" multiple class="hidden">
   <input id="input-proj-json" type="file" class="hidden">
   <input id="input-el-image" type="file" accept="image/*" class="hidden">
-  <input id="input-tpl-json" type="file" accept=".json,application/json" class="hidden">
+  <input id="input-tpl-json" type="file" class="hidden">
 
   <!-- =======================================================================
        WORKSPACE 1: MAP MODE (Data Import, QA, Strip Timeline, Line Editing)
@@ -125,7 +126,13 @@
         <div class="panel">
           <div class="panel-hd">
             <h2 class="panel-title">Import Data</h2>
-            <button id="btn-clear-all" type="button" class="btn xs danger">Clear</button>
+            <div style="display:flex;align-items:center;gap:4px;">
+              <select id="sel-utm-zone" class="mini-select" style="width:76px;" title="UTM Zone for EO &amp; SHP import" aria-label="UTM Zone">
+                <option value="47">UTM 47N</option>
+                <option value="48">UTM 48N</option>
+              </select>
+              <button id="btn-clear-all" type="button" class="btn xs danger">Clear</button>
+            </div>
           </div>
           <div id="dropzone" class="dropzone">
             <div class="grid-2">
@@ -148,7 +155,7 @@
           </div>
           <div class="eo-row-inline">
             <label class="check-row" style="margin-right:auto;"><input id="chk-show-all-eo-map" type="checkbox"><span>All EO Points</span></label>
-            <select id="sel-eo-source-map" class="mini-select" style="width:82px;" title="EO Point Source">
+            <select id="sel-eo-source-map" class="mini-select" style="width:82px;" title="EO Point Source" aria-label="EO Point Source">
               <option value="stitched">Stitched</option>
               <option value="raw">All Raw</option>
             </select>
@@ -463,7 +470,7 @@
             </div>
             <div class="field">
               <label class="field-lbl" for="inp-block-subtitle">Block Subtitle</label>
-              <input id="inp-block-subtitle" type="text" placeholder="Sukhothai 2 บน">
+              <input id="inp-block-subtitle" type="text" placeholder="e.g. Sukhothai 2 North">
             </div>
             <div class="field">
               <label class="field-lbl" for="inp-full-title">
@@ -553,7 +560,7 @@
               <button id="btn-add-ref-poly-lay" type="button" class="btn xs soft" title="Import Reference Polygons (.shp / .zip / .geojson / .kml / .kmz)">+ Import</button>
             </div>
             <div id="layout-ref-poly-list" class="ref-poly-list">
-              <div class="muted" style="font-size:11px;text-align:center;padding:6px 2px;">Import .shp / .zip / .geojson / .kml to display on Layout &amp; Export</div>
+              <div class="muted" style="font-size:11px;text-align:center;padding:6px 2px;">No reference polygons</div>
             </div>
           </div>
         </div>
@@ -564,9 +571,6 @@
             <div class="panel-hd">
               <h2 class="panel-title">Adjoining Sheet Grid</h2>
               <button id="btn-grid-edit-sheets" type="button" class="btn xs soft">Edit Sheets</button>
-            </div>
-            <div class="muted" style="font-size:11px;line-height:1.5;margin-bottom:8px;">
-              Always oriented North-Up. Click any sheet cell directly on the paper to add or remove L7018 sheets from the block.
             </div>
             <div class="grid-3-tight">
               <div class="field">
@@ -638,9 +642,6 @@
           <div class="panel">
             <div class="panel-hd">
               <h2 class="panel-title">North Arrow</h2>
-            </div>
-            <div class="muted" style="font-size:11px;margin-bottom:8px;">
-              Automatically rotates with Map Rotation while keeping the letter N upright.
             </div>
             <div class="grid-2" style="margin-bottom:7px;">
               <div class="field">
@@ -759,9 +760,7 @@
             </div>
 
             <!-- Type: Frame / Border -->
-            <div id="el-props-frame" class="hidden">
-              <div class="muted" style="font-size:11px;">Decorative frame / background box. Customize fill, border style, thickness, and corner radius below.</div>
-            </div>
+            <div id="el-props-frame" class="hidden"></div>
           </div>
         </div>
 
@@ -1122,10 +1121,7 @@
   <div id="label-props-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="label-props-modal-title">
     <div class="modal-box" style="width:min(540px, 96vw);">
       <div class="panel-hd" style="margin-bottom:10px;">
-        <div>
-          <h2 id="label-props-modal-title" style="margin:0;font-size:14px;font-weight:700;">Label Properties</h2>
-          <div class="muted" style="font-size:11px;margin-top:2px;">Global defaults for Map, Layout, and Export (click any label on Layout for per-label override)</div>
-        </div>
+        <h2 id="label-props-modal-title" style="margin:0;font-size:14px;font-weight:700;">Label Properties</h2>
         <button id="btn-close-label-props" type="button" class="btn sm primary">Done</button>
       </div>
 
@@ -1237,9 +1233,8 @@
         </div>
       </div>
 
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
+      <div style="display:flex;justify-content:flex-start;align-items:center;margin-top:12px;">
         <button id="btn-lp-reset-defaults" type="button" class="btn xs">Reset Defaults</button>
-        <span class="muted" style="font-size:11px;">Live WYSIWYG across Map, Layout &amp; JPG/PDF</span>
       </div>
     </div>
   </div>
@@ -1248,10 +1243,7 @@
   <div id="templates-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="templates-modal-title">
     <div class="modal-box" style="width:min(580px, 96vw);">
       <div class="panel-hd" style="margin-bottom:10px;">
-        <div>
-          <h2 id="templates-modal-title" style="margin:0;font-size:14px;font-weight:700;">Layout Templates</h2>
-          <div class="muted" style="font-size:11px;margin-top:2px;">Apply a saved form layout to any block without overwriting flight data</div>
-        </div>
+        <h2 id="templates-modal-title" style="margin:0;font-size:14px;font-weight:700;">Layout Templates</h2>
         <button id="btn-close-templates" type="button" class="btn sm primary">Done</button>
       </div>
 
@@ -1328,10 +1320,7 @@
   <div id="export-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
     <div class="modal-box" style="width:min(540px, 96vw);">
       <div class="panel-hd" style="margin-bottom:10px;">
-        <div>
-          <h2 id="export-modal-title" style="margin:0;font-size:14px;font-weight:700;">Export Flight Index</h2>
-          <div class="muted" style="font-size:11px;margin-top:2px;">Standard GIS formats for ArcGIS Pro, QGIS &amp; Google Earth (WGS84 / EPSG:4326)</div>
-        </div>
+        <h2 id="export-modal-title" style="margin:0;font-size:14px;font-weight:700;">Export Flight Index</h2>
         <button id="btn-close-export-modal" type="button" class="btn sm">Close</button>
       </div>
 
@@ -1391,28 +1380,19 @@
   <div id="send-overview-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="send-overview-modal-title">
     <div class="modal-box" style="width:min(480px, 96vw);">
       <div class="panel-hd" style="margin-bottom:10px;">
-        <div>
-          <h2 id="send-overview-modal-title" style="margin:0;font-size:14px;font-weight:700;">Add to Map &amp; Layout</h2>
-          <div class="muted" style="font-size:11px;margin-top:2px;">ส่ง Layer แนวบินกลับเข้าแผนที่หลัก (ส่งซ้ำจะอัปเดตทับ Layer เดิมให้อัตโนมัติ)</div>
-        </div>
+        <h2 id="send-overview-modal-title" style="margin:0;font-size:14px;font-weight:700;">Add to Map &amp; Layout</h2>
         <button id="btn-close-send-overview" type="button" class="btn sm">Close</button>
       </div>
 
       <div class="prop-section">
         <div class="prop-section-title">Flight Lines Layer Mode</div>
-        <label class="check-row" style="margin-bottom:7px;align-items:flex-start;">
-          <input id="rad-so-split" type="radio" name="so-line-mode" value="split" checked style="margin-top:2px;">
-          <span>
-            <strong style="display:block;font-size:12px;">Split layers by flight</strong>
-            <span class="muted" style="font-size:11px;">One layer per flight preserving exact flight colors</span>
-          </span>
+        <label class="check-row" style="margin-bottom:7px;">
+          <input id="rad-so-split" type="radio" name="so-line-mode" value="split" checked>
+          <span>Split layers by flight</span>
         </label>
-        <label class="check-row" style="align-items:flex-start;">
-          <input id="rad-so-combined" type="radio" name="so-line-mode" value="combined" style="margin-top:2px;">
-          <span>
-            <strong style="display:block;font-size:12px;">Single combined layer (Categorized)</strong>
-            <span class="muted" style="font-size:11px;">One unified block layer color-coded by flight attribute</span>
-          </span>
+        <label class="check-row">
+          <input id="rad-so-combined" type="radio" name="so-line-mode" value="combined">
+          <span>Single combined layer (Categorized)</span>
         </label>
       </div>
 
@@ -1421,7 +1401,7 @@
         <div style="display:flex;flex-direction:column;gap:7px;">
           <label class="check-row">
             <input id="chk-so-endpoints" type="checkbox" checked>
-            <span>Include Start/End Photo Labels (ป้ายหัว-ท้ายเลขภาพ)</span>
+            <span>Include Start/End Photo Labels</span>
           </label>
           <label class="check-row">
             <input id="chk-so-area" type="checkbox" checked>
@@ -1449,30 +1429,105 @@
     </div>
   </div>
 
-  <!-- MODAL: Cloud Hub -->
+  <!-- MODAL: Unified TGIS Cloud Hub (Drive / Profiles / Local & GitHub — matching index.html) -->
   <div id="cloud-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cloud-modal-title">
-    <div class="modal-box">
-      <div class="panel-hd" style="margin-bottom:10px;">
+    <div class="modal-box" style="width:min(540px,95vw);">
+      <div class="panel-hd" style="margin-bottom:8px;">
         <h2 id="cloud-modal-title" style="margin:0;font-size:14px;font-weight:700;">TGIS Cloud Hub</h2>
         <button id="btn-close-cloud" type="button" class="btn sm">Close</button>
       </div>
-      <div id="cloud-no-profile" class="hidden" style="padding:16px;background:var(--bg-subtle);border-radius:8px;text-align:center;">
-        <div style="font-weight:600;margin-bottom:8px;">No Google Drive profile configured</div>
-        <a href="./index.html" class="btn sm primary">Configure in Main TGIS</a>
+
+      <div class="seg" role="tablist" style="width:100%;margin-bottom:10px;">
+        <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-fi-cloud-tab="browser" style="flex:1;">Drive</button>
+        <button type="button" class="seg-btn" role="tab" aria-selected="false" data-fi-cloud-tab="setup" style="flex:1;">Profiles</button>
+        <button type="button" class="seg-btn" role="tab" aria-selected="false" data-fi-cloud-tab="presets" style="flex:1;">Local / GitHub</button>
       </div>
-      <div id="cloud-connected-body" class="hidden">
+
+      <!-- TAB 1: GOOGLE DRIVE BROWSER -->
+      <div id="fi-cloud-tab-browser" class="fi-cloud-pane">
+        <div id="cloud-no-profile" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:var(--bg-subtle);border-radius:8px;">
+          <span class="muted" style="font-weight:600;">No Drive profile</span>
+          <button id="btn-fi-cloud-goto-setup" type="button" class="btn sm accent">Setup Profile</button>
+        </div>
+
+        <div id="cloud-connected-body" class="hidden">
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:7px;">
+            <select id="cloud-profile-select" aria-label="Drive Profile" style="flex:1;"></select>
+            <button id="btn-cloud-refresh" type="button" class="btn sm">Refresh</button>
+            <button id="btn-cloud-new-folder" type="button" class="btn sm">+ Folder</button>
+          </div>
+          <div id="cloud-breadcrumbs" class="fi-cloud-crumbs"></div>
+          <div id="cloud-file-list" class="fi-cloud-list"></div>
+
+          <!-- 2-Step Selected File Bar (matching index.html) -->
+          <div id="fi-cloud-import-bar" class="fi-cloud-import-bar hidden">
+            <div style="min-width:0;flex:1;">
+              <div id="fi-cloud-sel-name" style="font-weight:600;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
+              <div id="fi-cloud-sel-meta" class="muted" style="font-size:10.5px;"></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+              <button id="btn-fi-cloud-trash" type="button" class="btn xs danger">Trash</button>
+              <button id="btn-fi-cloud-import" type="button" class="btn sm accent">Import</button>
+            </div>
+          </div>
+
+          <!-- Project Save Row -->
+          <div class="fi-cloud-save-bar">
+            <input id="cloud-save-name" type="text" placeholder="FlightIndex.json" aria-label="Project filename" style="flex:1;">
+            <button id="btn-fi-cloud-pull" type="button" class="btn sm hidden" title="Pull latest from Drive">Sync</button>
+            <button id="btn-cloud-save-here" type="button" class="btn sm accent">Save Here</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: DRIVE PROFILES & SETUP -->
+      <div id="fi-cloud-tab-setup" class="fi-cloud-pane hidden">
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">
-          <select id="cloud-profile-select" style="flex:1;"></select>
-          <button id="btn-cloud-refresh" type="button" class="btn sm">Refresh</button>
-          <button id="btn-cloud-new-folder" type="button" class="btn sm">+ Folder</button>
+          <select id="fi-setup-profile-select" aria-label="Edit Drive Profile" style="flex:1;"></select>
+          <button id="btn-fi-setup-new" type="button" class="btn sm soft">+ New</button>
+          <button id="btn-fi-setup-del" type="button" class="btn sm danger">Delete</button>
         </div>
-        <div id="cloud-breadcrumbs" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:8px;"></div>
-        <div style="display:flex;gap:6px;margin-bottom:9px;padding:7px;background:var(--accent-soft);border-radius:7px;">
-          <input id="cloud-save-name" type="text" placeholder="FlightIndex.json" style="flex:1;">
-          <button id="btn-cloud-save-here" type="button" class="btn sm accent">Save Here</button>
+        <div class="grid-2" style="margin-bottom:7px;">
+          <input id="fi-setup-name" type="text" placeholder="Profile Name" aria-label="Profile Name">
+          <input id="fi-setup-pin" type="password" placeholder="Passcode / PIN" aria-label="Passcode or PIN">
         </div>
-        <div id="cloud-file-list" style="max-height:260px;overflow-y:auto;"></div>
+        <input id="fi-setup-url" type="url" placeholder="Apps Script Web App URL" aria-label="Apps Script Web App URL" style="width:100%;margin-bottom:8px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+          <div style="display:flex;gap:5px;">
+            <button id="btn-fi-setup-copy" type="button" class="btn sm">Copy Config</button>
+            <button id="btn-fi-setup-paste" type="button" class="btn sm">Paste Config</button>
+          </div>
+          <button id="btn-fi-setup-save" type="button" class="btn sm accent">Save &amp; Test</button>
+        </div>
       </div>
+
+      <!-- TAB 3: LOCAL / PUBLIC LINK / GITHUB -->
+      <div id="fi-cloud-tab-presets" class="fi-cloud-pane hidden">
+        <div style="margin-bottom:10px;">
+          <button id="btn-refpoly-pick-local" type="button" class="btn accent" style="width:100%;min-height:36px;">Choose Local Files</button>
+          <div class="muted" style="text-align:center;margin-top:5px;font-size:11px;">.shp · .zip · .geojson · .kml · .kmz · .gpkg</div>
+        </div>
+
+        <div style="display:flex;gap:6px;padding:8px 0;border-top:1px solid var(--bd-hairline);">
+          <input id="refpoly-drive-url" type="url" placeholder="Public Drive share link" aria-label="Public Google Drive share link" style="flex:1;">
+          <button id="btn-refpoly-drive-url-load" type="button" class="btn sm soft">Load</button>
+        </div>
+
+        <div style="padding-top:8px;border-top:1px solid var(--bd-hairline);">
+          <div class="grid-2" style="margin-bottom:7px;">
+            <button id="btn-refpoly-gh-l7018" type="button" class="btn sm soft">index_l7018.json</button>
+            <button id="btn-refpoly-gh-province" type="button" class="btn sm soft">province.json</button>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <input id="refpoly-gh-url" type="url" placeholder="GitHub URL (blob / raw)" aria-label="GitHub file URL" style="flex:1;">
+            <button id="btn-refpoly-gh-bookmark" type="button" class="btn sm" title="Save Bookmark" aria-label="Save Bookmark">★</button>
+            <button id="btn-refpoly-gh-load" type="button" class="btn sm accent">Load</button>
+          </div>
+          <div id="refpoly-gh-bookmarks" class="refpoly-bookmarks"></div>
+        </div>
+      </div>
+
+      <div id="fi-cloud-status" class="muted" style="margin-top:8px;min-height:16px;font-size:11.5px;"></div>
     </div>
   </div>
 

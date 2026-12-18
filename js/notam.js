@@ -154,10 +154,10 @@
     ];
 
     const cornersRaw = [
-      { key: 'NW', name: 'NW (บน-ซ้าย)', coord: newNw },
-      { key: 'NE', name: 'NE (บน-ขวา)', coord: newNe },
-      { key: 'SE', name: 'SE (ล่าง-ขวา)', coord: newSe },
-      { key: 'SW', name: 'SW (ล่าง-ซ้าย)', coord: newSw }
+      { key: 'NW', name: 'NW (Top-Left)', coord: newNw },
+      { key: 'NE', name: 'NE (Top-Right)', coord: newNe },
+      { key: 'SE', name: 'SE (Bottom-Right)', coord: newSe },
+      { key: 'SW', name: 'SW (Bottom-Left)', coord: newSw }
     ];
 
     const dmsResults = {};

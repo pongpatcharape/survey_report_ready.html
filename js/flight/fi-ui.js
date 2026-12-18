@@ -829,28 +829,36 @@ function renderRefPolyLists() {
   }
 }
 
-function maybeConvertUtmCoord(pt, utmZone = 47) {
+function maybeConvertUtmCoord(pt, utmZone) {
+  const z = Number(utmZone) === 48 ? 48 : (Number(utmZone) === 47 ? 47 : getActiveUtmZone());
   const x = Number(pt && pt[0]), y = Number(pt && pt[1]);
   if (!isFinite(x) || !isFinite(y)) return null;
-  if ((Math.abs(x) > 180 || Math.abs(y) > 90) && window.TGISGeo && typeof window.TGISGeo.utmToWgs84 === 'function') {
-    const ll = window.TGISGeo.utmToWgs84(x, y, utmZone);
-    return (ll && isFinite(ll[0]) && isFinite(ll[1])) ? ll : null;
+  if (Math.abs(x) > 180 || Math.abs(y) > 90) {
+    if (window.TGISGeo && typeof window.TGISGeo.convertCoordIfUtm === 'function') {
+      const ll = window.TGISGeo.convertCoordIfUtm([x, y], z);
+      return (ll && isFinite(ll[0]) && isFinite(ll[1])) ? ll : null;
+    }
+    if (window.TGISGeo && typeof window.TGISGeo.utmToWgs84 === 'function') {
+      const ll = window.TGISGeo.utmToWgs84(x, y, z);
+      return (ll && isFinite(ll[0]) && isFinite(ll[1])) ? ll : null;
+    }
   }
   return [x, y];
 }
 
 function extractPolygonFeaturesFromGeoJson(obj) {
   const out = [];
+  const activeZone = getActiveUtmZone();
   const collectGeom = (geom, props) => {
     if (!geom || !geom.type) return;
     if (geom.type === 'Polygon' && Array.isArray(geom.coordinates)) {
       const rings = geom.coordinates
-        .map((ring) => (Array.isArray(ring) ? ring.map((pt) => maybeConvertUtmCoord(pt, 47)).filter(Boolean) : []))
+        .map((ring) => (Array.isArray(ring) ? ring.map((pt) => maybeConvertUtmCoord(pt, activeZone)).filter(Boolean) : []))
         .filter((r) => r.length >= 3);
       if (rings.length) out.push({ type: 'Feature', properties: props || {}, geometry: { type: 'Polygon', coordinates: rings } });
     } else if (geom.type === 'MultiPolygon' && Array.isArray(geom.coordinates)) {
       const polys = geom.coordinates
-        .map((poly) => (Array.isArray(poly) ? poly.map((ring) => (Array.isArray(ring) ? ring.map((pt) => maybeConvertUtmCoord(pt, 47)).filter(Boolean) : [])).filter((r) => r.length >= 3) : []))
+        .map((poly) => (Array.isArray(poly) ? poly.map((ring) => (Array.isArray(ring) ? ring.map((pt) => maybeConvertUtmCoord(pt, activeZone)).filter(Boolean) : [])).filter((r) => r.length >= 3) : []))
         .filter((p) => p.length > 0);
       if (polys.length) out.push({ type: 'Feature', properties: props || {}, geometry: { type: 'MultiPolygon', coordinates: polys } });
     } else if (geom.type === 'GeometryCollection' && Array.isArray(geom.geometries)) {
@@ -884,14 +892,66 @@ function pushRefPolygonLayerFromParsed(name, features, styleHint) {
   return layer.features.length;
 }
 
+async function extractPolygonLayersFromGpkgBytes(arrayBuffer, fallbackName) {
+  const out = [];
+  if (!window.TGISIO || typeof window.TGISIO.ensureSqlJs !== 'function' || !window.TGISGeo) return out;
+  const SQL = await window.TGISIO.ensureSqlJs();
+  const db = new SQL.Database(new Uint8Array(arrayBuffer));
+  try {
+    const tblRes = db.exec(`
+      SELECT c.table_name, c.identifier, c.description, g.column_name, COALESCE(g.srs_id, c.srs_id, 4326) AS srs_id
+      FROM gpkg_contents c
+      JOIN gpkg_geometry_columns g ON c.table_name = g.table_name
+      WHERE c.data_type = 'features';
+    `);
+    if (!tblRes.length || !tblRes[0].values.length) return out;
+    const activeZone = getActiveUtmZone();
+    for (const row of tblRes[0].values) {
+      const [tableName, identifier, description, geomCol, rawSrsId] = row;
+      const srsId = Number(rawSrsId) || 4326;
+      const utmZone = (srsId === 24048 || srsId === 32648) ? 48 : ((srsId === 24047 || srsId === 32647) ? 47 : activeZone);
+      const qTbl = window.TGISIO.quoteSqlIdent ? window.TGISIO.quoteSqlIdent(tableName) : `"${String(tableName).replace(/"/g, '""')}"`;
+      const qRes = db.exec(`SELECT * FROM ${qTbl};`);
+      if (!qRes.length) continue;
+      const cols = qRes[0].columns;
+      const geomIdx = cols.findIndex((c) => String(c).toLowerCase() === String(geomCol).toLowerCase());
+      if (geomIdx < 0) continue;
+      const feats = [];
+      for (const vals of qRes[0].values) {
+        const decoded = window.TGISGeo.decodeGeoPackageGeometry(vals[geomIdx]);
+        const norm = window.TGISGeo.normalizeGeometry(decoded, { utmZone, srsId });
+        if (!norm || (norm.type !== 'Polygon' && norm.type !== 'MultiPolygon')) continue;
+        const props = {};
+        for (let ci = 0; ci < cols.length; ci++) {
+          if (ci === geomIdx) continue;
+          const cn = String(cols[ci] || '');
+          if (!cn || cn.toLowerCase() === 'fid' || cn.toLowerCase() === 'ogc_fid') continue;
+          if (vals[ci] !== null && vals[ci] !== undefined) props[cn] = vals[ci];
+        }
+        feats.push({ type: 'Feature', properties: props, geometry: norm });
+      }
+      if (feats.length) {
+        out.push({
+          name: String(description || identifier || tableName || fallbackName || 'GeoPackage'),
+          features: feats
+        });
+      }
+    }
+  } finally {
+    db.close();
+  }
+  return out;
+}
+
 async function importReferencePolygonFiles(fileList) {
   const files = Array.from(fileList || []);
   if (!files.length) return 0;
-  const zipFiles = [], jsonFiles = [], kmlFiles = [], kmzFiles = [];
+  const zipFiles = [], jsonFiles = [], kmlFiles = [], kmzFiles = [], gpkgFiles = [];
   const looseShp = { shp: [], dbf: [], prj: [], cpg: [] };
   for (const f of files) {
     const l = f.name.toLowerCase();
     if (l.endsWith('.zip')) zipFiles.push(f);
+    else if (l.endsWith('.gpkg')) gpkgFiles.push(f);
     else if (l.endsWith('.geojson') || l.endsWith('.json')) jsonFiles.push(f);
     else if (l.endsWith('.kml')) kmlFiles.push(f);
     else if (l.endsWith('.kmz')) kmzFiles.push(f);
@@ -905,9 +965,10 @@ async function importReferencePolygonFiles(fileList) {
   const beforeLen = state.refPolygons.length;
   const recordUndoOnce = () => { if (addedLayers === 0) pushUndoSnapshot(); };
 
+  const activeZone = getActiveUtmZone();
   for (const zf of zipFiles) {
     try {
-      const parsedZip = await window.TGISIO.parseShapefileZip(await zf.arrayBuffer(), zf.name, 47);
+      const parsedZip = await window.TGISIO.parseShapefileZip(await zf.arrayBuffer(), zf.name, activeZone);
       const layers = Array.isArray(parsedZip) ? parsedZip : ((parsedZip && parsedZip.layers) || []);
       for (const lyr of layers) {
         if (lyr && lyr.geometryType === 'polygon' && Array.isArray(lyr.features) && lyr.features.length) {
@@ -927,11 +988,11 @@ async function importReferencePolygonFiles(fileList) {
       const parsed = window.TGISIO.parseSingleShapefileAsync
         ? await window.TGISIO.parseSingleShapefileAsync(
             new Uint8Array(await sf.arrayBuffer()), dbfF ? new Uint8Array(await dbfF.arrayBuffer()) : null,
-            prjF ? await prjF.text() : '', cpgF ? await cpgF.text() : '', sf.name.replace(/\.shp$/i, ''), 47
+            prjF ? await prjF.text() : '', cpgF ? await cpgF.text() : '', sf.name.replace(/\.shp$/i, ''), activeZone
           )
         : window.TGISIO.parseSingleShapefile(
             new Uint8Array(await sf.arrayBuffer()), dbfF ? new Uint8Array(await dbfF.arrayBuffer()) : null,
-            prjF ? await prjF.text() : '', cpgF ? await cpgF.text() : '', sf.name.replace(/\.shp$/i, ''), 47
+            prjF ? await prjF.text() : '', cpgF ? await cpgF.text() : '', sf.name.replace(/\.shp$/i, ''), activeZone
           );
       if (parsed && parsed.geometryType === 'polygon' && Array.isArray(parsed.features) && parsed.features.length) {
         recordUndoOnce();
@@ -945,13 +1006,36 @@ async function importReferencePolygonFiles(fileList) {
     try {
       const obj = JSON.parse(await jf.text());
       if (obj && obj.type === 'tgis-flight-index-v1') continue;
-      const feats = extractPolygonFeaturesFromGeoJson(obj);
-      if (feats.length) {
-        recordUndoOnce();
-        const n = pushRefPolygonLayerFromParsed(jf.name, feats);
-        if (n > 0) { addedLayers++; addedFeats += n; }
+      if (obj && Array.isArray(obj.layers)) {
+        for (const lyr of obj.layers) {
+          if (!lyr || !Array.isArray(lyr.features)) continue;
+          const feats = extractPolygonFeaturesFromGeoJson({ type: 'FeatureCollection', features: lyr.features });
+          if (feats.length) {
+            recordUndoOnce();
+            const n = pushRefPolygonLayerFromParsed(lyr.name || jf.name, feats);
+            if (n > 0) { addedLayers++; addedFeats += n; }
+          }
+        }
+      } else {
+        const feats = extractPolygonFeaturesFromGeoJson(obj);
+        if (feats.length) {
+          recordUndoOnce();
+          const n = pushRefPolygonLayerFromParsed(jf.name, feats);
+          if (n > 0) { addedLayers++; addedFeats += n; }
+        }
       }
     } catch (err) { showToast(`GeoJSON error (${jf.name}): ` + err.message); }
+  }
+
+  for (const gf of gpkgFiles) {
+    try {
+      const gLayers = await extractPolygonLayersFromGpkgBytes(await gf.arrayBuffer(), gf.name);
+      for (const gl of gLayers) {
+        recordUndoOnce();
+        const n = pushRefPolygonLayerFromParsed(gl.name || gf.name, gl.features);
+        if (n > 0) { addedLayers++; addedFeats += n; }
+      }
+    } catch (err) { showToast(`GPKG error (${gf.name}): ` + err.message); }
   }
 
   for (const kf of kmlFiles) {
@@ -1035,9 +1119,10 @@ async function handleImportedFiles(fileList) {
   }
 
   let addedShp = 0;
+  const activeZone = getActiveUtmZone();
   for (const zf of zipFiles) {
     try {
-      const parsedZip = await window.TGISIO.parseShapefileZip(await zf.arrayBuffer(), zf.name, 47);
+      const parsedZip = await window.TGISIO.parseShapefileZip(await zf.arrayBuffer(), zf.name, activeZone);
       const layers = Array.isArray(parsedZip) ? parsedZip : ((parsedZip && parsedZip.layers) || []);
       for (const lyr of layers) {
         if (lyr && lyr.geometryType === 'line') {
@@ -1057,11 +1142,11 @@ async function handleImportedFiles(fileList) {
       const parsed = window.TGISIO.parseSingleShapefileAsync
         ? await window.TGISIO.parseSingleShapefileAsync(
             new Uint8Array(await sf.arrayBuffer()), dbfF ? new Uint8Array(await dbfF.arrayBuffer()) : null,
-            prjF ? await prjF.text() : '', cpgF ? await cpgF.text() : '', sf.name.replace(/\.shp$/i, ''), 47
+            prjF ? await prjF.text() : '', cpgF ? await cpgF.text() : '', sf.name.replace(/\.shp$/i, ''), activeZone
           )
         : window.TGISIO.parseSingleShapefile(
             new Uint8Array(await sf.arrayBuffer()), dbfF ? new Uint8Array(await dbfF.arrayBuffer()) : null,
-            prjF ? await prjF.text() : '', cpgF ? await cpgF.text() : '', sf.name.replace(/\.shp$/i, ''), 47
+            prjF ? await prjF.text() : '', cpgF ? await cpgF.text() : '', sf.name.replace(/\.shp$/i, ''), activeZone
           );
       if (parsed && parsed.geometryType === 'line') {
         const ex = FI.extractPlannedLinesFromFeatures(parsed.features);
@@ -1099,7 +1184,7 @@ async function handleImportedFiles(fileList) {
   const prefixCfg = { aircraft: document.getElementById('inp-aircraft').value.trim(), sensor: document.getElementById('inp-sensor').value.trim(), sheets: state.projectArea ? state.projectArea.codeStr : '' };
   for (const tf of txtFiles) {
     try {
-      const pts = FI.parseEoText(await tf.text(), 47);
+      const pts = FI.parseEoText(await tf.text(), activeZone);
       if (!pts.length) continue;
       const meta = FI.extractFlightMeta(tf.name, tf.webkitRelativePath || tf.name, prefixCfg);
       state.flights.push({
@@ -1377,6 +1462,21 @@ function applyLabelPropsChange(mutator, recordUndo = false) {
   scheduleAutoSave();
 }
 
+function computeFlightCloudSyncSig() {
+  try {
+    return JSON.stringify({
+      n: state.projectName || '',
+      pl: (state.plannedLines || []).length,
+      fl: (state.flights || []).map((f) => [f.id, f.enabled !== false, f.legendName || '', f.color || '', f.bsNote || '', (f.points || []).length]),
+      lo: state.lineOverrides || {},
+      lb: state.labelOverrides || {},
+      ft: state.fullTitle || '',
+      ln: state.legendNote || '',
+      ce: (state.customElements || []).length
+    });
+  } catch (_) { return ''; }
+}
+
 function updateCloudSaveHereBtnLabel() {
   const btn = document.getElementById('btn-cloud-save-here');
   const inp = document.getElementById('cloud-save-name');
@@ -1388,33 +1488,141 @@ function updateCloudSaveHereBtnLabel() {
   btn.textContent = exists ? 'Overwrite Here' : 'Save Here';
 }
 
-async function openCloudModal() {
-  document.getElementById('cloud-modal').classList.remove('hidden');
+let fiCloudSelectedFile = null;
+let fiCloudActiveTab = 'browser';
+let fiCloudImportBytesHelper = null;
+let fiCloudRenderBookmarksHelper = null;
+
+function setFiCloudStatus(msg, isErr = false) {
+  const el = document.getElementById('fi-cloud-status');
+  if (!el) return;
+  el.textContent = msg || '';
+  el.style.color = isErr ? 'var(--danger)' : 'var(--fg-muted)';
+}
+
+function clearFiCloudSelection() {
+  fiCloudSelectedFile = null;
+  const bar = document.getElementById('fi-cloud-import-bar');
+  if (bar) bar.classList.add('hidden');
+  document.querySelectorAll('#cloud-file-list .cloud-item.is-selected').forEach((el) => el.classList.remove('is-selected'));
+}
+
+function selectFiCloudFile(fileObj, rowEl) {
+  fiCloudSelectedFile = fileObj || null;
+  document.querySelectorAll('#cloud-file-list .cloud-item.is-selected').forEach((el) => el.classList.remove('is-selected'));
+  if (rowEl && fiCloudSelectedFile) rowEl.classList.add('is-selected');
+  const bar = document.getElementById('fi-cloud-import-bar');
+  if (!bar) return;
+  if (!fiCloudSelectedFile) {
+    bar.classList.add('hidden');
+    return;
+  }
+  const nameEl = document.getElementById('fi-cloud-sel-name');
+  const metaEl = document.getElementById('fi-cloud-sel-meta');
+  if (nameEl) nameEl.textContent = fiCloudSelectedFile.name || 'File';
+  const sz = window.TGISCloud ? window.TGISCloud.formatFileSize(fiCloudSelectedFile.size) : '';
+  const tm = (window.TGISCloud && window.TGISCloud.formatCloudTime) ? window.TGISCloud.formatCloudTime(fiCloudSelectedFile.updatedAt) : '';
+  if (metaEl) metaEl.textContent = [sz, tm].filter(Boolean).join(' · ');
+  bar.classList.remove('hidden');
+}
+
+function populateFiCloudSetupForm(profileId) {
+  const sel = document.getElementById('fi-setup-profile-select');
+  const nameInp = document.getElementById('fi-setup-name');
+  const pinInp = document.getElementById('fi-setup-pin');
+  const urlInp = document.getElementById('fi-setup-url');
+  const delBtn = document.getElementById('btn-fi-setup-del');
+  const profs = window.TGISCloud ? window.TGISCloud.getProfiles() : [];
+  if (sel) {
+    sel.innerHTML = profs.map((p) => `<option value="${escHtml(p.id)}">${escHtml(p.name)}</option>`).join('') + '<option value="__new__">+ New Profile</option>';
+  }
+  const target = profileId === '__new__'
+    ? null
+    : (profs.find((p) => p.id === profileId) || (window.TGISCloud && window.TGISCloud.getActiveProfile()) || profs[0] || null);
+  if (sel) sel.value = target ? target.id : '__new__';
+  if (nameInp) nameInp.value = target ? (target.name || '') : '';
+  if (pinInp) pinInp.value = target ? (target.pin || '') : '';
+  if (urlInp) urlInp.value = target ? (target.url || '') : '';
+  if (delBtn) delBtn.disabled = !target;
+}
+
+function setFiCloudTab(tab) {
+  fiCloudActiveTab = (tab === 'setup' || tab === 'presets') ? tab : 'browser';
+  document.querySelectorAll('[data-fi-cloud-tab]').forEach((b) => {
+    const on = b.getAttribute('data-fi-cloud-tab') === fiCloudActiveTab;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', String(on));
+  });
+  document.getElementById('fi-cloud-tab-browser')?.classList.toggle('hidden', fiCloudActiveTab !== 'browser');
+  document.getElementById('fi-cloud-tab-setup')?.classList.toggle('hidden', fiCloudActiveTab !== 'setup');
+  document.getElementById('fi-cloud-tab-presets')?.classList.toggle('hidden', fiCloudActiveTab !== 'presets');
+  setFiCloudStatus('', false);
+  if (fiCloudActiveTab === 'setup') {
+    populateFiCloudSetupForm();
+  } else if (fiCloudActiveTab === 'presets') {
+    if (typeof fiCloudRenderBookmarksHelper === 'function') fiCloudRenderBookmarksHelper();
+  } else {
+    refreshFiCloudBrowserTab();
+  }
+}
+
+async function refreshFiCloudBrowserTab() {
   const profiles = window.TGISCloud ? window.TGISCloud.getProfiles() : [];
-  document.getElementById('cloud-no-profile').classList.toggle('hidden', profiles.length > 0);
-  document.getElementById('cloud-connected-body').classList.toggle('hidden', !profiles.length);
+  document.getElementById('cloud-no-profile')?.classList.toggle('hidden', profiles.length > 0);
+  document.getElementById('cloud-connected-body')?.classList.toggle('hidden', !profiles.length);
+  const pullBtn = document.getElementById('btn-fi-cloud-pull');
+  if (pullBtn) pullBtn.classList.toggle('hidden', !state.cloudFileId);
   if (!profiles.length) return;
   const sel = document.getElementById('cloud-profile-select');
-  const active = window.TGISCloud.getActiveProfile();
+  const matched = (typeof window.TGISCloud.findMatchingProfile === 'function' && state.cloudFileId)
+    ? window.TGISCloud.findMatchingProfile({
+        profileId: state.cloudProfileId,
+        profileUrl: state.cloudProfileUrl,
+        rootFolderId: state.cloudRootFolderId
+      })
+    : window.TGISCloud.getActiveProfile();
   sel.innerHTML = '';
-  for (const p of profiles) { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; if (active && p.id === active.id) o.selected = true; sel.appendChild(o); }
+  for (const p of profiles) {
+    const o = document.createElement('option');
+    o.value = p.id;
+    o.textContent = p.name;
+    if (matched && p.id === matched.id) o.selected = true;
+    sel.appendChild(o);
+  }
   document.getElementById('cloud-save-name').value = state.cloudFileName || ((state.projectName || 'FlightIndex').replace(/[\s/\\:*?"<>|]+/g, '_') + '_FlightIndex.json');
   state.cloudBreadcrumb = [];
   state.cloudFolderFiles = [];
-  const initFolder = (state.cloudProfileId === sel.value && state.cloudFolderId) ? state.cloudFolderId : '';
-  await browseCloudFolder(initFolder);
+  const sameHub = matched && (typeof window.TGISCloud.isSameCloudProfile === 'function'
+    ? window.TGISCloud.isSameCloudProfile({ profileId: state.cloudProfileId, profileUrl: state.cloudProfileUrl, rootFolderId: state.cloudRootFolderId }, matched)
+    : state.cloudProfileId === sel.value);
+  const initFolder = (sameHub && state.cloudFolderId) ? state.cloudFolderId : '';
+  await browseCloudFolder(initFolder, false);
 }
 
-async function browseCloudFolder(folderId) {
+async function openCloudModal(initialTab = 'browser') {
+  const modal = document.getElementById('cloud-modal');
+  if (modal) modal.classList.remove('hidden');
+  clearFiCloudSelection();
+  setFiCloudTab(typeof initialTab === 'string' ? initialTab : 'browser');
+}
+
+function isFiCloudSupportedFile(name) {
+  return /\.(json|geojson|gpkg|kml|kmz|zip)$/i.test(String(name || ''));
+}
+
+async function browseCloudFolder(folderId, forceRefresh = false) {
   const prof = window.TGISCloud.getProfileById(document.getElementById('cloud-profile-select').value);
   if (!prof) return;
+  clearFiCloudSelection();
   const listEl = document.getElementById('cloud-file-list');
-  listEl.innerHTML = '<div class="muted" style="padding:12px;text-align:center;">Loading...</div>';
+  listEl.innerHTML = '<div class="muted" style="padding:12px;text-align:center;">Loading…</div>';
   try {
-    const res = await window.TGISCloud.listFolder(prof, folderId || '');
+    const res = await window.TGISCloud.listFolder(prof, folderId || '', {
+      useCache: !forceRefresh,
+      forceRefresh: Boolean(forceRefresh)
+    });
     const resolvedFolderId = (res.folder && res.folder.id) || res.folderId || folderId || '';
-    state.cloudFolderId = resolvedFolderId;
-    state.cloudProfileId = prof.id;
+    state.cloudBrowsedFolderId = resolvedFolderId;
     state.cloudFolderFiles = Array.isArray(res.files) ? res.files : [];
     if (Array.isArray(res.breadcrumb) && res.breadcrumb.length) {
       state.cloudBreadcrumb = res.breadcrumb;
@@ -1423,58 +1631,100 @@ async function browseCloudFolder(folderId) {
     }
     const bc = document.getElementById('cloud-breadcrumbs'); bc.innerHTML = '';
     state.cloudBreadcrumb.forEach((item, idx) => {
-      if (idx > 0) bc.appendChild(document.createTextNode(' / '));
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn xs'; b.textContent = item.name;
-      b.addEventListener('click', () => browseCloudFolder(item.id));
+      if (idx > 0) {
+        const sep = document.createElement('span');
+        sep.className = 'muted';
+        sep.textContent = '/';
+        bc.appendChild(sep);
+      }
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn xs ghost'; b.textContent = item.name;
+      b.addEventListener('click', () => browseCloudFolder(item.id, false));
       bc.appendChild(b);
     });
     listEl.innerHTML = '';
-    for (const f of (res.folders || [])) {
-      const row = document.createElement('div'); row.className = 'cloud-item';
-      row.innerHTML = `<span style="font-weight:600;">${escHtml(f.name)}/</span>`;
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn xs'; b.textContent = 'Open';
-      b.addEventListener('click', () => browseCloudFolder(f.id));
-      row.appendChild(b); listEl.appendChild(row);
+    const folders = res.folders || [];
+    const files = state.cloudFolderFiles.filter((x) => isFiCloudSupportedFile(x.name));
+    if (!folders.length && !files.length) {
+      listEl.innerHTML = '<div class="muted" style="padding:14px;text-align:center;">Empty</div>';
     }
-    for (const f of state.cloudFolderFiles.filter((x) => /\.json$/i.test(x.name))) {
-      const row = document.createElement('div'); row.className = 'cloud-item';
+    for (const f of folders) {
+      const row = document.createElement('div');
+      row.className = 'cloud-item';
+      row.style.cursor = 'pointer';
+      row.innerHTML = `<span style="font-weight:600;">📁 ${escHtml(f.name)}</span><span class="muted">›</span>`;
+      row.addEventListener('click', () => browseCloudFolder(f.id, false));
+      listEl.appendChild(row);
+    }
+    for (const f of files) {
+      const row = document.createElement('div');
+      row.className = 'cloud-item';
+      row.style.cursor = 'pointer';
       const timeStr = window.TGISCloud.formatCloudTime ? window.TGISCloud.formatCloudTime(f.updatedAt) : '';
-      row.innerHTML = `<div style="min-width:0;flex:1;"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(f.name)}</div><div class="muted" style="font-size:10.5px;">${escHtml(window.TGISCloud.formatFileSize(f.size))}${timeStr ? ' · ' + escHtml(timeStr) : ''}</div></div>`;
-      const actWrap = document.createElement('div');
-      actWrap.style.cssText = 'display:flex;gap:4px;flex-shrink:0;';
-      const bLoad = document.createElement('button'); bLoad.type = 'button'; bLoad.className = 'btn xs soft'; bLoad.textContent = 'Load';
-      bLoad.addEventListener('click', async () => {
-        showToast(`Loading ${f.name}...`, 0);
-        try {
-          const dl = await window.TGISCloud.readFile(prof, f.id);
-          const contentStr = (dl && dl.file && dl.file.content) || dl.content || '';
-          loadProjectPayload(JSON.parse(contentStr));
-          state.cloudProfileId = prof.id;
-          state.cloudFolderId = resolvedFolderId;
-          state.cloudFileId = (dl && dl.file && dl.file.id) || f.id;
-          state.cloudFileName = (dl && dl.file && dl.file.name) || f.name;
-          await flushAutoSaveNow();
-          document.getElementById('cloud-modal').classList.add('hidden');
-          showToast(`Loaded ${state.cloudFileName} (linked to Drive)`);
-        } catch (err) { showToast(err.message); }
-      });
-      const bDel = document.createElement('button'); bDel.type = 'button'; bDel.className = 'btn xs danger'; bDel.textContent = 'Trash';
-      bDel.addEventListener('click', async () => {
-        if (!confirm(`Move "${f.name}" to Google Drive Trash?`)) return;
-        try {
-          await window.TGISCloud.trashFile(prof, f.id);
-          if (state.cloudFileId === f.id) state.cloudFileId = '';
-          await browseCloudFolder(resolvedFolderId);
-          showToast(`Moved ${f.name} to Trash`);
-        } catch (err) { showToast(err.message); }
-      });
-      actWrap.appendChild(bLoad);
-      actWrap.appendChild(bDel);
-      row.appendChild(actWrap);
+      const extTag = String(f.name || '').split('.').pop().toUpperCase();
+      row.innerHTML = `<div style="min-width:0;flex:1;"><div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(f.name)}</div><div class="muted" style="font-size:10.5px;">${escHtml(window.TGISCloud.formatFileSize(f.size))}${timeStr ? ' · ' + escHtml(timeStr) : ''}</div></div><span class="badge">${escHtml(extTag)}</span>`;
+      row.addEventListener('click', () => selectFiCloudFile(f, row));
       listEl.appendChild(row);
     }
     updateCloudSaveHereBtnLabel();
-  } catch (err) { listEl.innerHTML = `<div class="muted" style="color:var(--danger);padding:10px;">${escHtml(err && err.message ? err.message : err)}</div>`; }
+  } catch (err) {
+    listEl.innerHTML = `<div class="muted" style="color:var(--danger);padding:10px;">${escHtml(err && err.message ? err.message : err)}</div>`;
+  }
+}
+
+async function importSelectedFiCloudFile() {
+  if (!fiCloudSelectedFile) return;
+  const f = fiCloudSelectedFile;
+  const prof = window.TGISCloud.getProfileById(document.getElementById('cloud-profile-select').value);
+  if (!prof) return;
+  const impBtn = document.getElementById('btn-fi-cloud-import');
+  if (impBtn) { impBtn.disabled = true; impBtn.textContent = 'Loading…'; }
+  setFiCloudStatus(`Loading ${f.name}…`, false);
+  try {
+    const dl = await window.TGISCloud.readFile(prof, f.id);
+    const fileObj = (dl && dl.file) ? dl.file : dl;
+    if (!fileObj || fileObj.content === undefined) throw new Error('Empty file');
+    const fname = fileObj.name || f.name || 'drive_file';
+    const isJsonName = /\.json$/i.test(fname);
+    if (isJsonName && fileObj.encoding !== 'base64') {
+      const parsed = JSON.parse(String(fileObj.content));
+      if (parsed && parsed.type === 'tgis-flight-index-v1') {
+        loadProjectPayload(parsed);
+        state.cloudProfileId = prof.id;
+        state.cloudProfileUrl = prof.url || '';
+        state.cloudRootFolderId = prof.rootFolderId || '';
+        state.cloudFolderId = state.cloudBrowsedFolderId || '';
+        state.cloudFileId = fileObj.id || f.id;
+        state.cloudFileName = fname;
+        state.cloudUpdatedAt = fileObj.updatedAt || f.updatedAt || '';
+        state.cloudSyncedSig = computeFlightCloudSyncSig();
+        await flushAutoSaveNow();
+        document.getElementById('cloud-modal').classList.add('hidden');
+        showToast(`Loaded ${fname}`);
+        return;
+      }
+    }
+    const bytes = fileObj.encoding === 'base64'
+      ? window.TGISCloud.decodeBase64ToUint8Array(fileObj.content)
+      : new TextEncoder().encode(String(fileObj.content));
+    const added = typeof fiCloudImportBytesHelper === 'function'
+      ? await fiCloudImportBytesHelper(bytes, fname)
+      : 0;
+    if (added > 0) {
+      setFiCloudStatus('', false);
+      document.getElementById('cloud-modal').classList.add('hidden');
+    } else if (/\.zip$/i.test(fname)) {
+      const file = new File([bytes], fname, { type: 'application/zip' });
+      await importFiles([file]);
+      setFiCloudStatus('', false);
+      document.getElementById('cloud-modal').classList.add('hidden');
+    } else {
+      setFiCloudStatus('No polygons or Flight Index data found', true);
+    }
+  } catch (err) {
+    setFiCloudStatus(err && err.message ? err.message : String(err), true);
+  } finally {
+    if (impBtn) { impBtn.disabled = false; impBtn.textContent = 'Import'; }
+  }
 }
 
 // ------------------------------------------------------------------------
@@ -1511,12 +1761,59 @@ function initListeners() {
   document.getElementById('btn-undo').addEventListener('click', performUndo);
 
   const fiModals = ['export-modal', 'send-overview-modal', 'templates-modal', 'eo-style-modal', 'label-props-modal', 'legend-modal', 'proj-modal', 'cloud-modal'];
+  const fiModalFocusObs = typeof MutationObserver === 'function' ? new MutationObserver((mutations) => {
+    for (const m of mutations) {
+      const el = m.target;
+      if (!el || !el.classList) continue;
+      const isHidden = el.classList.contains('hidden');
+      if (!isHidden && !el.__tgisWasOpen) {
+        el.__tgisWasOpen = true;
+        el.__tgisPrevFocus = document.activeElement;
+        requestAnimationFrame(() => {
+          if (el.classList.contains('hidden') || el.contains(document.activeElement)) return;
+          const first = el.querySelector('input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]):not(.hidden), [tabindex]:not([tabindex="-1"])');
+          if (first && first.offsetParent !== null) { try { first.focus(); } catch (_) {} }
+        });
+      } else if (isHidden && el.__tgisWasOpen) {
+        el.__tgisWasOpen = false;
+        const prev = el.__tgisPrevFocus;
+        el.__tgisPrevFocus = null;
+        if (prev && prev.isConnected && typeof prev.focus === 'function') { try { prev.focus(); } catch (_) {} }
+      }
+    }
+  }) : null;
   fiModals.forEach((id) => {
     const m = document.getElementById(id);
     if (!m) return;
+    if (fiModalFocusObs) {
+      m.__tgisWasOpen = !m.classList.contains('hidden');
+      fiModalFocusObs.observe(m, { attributes: true, attributeFilter: ['class'] });
+    }
     m.addEventListener('click', (ev) => {
       if (ev.target === m) m.classList.add('hidden');
     });
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const openDialogs = Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]:not(.hidden)'));
+    const activeModal = openDialogs[openDialogs.length - 1];
+    if (!activeModal) return;
+    const focusables = Array.from(activeModal.querySelectorAll(
+      'button:not([disabled]):not(.hidden), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )).filter((el) => el.offsetParent !== null);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (!activeModal.contains(document.activeElement)) {
+      e.preventDefault();
+      first.focus();
+    } else if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
   });
 
   document.addEventListener('keydown', (e) => {
@@ -1648,6 +1945,8 @@ function initListeners() {
   });
   document.getElementById('btn-do-clone-proj').addEventListener('click', async () => {
     const copyPayload = buildProjectPayload();
+    // Unlink cloned Flight Index block from original Google Drive file so saving copy never overwrites source
+    copyPayload.cloudLink = null;
     const oldName = state.projectName;
     await createNewProject(`${oldName} (Copy)`);
     loadProjectPayload(copyPayload);
@@ -1737,12 +2036,169 @@ function initListeners() {
   const inEo = document.getElementById('input-eo-files'), inDir = document.getElementById('input-eo-folder');
   const inShp = document.getElementById('input-shp-files'), inProj = document.getElementById('input-proj-json');
   const inRefPoly = document.getElementById('input-ref-poly-files');
-  const openRefPolyPicker = () => { if (inRefPoly) { inRefPoly.value = ''; inRefPoly.click(); } };
+  const cloudModalEl = document.getElementById('cloud-modal');
+  const REFPOLY_BM_KEY = 'tgis_fi_refpoly_github_bookmarks_v1';
+
+  const normalizeGitHubUrl = (raw) => {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    const blobMatch = s.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/(.+)$/i);
+    if (blobMatch) {
+      return `https://raw.githubusercontent.com/${blobMatch[1]}/${blobMatch[2]}/${blobMatch[3]}`;
+    }
+    return s;
+  };
+
+  const inferRefPolyFileName = (rawName, bytes) => {
+    const clean = String(rawName || '').split('?')[0].split('#')[0].split('/').pop() || 'ref_polygon';
+    if (/\.(gpkg|geojson|json|kml|kmz|zip|shp)$/i.test(clean)) return clean;
+    if (bytes && bytes.length >= 16) {
+      const head = String.fromCharCode(...bytes.slice(0, 16));
+      if (head.startsWith('SQLite format 3')) return `${clean}.gpkg`;
+      if (bytes[0] === 0x50 && bytes[1] === 0x4b) return `${clean}.zip`;
+      const trimmed = head.trimStart();
+      if (trimmed.startsWith('<')) return `${clean}.kml`;
+      if (trimmed.startsWith('{') || trimmed.startsWith('[')) return `${clean}.geojson`;
+    }
+    return `${clean}.geojson`;
+  };
+
+  const importRefPolyFromUint8 = async (bytes, rawName) => {
+    const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    const fname = inferRefPolyFileName(rawName, u8);
+    const file = new File([u8], fname, { type: 'application/octet-stream' });
+    return await importReferencePolygonFiles([file]);
+  };
+  fiCloudImportBytesHelper = importRefPolyFromUint8;
+
+  const importRefPolyFromUrl = async (url, labelName) => {
+    const fetchUrl = normalizeGitHubUrl(url);
+    if (!fetchUrl) {
+      setFiCloudStatus('Enter a URL', true);
+      return;
+    }
+    setFiCloudStatus(`Loading ${labelName || fetchUrl.split('/').pop()}…`, false);
+    try {
+      const resp = await fetch(fetchUrl, { cache: 'no-cache' });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const buf = await resp.arrayBuffer();
+      const added = await importRefPolyFromUint8(new Uint8Array(buf), labelName || fetchUrl);
+      if (added > 0) {
+        setFiCloudStatus('', false);
+        if (cloudModalEl) cloudModalEl.classList.add('hidden');
+      } else {
+        setFiCloudStatus('No polygons found in file', true);
+      }
+    } catch (err) {
+      setFiCloudStatus(`Load failed: ${err && err.message ? err.message : err}`, true);
+    }
+  };
+
+  const loadRefPolyBookmarks = () => {
+    try {
+      const arr = JSON.parse(localStorage.getItem(REFPOLY_BM_KEY) || '[]');
+      return Array.isArray(arr) ? arr.filter((x) => x && x.url) : [];
+    } catch (_) {
+      return [];
+    }
+  };
+  const saveRefPolyBookmarks = (list) => {
+    try { localStorage.setItem(REFPOLY_BM_KEY, JSON.stringify(list)); } catch (_) {}
+  };
+  const renderRefPolyBookmarks = () => {
+    const box = document.getElementById('refpoly-gh-bookmarks');
+    if (!box) return;
+    const list = loadRefPolyBookmarks();
+    if (!list.length) {
+      box.innerHTML = '';
+      return;
+    }
+    box.innerHTML = list.map((bm, idx) => `
+      <div class="refpoly-bm-row">
+        <span class="refpoly-bm-name" title="${esc(bm.url)}">${esc(bm.name)}</span>
+        <button type="button" class="btn xs soft" data-rp-bm-load="${idx}">Load</button>
+        <button type="button" class="btn xs danger" data-rp-bm-del="${idx}" aria-label="Remove bookmark">×</button>
+      </div>
+    `).join('');
+    box.querySelectorAll('[data-rp-bm-load]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const bm = loadRefPolyBookmarks()[Number(b.getAttribute('data-rp-bm-load'))];
+        if (bm) importRefPolyFromUrl(bm.url, bm.name);
+      });
+    });
+    box.querySelectorAll('[data-rp-bm-del]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const cur = loadRefPolyBookmarks();
+        cur.splice(Number(b.getAttribute('data-rp-bm-del')), 1);
+        saveRefPolyBookmarks(cur);
+        renderRefPolyBookmarks();
+      });
+    });
+  };
+  fiCloudRenderBookmarksHelper = renderRefPolyBookmarks;
+
+  const openRefPolyHub = () => openCloudModal('presets');
+
   document.getElementById('btn-add-eo').addEventListener('click', () => { inEo.value = ''; inEo.click(); });
-  document.getElementById('btn-add-ref-poly')?.addEventListener('click', openRefPolyPicker);
-  document.getElementById('btn-add-ref-poly-2')?.addEventListener('click', openRefPolyPicker);
-  document.getElementById('btn-add-ref-poly-lay')?.addEventListener('click', openRefPolyPicker);
-  inRefPoly?.addEventListener('change', () => importReferencePolygonFiles(inRefPoly.files));
+  document.getElementById('btn-add-ref-poly')?.addEventListener('click', openRefPolyHub);
+  document.getElementById('btn-add-ref-poly-2')?.addEventListener('click', openRefPolyHub);
+  document.getElementById('btn-add-ref-poly-lay')?.addEventListener('click', openRefPolyHub);
+  document.getElementById('btn-refpoly-pick-local')?.addEventListener('click', () => {
+    if (inRefPoly) { inRefPoly.value = ''; inRefPoly.click(); }
+  });
+  document.getElementById('btn-refpoly-drive-url-load')?.addEventListener('click', async () => {
+    const raw = (document.getElementById('refpoly-drive-url')?.value || '').trim();
+    const idMatch = raw.match(/\/d\/([a-zA-Z0-9_-]{15,})/) || raw.match(/[?&]id=([a-zA-Z0-9_-]{15,})/) || (/^[a-zA-Z0-9_-]{20,}$/.test(raw) ? [null, raw] : null);
+    if (!idMatch || !idMatch[1]) {
+      setFiCloudStatus('Invalid Drive link', true);
+      return;
+    }
+    const fileId = idMatch[1];
+    const prof = window.TGISCloud && window.TGISCloud.getActiveProfile();
+    setFiCloudStatus('Loading Drive link…', false);
+    if (prof) {
+      try {
+        const readRes = await window.TGISCloud.readFile(prof, fileId);
+        const f = readRes && readRes.file ? readRes.file : readRes;
+        if (f && f.content !== undefined) {
+          const bytes = f.encoding === 'base64'
+            ? window.TGISCloud.decodeBase64ToUint8Array(f.content)
+            : new TextEncoder().encode(String(f.content));
+          const added = await importRefPolyFromUint8(bytes, f.name || `Drive_${fileId.slice(0, 6)}.geojson`);
+          if (added > 0) {
+            setFiCloudStatus('', false);
+            cloudModalEl?.classList.add('hidden');
+            return;
+          }
+        }
+      } catch (_) {}
+    }
+    await importRefPolyFromUrl(`https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`, `Drive_${fileId.slice(0, 6)}`);
+  });
+  document.getElementById('btn-refpoly-gh-l7018')?.addEventListener('click', () => importRefPolyFromUrl('./index_l7018.json', 'index_l7018.json'));
+  document.getElementById('btn-refpoly-gh-province')?.addEventListener('click', () => importRefPolyFromUrl('./province.json', 'province.json'));
+  document.getElementById('btn-refpoly-gh-load')?.addEventListener('click', () => {
+    const raw = (document.getElementById('refpoly-gh-url')?.value || '').trim();
+    importRefPolyFromUrl(raw, '');
+  });
+  document.getElementById('btn-refpoly-gh-bookmark')?.addEventListener('click', () => {
+    const raw = (document.getElementById('refpoly-gh-url')?.value || '').trim();
+    const norm = normalizeGitHubUrl(raw);
+    if (!norm) {
+      setFiCloudStatus('Enter a GitHub URL first', true);
+      return;
+    }
+    const name = decodeURIComponent(norm.split('?')[0].split('/').pop() || 'GitHub Layer');
+    const list = loadRefPolyBookmarks().filter((x) => x.url !== norm);
+    list.unshift({ name, url: norm });
+    saveRefPolyBookmarks(list.slice(0, 20));
+    renderRefPolyBookmarks();
+    setFiCloudStatus(`Bookmarked "${name}"`, false);
+  });
+  inRefPoly?.addEventListener('change', async () => {
+    const added = await importReferencePolygonFiles(inRefPoly.files);
+    if (added > 0 && cloudModalEl) cloudModalEl.classList.add('hidden');
+  });
   document.getElementById('btn-clear-ref-polys')?.addEventListener('click', () => {
     if (!state.refPolygons.length) return;
     pushUndoSnapshot();
@@ -2260,6 +2716,15 @@ function initListeners() {
   document.getElementById('chk-show-all-eo-lay').addEventListener('change', (e) => setAllEoVisible(e.target.checked));
   document.getElementById('sel-eo-source-map').addEventListener('change', (e) => setAllEoSource(e.target.value));
   document.getElementById('sel-eo-source-lay').addEventListener('change', (e) => setAllEoSource(e.target.value));
+  const selUtmZone = document.getElementById('sel-utm-zone');
+  if (selUtmZone) {
+    selUtmZone.value = String(getActiveUtmZone());
+    selUtmZone.addEventListener('change', (e) => {
+      state.utmZone = Number(e.target.value) === 48 ? 48 : 47;
+      scheduleAutoSave();
+      showToast(`Import UTM Zone set to ${state.utmZone}N`);
+    });
+  }
   document.getElementById('btn-eo-style-global-map').addEventListener('click', () => openEoStyleModal('global'));
   document.getElementById('btn-eo-style-global-lay').addEventListener('click', () => openEoStyleModal('global'));
   document.getElementById('btn-insp-eo-edit').addEventListener('click', () => { if (state.selectedCorridorKey) openEoStyleModal('line', state.selectedCorridorKey); });
@@ -2495,11 +2960,12 @@ function initListeners() {
       includeArea: o.includeArea,
       includeEoPoints: o.includeEoPoints
     });
+    const activeZone = getActiveUtmZone();
     const layers = (handoff.layers || []).map((spec) => {
       const st = spec.style || {};
       const normFeats = (spec.features || []).map((f) => {
         const normGeom = (geo && typeof geo.normalizeGeometry === 'function')
-          ? geo.normalizeGeometry(f.geometry, 47)
+          ? geo.normalizeGeometry(f.geometry, activeZone)
           : f.geometry;
         return normGeom ? { type: 'Feature', properties: { ...(f.properties || {}) }, geometry: normGeom } : null;
       }).filter(Boolean);
@@ -2530,7 +2996,7 @@ function initListeners() {
     if (o.includePlanned && Array.isArray(state.plannedLines) && state.plannedLines.length) {
       const pFeats = state.plannedLines.map((pl, idx) => {
         const rawG = { type: 'LineString', coordinates: [[Number(pl.p0[0]), Number(pl.p0[1])], [Number(pl.p1[0]), Number(pl.p1[1])]] };
-        const normG = (geo && typeof geo.normalizeGeometry === 'function') ? geo.normalizeGeometry(rawG, 47) : rawG;
+        const normG = (geo && typeof geo.normalizeGeometry === 'function') ? geo.normalizeGeometry(rawG, activeZone) : rawG;
         return {
           type: 'Feature',
           properties: {
@@ -2626,20 +3092,28 @@ function initListeners() {
       filename = `${baseName}_FlightIndex.gpkg`;
       mime = 'application/geopackage+sqlite3';
     } else if (fmt === 'kml') {
-      const kmlText = IO.exportLayersToKml(built.layers, state.fullTitle || baseName);
+      const kmlText = IO.exportLayersToKmlAsync
+        ? await IO.exportLayersToKmlAsync(built.layers, state.fullTitle || baseName)
+        : IO.exportLayersToKml(built.layers, state.fullTitle || baseName);
       bytes = new TextEncoder().encode(kmlText);
       filename = `${baseName}_FlightIndex.kml`;
       mime = 'application/vnd.google-earth.kml+xml';
     } else if (fmt === 'kmz') {
-      bytes = IO.exportLayersToKmz(built.layers, state.fullTitle || baseName);
+      bytes = IO.exportLayersToKmzAsync
+        ? await IO.exportLayersToKmzAsync(built.layers, state.fullTitle || baseName)
+        : IO.exportLayersToKmz(built.layers, state.fullTitle || baseName);
       filename = `${baseName}_FlightIndex.kmz`;
       mime = 'application/vnd.google-earth.kmz';
     } else if (fmt === 'shp') {
-      bytes = IO.exportLayersToShapefileZip(built.layers);
+      bytes = IO.exportLayersToShapefileZipAsync
+        ? await IO.exportLayersToShapefileZipAsync(built.layers)
+        : IO.exportLayersToShapefileZip(built.layers);
       filename = `${baseName}_FlightIndex_SHP.zip`;
       mime = 'application/zip';
     } else if (fmt === 'geojson') {
-      const pkg = IO.exportLayersToGeoJsonPackage(built.layers, `${baseName}_FlightIndex`);
+      const pkg = IO.exportLayersToGeoJsonPackageAsync
+        ? await IO.exportLayersToGeoJsonPackageAsync(built.layers, `${baseName}_FlightIndex`)
+        : IO.exportLayersToGeoJsonPackage(built.layers, `${baseName}_FlightIndex`);
       bytes = pkg.data;
       filename = pkg.filename;
       mime = pkg.mime;
@@ -2722,18 +3196,139 @@ function initListeners() {
     }
   });
 
-  // Cloud Hub
-  document.getElementById('btn-cloud-hub').addEventListener('click', openCloudModal);
+  // Cloud Hub (Unified 3-Tab: Drive / Profiles / Local & GitHub)
+  document.getElementById('btn-cloud-hub').addEventListener('click', () => openCloudModal('browser'));
   document.getElementById('btn-close-cloud').addEventListener('click', () => document.getElementById('cloud-modal').classList.add('hidden'));
-  document.getElementById('cloud-profile-select').addEventListener('change', () => { state.cloudBreadcrumb = []; browseCloudFolder(''); });
-  document.getElementById('btn-cloud-refresh').addEventListener('click', () => browseCloudFolder(state.cloudFolderId));
+  document.querySelectorAll('[data-fi-cloud-tab]').forEach((b) => {
+    b.addEventListener('click', () => setFiCloudTab(b.getAttribute('data-fi-cloud-tab')));
+  });
+  document.getElementById('btn-fi-cloud-goto-setup')?.addEventListener('click', () => setFiCloudTab('setup'));
+  document.getElementById('btn-fi-cloud-import')?.addEventListener('click', importSelectedFiCloudFile);
+  document.getElementById('btn-fi-cloud-trash')?.addEventListener('click', async () => {
+    if (!fiCloudSelectedFile) return;
+    const f = fiCloudSelectedFile;
+    const prof = window.TGISCloud.getProfileById(document.getElementById('cloud-profile-select').value);
+    if (!prof) return;
+    if (!confirm(`Move "${f.name}" to Google Drive Trash?`)) return;
+    try {
+      await window.TGISCloud.trashFile(prof, f.id);
+      if (state.cloudFileId === f.id) {
+        state.cloudFileId = '';
+        state.cloudUpdatedAt = '';
+      }
+      await browseCloudFolder(state.cloudBrowsedFolderId || '', true);
+      showToast(`Moved ${f.name} to Trash`);
+    } catch (err) { setFiCloudStatus(err && err.message ? err.message : String(err), true); }
+  });
+  document.getElementById('btn-fi-cloud-pull')?.addEventListener('click', async () => {
+    if (!state.cloudFileId || !window.TGISCloud) return;
+    const prof = (typeof window.TGISCloud.findMatchingProfile === 'function'
+      ? window.TGISCloud.findMatchingProfile({ profileId: state.cloudProfileId, profileUrl: state.cloudProfileUrl, rootFolderId: state.cloudRootFolderId })
+      : window.TGISCloud.getProfileById(state.cloudProfileId)) || window.TGISCloud.getActiveProfile();
+    if (!prof) return;
+    setFiCloudStatus('Syncing latest…', false);
+    try {
+      const dl = await window.TGISCloud.readFile(prof, state.cloudFileId);
+      const fileObj = (dl && dl.file) ? dl.file : dl;
+      if (!fileObj || !fileObj.content) throw new Error('Empty Drive file');
+      loadProjectPayload(JSON.parse(String(fileObj.content)));
+      state.cloudUpdatedAt = fileObj.updatedAt || new Date().toISOString();
+      state.cloudSyncedSig = computeFlightCloudSyncSig();
+      await flushAutoSaveNow();
+      document.getElementById('cloud-modal').classList.add('hidden');
+      showToast(`Synced ${state.cloudFileName || 'project'}`);
+    } catch (err) {
+      setFiCloudStatus(err && err.message ? err.message : String(err), true);
+    }
+  });
+  document.getElementById('fi-setup-profile-select')?.addEventListener('change', (e) => {
+    populateFiCloudSetupForm(e.target.value);
+  });
+  document.getElementById('btn-fi-setup-new')?.addEventListener('click', () => {
+    populateFiCloudSetupForm('__new__');
+    document.getElementById('fi-setup-name')?.focus();
+  });
+  document.getElementById('btn-fi-setup-del')?.addEventListener('click', () => {
+    const id = document.getElementById('fi-setup-profile-select')?.value;
+    if (!id || id === '__new__' || !window.TGISCloud) return;
+    if (!confirm('Delete this Drive profile?')) return;
+    window.TGISCloud.deleteProfile(id);
+    populateFiCloudSetupForm();
+    setFiCloudStatus('Profile deleted', false);
+  });
+  document.getElementById('btn-fi-setup-copy')?.addEventListener('click', async () => {
+    const name = (document.getElementById('fi-setup-name')?.value || '').trim();
+    const url = (document.getElementById('fi-setup-url')?.value || '').trim();
+    if (!url || !window.TGISCloud || !window.TGISCloud.encodeShareConfig) {
+      setFiCloudStatus('Enter Web App URL first', true);
+      return;
+    }
+    const code = window.TGISCloud.encodeShareConfig({ name: name || 'TGIS Drive', url });
+    try {
+      await navigator.clipboard.writeText(code);
+      setFiCloudStatus('Config copied', false);
+    } catch (_) {
+      prompt('Copy config code:', code);
+    }
+  });
+  document.getElementById('btn-fi-setup-paste')?.addEventListener('click', async () => {
+    if (!window.TGISCloud || !window.TGISCloud.decodeShareConfig) return;
+    const raw = (window.TGISPlatform && window.TGISPlatform.promptText)
+      ? await window.TGISPlatform.promptText('Paste shared config code:', '')
+      : prompt('Paste shared config code:');
+    if (!raw) return;
+    try {
+      const cfg = window.TGISCloud.decodeShareConfig(raw);
+      populateFiCloudSetupForm('__new__');
+      if (document.getElementById('fi-setup-name')) document.getElementById('fi-setup-name').value = cfg.name || '';
+      if (document.getElementById('fi-setup-url')) document.getElementById('fi-setup-url').value = cfg.url || '';
+      setFiCloudStatus('Config loaded — enter PIN & Save', false);
+    } catch (err) {
+      setFiCloudStatus(err && err.message ? err.message : 'Invalid config code', true);
+    }
+  });
+  document.getElementById('btn-fi-setup-save')?.addEventListener('click', async () => {
+    if (!window.TGISCloud) return;
+    const selVal = document.getElementById('fi-setup-profile-select')?.value;
+    const name = (document.getElementById('fi-setup-name')?.value || '').trim() || 'TGIS Drive';
+    const pin = (document.getElementById('fi-setup-pin')?.value || '').trim();
+    const url = (document.getElementById('fi-setup-url')?.value || '').trim();
+    if (!url) { setFiCloudStatus('Web App URL required', true); return; }
+    setFiCloudStatus('Testing connection…', false);
+    try {
+      const existing = (selVal && selVal !== '__new__') ? window.TGISCloud.getProfileById(selVal) : null;
+      const draft = { ...(existing || {}), name, pin, url };
+      const pingRes = await window.TGISCloud.ping(draft);
+      if (pingRes && pingRes.rootFolderId) draft.rootFolderId = pingRes.rootFolderId;
+      if (pingRes && pingRes.rootFolderName) draft.rootFolderName = pingRes.rootFolderName;
+      const saved = window.TGISCloud.upsertProfile(draft);
+      if (saved && saved.id) window.TGISCloud.setActiveProfile(saved.id);
+      populateFiCloudSetupForm(saved && saved.id);
+      setFiCloudStatus(`Connected (${draft.rootFolderName || 'Drive'})`, false);
+    } catch (err) {
+      setFiCloudStatus(err && err.message ? err.message : 'Connection failed', true);
+    }
+  });
+  document.getElementById('cloud-profile-select').addEventListener('change', (e) => {
+    if (window.TGISCloud) window.TGISCloud.setActiveProfile(e.target.value);
+    state.cloudBreadcrumb = [];
+    browseCloudFolder('', false);
+  });
+  document.getElementById('btn-cloud-refresh').addEventListener('click', () => {
+    const prof = window.TGISCloud.getProfileById(document.getElementById('cloud-profile-select').value);
+    if (prof && typeof window.TGISCloud.invalidateFolderCache === 'function') {
+      window.TGISCloud.invalidateFolderCache(prof.id);
+    }
+    browseCloudFolder(state.cloudBrowsedFolderId || state.cloudFolderId || '', true);
+  });
   document.getElementById('btn-cloud-new-folder').addEventListener('click', async () => {
     const name = (window.TGISPlatform && window.TGISPlatform.promptText)
       ? await window.TGISPlatform.promptText('New folder name:', '')
       : prompt('New folder name:');
     if (!name || !name.trim()) return;
     const prof = window.TGISCloud.getProfileById(document.getElementById('cloud-profile-select').value); if (!prof) return;
-    try { await window.TGISCloud.createFolder(prof, state.cloudFolderId, name.trim()); await browseCloudFolder(state.cloudFolderId); } catch (err) { showToast(err.message); }
+    const targetDir = state.cloudBrowsedFolderId || state.cloudFolderId || '';
+    try { await window.TGISCloud.createFolder(prof, targetDir, name.trim()); await browseCloudFolder(targetDir, true); } catch (err) { showToast(err.message); }
   });
   document.getElementById('cloud-save-name').addEventListener('input', updateCloudSaveHereBtnLabel);
   document.getElementById('btn-cloud-save-here').addEventListener('click', async () => {
@@ -2741,35 +3336,62 @@ function initListeners() {
     let fileName = document.getElementById('cloud-save-name').value.trim() || 'FlightIndex.json';
     if (!/\.json$/i.test(fileName)) fileName += '.json';
     const lowerName = fileName.toLowerCase();
+    const targetFolderId = state.cloudBrowsedFolderId || '';
     const files = Array.isArray(state.cloudFolderFiles) ? state.cloudFolderFiles : [];
     const nameMatch = files.find((f) => String(f.name || '').toLowerCase() === lowerName);
+    const sameProfile = typeof window.TGISCloud.isSameCloudProfile === 'function'
+      ? window.TGISCloud.isSameCloudProfile({ profileId: state.cloudProfileId, profileUrl: state.cloudProfileUrl, rootFolderId: state.cloudRootFolderId }, prof)
+      : (state.cloudProfileId === prof.id);
+    const sameFolder = !targetFolderId || targetFolderId === state.cloudFolderId;
     let targetFileId = '';
     if (nameMatch && nameMatch.id) {
       targetFileId = nameMatch.id;
     } else if (
       state.cloudFileId &&
-      state.cloudProfileId === prof.id &&
+      sameProfile &&
+      sameFolder &&
       String(state.cloudFileName || '').toLowerCase() === lowerName
     ) {
       targetFileId = state.cloudFileId;
     }
     const isOverwrite = Boolean(targetFileId);
+    const expectedUpdatedAt = (targetFileId && targetFileId === state.cloudFileId) ? (state.cloudUpdatedAt || '') : '';
+    const saveOnce = async (forceFlag) => {
+      const payload = buildProjectPayload();
+      if (!isOverwrite) payload.cloudLink = null;
+      return await window.TGISCloud.saveTextFile(prof, {
+        fileId: targetFileId,
+        folderId: targetFolderId,
+        fileName,
+        content: JSON.stringify(payload),
+        mimeType: 'application/json',
+        expectedUpdatedAt,
+        force: Boolean(forceFlag),
+        overwriteByName: isOverwrite ? undefined : false
+      });
+    };
     showToast(`${isOverwrite ? 'Overwriting' : 'Uploading'} ${fileName}...`, 0);
     try {
-      const res = await window.TGISCloud.saveTextFile(prof, {
-        fileId: targetFileId,
-        folderId: state.cloudFolderId,
-        fileName,
-        content: JSON.stringify(buildProjectPayload()),
-        mimeType: 'application/json',
-        force: true
-      });
+      let res = await saveOnce(false);
+      if (res && res.conflict) {
+        const tStr = window.TGISCloud.formatCloudTime ? window.TGISCloud.formatCloudTime(res.remoteUpdatedAt) : res.remoteUpdatedAt;
+        if (!confirm(`"${fileName}" was updated on Google Drive at ${tStr}. Overwrite Drive with this device's version?`)) {
+          showToast('Save cancelled — click Load on the file to pull latest from Drive');
+          return;
+        }
+        res = await saveOnce(true);
+      }
       const savedFile = (res && res.file) || res || {};
       state.cloudProfileId = prof.id;
+      state.cloudProfileUrl = prof.url || '';
+      state.cloudRootFolderId = prof.rootFolderId || '';
+      state.cloudFolderId = targetFolderId;
       state.cloudFileId = savedFile.id || targetFileId || state.cloudFileId;
       state.cloudFileName = savedFile.name || fileName;
+      state.cloudUpdatedAt = savedFile.updatedAt || new Date().toISOString();
+      state.cloudSyncedSig = computeFlightCloudSyncSig();
       await flushAutoSaveNow();
-      await browseCloudFolder(state.cloudFolderId);
+      await browseCloudFolder(targetFolderId, true);
       showToast(`${isOverwrite ? 'Overwrote' : 'Saved'} ${state.cloudFileName} on Drive`);
     } catch (err) { showToast(err.message); }
   });
@@ -2797,7 +3419,7 @@ function initListeners() {
     if (eoHint) {
       const cnt = preview.eoPointCount || 0;
       eoHint.textContent = cnt > 2000
-        ? `(${cnt.toLocaleString()} pts — ใหญ่ อาจหน่วงบน iPad)`
+        ? `(${cnt.toLocaleString()} pts — large, may slow down on iPad)`
         : (cnt > 0 ? `(${cnt.toLocaleString()} pts)` : '');
       eoHint.style.color = cnt > 2000 ? 'var(--warn)' : '';
     }
@@ -2806,7 +3428,7 @@ function initListeners() {
     const epLayers = preview.layers.filter((l) => l.bridgeKey && l.bridgeKey.startsWith('fi_endpoints::'));
     const eoLayers = preview.layers.filter((l) => l.bridgeKey && l.bridgeKey.startsWith('fi_eo::'));
     if (!preview.layers.length) {
-      sumEl.textContent = 'ยังไม่มีแนวบินหรือระวาง L7018 กรุณานำเข้าไฟล์ EO หรือ SHP ก่อน';
+      sumEl.textContent = 'No flight lines or L7018 sheets yet. Import EO or SHP first.';
       if (btnEl) btnEl.disabled = true;
       return;
     }
@@ -2994,4 +3616,67 @@ async function applyOverviewBridgeHandoff(payload) {
       console.warn('[TGISBridge] Failed to consume overview handoff:', err);
     }
   }
+  // Background Auto-Sync check for Drive-linked Flight Index project
+  let fiLastSyncCheckAt = 0;
+  let fiSyncChecking = false;
+  async function checkFlightIndexCloudUpdate(forceCheck = false) {
+    if (fiSyncChecking || isBooting) return;
+    if (!state.cloudFileId || !window.TGISCloud || typeof window.TGISCloud.getFileMeta !== 'function') return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    const now = Date.now();
+    if (!forceCheck && (now - fiLastSyncCheckAt) < 15000) return;
+    const prof = typeof window.TGISCloud.findMatchingProfile === 'function'
+      ? window.TGISCloud.findMatchingProfile({
+          profileId: state.cloudProfileId,
+          profileUrl: state.cloudProfileUrl,
+          rootFolderId: state.cloudRootFolderId
+        })
+      : window.TGISCloud.getActiveProfile();
+    if (!prof || !prof.url) return;
+    fiSyncChecking = true;
+    fiLastSyncCheckAt = now;
+    try {
+      const metaRes = await window.TGISCloud.getFileMeta(prof, state.cloudFileId, {
+        folderId: state.cloudFolderId || '',
+        kind: 'project',
+        timeoutMs: 10000
+      });
+      if (metaRes && metaRes.ok && metaRes.file && metaRes.file.updatedAt) {
+        const rMs = Date.parse(metaRes.file.updatedAt);
+        const lMs = Date.parse(state.cloudUpdatedAt || '');
+        if (isFinite(rMs) && (!isFinite(lMs) || rMs > lMs + 1500)) {
+          const isDirtyLocally = Boolean(state.cloudSyncedSig && state.cloudSyncedSig !== computeFlightCloudSyncSig());
+          if (isDirtyLocally) {
+            const tStr = window.TGISCloud.formatCloudTime ? window.TGISCloud.formatCloudTime(metaRes.file.updatedAt) : metaRes.file.updatedAt;
+            if (!confirm(`Newer version of "${state.cloudFileName || state.projectName}" found on Google Drive (${tStr}).\nReplace local unsaved edits with the latest Drive version?`)) {
+              return;
+            }
+          }
+          const dl = await window.TGISCloud.readFile(prof, state.cloudFileId);
+          const contentStr = (dl && dl.file && dl.file.content) || dl.content || '';
+          if (contentStr) {
+            loadProjectPayload(JSON.parse(contentStr));
+            state.cloudProfileId = prof.id;
+            state.cloudProfileUrl = prof.url || '';
+            state.cloudRootFolderId = prof.rootFolderId || '';
+            state.cloudFileId = (dl && dl.file && dl.file.id) || state.cloudFileId;
+            state.cloudFileName = (dl && dl.file && dl.file.name) || state.cloudFileName;
+            state.cloudUpdatedAt = (dl && dl.file && dl.file.updatedAt) || metaRes.file.updatedAt;
+            state.cloudSyncedSig = computeFlightCloudSyncSig();
+            await flushAutoSaveNow();
+            const tStr = window.TGISCloud.formatCloudTime ? window.TGISCloud.formatCloudTime(state.cloudUpdatedAt) : '';
+            showToast(`Synced latest Flight Index from Drive${tStr ? ' (' + tStr + ')' : ''}`);
+          }
+        }
+      }
+    } catch (_) {
+    } finally {
+      fiSyncChecking = false;
+    }
+  }
+  setTimeout(() => checkFlightIndexCloudUpdate(true), 700);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkFlightIndexCloudUpdate(false);
+  });
+  window.addEventListener('focus', () => checkFlightIndexCloudUpdate(false));
 })();

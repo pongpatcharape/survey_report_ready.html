@@ -747,6 +747,8 @@ let attrSelEnd = null;    // { r, c }
 let attrEditingCell = null; // { r, c, inputEl }
 let attrRenderCache = { lyr: null, displayFeats: [], keys: [], canReorder: false, pageStart: 0, pageEnd: 0 };
 let attrRangeDragging = false;
+let attrRangeDragPointerId = null;
+let attrPenSelectedOnDown = false;
 let attrModalFullscreen = false;
 let attrPage = 0;
 let attrPageSize = 100;
@@ -1006,10 +1008,13 @@ function applyAttrSelectionVisuals() {
           handle.className = 'sheet-range-handle';
           handle.title = 'Drag to select range';
           handle.addEventListener('pointerdown', (ev) => {
+            if (ev.button && ev.button !== 0) return;
             ev.preventDefault();
             ev.stopPropagation();
             attrRangeDragging = true;
-            try { handle.setPointerCapture(ev.pointerId); } catch (_) {}
+            attrRangeDragPointerId = ev.pointerId;
+            // Capture on persistent bodyEl instead of handle (which gets replaced during selection redraw)
+            try { bodyEl.setPointerCapture(ev.pointerId); } catch (_) {}
           });
           td.appendChild(handle);
         }
@@ -1422,6 +1427,7 @@ function startAttrColDrag(e, th, bodyEl) {
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onUp);
+    window.removeEventListener('blur', onUp);
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     th.classList.remove('is-col-dragging');
     clearDrop();
@@ -1455,6 +1461,7 @@ function startAttrColDrag(e, th, bodyEl) {
   window.addEventListener('pointermove', onMove, { passive: true });
   window.addEventListener('pointerup', onUp);
   window.addEventListener('pointercancel', onUp);
+  window.addEventListener('blur', onUp);
 }
 
 function startAttrRowDrag(e, handle, bodyEl) {
@@ -1540,6 +1547,7 @@ function startAttrRowDrag(e, handle, bodyEl) {
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onUp);
+    window.removeEventListener('blur', onUp);
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     srcTr.classList.remove('is-row-dragging');
     clearDrop();
@@ -1577,6 +1585,7 @@ function startAttrRowDrag(e, handle, bodyEl) {
   window.addEventListener('pointermove', onMove, { passive: true });
   window.addEventListener('pointerup', onUp);
   window.addEventListener('pointercancel', onUp);
+  window.addEventListener('blur', onUp);
 }
 
 function ensureAttrTableDelegation() {
@@ -1608,12 +1617,19 @@ function ensureAttrTableDelegation() {
       if (e.pointerType === 'touch') return;
       if (e.button !== 0) return;
       e.preventDefault();
+      const wasSoleActive = Boolean(
+        attrSelAnchor && attrSelEnd &&
+        attrSelAnchor.r === r && attrSelAnchor.c === c &&
+        attrSelEnd.r === r && attrSelEnd.c === c
+      );
+      attrPenSelectedOnDown = (e.pointerType === 'pen' && !wasSoleActive && !e.shiftKey);
       if (e.shiftKey && attrSelAnchor) {
         attrSelEnd = { r, c };
       } else {
         attrSelAnchor = { r, c };
         attrSelEnd = { r, c };
         attrRangeDragging = true;
+        attrRangeDragPointerId = e.pointerId;
       }
       applyAttrSelectionVisuals();
     }
@@ -1683,11 +1699,15 @@ function ensureAttrTableDelegation() {
       const alreadyActive = attrSelAnchor && attrSelEnd &&
         attrSelAnchor.r === r && attrSelAnchor.c === c &&
         attrSelEnd.r === r && attrSelEnd.c === c;
+      if (attrPenSelectedOnDown) {
+        attrPenSelectedOnDown = false;
+        return;
+      }
       if (!alreadyActive) {
         attrSelAnchor = { r, c };
         attrSelEnd = { r, c };
         applyAttrSelectionVisuals();
-      } else if (e.pointerType === 'touch' || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) {
+      } else if (e.pointerType === 'touch' || e.pointerType === 'pen' || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) {
         openInlineCellEditor(r, c);
       }
     }

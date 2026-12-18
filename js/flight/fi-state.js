@@ -497,7 +497,23 @@ function defaultLayoutBoxes(orient, setupOverride) {
   };
 }
 
+function detectInitialUtmZone() {
+  try {
+    const raw = localStorage.getItem('tgis_geostudio_v2');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Number(parsed.utmZone) === 48) return 48;
+    }
+  } catch (_) {}
+  return 47;
+}
+
+function getActiveUtmZone() {
+  return Number(state && state.utmZone) === 48 ? 48 : 47;
+}
+
 const state = {
+  utmZone: detectInitialUtmZone(),
   l7018Idx: null,
   mode: 'map',           // 'map' | 'layout'
   mapTab: 'flights',     // 'flights' | 'inspector'
@@ -583,8 +599,13 @@ const state = {
   // Cloud
   cloudFileId: '',
   cloudFolderId: '',
+  cloudBrowsedFolderId: '',
   cloudFileName: '',
   cloudProfileId: '',
+  cloudProfileUrl: '',
+  cloudRootFolderId: '',
+  cloudUpdatedAt: '',
+  cloudSyncedSig: '',
   cloudBreadcrumb: []
 };
 
@@ -598,7 +619,6 @@ const fiIdbStore = (window.TGISStorage && typeof window.TGISStorage.createIdbSto
   ? window.TGISStorage.createIdbStore({ dbName: IDB_NAME, storeName: IDB_STORE, version: 1, keyPath: 'id', timeoutMs: 4000 })
   : null;
 let toastTimer = null;
-let idbHandle = null;
 let idbWriteChain = Promise.resolve();
 let saveTimer = null;
 let isBooting = true;
@@ -844,11 +864,6 @@ function showToast(msg, ms = 2400) {
 // ------------------------------------------------------------------------
 // Multi-Project IndexedDB Auto-Save Engine (delegated to shared TGISStorage)
 // ------------------------------------------------------------------------
-function openIdb() {
-  if (fiIdbStore) return fiIdbStore.open();
-  return Promise.resolve(null);
-}
-
 async function idbGet(id) {
   if (fiIdbStore) {
     const db = await fiIdbStore.open();
@@ -1005,7 +1020,12 @@ function resetStateForBlankProject(opts) {
   state.cloudFileId = '';
   state.cloudFileName = '';
   state.cloudFolderId = '';
+  state.cloudBrowsedFolderId = '';
   state.cloudProfileId = '';
+  state.cloudProfileUrl = '';
+  state.cloudRootFolderId = '';
+  state.cloudUpdatedAt = '';
+  state.cloudSyncedSig = '';
   state.mapCam = { zoom: 1, panX: 0, panY: 0 };
   if (!preserveUndo) undoStack.length = 0;
   updateUndoBtn();
@@ -1257,6 +1277,7 @@ function buildProjectPayload() {
   return {
     type: 'tgis-flight-index-v1',
     savedAt: new Date().toISOString(),
+    utmZone: getActiveUtmZone(),
     lineOrder: state.lineOrder,
     pageSetup: state.pageSetup,
     pageBorder: state.pageBorder,
@@ -1298,9 +1319,13 @@ function buildProjectPayload() {
     lineOverrides: state.lineOverrides, labelOverrides: state.labelOverrides,
     cloudLink: state.cloudFileId ? {
       profileId: state.cloudProfileId || '',
+      profileUrl: state.cloudProfileUrl || '',
+      rootFolderId: state.cloudRootFolderId || '',
       folderId: state.cloudFolderId || '',
       fileId: state.cloudFileId || '',
-      fileName: state.cloudFileName || ''
+      fileName: state.cloudFileName || '',
+      updatedAt: state.cloudUpdatedAt || '',
+      syncedSig: state.cloudSyncedSig || ''
     } : null
   };
 }
@@ -1322,6 +1347,8 @@ function syncAllInputsFromState() {
   document.getElementById('rng-pb-margin').value = pb.margin ?? 14;
   document.getElementById('val-pb-margin').textContent = String(pb.margin ?? 14);
   document.getElementById('sel-line-order').value = state.lineOrder;
+  const selUtm = document.getElementById('sel-utm-zone');
+  if (selUtm) selUtm.value = String(getActiveUtmZone());
   document.getElementById('chk-show-line-num').checked = state.showLineNumbers;
   document.getElementById('chk-show-all-eo-map').checked = !!state.showAllEoPoints;
   document.getElementById('chk-show-all-eo-lay').checked = !!state.showAllEoPoints;
@@ -1366,6 +1393,7 @@ function syncAllInputsFromState() {
 
 function loadProjectPayload(p, skipSave = false) {
   if (!p || p.type !== 'tgis-flight-index-v1') throw new Error('Invalid Flight Index project file');
+  state.utmZone = Number(p.utmZone) === 48 ? 48 : (Number(p.utmZone) === 47 ? 47 : detectInitialUtmZone());
   state.lineOrder = p.lineOrder || 'auto';
   state.pageSetup = {
     ...defaultPageSetup(),
@@ -1416,14 +1444,22 @@ function loadProjectPayload(p, skipSave = false) {
   state.lineOverrides = p.lineOverrides || {}; state.labelOverrides = p.labelOverrides || {};
   if (p.cloudLink && p.cloudLink.fileId) {
     state.cloudProfileId = p.cloudLink.profileId || '';
+    state.cloudProfileUrl = p.cloudLink.profileUrl || '';
+    state.cloudRootFolderId = p.cloudLink.rootFolderId || '';
     state.cloudFolderId = p.cloudLink.folderId || '';
     state.cloudFileId = p.cloudLink.fileId || '';
     state.cloudFileName = p.cloudLink.fileName || '';
+    state.cloudUpdatedAt = p.cloudLink.updatedAt || '';
+    state.cloudSyncedSig = p.cloudLink.syncedSig || '';
   } else {
     state.cloudProfileId = '';
+    state.cloudProfileUrl = '';
+    state.cloudRootFolderId = '';
     state.cloudFolderId = '';
     state.cloudFileId = '';
     state.cloudFileName = '';
+    state.cloudUpdatedAt = '';
+    state.cloudSyncedSig = '';
   }
   state.selectedCorridorKey = ''; state.selectedLabelKey = ''; state.timelineOpen = false;
   state.mapCam = { zoom: 1, panX: 0, panY: 0 };

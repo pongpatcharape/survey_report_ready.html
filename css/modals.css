@@ -63,6 +63,15 @@
   -webkit-backdrop-filter: none;
 }
 
+/* Avoid full-screen live GPU backdrop-blur compositing over map canvas on iPad Safari */
+@media (pointer: coarse) {
+  .attr-modal-backdrop {
+    background-color: rgba(15, 23, 42, 0.42);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
 .attr-modal-backdrop.is-fullscreen {
   padding: 0;
 }
@@ -1224,10 +1233,23 @@ table.attr-grid tbody select:focus {
   }
   .tb-pane-scroll select,
   .tb-pane-scroll input[type="text"],
-  .tb-pane-scroll input[type="number"] {
-    font-size: 13px;
+  .tb-pane-scroll input[type="number"],
+  .attr-modal input[type="text"],
+  .attr-modal input[type="number"],
+  .attr-modal input[type="search"],
+  .attr-modal input[type="url"],
+  .attr-modal input[type="date"],
+  .attr-modal select,
+  .attr-modal textarea,
+  .sheet-cell-editor {
+    font-size: 16px;
     min-height: 36px;
     padding: 6px 9px;
+  }
+  .attr-modal .sheet-row-act-btn,
+  .attr-modal .row-drag-handle {
+    min-width: 28px;
+    min-height: 28px;
   }
   .tb-check-row {
     min-height: 36px;

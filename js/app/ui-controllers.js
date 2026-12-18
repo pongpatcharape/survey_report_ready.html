@@ -265,21 +265,21 @@ function syncMapDrawDockOnly() {
 
   if (statusEl) {
     if (isVertexSelected) {
-      statusEl.textContent = 'Vertex · พร้อมแก้ไข';
+      statusEl.textContent = 'Vertex · Ready';
     } else if (penFreehandEnabled && isPencilMode && (canCreateFreehand || canReshapeFreehand)) {
-      statusEl.textContent = 'Freehand · ลากปากกา';
+      statusEl.textContent = 'Freehand · Draw';
     } else if (!isPencilMode) {
       statusEl.textContent = hasAim
-        ? `เล็งพร้อม · ${ptCount} จุด`
-        : `Touch · ${ptCount} จุด`;
+        ? `Aim Ready · ${ptCount} pt${ptCount === 1 ? '' : 's'}`
+        : `Touch · ${ptCount} pt${ptCount === 1 ? '' : 's'}`;
     } else {
       statusEl.textContent = drawShape === 'point' && isCreateSketch
-        ? 'Pencil · แตะปักจุด'
-        : `Pencil · ${ptCount} จุด`;
+        ? 'Pencil · Tap to place'
+        : `Pencil · ${ptCount} pt${ptCount === 1 ? '' : 's'}`;
     }
   }
 
-  // Show "ปักจุด" button in Touch Draw mode (or whenever touchAimPoint is parked)
+  // Show "Add Pt" button in Touch Draw mode (or whenever touchAimPoint is parked)
   const showAddPt = (isCreateSketch || isReshapeSketch) && (!isPencilMode || hasAim);
   if (btnAddPt) {
     btnAddPt.classList.toggle('hidden', !showAddPt);
@@ -301,7 +301,7 @@ function syncMapDrawDockOnly() {
     else if (drawShape === 'rect2') minReq = 2;
     else if (drawShape === 'rect3') minReq = 3;
     btnFinish.disabled = ptCount < minReq;
-    if (finishLbl) finishLbl.textContent = isReshapeSketch ? 'ปรับรูป' : 'จบการวาด';
+    if (finishLbl) finishLbl.textContent = isReshapeSketch ? 'Reshape' : 'Finish';
   }
 
   if (btnDelVtx) {
@@ -361,12 +361,24 @@ function bindEvents() {
     renderMapPage();
     markLayoutDirty();
     if (typeof refreshProjectCloudStatusUI === 'function') refreshProjectCloudStatusUI();
+    if (typeof checkAndSyncProjectFromCloud === 'function') {
+      checkAndSyncProjectFromCloud(proj, { silent: true, forceCheck: true, autoPullIfClean: true });
+    }
   });
 
   const topbarSaveProjBtn = document.getElementById('btn-topbar-save-project');
   if (topbarSaveProjBtn) {
     topbarSaveProjBtn.addEventListener('click', () => {
       saveProjectToCloud(currentProject());
+    });
+  }
+
+  const topbarSyncProjBtn = document.getElementById('btn-topbar-sync-project');
+  if (topbarSyncProjBtn) {
+    topbarSyncProjBtn.addEventListener('click', () => {
+      if (typeof checkAndSyncProjectFromCloud === 'function') {
+        checkAndSyncProjectFromCloud(currentProject(), { silent: false, forceCheck: true, autoPullIfClean: true });
+      }
     });
   }
 
@@ -408,7 +420,7 @@ function bindEvents() {
     revealBtn.disabled = !canDelete;
     onlyOneHint.classList.toggle('hidden', canDelete);
     document.getElementById('proj-del-warning-text').innerHTML =
-      `กำลังจะลบโปรเจกต์ <b>"${escapeXml(proj.name || 'Untitled')}"</b> (${(proj.layers || []).length} เลเยอร์, ${featTotal} ฟีเจอร์) ออกจากเครื่องอย่างถาวร แนะนำให้กด <b>Backup (.gpkg)</b> เก็บไว้ก่อนหากยังต้องใช้งานต่อ`;
+      `Permanently delete <b>"${escapeXml(proj.name || 'Untitled')}"</b> (${(proj.layers || []).length} layers, ${featTotal} features). Export <b>Backup (.gpkg)</b> first if needed.`;
 
     // Update Storage Health Meter
     const badgeEl = document.getElementById('proj-storage-badge');
@@ -469,9 +481,18 @@ function bindEvents() {
     const copy = JSON.parse(JSON.stringify(src));
     copy.id = 'proj_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
     copy.name = `${src.name} (Copy)`;
-    // Unlink cloned project from original Drive file so saving it never overwrites the source
+    // Unlink cloned project and its layers from original Drive files & local .gpkg tables so saving copy never overwrites source
     copy.projectDriveFileId = '';
     copy.cloud = null;
+    delete copy._cloudRemoteNewer;
+    if (Array.isArray(copy.layers)) {
+      copy.layers.forEach((lyr) => {
+        if (!lyr || typeof lyr !== 'object') return;
+        delete lyr.cloud;
+        delete lyr.localGpkgSource;
+        delete lyr._cloudRemoteNewer;
+      });
+    }
     store.projects.push(copy);
     store.activeProjectId = copy.id;
     saveStore();
@@ -913,18 +934,58 @@ function bindEvents() {
         if (parsed && parsed.type === 'GISReportStudioProject') {
           recordKind = 'project';
           await rehydrateSmartProjectPayload(parsed);
-          importJsonFileObject(parsed, f.name);
-          const loadedProj = currentProject();
-          if (loadedProj) {
-            markProjectCloudSynced(loadedProj, {
+          const existingProj = (store.projects || []).find((p) => getProjectDriveFileId(p) === f.id);
+          if (existingProj && parsed.project && Array.isArray(parsed.project.layers)) {
+            // Smart Upsert: update existing Drive-linked project in-place instead of creating duplicates in dropdown
+            const remote = typeof normalizeProject === 'function' ? normalizeProject(parsed.project) : parsed.project;
+            const keepId = existingProj.id;
+            Object.keys(existingProj).forEach((k) => { delete existingProj[k]; });
+            Object.assign(existingProj, remote, { id: keepId });
+            if (typeof normalizeProject === 'function') normalizeProject(existingProj);
+            if (Array.isArray(undoStack)) {
+              for (let i = undoStack.length - 1; i >= 0; i--) {
+                if (undoStack[i] && undoStack[i].projectId === keepId) undoStack.splice(i, 1);
+              }
+            }
+            store.activeProjectId = keepId;
+            markProjectCloudSynced(existingProj, {
               profileId: profile.id,
+              profileUrl: profile.url || '',
+              rootFolderId: profile.rootFolderId || '',
               fileId: f.id,
               folderId: targetFolderId || profile.projectsFolderId || profile.rootFolderId || '',
               fileName: f.name,
               updatedAt: f.updatedAt
             });
+            selectedFeatureRef = null;
+            selectedFeatureRefs = [];
+            selectedVertex = null;
+            selectedElementId = existingProj.layoutElements && existingProj.layoutElements[0] ? existingProj.layoutElements[0].id : null;
+            if (!restoreMapViewFromProject(existingProj)) {
+              mapView = { tx: 60, ty: 50, k: 1 };
+            }
             saveStore();
+            renderProjectDropdown();
+            renderMapPage();
+            markLayoutDirty();
             refreshProjectCloudStatusUI();
+            showStatus(`Synced project "${existingProj.name}" from ${profile.name}`, false);
+          } else {
+            importJsonFileObject(parsed, f.name);
+            const loadedProj = currentProject();
+            if (loadedProj) {
+              markProjectCloudSynced(loadedProj, {
+                profileId: profile.id,
+                profileUrl: profile.url || '',
+                rootFolderId: profile.rootFolderId || '',
+                fileId: f.id,
+                folderId: targetFolderId || profile.projectsFolderId || profile.rootFolderId || '',
+                fileName: f.name,
+                updatedAt: f.updatedAt
+              });
+              saveStore();
+              refreshProjectCloudStatusUI();
+            }
           }
         } else {
           recordKind = 'layer';
@@ -948,37 +1009,70 @@ function bindEvents() {
             });
           });
           const meta = parsed.tgisLayerMeta || {};
-          const color = CATEGORY_PALETTE[proj.layers.length % CATEGORY_PALETTE.length];
-          const gKind = meta.geometryType || window.TGISGeo.inferLayerGeomType(normFeats, 'polygon');
-          const lyr = createDefaultLayer(meta.name || window.TGISIO.stripExt(f.name), normFeats, {
-            group: meta.group || '',
-            geometryType: gKind,
-            fillColor: color,
-            fillOpacity: gKind === 'point' ? 0.85 : 0.35,
-            strokeColor: gKind === 'point' ? '#ffffff' : color,
-            strokeWidth: gKind === 'line' ? 2.4 : 1.8
-          });
-          if (meta.symbology) lyr.symbology = meta.symbology;
-          if (meta.labels) lyr.labels = meta.labels;
-          if (meta.fieldSchema) lyr.fieldSchema = meta.fieldSchema;
-          if (meta.visible !== undefined) lyr.visible = Boolean(meta.visible);
-          markLayerCloudSynced(lyr, {
-            provider: 'gdrive',
-            profileId: profile.id,
-            fileId: f.id,
-            folderId: targetFolderId || profile.layersFolderId || profile.rootFolderId || '',
-            fileName: f.name,
-            updatedAt: f.updatedAt
-          });
-          pushUndo({ kind: 'layer-add', layerId: lyr.id, prevActiveLayerId: proj.activeLayerId });
-          proj.layers.unshift(lyr);
-          proj.activeLayerId = lyr.id;
-          saveStore();
-          syncMapToolbarUI();
-          if (wasEmpty) { proj.baseBounds = null; resetMapView(); }
-          renderMapPage();
-          markLayoutDirty();
-          showStatus(`Loaded "${lyr.name}" from ${profile.name}`, false);
+          const existingLyr = (proj.layers || []).find((l) => l && l.cloud && l.cloud.fileId === f.id);
+          if (existingLyr) {
+            // Smart Upsert: update existing Drive-linked layer in-place instead of duplicating
+            pushUndo({ kind: 'layer-edit', layer: existingLyr });
+            existingLyr.features = normFeats;
+            if (meta.symbology) existingLyr.symbology = meta.symbology;
+            if (meta.labels) existingLyr.labels = meta.labels;
+            if (meta.fieldSchema) existingLyr.fieldSchema = meta.fieldSchema;
+            if (meta.group !== undefined) existingLyr.group = String(meta.group || '').trim();
+            if (meta.visible !== undefined) existingLyr.visible = Boolean(meta.visible);
+            if (typeof normalizeLayer === 'function') normalizeLayer(existingLyr);
+            invalidateLayerSpatialIndex(existingLyr);
+            markLayerCloudSynced(existingLyr, {
+              provider: 'gdrive',
+              profileId: profile.id,
+              profileUrl: profile.url || '',
+              rootFolderId: profile.rootFolderId || '',
+              fileId: f.id,
+              folderId: targetFolderId || profile.layersFolderId || profile.rootFolderId || '',
+              fileName: f.name,
+              updatedAt: f.updatedAt
+            });
+            proj.activeLayerId = existingLyr.id;
+            saveStore();
+            syncMapToolbarUI();
+            renderMapPage();
+            markLayoutDirty();
+            showStatus(`Synced "${existingLyr.name}" from ${profile.name}`, false);
+          } else {
+            const color = CATEGORY_PALETTE[proj.layers.length % CATEGORY_PALETTE.length];
+            const gKind = meta.geometryType || window.TGISGeo.inferLayerGeomType(normFeats, 'polygon');
+            const lyr = createDefaultLayer(meta.name || window.TGISIO.stripExt(f.name), normFeats, {
+              group: meta.group || '',
+              geometryType: gKind,
+              fillColor: color,
+              fillOpacity: gKind === 'point' ? 0.85 : 0.35,
+              strokeColor: gKind === 'point' ? '#ffffff' : color,
+              strokeWidth: gKind === 'line' ? 2.4 : 1.8
+            });
+            if (meta.symbology) lyr.symbology = meta.symbology;
+            if (meta.labels) lyr.labels = meta.labels;
+            if (meta.fieldSchema) lyr.fieldSchema = meta.fieldSchema;
+            if (meta.visible !== undefined) lyr.visible = Boolean(meta.visible);
+            if (typeof normalizeLayer === 'function') normalizeLayer(lyr);
+            markLayerCloudSynced(lyr, {
+              provider: 'gdrive',
+              profileId: profile.id,
+              profileUrl: profile.url || '',
+              rootFolderId: profile.rootFolderId || '',
+              fileId: f.id,
+              folderId: targetFolderId || profile.layersFolderId || profile.rootFolderId || '',
+              fileName: f.name,
+              updatedAt: f.updatedAt
+            });
+            pushUndo({ kind: 'layer-add', layerId: lyr.id, prevActiveLayerId: proj.activeLayerId });
+            proj.layers.unshift(lyr);
+            proj.activeLayerId = lyr.id;
+            saveStore();
+            syncMapToolbarUI();
+            if (wasEmpty) { proj.baseBounds = null; resetMapView(); }
+            renderMapPage();
+            markLayoutDirty();
+            showStatus(`Loaded "${lyr.name}" from ${profile.name}`, false);
+          }
         }
       }
       window.TGISCloud.recordRecentFile(profile.id, {
@@ -1269,7 +1363,7 @@ function bindEvents() {
       }
       const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('cloud-index') : 0;
       try {
-        const idxRes = await window.TGISCloud.listAllFilesIndex(profile, { forceRefresh: false });
+        const idxRes = await window.TGISCloud.listAllFilesIndex(profile, { forceRefresh: true });
         updateCloudCacheBadge(idxRes._cachedAt, idxRes._fromCache);
         if (cloudSearchQuery) {
           renderCloudSearchOrRecentView();
@@ -1379,6 +1473,23 @@ function bindEvents() {
       folderId: cloudCurrentFolderId || undefined
     });
   });
+
+  const pullProjBtn = document.getElementById('btn-cloud-pull-project');
+  if (pullProjBtn) {
+    pullProjBtn.addEventListener('click', async () => {
+      if (isCloudImporting) return;
+      if (typeof checkAndSyncProjectFromCloud === 'function') {
+        const res = await checkAndSyncProjectFromCloud(currentProject(), {
+          silent: false,
+          forceCheck: true,
+          autoPullIfClean: true
+        });
+        if (res && res.projectPulled) {
+          document.getElementById('gdrive-modal').classList.add('hidden');
+        }
+      }
+    });
+  }
 
   const saveProjCopyBtn = document.getElementById('btn-cloud-save-project-copy');
   if (saveProjCopyBtn) {
@@ -2102,12 +2213,29 @@ function bindEvents() {
       }
     });
   }, { passive: true });
-  const stopAttrRangeDrag = () => {
+  const stopAttrRangeDrag = (ev) => {
+    if (!attrRangeDragging) return;
+    if (ev && ev.type !== 'blur' && attrRangeDragPointerId !== null && ev.pointerId !== undefined && ev.pointerId !== attrRangeDragPointerId) {
+      return;
+    }
+    const bodyEl = document.getElementById('attr-table-body');
+    if (bodyEl && attrRangeDragPointerId !== null) {
+      try {
+        if (bodyEl.hasPointerCapture && bodyEl.hasPointerCapture(attrRangeDragPointerId)) {
+          bodyEl.releasePointerCapture(attrRangeDragPointerId);
+        }
+      } catch (_) {}
+    }
     attrRangeDragging = false;
+    attrRangeDragPointerId = null;
     if (attrRangeRaf) { cancelAnimationFrame(attrRangeRaf); attrRangeRaf = 0; }
   };
+  window.addEventListener('touchmove', (e) => {
+    if (attrRangeDragging && e.cancelable) e.preventDefault();
+  }, { passive: false });
   window.addEventListener('pointerup', stopAttrRangeDrag);
   window.addEventListener('pointercancel', stopAttrRangeDrag);
+  window.addEventListener('blur', stopAttrRangeDrag);
 
   // Attribute Table Pager Controls
   const attrPrevBtn = document.getElementById('btn-attr-page-prev');
@@ -2709,7 +2837,7 @@ function bindEvents() {
       statusEl.textContent = 'Creating layer file on Google Drive…';
       const prof = window.TGISCloud.getActiveProfile();
       const folderId = document.getElementById('new-layer-cloud-folder').value || prof.layersFolderId || prof.rootFolderId || '';
-      const ok = await saveLayerToStorage(lyr, { profile: prof, folderId });
+      const ok = await saveLayerToStorage(lyr, { profile: prof, folderId, overwriteByName: false });
       confirmBtn.disabled = false;
       if (!ok) {
         statusEl.style.color = 'var(--danger)';
@@ -2753,13 +2881,13 @@ function bindEvents() {
   let activeGpTool = 'dissolve';
 
   const GP_TOOL_INFO = {
-    dissolve:     { desc: 'Dissolve — หลอมรวมเส้นขอบแปลงที่ติด/ทับกันเป็นแผ่นเดียว (ทั้งหมดหรือแยกตามคอลัมน์) → สร้าง Layer ใหม่', suffix: '_dissolved' },
-    merge:        { desc: 'Merge — รวม 2 Layer ขึ้นไป (ชนิดเดียวกัน) มาอยู่ใน Layer ใหม่ชั้นเดียวโดยไม่ยุบเส้นขอบ', suffix: '_merged' },
-    clip:         { desc: 'Clip — ตัดข้อมูล Input (Point / Line / Polygon) ให้เหลือเฉพาะส่วนที่อยู่ด้านในกรอบ Mask', suffix: '_clipped' },
-    erase:        { desc: 'Erase — หักพื้นที่ที่ทับกับ Erase Layer ออก (เช่น work_area ลบ complete = พื้นที่คงเหลือ)', suffix: '_erased' },
-    intersect:    { desc: 'Intersect — หาส่วนที่ทับซ้อนกันพร้อมนำคอลัมน์ Attribute ของทั้ง 2 Layer มารวมกัน', suffix: '_intersect' },
-    buffer:       { desc: 'Buffer — สร้างระยะกันชนรอบ Point / Line / Polygon รองรับหน่วย m, km และ NM', suffix: '_buffer' },
-    spatial_join: { desc: 'Spatial Join — ดึงคอลัมน์ Attribute จาก Join Layer มาแปะให้ Target Layer โดยไม่ตัดรูปทรงเดิม', suffix: '_sjoin' }
+    dissolve:     { desc: 'Merge adjacent or overlapping polygons into one layer (all or by field).', suffix: '_dissolved' },
+    merge:        { desc: 'Combine two or more layers of the same geometry type into one layer.', suffix: '_merged' },
+    clip:         { desc: 'Clip input features to the boundary of a mask polygon layer.', suffix: '_clipped' },
+    erase:        { desc: 'Subtract areas overlapping an erase polygon layer.', suffix: '_erased' },
+    intersect:    { desc: 'Extract overlapping geometry and combine attributes from both layers.', suffix: '_intersect' },
+    buffer:       { desc: 'Generate buffer zones around features (m, km, or NM).', suffix: '_buffer' },
+    spatial_join: { desc: 'Transfer attributes from a join layer onto target features.', suffix: '_sjoin' }
   };
 
   function getScopedFeaturesForLayer(lyr, scope) {
@@ -2793,8 +2921,8 @@ function bindEvents() {
     fi: 'Flight Index Studio'
   };
   const TB_EXTRA_HELP = {
-    notam: 'สร้างขอบเขต NOTAM 4 มุม (DMS) พร้อมไฟล์ ZIP 3 รายการ (Yellow Area KML, Red NOTAM & Pins KML, และ Excel .xlsx)',
-    fi: 'เครื่องมือแยกโปรเจกต์รายบล็อก นำเข้า EO (.txt), ต่อแนวบินอัตโนมัติ, ตรวจ Gap, และจัดหน้า Layout/Export JPG & PDF ในตัว'
+    notam: 'Generate 4-corner NOTAM boundary (DMS) and export KML/Excel ZIP.',
+    fi: 'Import EO (.txt), stitch flight lines, check gaps, and export print layouts.'
   };
 
   function syncToolboxHeader() {
@@ -3466,8 +3594,8 @@ function bindEvents() {
       syncMapToolbarUI();
       showStatus(
         stylusInputMode === 'pencil'
-          ? 'โหมด Apple Pencil: ปากกาวาด/แก้ไข · นิ้ว 1-2 นิ้วแพน/ซูม'
-          : 'โหมดนิ้ววาด (Touch): ลากเล็งเป้าเยื้องแล้วกด "ปักจุด" · 2 นิ้วซูม',
+          ? 'Apple Pencil mode: pen draws/edits · 1–2 fingers pan/zoom'
+          : 'Touch Draw mode: drag reticle and tap "Add Pt" · 2 fingers zoom',
         false
       );
     });
@@ -3483,8 +3611,8 @@ function bindEvents() {
     renderMapReticleOnly();
     showStatus(
       penFreehandEnabled
-        ? 'เปิดโหมด Freehand — ลากเส้น/รูปต่อเนื่องด้วย Apple Pencil แล้วปล่อยเพื่อบันทึก'
-        : 'ปิดโหมด Freehand — กลับสู่การปักจุดทีละจุด',
+        ? 'Freehand enabled — drag continuously with Apple Pencil to draw'
+        : 'Freehand disabled — tap to place vertices',
       false
     );
   };
@@ -3662,7 +3790,7 @@ function bindEvents() {
     const q = (document.getElementById('map-search-input').value || '').trim();
     const box = document.getElementById('map-search-results');
     if (!q) {
-      box.innerHTML = 'พิมพ์เลขระวาง (เช่น 52441, 5244 I), ชื่อจังหวัด หรือวางพิกัด DD / DMS / UTM';
+      box.innerHTML = 'Search sheet code (e.g. 52441, 5244 I), province, or DD / DMS / UTM coordinates';
       return;
     }
     const projData = currentProject();
@@ -3693,7 +3821,7 @@ function bindEvents() {
       `).join('');
     }
     if (!html) {
-      html = `<div style="padding:8px;text-align:center;color:var(--fg-muted);">ไม่พบข้อมูล "${escapeXml(q)}"</div>`;
+      html = `<div style="padding:8px;text-align:center;color:var(--fg-muted);">No results for "${escapeXml(q)}"</div>`;
     }
     box.innerHTML = html;
 
@@ -3783,7 +3911,7 @@ function bindEvents() {
       if (measurePoints.length < 3) {
         out.textContent = `${measurePoints.length} pt(s) — tap ${3 - measurePoints.length} more for area`;
       } else {
-        out.textContent = `${m.areaSqKm.toFixed(3)} km² · ${m.thaiAreaText} (รอบรูป ${m.perimeterKm.toFixed(2)} km)`;
+        out.textContent = `${m.areaSqKm.toFixed(3)} km² · ${m.thaiAreaText} (Perimeter ${m.perimeterKm.toFixed(2)} km)`;
       }
     } else {
       if (measurePoints.length < 2) {
@@ -3856,8 +3984,15 @@ function bindEvents() {
     } else if (entry.kind === 'layer-edit') {
       const restored = JSON.parse(entry.layerJson);
       const li = proj.layers.findIndex((l) => l.id === entry.layerId);
-      if (li >= 0) proj.layers[li] = restored;
-      else proj.layers.unshift(restored);
+      if (li >= 0) {
+        // Preserve latest cloud sync metadata & localGpkgSource so Undo after Save never reverts updatedAt
+        const curLyr = proj.layers[li];
+        if (curLyr && curLyr.cloud) restored.cloud = { ...curLyr.cloud };
+        if (curLyr && curLyr.localGpkgSource) restored.localGpkgSource = { ...curLyr.localGpkgSource };
+        proj.layers[li] = restored;
+      } else {
+        proj.layers.unshift(restored);
+      }
       invalidateLayerSpatialIndex(restored);
     } else if (entry.kind === 'layer-add') {
       proj.layers = proj.layers.filter((l) => l.id !== entry.layerId);
@@ -5349,24 +5484,26 @@ syncReportModeButtons();
 renderProjectDropdown();
 setActivePage(store.activePage);
 
-window.addEventListener('resize', () => {
-  const p = currentProject();
-  if (store.activePage === 'map') {
-    renderMapCanvas(p, getEditorProjection(p));
-  } else {
-    scheduleLayoutMapAndGridRender();
-  }
-});
-
-if (typeof ResizeObserver !== 'undefined') {
-  const stageRo = new ResizeObserver(() => {
+let viewportStageRedrawRaf = 0;
+function scheduleViewportStageRedraw() {
+  if (viewportStageRedrawRaf) return;
+  viewportStageRedrawRaf = requestAnimationFrame(() => {
+    viewportStageRedrawRaf = 0;
+    if (typeof invalidateSvgCtmCache === 'function') invalidateSvgCtmCache();
     const p = currentProject();
+    if (!p) return;
     if (store.activePage === 'map') {
       renderMapCanvas(p, getEditorProjection(p));
     } else {
       scheduleLayoutMapAndGridRender();
     }
   });
+}
+
+window.addEventListener('resize', scheduleViewportStageRedraw, { passive: true });
+
+if (typeof ResizeObserver !== 'undefined') {
+  const stageRo = new ResizeObserver(scheduleViewportStageRedraw);
   const mapSt = document.getElementById('mapStage');
   const repWrap = document.getElementById('report-paper-wrap');
   if (mapSt) stageRo.observe(mapSt);
@@ -5449,6 +5586,7 @@ async function applyFlightIndexBridgeHandoff(payload) {
       existing.geometryType = spec.geometryType || existing.geometryType;
       existing.features = normFeats;
       existing.visible = true;
+      if (typeof invalidateLayerSpatialIndex === 'function') invalidateLayerSpatialIndex(existing);
       if (existing.symbology) {
         existing.symbology.mode = st.mode || existing.symbology.mode || 'single';
         if (existing.symbology.single) {
@@ -5528,6 +5666,7 @@ async function applyFlightIndexBridgeHandoff(payload) {
         legEl.title = payload.legendTitle || legEl.title || 'คำอธิบายสัญลักษณ์';
         if (payload.legendNote !== undefined) legEl.rightNote = payload.legendNote;
         legEl.items = payload.flightLegendRows.map((r) => ({
+          symbol: 'line',
           kind: 'line',
           color: r.color || '#2457a7',
           text: r.bsNote ? `${r.label} (${r.bsNote})` : r.label
@@ -5541,6 +5680,8 @@ async function applyFlightIndexBridgeHandoff(payload) {
     if (idbSaveTimer) { clearTimeout(idbSaveTimer); idbSaveTimer = null; }
     idbPendingSave = false;
     await writeStoreToIdb(store);
+    if (typeof refreshLayerCloudBadges === 'function') refreshLayerCloudBadges();
+    if (typeof refreshProjectCloudStatusUI === 'function') refreshProjectCloudStatusUI();
     setActivePage('map');
     renderMapPage();
     zoomToLayers(proj, importedLayers);
@@ -5573,12 +5714,14 @@ window.__TGIS_OVERVIEW_BRIDGE__ = {
     const savedIdb = await readStoreFromIdb();
     if (savedIdb && Array.isArray(savedIdb.projects) && savedIdb.projects.length) {
       store = normalizeLoadedStore(savedIdb);
+      idbHydrated = true;
       await rehydratePresetLayers(store);
       restoreMapViewFromProject(currentProject());
       syncUtmZoneUI();
       renderProjectDropdown();
       setActivePage(store.activePage);
     } else {
+      idbHydrated = true;
       if (!currentProject().layers.length) {
         await autoLoadGithubReferenceLayersIfNeeded();
       }
@@ -5604,10 +5747,30 @@ window.__TGIS_OVERVIEW_BRIDGE__ = {
         console.warn('[TGISBridge] Failed to consume flight handoff:', err);
       }
     }
+
+    // Background Auto-Sync check on startup so PC/iPad immediately picks up newer Drive edits
+    if (typeof checkAndSyncProjectFromCloud === 'function') {
+      setTimeout(() => {
+        checkAndSyncProjectFromCloud(currentProject(), { silent: true, forceCheck: true, autoPullIfClean: true });
+      }, 650);
+    }
   } finally {
+    idbHydrated = true;
     if (typeof endMapBusy === 'function') endMapBusy(busyId);
   }
 })();
+
+// Background Auto-Sync check when returning to TGIS tab / window (e.g., after editing on iPad)
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && idbHydrated && typeof checkAndSyncProjectFromCloud === 'function') {
+    checkAndSyncProjectFromCloud(currentProject(), { silent: true, forceCheck: false, autoPullIfClean: true });
+  }
+});
+window.addEventListener('focus', () => {
+  if (idbHydrated && typeof checkAndSyncProjectFromCloud === 'function') {
+    checkAndSyncProjectFromCloud(currentProject(), { silent: true, forceCheck: false, autoPullIfClean: true });
+  }
+});
 
 // Landscape / Desktop Collapsible Sidebar Handles
 (function initLandscapeDockToggles() {
@@ -5666,8 +5829,12 @@ window.__TGIS_OVERVIEW_BRIDGE__ = {
     }
   }
 
+  function isPortraitSheetViewport() {
+    return Boolean(window.matchMedia && window.matchMedia('(max-width: 980px), (max-width: 1080px) and (orientation: portrait)').matches);
+  }
+
   function isCompactLandscape() {
-    return window.innerWidth >= 981 && window.innerWidth <= 1260;
+    return !isPortraitSheetViewport() && window.innerWidth >= 981 && window.innerWidth <= 1260;
   }
 
   function saveDockState() {
@@ -5723,7 +5890,6 @@ window.__TGIS_OVERVIEW_BRIDGE__ = {
   if (isCompactLandscape() && !dockState.mapLeft && !dockState.mapRight) {
     dockState.mapRight = true;
   }
-  let dockResizeTimer = null;
   const handleViewportChange = () => {
     let changed = false;
     if (isCompactLandscape() && !dockState.mapLeft && !dockState.mapRight) {
@@ -5734,20 +5900,10 @@ window.__TGIS_OVERVIEW_BRIDGE__ = {
       applyDockState(true);
       return;
     }
-    if (dockResizeTimer) clearTimeout(dockResizeTimer);
-    dockResizeTimer = setTimeout(() => {
-      dockResizeTimer = null;
-      const p = currentProject();
-      if (!p) return;
-      if (store.activePage === 'map') {
-        renderMapCanvas(p, getEditorProjection(p));
-      } else {
-        renderLayoutMapCanvas(p);
-      }
-    }, 120);
+    scheduleViewportStageRedraw();
   };
-  window.addEventListener('resize', handleViewportChange);
-  window.addEventListener('orientationchange', handleViewportChange);
+  window.addEventListener('resize', handleViewportChange, { passive: true });
+  window.addEventListener('orientationchange', handleViewportChange, { passive: true });
 
   applyDockState(false);
 })();
@@ -5833,9 +5989,10 @@ window.__TGIS_OVERVIEW_BRIDGE__ = {
       setTimeout(() => topbar.classList.remove('open'), 0);
     }
   });
-  // Clean up Portrait bottom-sheet & menu state when rotating iPad to Landscape (> 980px)
+  // Clean up Portrait bottom-sheet & menu state when rotating iPad to Landscape
   window.addEventListener('resize', () => {
-    if (window.innerWidth > 980) {
+    const isPortraitSheet = Boolean(window.matchMedia && window.matchMedia('(max-width: 980px), (max-width: 1080px) and (orientation: portrait)').matches);
+    if (!isPortraitSheet) {
       if (cur() !== 'none') setSheet('none');
       if (topbar.classList.contains('open')) {
         topbar.classList.remove('open');
@@ -6058,16 +6215,43 @@ window.__TGIS_OVERVIEW_BRIDGE__ = {
   });
   // 6. Global Escape Key Handler for All Backdrop Modals
   const ESC_CLOSE_MODALS = [
-    { modalId: 'cloud-conflict-modal', closeBtnId: 'btn-conflict-cancel' },
-    { modalId: 'csv-import-modal', closeBtnId: 'btn-csv-cancel' },
+    { modalId: 'cloud-conflict-modal', closeBtnId: 'btn-cloud-conflict-close' },
+    { modalId: 'save-to-gpkg-modal', closeBtnId: 'btn-save-to-gpkg-close' },
+    { modalId: 'new-gpkg-modal', closeBtnId: 'btn-new-gpkg-close' },
+    { modalId: 'csv-import-modal', closeBtnId: 'btn-csv-import-close' },
     { modalId: 'new-layer-modal', closeBtnId: 'btn-new-layer-close' },
-    { modalId: 'project-manage-modal', closeBtnId: 'btn-proj-manage-close' },
+    { modalId: 'project-manage-modal', closeBtnId: 'btn-project-manage-close' },
     { modalId: 'layout-tpl-modal', closeBtnId: 'btn-layout-tpl-close' },
-    { modalId: 'export-modal', closeBtnId: 'btn-export-close' },
+    { modalId: 'export-modal', closeBtnId: 'btn-export-modal-close' },
     { modalId: 'toolbox-modal', closeBtnId: 'btn-toolbox-close' },
-    { modalId: 'gdrive-modal', closeBtnId: 'btn-gdrive-close' }
+    { modalId: 'gdrive-modal', closeBtnId: 'btn-gdrive-close' },
+    { modalId: 'attr-modal', closeBtnId: 'btn-attr-close' }
   ];
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') {
+      const openModals = Array.from(document.querySelectorAll('[role="dialog"][aria-modal="true"]:not(.hidden)'));
+      const activeModal = openModals[openModals.length - 1];
+      if (activeModal) {
+        const focusables = Array.from(activeModal.querySelectorAll(
+          'button:not([disabled]):not(.hidden), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )).filter((el) => el.offsetParent !== null);
+        if (focusables.length) {
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (!activeModal.contains(document.activeElement)) {
+            e.preventDefault();
+            first.focus();
+          } else if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }
+      return;
+    }
     if (e.key !== 'Escape') return;
     for (let i = 0; i < ESC_CLOSE_MODALS.length; i++) {
       const item = ESC_CLOSE_MODALS[i];
@@ -6081,4 +6265,39 @@ window.__TGIS_OVERVIEW_BRIDGE__ = {
       }
     }
   });
+
+  // 7. Automatic Focus Management (Move focus into opened modal & restore trigger focus on close)
+  if (typeof MutationObserver === 'function') {
+    const modalFocusObserver = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        const el = m.target;
+        if (!el || !el.classList) continue;
+        const isHidden = el.classList.contains('hidden');
+        if (!isHidden && !el.__tgisWasOpen) {
+          el.__tgisWasOpen = true;
+          el.__tgisPrevFocus = document.activeElement;
+          requestAnimationFrame(() => {
+            if (el.classList.contains('hidden') || el.contains(document.activeElement)) return;
+            const first = el.querySelector(
+              'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]):not(.hidden), [tabindex]:not([tabindex="-1"])'
+            );
+            if (first && first.offsetParent !== null) {
+              try { first.focus(); } catch (_) {}
+            }
+          });
+        } else if (isHidden && el.__tgisWasOpen) {
+          el.__tgisWasOpen = false;
+          const prev = el.__tgisPrevFocus;
+          el.__tgisPrevFocus = null;
+          if (prev && prev.isConnected && typeof prev.focus === 'function') {
+            try { prev.focus(); } catch (_) {}
+          }
+        }
+      }
+    });
+    document.querySelectorAll('[role="dialog"][aria-modal="true"]').forEach((dlg) => {
+      dlg.__tgisWasOpen = !dlg.classList.contains('hidden');
+      modalFocusObserver.observe(dlg, { attributes: true, attributeFilter: ['class'] });
+    });
+  }
 })();

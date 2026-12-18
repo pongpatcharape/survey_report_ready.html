@@ -435,7 +435,7 @@ async function createBlankGpkgDesktop(opts) {
     {
       category: 'gpkg',
       defaultDir: options.defaultDir || undefined,
-      title: 'สร้างไฟล์ GeoPackage (.gpkg) ใหม่ — TGIS'
+      title: 'New GeoPackage (.gpkg) — TGIS'
     }
   );
   if (!saveRes || saveRes.cancelled || !saveRes.ok) {
@@ -606,6 +606,40 @@ function inferGeomKindFromGpkgName(rawTypeName) {
   return 'polygon';
 }
 
+function computeLayerGpkgSig(lyr) {
+  if (!lyr) return '';
+  if (window.TGISCloud && typeof window.TGISCloud.computeLayerSignature === 'function') {
+    return window.TGISCloud.computeLayerSignature(lyr);
+  }
+  const feats = typeof liveFeatures === 'function' ? liveFeatures(lyr) : (lyr.features || []);
+  const str = JSON.stringify({
+    n: lyr.name || '',
+    s: lyr.fieldSchema || {},
+    l: lyr.labels || {},
+    y: lyr.symbology || {},
+    f: feats.map((f) => [f && f.geometry, f && f.properties])
+  });
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `${feats.length}:${(h >>> 0).toString(36)}`;
+}
+
+function isLayerGpkgDirty(lyr) {
+  const src = lyr && lyr.localGpkgSource;
+  if (!src || !src.filePath || !src.tableName) return false;
+  const curSig = computeLayerGpkgSig(lyr);
+  if (!src.syncedSig) {
+    src.syncedSig = curSig;
+    return false;
+  }
+  return curSig !== src.syncedSig;
+}
+window.computeLayerGpkgSig = computeLayerGpkgSig;
+window.isLayerGpkgDirty = isLayerGpkgDirty;
+
 function makeUniqueLayerName(projData, desiredName) {
   const base = String(desiredName || 'Layer').trim() || 'Layer';
   const existing = new Set((projData.layers || []).map((l) => String(l.name || '').toLowerCase()));
@@ -628,6 +662,7 @@ function importGpkgSingleLayerPayload(payload, opts) {
   const busyId = typeof beginMapBusy === 'function' ? beginMapBusy('import-gpkg-layer') : 0;
   try {
     const importZone = detectUtmZoneFromSrsId(payload.srsId);
+    const importCrsOpts = { utmZone: importZone, srsId: Number(payload.srsId) || 0 };
     const lyrMeta = payload.layerMeta && typeof payload.layerMeta === 'object' ? payload.layerMeta : null;
     const colKeyMap = (lyrMeta && lyrMeta.colKeyMap) || {};
     const cols = Array.isArray(payload.columns) ? payload.columns : [];
@@ -656,7 +691,7 @@ function importGpkgSingleLayerPayload(payload, opts) {
       if (!Array.isArray(row) || geomIdx < 0) continue;
       const rawGeom = row[geomIdx];
       const decoded = decodeGeoPackageGeometry(rawGeom);
-      const mp = normalizeGeometry(decoded, importZone);
+      const mp = normalizeGeometry(decoded, importCrsOpts);
       if (!mp) continue;
 
       const props = {
@@ -703,13 +738,14 @@ function importGpkgSingleLayerPayload(payload, opts) {
       if (lyrMeta.symbology) lyr.symbology = lyrMeta.symbology;
       if (lyrMeta.labels) lyr.labels = lyrMeta.labels;
       lyr.fieldSchema = { ...inferredFieldSchema, ...(lyrMeta.fieldSchema || {}) };
+      if (typeof normalizeLayer === 'function') normalizeLayer(lyr);
     } else {
       lyr.fieldSchema = inferredFieldSchema;
       const keys = getLayerPropertyKeys(lyr);
       if (keys.length) lyr.labels.field = keys[0];
     }
 
-    // Remember local PC GeoPackage origin so user can 1-click Save edits back to this table
+    // Remember local PC GeoPackage origin so user can Save edits back to this table
     if (payload.filePath && payload.tableName) {
       lyr.localGpkgSource = {
         filePath: String(payload.filePath),
@@ -717,7 +753,8 @@ function importGpkgSingleLayerPayload(payload, opts) {
         tableName: String(payload.tableName),
         geomColumn: String(payload.geomColumn || 'geom'),
         geometryType: String(payload.geometryType || 'MULTIPOLYGON'),
-        srsId: Number.isFinite(Number(payload.srsId)) ? Number(payload.srsId) : 4326
+        srsId: Number.isFinite(Number(payload.srsId)) ? Number(payload.srsId) : 4326,
+        syncedSig: computeLayerGpkgSig(lyr)
       };
     }
 
@@ -831,12 +868,12 @@ async function saveLayerToLocalGpkgDesktop(lyr, targetOpts) {
     ? window.TGISPlatform.getDesktopCatalogApi()
     : null;
   if (!catalogApi || typeof catalogApi.writeGpkgLayer !== 'function') {
-    const msg = 'กรุณาปิดแล้วเปิดแอป TGIS PC ใหม่ (Restart) เพื่อให้โมดูลบันทึก .gpkg โหลดเข้า Electron ครับ';
+    const msg = 'Please restart TGIS Desktop to load the .gpkg writer module.';
     showStatus(msg, true);
     return { ok: false, needsRestart: true, error: msg };
   }
   if (!lyr) {
-    const msg = 'ไม่มี Layer ที่เลือกอยู่';
+    const msg = 'No layer selected.';
     showStatus(msg, true);
     return { ok: false, error: msg };
   }
@@ -846,7 +883,7 @@ async function saveLayerToLocalGpkgDesktop(lyr, targetOpts) {
   const filePath = String(opts.filePath || src.filePath || '').trim();
   const tableName = String(opts.tableName || src.tableName || sanitizeGpkgIdent(lyr.name, new Set(), 'layer')).trim();
   if (!filePath || !tableName) {
-    const msg = 'ไม่ได้ระบุไฟล์ .gpkg หรือชื่อตารางปลายทาง';
+    const msg = 'Target .gpkg file or table name not specified.';
     showStatus(msg, true);
     return { ok: false, error: msg };
   }
@@ -872,7 +909,7 @@ async function saveLayerToLocalGpkgDesktop(lyr, targetOpts) {
       return res;
     }
     if (!res || !res.ok) {
-      showStatus((res && res.error) || 'บันทึก Layer ลง .gpkg ไม่สำเร็จ', true);
+      showStatus((res && res.error) || 'Failed to save layer to .gpkg', true);
       return res || { ok: false, error: 'Unknown write error' };
     }
 
@@ -882,7 +919,8 @@ async function saveLayerToLocalGpkgDesktop(lyr, targetOpts) {
       tableName: res.tableName,
       geomColumn: res.geomColumn,
       geometryType: res.geometryType,
-      srsId: 4326
+      srsId: 4326,
+      syncedSig: computeLayerGpkgSig(lyr)
     };
     saveStore();
     if (typeof window.__tgisCatalogNotifySavedFile === 'function') {
@@ -898,8 +936,8 @@ async function saveLayerToLocalGpkgDesktop(lyr, targetOpts) {
   } catch (err) {
     const errMsg = err && err.message ? err.message : String(err);
     const friendly = /No handler registered|is not a function/i.test(errMsg)
-      ? 'กรุณาปิดแล้วเปิดแอป TGIS PC ใหม่ (Restart) เพื่อให้ Electron โหลดตัวบันทึก .gpkg เวอร์ชันล่าสุดครับ'
-      : `บันทึก .gpkg ไม่สำเร็จ: ${errMsg}`;
+      ? 'Please restart TGIS Desktop to load the latest .gpkg writer.'
+      : `Failed to save .gpkg: ${errMsg}`;
     showStatus(friendly, true);
     return { ok: false, error: friendly };
   } finally {
@@ -923,9 +961,9 @@ async function importGpkgArrayBuffer(arrayBuffer, filename) {
       }
     } catch (_) {}
 
-    // 2. Discover all feature layers from gpkg_contents + gpkg_geometry_columns
+    // 2. Discover all feature layers from gpkg_contents + gpkg_geometry_columns (including per-layer srs_id)
     const tblRes = db.exec(`
-      SELECT c.table_name, c.identifier, c.description, g.column_name
+      SELECT c.table_name, c.identifier, c.description, g.column_name, COALESCE(g.srs_id, c.srs_id, 4326) AS srs_id
       FROM gpkg_contents c
       JOIN gpkg_geometry_columns g ON c.table_name = g.table_name
       WHERE c.data_type = 'features';
@@ -935,7 +973,6 @@ async function importGpkgArrayBuffer(arrayBuffer, filename) {
       return;
     }
 
-    const importZone = store.utmZone === 48 ? 48 : 47;
     const importedLayers = [];
     const rowsByTable = new Map();
     tblRes[0].values.forEach((row) => rowsByTable.set(String(row[0]), row));
@@ -949,7 +986,9 @@ async function importGpkgArrayBuffer(arrayBuffer, filename) {
 
     for (let ti = 0; ti < orderedNames.length; ti++) {
       const tableName = orderedNames[ti];
-      const [, identifier, description, geomCol] = rowsByTable.get(tableName);
+      const [, identifier, description, geomCol, rawSrsId] = rowsByTable.get(tableName);
+      const layerSrsId = Number(rawSrsId) || 4326;
+      const layerCrsOpts = { utmZone: detectUtmZoneFromSrsId(layerSrsId), srsId: layerSrsId };
       const lyrMeta = (tgisMeta && tgisMeta.layers && tgisMeta.layers[tableName]) || null;
       const colKeyMap = (lyrMeta && lyrMeta.colKeyMap) || {};
 
@@ -981,7 +1020,7 @@ async function importGpkgArrayBuffer(arrayBuffer, filename) {
         const row = vals[ri];
         const rawGeom = row[geomIdx];
         const decoded = decodeGeoPackageGeometry(rawGeom);
-        const mp = normalizeGeometry(decoded, importZone);
+        const mp = normalizeGeometry(decoded, layerCrsOpts);
         if (!mp) continue;
 
         const props = {
@@ -1024,6 +1063,7 @@ async function importGpkgArrayBuffer(arrayBuffer, filename) {
         if (lyrMeta.symbology) lyr.symbology = lyrMeta.symbology;
         if (lyrMeta.labels) lyr.labels = lyrMeta.labels;
         lyr.fieldSchema = { ...inferredFieldSchema, ...(lyrMeta.fieldSchema || {}) };
+        if (typeof normalizeLayer === 'function') normalizeLayer(lyr);
       } else {
         lyr.fieldSchema = inferredFieldSchema;
         const keys = getLayerPropertyKeys(lyr);
@@ -1103,7 +1143,7 @@ function importJsonFileObject(data, filename) {
 
   // Full Studio Project restore
   if (data.type === 'GISReportStudioProject' && data.project && Array.isArray(data.project.layers)) {
-    const importedProj = data.project;
+    const importedProj = typeof normalizeProject === 'function' ? normalizeProject(data.project) : data.project;
     importedProj.id = 'proj_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
     const legacyCloudFileId = (importedProj.cloud && typeof importedProj.cloud === 'object' && importedProj.cloud.fileId)
       ? String(importedProj.cloud.fileId).trim()
@@ -1124,6 +1164,7 @@ function importJsonFileObject(data, filename) {
     store.activeProjectId = importedProj.id;
     selectedFeatureRef = null;
     selectedVertex = null;
+    selectedElementId = importedProj.layoutElements && importedProj.layoutElements[0] ? importedProj.layoutElements[0].id : null;
     mapView = { tx: 60, ty: 50, k: 1 };
     saveStore();
     renderProjectDropdown();
@@ -1308,48 +1349,67 @@ const REPO_PRESET_MAP = {
 };
 
 function detectUnmodifiedPresetPath(lyr) {
-  if (!lyr) return '';
+  if (!lyr || lyr._repoPresetDirty) return '';
+  const allFeats = Array.isArray(lyr.features) ? lyr.features : [];
   const live = liveFeatures(lyr);
+  // If any feature was soft-deleted or had a label moved, never strip its features
+  if (live.length !== allFeats.length) return '';
+  if (live.some((f) => f && f.properties && (f.properties._lbl_lon !== undefined || f.properties._lbl_lat !== undefined))) {
+    return '';
+  }
   if (lyr._repoPreset && lyr._repoPreset.path) {
     if (live.length !== lyr._repoPreset.count) return '';
     const loadedMs = Number(lyr._repoPreset.loadedAt) || 0;
     const edited = live.some((f) => {
       const u = f.properties && f.properties.updated ? Date.parse(f.properties.updated) : 0;
-      return isFinite(u) && loadedMs > 0 && u > loadedMs + 2500;
+      if (!isFinite(u) || u <= 0) return false;
+      // If loadedAt is missing (legacy IDB snapshot), treat any explicit updated timestamp as edited
+      return loadedMs > 0 ? (u > loadedMs + 2500) : true;
     });
     return edited ? '' : lyr._repoPreset.path;
   }
   const key = String(lyr.name || '').trim().toLowerCase();
   const preset = REPO_PRESET_MAP[key];
   if (preset && live.length === preset.count && !lyr.cloud) {
+    const hasUpdated = live.some((f) => f && f.properties && f.properties.updated);
+    if (hasUpdated) return '';
     return preset.path;
   }
   return '';
 }
 
-function buildSmartCloudProjectJson(projData) {
+function buildSmartCloudProjectJson(projData, opts) {
+  const o = opts && typeof opts === 'object' ? opts : {};
   let strippedRefs = 0;
   const lightLayers = (projData.layers || []).map((lyr) => {
+    const cleanLyr = { ...lyr };
+    delete cleanLyr._cloudRemoteNewer;
     const refPath = detectUnmodifiedPresetPath(lyr);
     if (refPath) {
       strippedRefs++;
       return {
-        ...lyr,
+        ...cleanLyr,
         features: [],
         _repoPresetRef: refPath
       };
     }
-    return lyr;
+    return cleanLyr;
   });
+  const projSnap = {
+    ...projData,
+    layers: lightLayers
+  };
+  delete projSnap._cloudRemoteNewer;
+  if (o.stripProjectCloudLink) {
+    projSnap.projectDriveFileId = '';
+    projSnap.cloud = null;
+  }
   const payload = {
     type: 'GISReportStudioProject',
     version: 1,
     smartRef: strippedRefs > 0,
     exportedAt: new Date().toISOString(),
-    project: {
-      ...projData,
-      layers: lightLayers
-    }
+    project: projSnap
   };
   return { json: JSON.stringify(payload), strippedRefs };
 }

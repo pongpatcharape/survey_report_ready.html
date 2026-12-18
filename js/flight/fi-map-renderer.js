@@ -99,11 +99,22 @@ function applyMapInteractTransform() {
   }
 }
 
+let mapZoomLabelEl = null;
+let lastMapZoomLabelTxt = '';
+
 function scheduleMapInteractFrame() {
   if (mapInteractRaf) return;
   mapInteractRaf = requestAnimationFrame(() => {
     mapInteractRaf = 0;
     applyMapInteractTransform();
+    const zTxt = Math.round(state.mapCam.zoom * 100) + '%';
+    if (zTxt !== lastMapZoomLabelTxt) {
+      lastMapZoomLabelTxt = zTxt;
+      if (!mapZoomLabelEl || !mapZoomLabelEl.isConnected) {
+        mapZoomLabelEl = document.getElementById('map-zoom-label');
+      }
+      if (mapZoomLabelEl) mapZoomLabelEl.textContent = zTxt;
+    }
   });
 }
 
@@ -1171,13 +1182,16 @@ function initViewports() {
     }
   };
 
-  // Prevent native iPadOS Safari pinch zoom from fighting custom viewport gestures
+  // Prevent native iPadOS Safari pinch zoom & Windows Chromium middle-click autoscroll
   const blockNativeGesture = (ev) => { ev.preventDefault(); };
+  const blockMiddleAutoscroll = (ev) => { if (ev.button === 1) ev.preventDefault(); };
 
-  // 1) Map Viewport: Wheel zoom, hardened 2-finger pinch-zoom & smooth 2<->1 finger pan
+  // 1) Map Viewport: Wheel zoom, hardened 2-finger pinch-zoom & smooth 2<->1 finger / middle-mouse pan
   const mv = document.getElementById('map-viewport');
   mv.addEventListener('gesturestart', blockNativeGesture, { passive: false });
   mv.addEventListener('gesturechange', blockNativeGesture, { passive: false });
+  mv.addEventListener('mousedown', blockMiddleAutoscroll);
+  mv.addEventListener('auxclick', blockMiddleAutoscroll);
   mv.addEventListener('wheel', (ev) => {
     ev.preventDefault();
     zoomMapAround(state.mapCam.zoom * (ev.deltaY < 0 ? 1.18 : 1 / 1.18), ev.clientX, ev.clientY, true);
@@ -1199,6 +1213,10 @@ function initViewports() {
     mPinch = {
       pairIds: [id0, id1],
       d0: Math.max(8, Math.hypot(p1.x - p0.x, p1.y - p0.y)),
+      rectLeft: rect.left,
+      rectTop: rect.top,
+      viewW: mv.clientWidth || rect.width || 800,
+      viewH: mv.clientHeight || rect.height || 600,
       sx0: mx0 - rect.left,
       sy0: my0 - rect.top,
       zoom0: state.mapCam.zoom,
@@ -1223,7 +1241,9 @@ function initViewports() {
   };
 
   mv.addEventListener('pointerdown', (ev) => {
-    if (ev.button !== undefined && ev.button !== 0) return;
+    const isMiddleMouse = (ev.pointerType === 'mouse' || ev.pointerType === undefined) && ev.button === 1;
+    if (ev.button !== undefined && ev.button !== 0 && !isMiddleMouse) return;
+    if (isMiddleMouse && ev.cancelable) ev.preventDefault();
     if (isPalmTouch(ev)) return;
     if (ev.target.closest('button, input, select, .hud-tl, .hud-br, .mode-banner')) return;
     if (mapSettleTimer) { clearTimeout(mapSettleTimer); mapSettleTimer = null; }
@@ -1239,8 +1259,13 @@ function initViewports() {
       mPan = {
         pointerId: ev.pointerId, captured: false,
         x: ev.clientX, y: ev.clientY, px: state.mapCam.panX, py: state.mapCam.panY,
-        moved: false, onEmpty: (ev.target === mv || ev.target.id === 'map-svg')
+        moved: false, onEmpty: (ev.target === mv || ev.target.id === 'map-svg'),
+        isMiddlePan: isMiddleMouse
       };
+      if (isMiddleMouse) {
+        mv.classList.add('panning');
+        try { mv.setPointerCapture(ev.pointerId); mPan.captured = true; } catch (_) {}
+      }
     }
   });
 
@@ -1259,24 +1284,28 @@ function initViewports() {
       const p0 = mapPointers.get(mPinch.pairIds[0]);
       const p1 = mapPointers.get(mPinch.pairIds[1]);
       if (!p0 || !p1) return;
-      const rect = mv.getBoundingClientRect();
-      const w = mv.clientWidth || 800, h = mv.clientHeight || 600;
+      const w = mPinch.viewW;
+      const h = mPinch.viewH;
       const d = Math.max(8, Math.hypot(p1.x - p0.x, p1.y - p0.y));
-      const sx = (p0.x + p1.x) / 2 - rect.left;
-      const sy = (p0.y + p1.y) / 2 - rect.top;
+      const sx = (p0.x + p1.x) / 2 - mPinch.rectLeft;
+      const sy = (p0.y + p1.y) / 2 - mPinch.rectTop;
       const clamped = Math.max(0.5, Math.min(8.0, mPinch.zoom0 * (d / mPinch.d0)));
       const ratio = clamped / mPinch.zoom0;
       state.mapCam.zoom = clamped;
       state.mapCam.panX = sx - w / 2 - (mPinch.sx0 - w / 2 - mPinch.panX0) * ratio;
       state.mapCam.panY = sy - h / 2 - (mPinch.sy0 - h / 2 - mPinch.panY0) * ratio;
       mDidTransform = true;
-      document.getElementById('map-zoom-label').textContent = Math.round(clamped * 100) + '%';
       scheduleMapInteractFrame();
       return;
     }
     if (!mPan || ev.pointerId !== mPan.pointerId) return;
+    if (mPan.isMiddlePan && ev.buttons === 0) {
+      finishMapPan(ev, false);
+      return;
+    }
     const dx = ev.clientX - mPan.x, dy = ev.clientY - mPan.y;
-    if (!mPan.moved && Math.hypot(dx, dy) > 4) {
+    const panThreshold = mPan.isMiddlePan ? 2 : 4;
+    if (!mPan.moved && Math.hypot(dx, dy) > panThreshold) {
       mPan.moved = true;
       mv.classList.add('panning');
       if (!mPan.captured) {
@@ -1331,7 +1360,7 @@ function initViewports() {
     }
     if (mPan.captured) { try { mv.releasePointerCapture(mPan.pointerId); } catch (_) {} }
     const didPan = mPan.moved;
-    const wasClickOnEmpty = !isCancel && !didPan && mPan.onEmpty && !state.drawMode && !state.pickMode;
+    const wasClickOnEmpty = !isCancel && !didPan && !mPan.isMiddlePan && mPan.onEmpty && !state.drawMode && !state.pickMode;
     mPan = null;
     mv.classList.remove('panning');
     if (didPan || mDidTransform) {
@@ -1360,6 +1389,8 @@ function initViewports() {
   const lv = document.getElementById('layout-viewport');
   lv.addEventListener('gesturestart', blockNativeGesture, { passive: false });
   lv.addEventListener('gesturechange', blockNativeGesture, { passive: false });
+  lv.addEventListener('mousedown', blockMiddleAutoscroll);
+  lv.addEventListener('auxclick', blockMiddleAutoscroll);
   lv.addEventListener('wheel', (ev) => {
     ev.preventDefault();
     zoomLayoutAround(state.layCam.zoom * (ev.deltaY < 0 ? 1.15 : 1 / 1.15), ev.clientX, ev.clientY);
@@ -1380,6 +1411,8 @@ function initViewports() {
     lPinch = {
       pairIds: [id0, id1],
       d0: Math.max(8, Math.hypot(p1.x - p0.x, p1.y - p0.y)),
+      rectLeft: rect.left,
+      rectTop: rect.top,
       sx0: mx0 - rect.left,
       sy0: my0 - rect.top,
       zoom0: state.layCam.zoom,
@@ -1398,9 +1431,15 @@ function initViewports() {
   };
 
   lv.addEventListener('pointerdown', (ev) => {
-    if (ev.button !== undefined && ev.button !== 0) return;
+    const isMiddleMouse = (ev.pointerType === 'mouse' || ev.pointerType === undefined) && ev.button === 1;
+    if (ev.button !== undefined && ev.button !== 0 && !isMiddleMouse) return;
+    if (isMiddleMouse && ev.cancelable) ev.preventDefault();
     if (isPalmTouch(ev)) return;
-    if (ev.target.closest('.lbl-group, .layout-box.draggable, .box-resize-handle, .box-resize-edge, .map-move-handle, button, input, select')) return;
+    if (isMiddleMouse) {
+      if (ev.target.closest('button, input, select')) return;
+    } else if (ev.target.closest('.lbl-group, .layout-box.draggable, .box-resize-handle, .box-resize-edge, .map-move-handle, button, input, select')) {
+      return;
+    }
     closePortraitDrawerIfOpen('workspace-layout');
     layPointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     if (layPointers.size >= 2) {
@@ -1410,7 +1449,11 @@ function initViewports() {
       return;
     }
     if (layPointers.size === 1) {
-      lPan = { pointerId: ev.pointerId, captured: false, x: ev.clientX, y: ev.clientY, px: state.layCam.panX, py: state.layCam.panY, moved: false };
+      lPan = { pointerId: ev.pointerId, captured: false, x: ev.clientX, y: ev.clientY, px: state.layCam.panX, py: state.layCam.panY, moved: false, isMiddlePan: isMiddleMouse };
+      if (isMiddleMouse) {
+        lv.classList.add('panning');
+        try { lv.setPointerCapture(ev.pointerId); lPan.captured = true; } catch (_) {}
+      }
     }
   });
 
@@ -1429,10 +1472,9 @@ function initViewports() {
       const p0 = layPointers.get(lPinch.pairIds[0]);
       const p1 = layPointers.get(lPinch.pairIds[1]);
       if (!p0 || !p1) return;
-      const rect = lv.getBoundingClientRect();
       const d = Math.max(8, Math.hypot(p1.x - p0.x, p1.y - p0.y));
-      const sx = (p0.x + p1.x) / 2 - rect.left;
-      const sy = (p0.y + p1.y) / 2 - rect.top;
+      const sx = (p0.x + p1.x) / 2 - lPinch.rectLeft;
+      const sy = (p0.y + p1.y) / 2 - lPinch.rectTop;
       const clamped = Math.max(0.25, Math.min(4.0, lPinch.zoom0 * (d / lPinch.d0)));
       const ratio = clamped / lPinch.zoom0;
       state.layCam.zoom = clamped;
@@ -1442,8 +1484,13 @@ function initViewports() {
       return;
     }
     if (!lPan || ev.pointerId !== lPan.pointerId) return;
+    if (lPan.isMiddlePan && ev.buttons === 0) {
+      finishLayPan(ev, false);
+      return;
+    }
     const dx = ev.clientX - lPan.x, dy = ev.clientY - lPan.y;
-    if (!lPan.moved && Math.hypot(dx, dy) > 4) {
+    const panThreshold = lPan.isMiddlePan ? 2 : 4;
+    if (!lPan.moved && Math.hypot(dx, dy) > panThreshold) {
       lPan.moved = true;
       lv.classList.add('panning');
       if (!lPan.captured) {
@@ -1498,6 +1545,18 @@ function initViewports() {
   lv.addEventListener('lostpointercapture', (ev) => {
     if (lPan && ev.pointerId === lPan.pointerId) finishLayPan(ev, true);
   });
+
+  const handleGlobalViewportPointerEnd = (ev) => {
+    const isCancel = ev.type === 'pointercancel';
+    if (mapPointers.has(ev.pointerId) && !(mv && mv.contains && mv.contains(ev.target))) {
+      finishMapPan(ev, isCancel);
+    }
+    if (layPointers.has(ev.pointerId) && !(lv && lv.contains && lv.contains(ev.target))) {
+      finishLayPan(ev, isCancel);
+    }
+  };
+  window.addEventListener('pointerup', handleGlobalViewportPointerEnd, true);
+  window.addEventListener('pointercancel', handleGlobalViewportPointerEnd, true);
 
   window.addEventListener('blur', () => {
     resetAllMapGestures(true);

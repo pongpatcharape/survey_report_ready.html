@@ -141,7 +141,7 @@
         state.dirCache.set(dirPath, entry);
         return entry;
       }
-      const errEntry = { folders: [], files: [], error: (res && res.error) || 'ไม่สามารถอ่านโฟลเดอร์ได้' };
+      const errEntry = { folders: [], files: [], error: (res && res.error) || 'Failed to read folder' };
       state.dirCache.set(dirPath, errEntry);
       return errEntry;
     } catch (err) {
@@ -168,7 +168,7 @@
         state.gpkgCache.set(filePath, entry);
         return entry;
       }
-      const errEntry = { layers: [], error: (res && res.error) || 'ไม่สามารถอ่านโครงสร้าง GeoPackage ได้' };
+      const errEntry = { layers: [], error: (res && res.error) || 'Failed to read GeoPackage' };
       state.gpkgCache.set(filePath, errEntry);
       return errEntry;
     } catch (err) {
@@ -273,7 +273,7 @@
       const payload = await catalogApi.readGpkgLayer(filePath, tableName);
       if (!payload || !payload.ok) {
         if (typeof global.showStatus === 'function') {
-          global.showStatus((payload && payload.error) || `ไม่สามารถอ่าน Layer "${tableName}" ได้`, true);
+          global.showStatus((payload && payload.error) || `Failed to read layer "${tableName}"`, true);
         }
         return;
       }
@@ -282,7 +282,50 @@
       }
     } catch (err) {
       if (typeof global.showStatus === 'function') {
-        global.showStatus(`นำเข้า Layer ไม่สำเร็จ: ${err.message}`, true);
+        global.showStatus(`Failed to import layer: ${err.message}`, true);
+      }
+    } finally {
+      state.importingKey = null;
+      renderTree();
+    }
+  }
+
+  async function addAllGpkgLayersToMap(filePath) {
+    const key = `file::${filePath}`;
+    if (state.importingKey === key) return;
+    state.importingKey = key;
+    renderTree();
+    try {
+      const meta = await ensureGpkgInspected(filePath, false);
+      const layers = meta && Array.isArray(meta.layers) ? meta.layers : [];
+      if (!layers.length) {
+        if (typeof global.showStatus === 'function') {
+          global.showStatus('No vector layers found in this GeoPackage', true);
+        }
+        return;
+      }
+      const added = [];
+      for (let i = 0; i < layers.length; i++) {
+        const tbl = layers[i].tableName;
+        if (!tbl) continue;
+        const payload = await catalogApi.readGpkgLayer(filePath, tbl);
+        if (payload && payload.ok && typeof global.importGpkgSingleLayerPayload === 'function') {
+          const lyr = global.importGpkgSingleLayerPayload(payload, { zoom: false });
+          if (lyr) added.push(lyr);
+        }
+      }
+      if (added.length) {
+        if (typeof global.zoomToLayers === 'function' && typeof global.currentProject === 'function') {
+          try { global.zoomToLayers(global.currentProject(), added); } catch (_) {}
+        }
+        if (typeof global.showStatus === 'function') {
+          const fname = filePath.split(/[\\/]/).pop() || filePath;
+          global.showStatus(`Added ${added.length} layer(s) from "${fname}" (linked to .gpkg)`, false);
+        }
+      }
+    } catch (err) {
+      if (typeof global.showStatus === 'function') {
+        global.showStatus(`Failed to import .gpkg layers: ${err.message}`, true);
       }
     } finally {
       state.importingKey = null;
@@ -299,7 +342,7 @@
       const res = await catalogApi.readGisFile(filePath);
       if (!res || !res.ok || !Array.isArray(res.files) || !res.files.length) {
         if (typeof global.showStatus === 'function') {
-          global.showStatus((res && res.error) || 'ไม่สามารถเปิดไฟล์ GIS นี้ได้', true);
+          global.showStatus((res && res.error) || 'Failed to open GIS file', true);
         }
         return;
       }
@@ -312,7 +355,7 @@
       global.TGISPlatform.dispatchExternalFiles(files);
     } catch (err) {
       if (typeof global.showStatus === 'function') {
-        global.showStatus(`เปิดไฟล์ไม่สำเร็จ: ${err.message}`, true);
+        global.showStatus(`Failed to open file: ${err.message}`, true);
       }
     } finally {
       state.importingKey = null;
@@ -358,7 +401,7 @@
           <div class="cat-info-row"><span class="cat-info-k">Extent</span><span class="cat-info-v tabular-stat" style="font-size:11.5px;">${escHtml(extentText)}</span></div>
           <div class="cat-info-row"><span class="cat-info-k">Source File</span><span class="cat-info-v" style="word-break:break-all;font-size:11.5px;">${escHtml(filePath)}</span></div>
           <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
-            <button type="button" class="touch-btn sm" data-close-info>ปิด</button>
+            <button type="button" class="touch-btn sm" data-close-info>Close</button>
             <button type="button" class="touch-btn sm active" data-add-info-layer>Add to Map</button>
           </div>
         </div>
@@ -389,7 +432,7 @@
 
   function renderGpkgChildrenHtml(filePath, depth) {
     if (state.loading.has(filePath)) {
-      return `<div class="cat-tree-msg" style="padding-left:${depth * 14 + 14}px;"><span class="cat-spinner"></span>กำลังอ่าน gpkg_contents (Read-only)…</div>`;
+      return `<div class="cat-tree-msg" style="padding-left:${depth * 14 + 14}px;"><span class="cat-spinner"></span>Reading gpkg_contents…</div>`;
     }
     const cached = state.gpkgCache.get(filePath);
     if (!cached) return '';
@@ -399,7 +442,7 @@
     const layers = cached.layers || [];
     const filtered = layers.filter((l) => matchesFilter(l.displayName) || matchesFilter(l.tableName));
     if (!filtered.length) {
-      return `<div class="cat-tree-msg" style="padding-left:${depth * 14 + 14}px;">${layers.length ? 'ไม่พบ Layer ที่ตรงคำค้นหา' : '(ไม่มี Feature Layer ในไฟล์นี้)'}</div>`;
+      return `<div class="cat-tree-msg" style="padding-left:${depth * 14 + 14}px;">${layers.length ? 'No matching layers' : '(No feature layers)'}</div>`;
     }
 
     return filtered.map((layer) => {
@@ -409,9 +452,10 @@
       const srsBadge = layer.srsId && layer.srsId !== 4326
         ? `<span class="cat-crs-pill is-proj" title="${escHtml(layer.srsName || `EPSG:${layer.srsId}`)}">${escHtml(layer.srsId)}</span>`
         : '';
-      const tip = `${layer.displayName} (${layer.tableName} • ${layer.geometryType} • EPSG:${layer.srsId || '?'})\nดับเบิลคลิก หรือคลิกขวาเพื่อ Add to Map`;
+      const tip = `${layer.displayName} (${layer.tableName} • ${layer.geometryType} • EPSG:${layer.srsId || '?'}) — Double-click to Add to Map`;
       return `
         <div class="cat-row is-layer${isSelected ? ' is-selected' : ''}${isBusy ? ' is-busy' : ''}"
+             tabindex="0"
              style="padding-left:${depth * 14 + 12}px;"
              data-cat-kind="layer"
              data-cat-file="${escHtml(filePath)}"
@@ -429,7 +473,7 @@
 
   function renderDirChildrenHtml(dirPath, depth) {
     if (state.loading.has(dirPath)) {
-      return `<div class="cat-tree-msg" style="padding-left:${depth * 14 + 14}px;"><span class="cat-spinner"></span>กำลังสแกนโฟลเดอร์…</div>`;
+      return `<div class="cat-tree-msg" style="padding-left:${depth * 14 + 14}px;"><span class="cat-spinner"></span>Scanning folder…</div>`;
     }
     const cached = state.dirCache.get(dirPath);
     if (!cached) return '';
@@ -447,6 +491,7 @@
       if (!subMatches) continue;
       parts.push(`
         <div class="cat-row is-folder${isExp ? ' is-expanded' : ''}${isSel ? ' is-selected' : ''}"
+             tabindex="0"
              style="padding-left:${depth * 14 + 6}px;"
              data-cat-kind="folder"
              data-cat-path="${escHtml(sub.path)}"
@@ -480,10 +525,11 @@
       if (isGpkg) {
         parts.push(`
           <div class="cat-row is-gpkg${isExp ? ' is-expanded' : ''}${isSel ? ' is-selected' : ''}"
+               tabindex="0"
                style="padding-left:${depth * 14 + 6}px;"
                data-cat-kind="gpkg"
                data-cat-path="${escHtml(f.path)}"
-               title="${escHtml(f.path)} (${sizeTxt}) — คลิกเพื่อกางดู Layer แบบ Read-only">
+               title="${escHtml(f.path)} (${sizeTxt}) — Click to browse layers">
             <span class="cat-chev-wrap">${ICONS.chevron}</span>
             ${ICONS.gpkg}
             <span class="cat-row-label">${escHtml(f.name)}</span>
@@ -496,10 +542,11 @@
       } else {
         parts.push(`
           <div class="cat-row is-gis-file${isSel ? ' is-selected' : ''}${isBusy ? ' is-busy' : ''}"
+               tabindex="0"
                style="padding-left:${depth * 14 + 6}px;"
                data-cat-kind="gis"
                data-cat-path="${escHtml(f.path)}"
-               title="${escHtml(f.path)} (${sizeTxt}) — ดับเบิลคลิกเพื่อ Add to Map">
+               title="${escHtml(f.path)} (${sizeTxt}) — Double-click to Add to Map">
             <span class="cat-chev-spacer"></span>
             ${isBusy ? '<span class="cat-spinner"></span>' : ICONS.gisFile}
             <span class="cat-row-label">${escHtml(f.name)}</span>
@@ -511,8 +558,8 @@
 
     if (!parts.length) {
       const msg = state.gpkgOnly
-        ? '(ไม่พบไฟล์ .gpkg ในโฟลเดอร์นี้)'
-        : (q ? 'ไม่พบไฟล์ที่ตรงคำค้นหา' : '(ไม่พบไฟล์ GIS ในโฟลเดอร์นี้)');
+        ? '(No .gpkg files)'
+        : (q ? 'No matching files' : '(No GIS files)');
       return `<div class="cat-tree-msg" style="padding-left:${depth * 14 + 14}px;">${msg}</div>`;
     }
     return parts.join('');
@@ -526,8 +573,7 @@
       root.innerHTML = `
         <div class="cat-empty-state">
           <div class="cat-empty-ico">${ICONS.folderRoot}</div>
-          <div class="cat-empty-title">ยังไม่ได้เชื่อมต่อโฟลเดอร์</div>
-          <div class="cat-empty-desc">เพิ่ม Folder Connection เพื่อเปิดดูโฟลเดอร์ย่อยและกางรายชื่อ Layer ในไฟล์ <code>.gpkg</code> แบบ Read-only</div>
+          <div class="cat-empty-title">No folders connected</div>
           <button type="button" class="touch-btn sm active" id="btn-catalog-empty-add" style="margin-top:6px;">
             <span aria-hidden="true" class="ms-icon" style="font-size:15px;">create_new_folder</span>
             <span>Add Folder Connection</span>
@@ -542,9 +588,10 @@
     const html = state.folders.map((folder) => {
       const isExp = state.expanded.has(folder.path);
       const isSel = state.selectedKey === folder.path;
-      const missingBadge = folder.exists ? '' : '<span class="cat-crs-pill is-warn" title="ไม่พบโฟลเดอร์นี้บนเครื่อง">Missing</span>';
+      const missingBadge = folder.exists ? '' : '<span class="cat-crs-pill is-warn" title="Folder not found on disk">Missing</span>';
       let chunk = `
         <div class="cat-row is-root${isExp ? ' is-expanded' : ''}${isSel ? ' is-selected' : ''}"
+             tabindex="0"
              style="padding-left:4px;"
              data-cat-kind="root"
              data-cat-path="${escHtml(folder.path)}"
@@ -561,9 +608,28 @@
       return chunk;
     }).join('');
 
+    const getRowKey = (el) => {
+      if (!el) return '';
+      return el.dataset.catKind === 'layer'
+        ? `${el.dataset.catFile || ''}::${el.dataset.catTable || ''}`
+        : (el.dataset.catPath || '');
+    };
+    const activeRowBefore = (document.activeElement && root.contains(document.activeElement))
+      ? document.activeElement.closest('.cat-row')
+      : null;
+    const restoreKey = state.pendingFocusKey || (activeRowBefore ? getRowKey(activeRowBefore) : '');
+    state.pendingFocusKey = '';
+
     const prevScrollTop = root.scrollTop;
     root.innerHTML = html;
     root.scrollTop = prevScrollTop;
+
+    if (restoreKey) {
+      const targetRow = Array.from(root.querySelectorAll('.cat-row')).find((r) => getRowKey(r) === restoreKey);
+      if (targetRow) {
+        try { targetRow.focus({ preventScroll: true }); } catch (_) {}
+      }
+    }
   }
 
   // ==========================================================================
@@ -629,9 +695,7 @@
 
     const dirHint = document.getElementById('new-gpkg-dir-hint');
     if (dirHint) {
-      dirHint.textContent = targetDir
-        ? `โฟลเดอร์เริ่มต้น: ${targetDir}`
-        : 'ระบบจะเปิด Save Dialog ให้เลือกโฟลเดอร์และตั้งชื่อไฟล์ .gpkg';
+      dirHint.textContent = targetDir ? `Folder: ${targetDir}` : '';
     }
     const statusEl = document.getElementById('new-gpkg-status');
     if (statusEl) statusEl.textContent = '';
@@ -673,7 +737,7 @@
     if (btn) btn.disabled = true;
     if (statusEl) {
       statusEl.style.color = 'var(--accent)';
-      statusEl.textContent = 'กำลังสร้างไฟล์ GeoPackage (.gpkg) และเปิด Save Dialog…';
+      statusEl.textContent = 'Creating GeoPackage (.gpkg)…';
     }
     try {
       const res = await global.createBlankGpkgDesktop({
@@ -687,16 +751,16 @@
       if (res && res.cancelled) {
         if (statusEl) {
           statusEl.style.color = 'var(--fg-muted)';
-          statusEl.textContent = 'ยกเลิกการบันทึก';
+          statusEl.textContent = 'Cancelled';
         }
         return;
       }
       if (!res || !res.ok) {
-        throw new Error((res && res.error) || 'สร้างไฟล์ .gpkg ไม่สำเร็จ');
+        throw new Error((res && res.error) || 'Failed to create .gpkg file');
       }
       if (statusEl) {
         statusEl.style.color = 'var(--success)';
-        statusEl.textContent = `สร้างไฟล์สำเร็จ: ${res.filePath || res.filename}`;
+        statusEl.textContent = `Created: ${res.filePath || res.filename}`;
       }
       setTimeout(() => {
         const modal = document.getElementById('new-gpkg-modal');
@@ -728,25 +792,65 @@
     }
   }
 
+  function getLinkedGpkgLayers() {
+    try {
+      const proj = typeof global.currentProject === 'function' ? global.currentProject() : null;
+      if (!proj || !Array.isArray(proj.layers)) return [];
+      return proj.layers.filter((l) => l && l.localGpkgSource && l.localGpkgSource.filePath && l.localGpkgSource.tableName);
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function isGpkgLayerDirty(lyr) {
+    return Boolean(typeof global.isLayerGpkgDirty === 'function' && global.isLayerGpkgDirty(lyr));
+  }
+
+  let gpkgSavingInFlight = false;
+
   function syncSaveGpkgBar() {
     const bar = document.getElementById('desktop-gpkg-save-bar');
     const lbl = document.getElementById('desktop-gpkg-save-label');
+    const btn = document.getElementById('btn-desktop-save-gpkg-back');
     if (!bar || !lbl) return;
 
-    const active = getActiveMapLayer();
-    const src = active && active.localGpkgSource && active.localGpkgSource.filePath && active.localGpkgSource.tableName
-      ? active.localGpkgSource
-      : null;
-
-    if (!src) {
+    const linked = getLinkedGpkgLayers();
+    if (!linked.length) {
       bar.classList.add('hidden');
       bar.title = '';
       return;
     }
 
-    const baseFile = src.fileName || src.filePath.replace(/^.*[\\/]/, '');
-    lbl.textContent = `${baseFile} › ${src.tableName}`;
-    bar.title = `แหล่งข้อมูล .gpkg: ${src.filePath} (ตาราง: ${src.tableName})`;
+    const dirty = linked.filter((l) => isGpkgLayerDirty(l));
+    const dirtyIds = new Set(dirty.map((l) => l.id));
+
+    // Sync subtle dirty dot on layer rows without triggering a full sidebar re-render
+    const listEl = document.getElementById('layers-panel-list');
+    if (listEl) {
+      listEl.querySelectorAll('[data-lyr-row]').forEach((rowEl) => {
+        const lid = rowEl.getAttribute('data-lyr-row');
+        const dot = rowEl.querySelector('.layer-gpkg-dot');
+        if (dot) dot.classList.toggle('hidden', !dirtyIds.has(lid));
+      });
+    }
+
+    if (dirty.length > 0) {
+      lbl.textContent = `${dirty.length} / ${linked.length} .gpkg edited`;
+      bar.classList.add('has-dirty');
+      bar.title = `Edited: ${dirty.map((l) => l.name).join(', ')}`;
+      if (btn && !gpkgSavingInFlight) {
+        btn.textContent = `Save All (${dirty.length})`;
+        btn.classList.remove('is-synced');
+      }
+    } else {
+      lbl.textContent = `${linked.length} .gpkg synced`;
+      bar.classList.remove('has-dirty');
+      bar.title = 'All linked .gpkg layers are synced';
+      if (btn && !gpkgSavingInFlight) {
+        btn.textContent = 'Save All';
+        btn.classList.add('is-synced');
+      }
+    }
     bar.classList.remove('hidden');
   }
 
@@ -764,20 +868,20 @@
       backdrop.innerHTML = `
         <div class="attr-modal-card" style="width:min(440px, 94vw);height:auto;">
           <div class="attr-modal-header">
-            <h2 class="card-title" style="margin:0;color:var(--ui-warning);">ยืนยันการเปลี่ยนระบบพิกัด (CRS)</h2>
+            <h2 class="card-title" style="margin:0;color:var(--ui-warning);">Confirm CRS Conversion</h2>
             <button type="button" class="touch-btn sm" data-crs-cancel>Close</button>
           </div>
           <div class="attr-modal-body" style="padding:14px;display:flex;flex-direction:column;gap:10px;font-size:12.5px;line-height:1.5;">
             <div>
-              ตาราง <code>${escHtml(info.tableName)}</code> ในไฟล์เดิมใช้ระบบพิกัด <strong>${escHtml(srsLabel)}</strong>
-              แต่ TGIS เก็บและแก้ไขข้อมูลในระบบพิกัด <strong>WGS 84 (EPSG:4326)</strong>
+              Table <code>${escHtml(info.tableName)}</code> uses <strong>${escHtml(srsLabel)}</strong>.
+              TGIS stores and edits geometry in <strong>WGS 84 (EPSG:4326)</strong>.
             </div>
             <div style="color:var(--fg-muted);font-size:12px;">
-              หากกดยืนยัน ตารางนี้จะถูกบันทึกทับเป็น <strong>EPSG:4326</strong> (เปิดซ้อนทับใน QGIS / ArcGIS Pro ได้ตรงตำแหน่งเดิม และระบบจะสำรองไฟล์เดิมไว้ใน AppData ให้ก่อนเขียน)
+              Confirming will overwrite this table as <strong>EPSG:4326</strong> (a backup is saved to AppData first).
             </div>
             <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
-              <button type="button" class="touch-btn sm" data-crs-cancel>ยกเลิก</button>
-              <button type="button" class="touch-btn sm active" data-crs-ok>ยืนยันเซฟเป็น EPSG:4326</button>
+              <button type="button" class="touch-btn sm" data-crs-cancel>Cancel</button>
+              <button type="button" class="touch-btn sm active" data-crs-ok>Save as EPSG:4326</button>
             </div>
           </div>
         </div>
@@ -798,51 +902,102 @@
     });
   }
 
-  async function saveActiveLayerBackToSourceGpkg() {
-    const active = getActiveMapLayer();
-    if (!active || !active.localGpkgSource || !active.localGpkgSource.filePath) {
+  async function saveSingleLayerBackToSourceGpkg(targetLayer) {
+    const lyr = targetLayer || getActiveMapLayer();
+    if (!lyr || !lyr.localGpkgSource || !lyr.localGpkgSource.filePath) {
       if (typeof global.showStatus === 'function') {
-        global.showStatus('Layer นี้ยังไม่ได้เชื่อมกับไฟล์ .gpkg บนเครื่อง (คลิกขวาไฟล์ .gpkg ใน Catalog เพื่อ Save เข้าไปได้)', true);
+        global.showStatus('Layer is not linked to a .gpkg file', true);
       }
+      return { ok: false };
+    }
+    if (gpkgSavingInFlight) return { ok: false };
+    gpkgSavingInFlight = true;
+    try {
+      let res = await global.saveLayerToLocalGpkgDesktop(lyr, {});
+      if (res && res.needsCrsConfirm) {
+        const confirmed = await confirmCrsOverwriteDialog(res);
+        if (!confirmed) {
+          if (typeof global.showStatus === 'function') global.showStatus('Cancelled .gpkg save', false);
+          return { ok: false, cancelled: true };
+        }
+        res = await global.saveLayerToLocalGpkgDesktop(lyr, { allowCrsChange: true });
+      }
+      return res || { ok: false };
+    } catch (err) {
+      if (typeof global.showStatus === 'function') {
+        global.showStatus(`Failed to save .gpkg: ${err && err.message ? err.message : err}`, true);
+      }
+      return { ok: false };
+    } finally {
+      gpkgSavingInFlight = false;
+      syncSaveGpkgBar();
+    }
+  }
+
+  async function saveAllDirtyGpkgLayers() {
+    if (gpkgSavingInFlight) return;
+    const linked = getLinkedGpkgLayers();
+    if (!linked.length) return;
+    const dirty = linked.filter((l) => isGpkgLayerDirty(l));
+    if (!dirty.length) {
+      if (typeof global.showStatus === 'function') {
+        global.showStatus('All .gpkg layers synced', false);
+      }
+      syncSaveGpkgBar();
       return;
     }
+
     const btn = document.getElementById('btn-desktop-save-gpkg-back');
+    gpkgSavingInFlight = true;
     if (btn) {
       btn.disabled = true;
       btn.textContent = 'Saving…';
     }
-    let savedOk = false;
+
+    let okCount = 0;
+    let failCount = 0;
     try {
-      let res = await global.saveLayerToLocalGpkgDesktop(active, {});
-      if (res && res.needsCrsConfirm) {
-        const confirmed = await confirmCrsOverwriteDialog(res);
-        if (!confirmed) {
-          if (typeof global.showStatus === 'function') global.showStatus('ยกเลิกการบันทึกลง .gpkg', false);
-          return;
+      for (let i = 0; i < dirty.length; i++) {
+        const lyr = dirty[i];
+        try {
+          let res = await global.saveLayerToLocalGpkgDesktop(lyr, {});
+          if (res && res.needsCrsConfirm) {
+            const confirmed = await confirmCrsOverwriteDialog(res);
+            if (!confirmed) continue;
+            res = await global.saveLayerToLocalGpkgDesktop(lyr, { allowCrsChange: true });
+          }
+          if (res && res.ok) okCount += 1;
+          else failCount += 1;
+        } catch (_) {
+          failCount += 1;
         }
-        res = await global.saveLayerToLocalGpkgDesktop(active, { allowCrsChange: true });
-      }
-      savedOk = Boolean(res && res.ok);
-    } catch (err) {
-      if (typeof global.showStatus === 'function') {
-        global.showStatus(`บันทึก .gpkg ไม่สำเร็จ: ${err && err.message ? err.message : err}`, true);
       }
     } finally {
+      gpkgSavingInFlight = false;
       if (btn) {
         btn.disabled = false;
-        if (savedOk) {
+        if (okCount > 0 && failCount === 0) {
           btn.textContent = 'Saved ✓';
           btn.style.background = 'var(--ui-success)';
           setTimeout(() => {
-            btn.textContent = 'Save .gpkg';
             btn.style.background = '';
-          }, 1600);
+            syncSaveGpkgBar();
+          }, 1400);
         } else {
-          btn.textContent = 'Save .gpkg';
           btn.style.background = '';
+          syncSaveGpkgBar();
         }
+      } else {
+        syncSaveGpkgBar();
       }
-      syncSaveGpkgBar();
+      if (okCount > 0 && typeof global.showStatus === 'function') {
+        global.showStatus(
+          failCount > 0
+            ? `Saved ${okCount} .gpkg layer(s), ${failCount} failed`
+            : `Saved ${okCount} .gpkg layer(s)`,
+          failCount > 0
+        );
+      }
     }
   }
 
@@ -855,13 +1010,13 @@
     const val = tblInp.value.trim();
     if (!val) {
       badgeEl.style.color = 'var(--danger)';
-      badgeEl.textContent = 'กรุณาระบุชื่อตาราง (Table Name)';
+      badgeEl.textContent = 'Enter a table name';
       if (confirmBtn) confirmBtn.disabled = true;
       return;
     }
     if (/^(gpkg_|sqlite_)/i.test(val)) {
       badgeEl.style.color = 'var(--danger)';
-      badgeEl.textContent = 'ชื่อตารางห้ามขึ้นต้นด้วย gpkg_ หรือ sqlite_';
+      badgeEl.textContent = 'Table name cannot start with gpkg_ or sqlite_';
       if (confirmBtn) confirmBtn.disabled = true;
       return;
     }
@@ -870,10 +1025,10 @@
     const existing = saveIntoState.existingTables.find((t) => t.tableName.toLowerCase() === val.toLowerCase());
     if (existing) {
       badgeEl.style.color = 'var(--ui-warning)';
-      badgeEl.textContent = `โหมดอัปเดตทับ (Overwrite): จะแทนที่เฉพาะตาราง "${existing.tableName}" เดิม (ตารางอื่นในไฟล์ไม่ถูกแตะต้อง)`;
+      badgeEl.textContent = `Overwrite: replaces table "${existing.tableName}" (other tables untouched)`;
     } else {
       badgeEl.style.color = 'var(--ui-success)';
-      badgeEl.textContent = `โหมดเพิ่ม Layer ใหม่ (Append): จะสร้างตาราง "${val}" เพิ่มเข้าไปในไฟล์ .gpkg นี้`;
+      badgeEl.textContent = `Append: creates new table "${val}"`;
     }
   }
 
@@ -881,7 +1036,7 @@
     const active = getActiveMapLayer();
     if (!active) {
       if (typeof global.showStatus === 'function') {
-        global.showStatus('ไม่มี Layer ในโปรเจกต์ปัจจุบันสำหรับบันทึก', true);
+        global.showStatus('No active layer in current project', true);
       }
       return;
     }
@@ -937,7 +1092,7 @@
     if (btn) btn.disabled = true;
     if (statusEl) {
       statusEl.style.color = 'var(--accent)';
-      statusEl.textContent = `กำลังบันทึกตาราง "${targetTable}" ลงไฟล์ .gpkg…`;
+      statusEl.textContent = `Saving table "${targetTable}"…`;
     }
     try {
       let res = await global.saveLayerToLocalGpkgDesktop(active, {
@@ -949,7 +1104,7 @@
         if (!confirmed) {
           if (statusEl) {
             statusEl.style.color = 'var(--fg-muted)';
-            statusEl.textContent = 'ยกเลิกการบันทึก';
+            statusEl.textContent = 'Cancelled';
           }
           return;
         }
@@ -962,13 +1117,13 @@
       if (!res || !res.ok) {
         if (statusEl) {
           statusEl.style.color = 'var(--danger)';
-          statusEl.textContent = (res && res.error) || 'บันทึกไม่สำเร็จ';
+          statusEl.textContent = (res && res.error) || 'Save failed';
         }
         return;
       }
       if (statusEl) {
         statusEl.style.color = 'var(--success)';
-        statusEl.textContent = `บันทึก "${res.tableName}" (${res.featureCount} features) เรียบร้อยแล้ว`;
+        statusEl.textContent = `Saved "${res.tableName}" (${res.featureCount} features)`;
       }
       setTimeout(() => {
         if (modal) modal.classList.add('hidden');
@@ -999,7 +1154,7 @@
       }
     } catch (err) {
       if (typeof global.showStatus === 'function') {
-        global.showStatus('เชื่อมต่อโฟลเดอร์ไม่สำเร็จ: ' + err.message, true);
+        global.showStatus('Failed to connect folder: ' + err.message, true);
       }
     }
   }
@@ -1106,16 +1261,71 @@
         const kind = row.dataset.catKind;
         if (kind === 'root' || kind === 'folder') {
           state.selectedKey = row.dataset.catPath || '';
+          state.pendingFocusKey = state.selectedKey;
           toggleFolderNode(row.dataset.catPath);
         } else if (kind === 'gpkg') {
           state.selectedKey = row.dataset.catPath || '';
+          state.pendingFocusKey = state.selectedKey;
           toggleGpkgNode(row.dataset.catPath);
         } else if (kind === 'layer') {
           state.selectedKey = `${row.dataset.catFile}::${row.dataset.catTable}`;
+          state.pendingFocusKey = state.selectedKey;
           renderTree();
         } else if (kind === 'gis') {
           state.selectedKey = row.dataset.catPath || '';
+          state.pendingFocusKey = state.selectedKey;
           renderTree();
+        }
+      });
+
+      treeRoot.addEventListener('keydown', (ev) => {
+        const row = ev.target && ev.target.closest ? ev.target.closest('.cat-row') : null;
+        if (!row) return;
+        const tag = ev.target && ev.target.tagName ? ev.target.tagName.toLowerCase() : '';
+        const rows = Array.from(treeRoot.querySelectorAll('.cat-row'));
+        const idx = rows.indexOf(row);
+        const kind = row.dataset.catKind;
+        const keyOf = (r) => (r.dataset.catKind === 'layer' ? `${r.dataset.catFile || ''}::${r.dataset.catTable || ''}` : (r.dataset.catPath || ''));
+        if (ev.key === 'ArrowDown' && idx >= 0 && rows[idx + 1]) {
+          ev.preventDefault();
+          const nextRow = rows[idx + 1];
+          state.selectedKey = keyOf(nextRow);
+          rows.forEach((r) => r.classList.toggle('is-selected', r === nextRow));
+          nextRow.focus();
+        } else if (ev.key === 'ArrowUp' && idx > 0 && rows[idx - 1]) {
+          ev.preventDefault();
+          const prevRow = rows[idx - 1];
+          state.selectedKey = keyOf(prevRow);
+          rows.forEach((r) => r.classList.toggle('is-selected', r === prevRow));
+          prevRow.focus();
+        } else if ((ev.key === 'Enter' || ev.key === ' ') && tag !== 'button') {
+          ev.preventDefault();
+          state.selectedKey = keyOf(row);
+          state.pendingFocusKey = state.selectedKey;
+          if (kind === 'root' || kind === 'folder') toggleFolderNode(row.dataset.catPath);
+          else if (kind === 'gpkg') toggleGpkgNode(row.dataset.catPath);
+          else if (kind === 'layer') addGpkgLayerToMap(row.dataset.catFile, row.dataset.catTable);
+          else if (kind === 'gis') addGisFileToMap(row.dataset.catPath);
+        } else if (ev.key === 'ArrowRight') {
+          state.selectedKey = keyOf(row);
+          state.pendingFocusKey = state.selectedKey;
+          if ((kind === 'root' || kind === 'folder') && !state.expanded.has(row.dataset.catPath)) {
+            ev.preventDefault();
+            toggleFolderNode(row.dataset.catPath);
+          } else if (kind === 'gpkg' && !state.expanded.has(row.dataset.catPath)) {
+            ev.preventDefault();
+            toggleGpkgNode(row.dataset.catPath);
+          }
+        } else if (ev.key === 'ArrowLeft') {
+          state.selectedKey = keyOf(row);
+          state.pendingFocusKey = state.selectedKey;
+          if ((kind === 'root' || kind === 'folder') && state.expanded.has(row.dataset.catPath)) {
+            ev.preventDefault();
+            toggleFolderNode(row.dataset.catPath);
+          } else if (kind === 'gpkg' && state.expanded.has(row.dataset.catPath)) {
+            ev.preventDefault();
+            toggleGpkgNode(row.dataset.catPath);
+          }
         }
       });
 
@@ -1168,7 +1378,7 @@
           renderTree();
           showContextMenu(ev.clientX, ev.clientY, [
             { label: state.expanded.has(filePath) ? 'Refresh Layers (Read-only)' : 'Expand Layers (Read-only)', action: () => refreshSingleGpkg(filePath) },
-            { label: 'Add All Layers to Map', action: () => addGisFileToMap(filePath) },
+            { label: 'Add All Layers to Map', action: () => addAllGpkgLayersToMap(filePath) },
             { sep: true },
             { label: 'Save Active Layer into this .gpkg…', action: () => openSaveIntoGpkgModal(filePath, '') },
             { sep: true },
@@ -1199,9 +1409,9 @@
       });
     }
 
-    // 7) Desktop Quick-Save Bar & Save-Into-GPKG Modal controls
+    // 7) Desktop Save All (.gpkg) Bar & Save-Into-GPKG Modal controls
     const btnQuickSave = document.getElementById('btn-desktop-save-gpkg-back');
-    if (btnQuickSave) btnQuickSave.addEventListener('click', saveActiveLayerBackToSourceGpkg);
+    if (btnQuickSave) btnQuickSave.addEventListener('click', saveAllDirtyGpkgLayers);
 
     const saveIntoModal = document.getElementById('save-to-gpkg-modal');
     const btnCloseSaveInto = document.getElementById('btn-save-to-gpkg-close');
@@ -1233,18 +1443,20 @@
       } else if ((ev.ctrlKey || ev.metaKey) && String(ev.key || '').toLowerCase() === 's') {
         const tag = ev.target && ev.target.tagName ? ev.target.tagName.toLowerCase() : '';
         if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-        const active = getActiveMapLayer();
-        if (active && active.localGpkgSource && active.localGpkgSource.filePath) {
+        const linked = getLinkedGpkgLayers();
+        if (linked.length > 0) {
           ev.preventDefault();
-          saveActiveLayerBackToSourceGpkg();
+          saveAllDirtyGpkgLayers();
         }
       }
     });
   }
 
-  // Expose minimal hooks for Export / Smoke Tests
+  // Expose minimal hooks for Export / Popover / Smoke Tests
   global.__tgisCatalogNotifySavedFile = notifySavedFile;
   global.__tgisCatalogSyncSaveBar = syncSaveGpkgBar;
+  global.__tgisCatalogSaveSingleGpkgLayer = saveSingleLayerBackToSourceGpkg;
+  global.__tgisCatalogSaveAllDirtyGpkg = saveAllDirtyGpkgLayers;
   global.__tgisOpenCatalogTab = () => {
     if (typeof global.__tgisExpandRightDock === 'function') global.__tgisExpandRightDock();
     setRightDockTab('catalog');

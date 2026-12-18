@@ -38,6 +38,9 @@
 }
 #report-paper-wrap {
   transform-origin: center center;
+}
+#page-layout .canvas-stage.is-paper-zoomed #report-paper-wrap,
+#page-layout .canvas-stage.is-paper-panning #report-paper-wrap {
   will-change: transform;
 }
 

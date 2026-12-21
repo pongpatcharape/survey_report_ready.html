@@ -15,7 +15,7 @@
 
 /* Reference drawer is ~45% of the window (code: 50vw). Delete this rule to go back. */
 .mc-drawer.is-wide {
-  width: clamp(560px, 45vw, 820px);
+  width: clamp(400px, 45vw, 820px);
 }
 
 /* Reference basemap pill has no dropdown chevron. Delete this rule to bring it back. */

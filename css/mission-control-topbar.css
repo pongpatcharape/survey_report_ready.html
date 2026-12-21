@@ -13,20 +13,6 @@
 
 /* ── LOS drawer: match reference ─────────────────────────────────────────── */
 
-/* Antenna + AGL sit side-by-side on ONE row (original code stacks them).
-   Only on wide screens, where each half still has a usable slider length. */
-@media (min-width: 1100px) {
-  .mc-los-sliders {
-    flex-direction: row;
-    align-items: center;
-    gap: 18px;
-  }
-  .mc-los-sliders .mc-los-slider-row {
-    flex: 1 1 0;
-    min-width: 0;
-  }
-}
-
 /* Reference drawer is ~45% of the window (code: 50vw). Delete this rule to go back. */
 .mc-drawer.is-wide {
   width: clamp(560px, 45vw, 820px);

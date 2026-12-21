@@ -2779,6 +2779,17 @@
     });
     bd?.addEventListener('click', () => setSidebarCollapsed(true));
 
+    // Topbar: show/hide secondary tools (Airspace, Radar, Missions, Presets)
+    $('btn-mc-topbar-more')?.addEventListener('click', (e) => {
+      const bar = e.currentTarget.closest('.mc-topbar');
+      if (!bar) return;
+      const open = bar.classList.toggle('is-tools-open');
+      e.currentTarget.setAttribute('aria-expanded', String(open));
+      const label = open ? 'Hide more tools' : 'Show more tools';
+      e.currentTarget.title = label;
+      e.currentTarget.setAttribute('aria-label', label);
+    });
+
     // Mode toggle
     $('btn-mode-airplane')?.addEventListener('click', () => setMode('airplane'));
     $('btn-mode-uav')?.addEventListener('click', () => setMode('uav'));

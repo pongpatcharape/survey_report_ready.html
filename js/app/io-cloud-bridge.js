@@ -1164,11 +1164,12 @@ async function importGpkgArrayBuffer(arrayBuffer, filename) {
 
 
 
-function importJsonFileObject(data, filename) {
+function importJsonFileObject(data, filename, opts) {
   if (!data || typeof data !== 'object') {
     showStatus(`"${filename}" is not a valid JSON file`, true);
     return;
   }
+  const importOpts = (opts && typeof opts === 'object') ? opts : {};
 
   const projData = currentProject();
 
@@ -1216,20 +1217,22 @@ function importJsonFileObject(data, filename) {
   }
 
   const importZone = store.utmZone === 48 ? 48 : 47;
-  const features = rawList
-    .map((f, idx) => {
-      const mp = normalizeGeometry(f.geometry || f, importZone);
-      if (!mp) return null;
-      const props = { ...(f.properties || {}) };
-      if (!props.uid) props.uid = `feat_${Date.now().toString(36)}_${idx}_${Math.random().toString(36).slice(2, 4)}`;
-      props.deleted = Boolean(props.deleted);
-      return {
-        type: 'Feature',
-        properties: props,
-        geometry: mp
-      };
-    })
-    .filter(Boolean);
+  const features = importOpts.preNormalized
+    ? rawList.filter((f) => f && f.geometry)
+    : rawList
+        .map((f, idx) => {
+          const mp = normalizeGeometry(f.geometry || f, importZone);
+          if (!mp) return null;
+          const props = { ...(f.properties || {}) };
+          if (!props.uid) props.uid = `feat_${Date.now().toString(36)}_${idx}_${Math.random().toString(36).slice(2, 4)}`;
+          props.deleted = Boolean(props.deleted);
+          return {
+            type: 'Feature',
+            properties: props,
+            geometry: mp
+          };
+        })
+        .filter(Boolean);
 
   if (!features.length) {
     showStatus(`No Point, Line, or Polygon features found in "${filename}"`, true);
@@ -1260,7 +1263,9 @@ function importJsonFileObject(data, filename) {
     });
     const keys = getLayerPropertyKeys(newLayer);
     if (keys.length) newLayer.labels.field = keys[0];
-    pushUndo({ kind: 'layer-add', layerId: newLayer.id, prevActiveLayerId: prevActive });
+    if (!importOpts.skipUndo) {
+      pushUndo({ kind: 'layer-add', layerId: newLayer.id, prevActiveLayerId: prevActive });
+    }
     projData.layers.unshift(newLayer);
     if (!firstAdded) firstAdded = newLayer;
   });
@@ -1497,7 +1502,11 @@ async function fetchRepoPresetLayer(relPath, fallbackName, silentIfMissing) {
       properties: { ...f.properties },
       geometry: f.geometry
     }));
-    importJsonFileObject({ type: 'FeatureCollection', features: clonedFeats }, fallbackName);
+    importJsonFileObject(
+      { type: 'FeatureCollection', features: clonedFeats },
+      fallbackName,
+      { preNormalized: true, skipUndo: Boolean(silentIfMissing) }
+    );
     const proj = currentProject();
     const newest = proj && proj.layers && proj.layers[0];
     if (newest) {

@@ -190,7 +190,9 @@ let idbHandle = null;
 let idbSaveTimer = null;
 let idbWriteChain = Promise.resolve(true);
 let isNavigatingAway = false;
+let localStoreSavedAt = 0;
 const repoPresetFeatCache = new Map();
+const repoPresetLoadPromises = new Map();
 
 // ---- Reference-Counted Minimal Map Loading Spinner Controller ----
 // 150ms show delay avoids micro-flicker on fast tasks; 15s fail-safe prevents stuck spinner.
@@ -292,6 +294,9 @@ window.TGISBusy = {
 
 function detectUntouchedPresetPath(lyr) {
   if (!lyr || lyr._repoPresetDirty) return null;
+  if (lyr._dehydratedPresetPath && (!Array.isArray(lyr.features) || lyr.features.length === 0)) {
+    return lyr._dehydratedPresetPath;
+  }
   if (lyr._repoPreset && lyr._repoPreset.path) {
     const feats = Array.isArray(lyr.features) ? lyr.features : [];
     // If user moved any label on this preset layer, keep full copy in IDB
@@ -314,53 +319,91 @@ function detectUntouchedPresetPath(lyr) {
   return null;
 }
 
+function buildDehydratedProjectSnapshot(p) {
+  if (!p || typeof p !== 'object') return { project: p, dehydratedCount: 0 };
+  let dehydratedCount = 0;
+  const layers = (p.layers || []).map((lyr) => {
+    const presetPath = detectUntouchedPresetPath(lyr);
+    if (presetPath) {
+      dehydratedCount++;
+      return {
+        ...lyr,
+        _dehydratedPresetPath: presetPath,
+        _repoPreset: lyr._repoPreset || { path: presetPath, count: (lyr.features || []).length },
+        features: []
+      };
+    }
+    return lyr;
+  });
+  return { project: { ...p, layers }, dehydratedCount };
+}
+
 function buildDehydratedStoreSnapshot(srcStore) {
   if (!srcStore || !Array.isArray(srcStore.projects)) return srcStore;
   let dehydratedCount = 0;
-  const projects = srcStore.projects.map((p) => ({
-    ...p,
-    layers: (p.layers || []).map((lyr) => {
-      const presetPath = detectUntouchedPresetPath(lyr);
-      if (presetPath) {
-        dehydratedCount++;
-        return {
-          ...lyr,
-          _dehydratedPresetPath: presetPath,
-          _repoPreset: lyr._repoPreset || { path: presetPath, count: (lyr.features || []).length },
-          features: []
-        };
-      }
-      return lyr;
-    })
-  }));
+  const projects = srcStore.projects.map((p) => {
+    const res = buildDehydratedProjectSnapshot(p);
+    dehydratedCount += res.dehydratedCount;
+    return res.project;
+  });
   return { ...srcStore, projects, _dehydratedCount: dehydratedCount };
 }
 
 async function loadPresetFeaturesCached(relPath, utmZone) {
-  const key = `${relPath}|${utmZone || 47}`;
+  const zone = Number(utmZone) === 48 ? 48 : 47;
+  const key = `${relPath}|${zone}`;
   if (repoPresetFeatCache.has(key)) return repoPresetFeatCache.get(key);
-  const busyId = beginMapBusy('preset-load');
-  try {
-    const resp = await fetch(relPath);
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const json = await resp.json();
-    const rawFeats = Array.isArray(json.features) ? json.features : [];
-    const normFeats = [];
-    for (let i = 0; i < rawFeats.length; i++) {
-      const rf = rawFeats[i];
-      if (!rf || !rf.geometry) continue;
-      const mp = normalizeGeometry(rf.geometry, utmZone || 47);
-      if (!mp) continue;
-      const props = { ...(rf.properties || {}) };
-      if (!props.uid) props.uid = 'ref_' + i;
-      props.deleted = false;
-      normFeats.push({ type: 'Feature', properties: props, geometry: mp });
+  if (repoPresetLoadPromises.has(key)) return repoPresetLoadPromises.get(key);
+
+  const task = (async () => {
+    const busyId = beginMapBusy('preset-load');
+    try {
+      // Offload heavy JSON parse + geometry normalization (e.g. 6.4 MB province.json) to GIS Web Worker when available
+      if (window.TGISSpatialIndex && typeof window.TGISSpatialIndex.canUseWorker === 'function' && window.TGISSpatialIndex.canUseWorker()) {
+        try {
+          const absUrl = new URL(relPath, window.location.href).href;
+          const workerFeats = await window.TGISSpatialIndex.runGisWorkerTask('preset', 'fetchAndNormalizeGeoJson', [absUrl, zone]);
+          if (Array.isArray(workerFeats)) {
+            repoPresetFeatCache.set(key, workerFeats);
+            return workerFeats;
+          }
+        } catch (_) {
+          // Graceful fallback to chunked main-thread parse below (e.g. file:// runtime)
+        }
+      }
+
+      const resp = await fetch(relPath);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const json = await resp.json();
+      const rawFeats = Array.isArray(json.features) ? json.features : [];
+      const normFeats = [];
+      let sliceStart = performance.now();
+      for (let i = 0; i < rawFeats.length; i++) {
+        const rf = rawFeats[i];
+        if (rf && rf.geometry) {
+          const mp = normalizeGeometry(rf.geometry, zone);
+          if (mp) {
+            const props = { ...(rf.properties || {}) };
+            if (!props.uid) props.uid = 'ref_' + i;
+            props.deleted = false;
+            normFeats.push({ type: 'Feature', properties: props, geometry: mp });
+          }
+        }
+        if ((i & 31) === 31 && (performance.now() - sliceStart) > 12) {
+          await new Promise((r) => setTimeout(r, 0));
+          sliceStart = performance.now();
+        }
+      }
+      repoPresetFeatCache.set(key, normFeats);
+      return normFeats;
+    } finally {
+      repoPresetLoadPromises.delete(key);
+      endMapBusy(busyId);
     }
-    repoPresetFeatCache.set(key, normFeats);
-    return normFeats;
-  } finally {
-    endMapBusy(busyId);
-  }
+  })();
+
+  repoPresetLoadPromises.set(key, task);
+  return task;
 }
 
 async function rehydratePresetLayers(targetStore) {
@@ -407,6 +450,11 @@ let lastIdbSaveWarnAt = 0;
 
 function writeStoreToIdb(snapshotObj) {
   const leanSnapshot = buildDehydratedStoreSnapshot(snapshotObj);
+  if (leanSnapshot && typeof leanSnapshot === 'object') {
+    const savedAt = Date.now();
+    leanSnapshot._savedAt = savedAt;
+    localStoreSavedAt = savedAt;
+  }
   idbWriteChain = idbWriteChain.then(async () => {
     if (!workspaceIdbStore) {
       lastIdbSaveError = 'IndexedDB unavailable';
@@ -809,6 +857,27 @@ function flushPendingSave() {
   if (idbPendingSave) {
     saveStore(true);
   }
+}
+
+async function flushStoreForNavigation() {
+  if (!idbHydrated) return;
+  isNavigatingAway = true;
+  syncMapViewToProject(true);
+  if (idbSaveTimer) {
+    clearTimeout(idbSaveTimer);
+    idbSaveTimer = null;
+  }
+  if (idbPendingSave) {
+    idbPendingSave = false;
+    const ok = await writeStoreToIdb(store);
+    handleIdbSaveOutcome(ok);
+  } else {
+    await idbWriteChain.catch(() => false);
+  }
+}
+
+if (window.TGISPlatform && typeof window.TGISPlatform.registerBeforeNavigate === 'function') {
+  window.TGISPlatform.registerBeforeNavigate(flushStoreForNavigation);
 }
 
 window.addEventListener('pagehide', flushPendingSave);

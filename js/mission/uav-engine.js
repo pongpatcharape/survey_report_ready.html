@@ -376,6 +376,41 @@
   let tambonCache = null;
   let tambonLoadPromise = null;
 
+  function decodeTambonItemV2(it, invScale) {
+    const bb = it[3];
+    const flatPolys = it[4];
+    const polys = new Array(flatPolys.length);
+    for (let pi = 0; pi < flatPolys.length; pi++) {
+      const fRings = flatPolys[pi];
+      const rings = new Array(fRings.length);
+      for (let ri = 0; ri < fRings.length; ri++) {
+        const arr = fRings[ri];
+        const nPts = arr.length >> 1;
+        const ring = new Array(nPts);
+        let px = 0, py = 0;
+        for (let k = 0; k < nPts; k++) {
+          const dx = arr[k * 2];
+          const dy = arr[k * 2 + 1];
+          if (k === 0) { px = dx; py = dy; }
+          else { px += dx; py += dy; }
+          ring[k] = [px * invScale, py * invScale];
+        }
+        rings[ri] = ring;
+      }
+      polys[pi] = rings;
+    }
+    return {
+      t: it[0] || '',
+      a: it[1] || '',
+      p: it[2] || '',
+      minX: bb[0] * invScale,
+      minY: bb[1] * invScale,
+      maxX: bb[2] * invScale,
+      maxY: bb[3] * invScale,
+      polys
+    };
+  }
+
   function decodeTambonDataset(raw) {
     if (!raw || !Array.isArray(raw.items)) return [];
     const isV2 = raw.version === 2 && raw.encoding === 'delta_flat';
@@ -384,39 +419,7 @@
 
     if (isV2) {
       for (let i = 0; i < raw.items.length; i++) {
-        const it = raw.items[i];
-        const bb = it[3];
-        const flatPolys = it[4];
-        const polys = new Array(flatPolys.length);
-        for (let pi = 0; pi < flatPolys.length; pi++) {
-          const fRings = flatPolys[pi];
-          const rings = new Array(fRings.length);
-          for (let ri = 0; ri < fRings.length; ri++) {
-            const arr = fRings[ri];
-            const nPts = arr.length >> 1;
-            const ring = new Array(nPts);
-            let px = 0, py = 0;
-            for (let k = 0; k < nPts; k++) {
-              const dx = arr[k * 2];
-              const dy = arr[k * 2 + 1];
-              if (k === 0) { px = dx; py = dy; }
-              else { px += dx; py += dy; }
-              ring[k] = [px * invScale, py * invScale];
-            }
-            rings[ri] = ring;
-          }
-          polys[pi] = rings;
-        }
-        out[i] = {
-          t: it[0] || '',
-          a: it[1] || '',
-          p: it[2] || '',
-          minX: bb[0] * invScale,
-          minY: bb[1] * invScale,
-          maxX: bb[2] * invScale,
-          maxY: bb[3] * invScale,
-          polys
-        };
+        out[i] = decodeTambonItemV2(raw.items[i], invScale);
       }
       return out;
     }
@@ -439,6 +442,27 @@
     return out;
   }
 
+  async function decodeTambonDatasetAsync(raw) {
+    if (!raw || !Array.isArray(raw.items)) return [];
+    const isV2 = raw.version === 2 && raw.encoding === 'delta_flat';
+    if (!isV2 || raw.items.length < 512) return decodeTambonDataset(raw);
+    const invScale = 1 / (raw.scale || 10000);
+    const total = raw.items.length;
+    const out = new Array(total);
+    const nowFn = (typeof performance !== 'undefined' && typeof performance.now === 'function')
+      ? () => performance.now()
+      : () => Date.now();
+    let sliceStart = nowFn();
+    for (let i = 0; i < total; i++) {
+      out[i] = decodeTambonItemV2(raw.items[i], invScale);
+      if ((i & 127) === 127 && (nowFn() - sliceStart) > 10) {
+        await new Promise((r) => setTimeout(r, 0));
+        sliceStart = nowFn();
+      }
+    }
+    return out;
+  }
+
   async function loadTambonDataset(urlOrData) {
     if (urlOrData && typeof urlOrData === 'object' && Array.isArray(urlOrData.items)) {
       tambonCache = decodeTambonDataset(urlOrData);
@@ -452,7 +476,7 @@
         const res = await fetch(url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
-        tambonCache = decodeTambonDataset(json);
+        tambonCache = await decodeTambonDatasetAsync(json);
         return tambonCache;
       } catch (err) {
         tambonLoadPromise = null;

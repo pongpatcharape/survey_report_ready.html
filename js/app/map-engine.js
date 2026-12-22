@@ -1935,7 +1935,8 @@ function renderMapCanvas(projData, proj, opts) {
     }
 
     const lbl = lyr.labels || {};
-    const wantLabels = !skipLabels && Boolean(lbl.enabled && lbl.field);
+    const minLblZoom = Number(lbl.minZoom) || 0;
+    const wantLabels = !skipLabels && Boolean(lbl.enabled && lbl.field) && (minLblZoom <= 0 || mapView.k >= minLblZoom);
 
     for (let i = 0; i < feats.length; i++) {
       const f = feats[i];
@@ -1956,8 +1957,7 @@ function renderMapCanvas(projData, proj, opts) {
       }
 
       if (wantLabels) {
-        const minZ = Number(lbl.minZoom) || 0;
-        const rawVal = (minZ <= 0 || mapView.k >= minZ) && f.properties ? f.properties[lbl.field] : '';
+        const rawVal = f.properties ? f.properties[lbl.field] : '';
         const textStr = formatLayerLabelText(rawVal, lbl);
         if (textStr !== '') {
           const rawFontSize = Number(lbl.fontSize) || 13;

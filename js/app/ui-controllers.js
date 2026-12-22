@@ -428,8 +428,14 @@ function bindEvents() {
     const barEl = document.getElementById('proj-storage-bar-fill');
     if (badgeEl && detailEl && barEl) {
       try {
-        const projBytes = new Blob([JSON.stringify(proj)]).size;
-        const allBytes = new Blob([JSON.stringify(store)]).size;
+        const leanProj = typeof buildDehydratedProjectSnapshot === 'function'
+          ? buildDehydratedProjectSnapshot(proj).project
+          : proj;
+        const leanStore = typeof buildDehydratedStoreSnapshot === 'function'
+          ? buildDehydratedStoreSnapshot(store)
+          : store;
+        const projBytes = new Blob([JSON.stringify(leanProj)]).size;
+        const allBytes = new Blob([JSON.stringify(leanStore)]).size;
         const fmtMb = (b) => b < 1024 * 1024 ? `${(b / 1024).toFixed(0)} KB` : `${(b / (1024 * 1024)).toFixed(2)} MB`;
         badgeEl.textContent = `This project: ${fmtMb(projBytes)}`;
         detailEl.textContent = `Workspace total (${store.projects.length} project${store.projects.length > 1 ? 's' : ''}): ${fmtMb(allBytes)}`;
@@ -3712,6 +3718,7 @@ function bindEvents() {
       return;
     }
     if (!window.TGISBridge || typeof window.TGISBridge.pushHandoff !== 'function') {
+      if (typeof flushStoreForNavigation === 'function') await flushStoreForNavigation();
       window.location.href = './mission-control.html';
       return;
     }
@@ -3766,8 +3773,12 @@ function bindEvents() {
       };
     }
 
+    if (typeof flushStoreForNavigation === 'function') {
+      await flushStoreForNavigation();
+    }
     const ok = await window.TGISBridge.pushHandoff('to-mission', payload);
     if (!ok) {
+      isNavigatingAway = false;
       if (statusEl) {
         statusEl.style.color = 'var(--danger)';
         statusEl.textContent = 'Bridge storage unavailable.';
@@ -5892,6 +5903,7 @@ async function applyFlightIndexBridgeHandoff(payload) {
       importedLayers.push(existing);
       updatedCount++;
     } else {
+      const isDenseEoLayer = String(spec.bridgeKey || '').startsWith('fi_eo::') && normFeats.length > 500;
       const newLyr = createDefaultLayer(spec.name || 'Flight Index Layer', normFeats, {
         group: String(spec.group || groupName || '').trim(),
         geometryType: spec.geometryType || 'line',
@@ -5905,7 +5917,9 @@ async function applyFlightIndexBridgeHandoff(payload) {
         catField: st.catField,
         catStrokeWidth: st.catStrokeWidth,
         categories: st.categories,
-        labelField: spec.labelField || ''
+        labelField: spec.labelField || '',
+        labelMinZoom: isDenseEoLayer ? 6 : 0,
+        labelAvoidOverlap: isDenseEoLayer
       });
       if (spec.labelConfig && typeof spec.labelConfig === 'object') {
         newLyr.labels = { ...(newLyr.labels || {}), ...spec.labelConfig };
@@ -5998,13 +6012,16 @@ window.__TGIS_OVERVIEW_BRIDGE__ = {
   try {
     const savedIdb = await readStoreFromIdb();
     if (savedIdb && Array.isArray(savedIdb.projects) && savedIdb.projects.length) {
+      localStoreSavedAt = Number(savedIdb._savedAt) || 0;
       store = normalizeLoadedStore(savedIdb);
       idbHydrated = true;
-      await rehydratePresetLayers(store);
       restoreMapViewFromProject(currentProject());
       syncUtmZoneUI();
       renderProjectDropdown();
       setActivePage(store.activePage);
+      await rehydratePresetLayers(store);
+      renderMapPage();
+      markLayoutDirty();
     } else {
       idbHydrated = true;
       if (!currentProject().layers.length) {
@@ -6044,6 +6061,29 @@ window.__TGIS_OVERVIEW_BRIDGE__ = {
     if (typeof endMapBusy === 'function') endMapBusy(busyId);
   }
 })();
+
+// Recover cleanly from browser Back/Forward Cache (bfcache) without stuck navigation flags or stale memory
+window.addEventListener('pageshow', async (ev) => {
+  isNavigatingAway = false;
+  if (!ev.persisted || !idbHydrated) return;
+  try {
+    const latest = await readStoreFromIdb();
+    if (latest && Array.isArray(latest.projects) && latest.projects.length) {
+      const latestTs = Number(latest._savedAt) || 0;
+      if (latestTs > (localStoreSavedAt || 0)) {
+        localStoreSavedAt = latestTs;
+        store = normalizeLoadedStore(latest);
+        restoreMapViewFromProject(currentProject());
+        syncUtmZoneUI();
+        renderProjectDropdown();
+        setActivePage(store.activePage);
+        await rehydratePresetLayers(store);
+        renderMapPage();
+        markLayoutDirty();
+      }
+    }
+  } catch (_) {}
+});
 
 // Background Auto-Sync check when returning to TGIS tab / window (e.g., after editing on iPad)
 document.addEventListener('visibilitychange', () => {

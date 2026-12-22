@@ -597,6 +597,28 @@
     }
   }
 
+  const beforeNavigateHooks = new Set();
+  let studioNavInFlight = false;
+
+  function registerBeforeNavigate(fn) {
+    if (typeof fn !== 'function') return () => {};
+    beforeNavigateHooks.add(fn);
+    return () => { beforeNavigateHooks.delete(fn); };
+  }
+
+  async function runBeforeNavigateHooks(timeoutMs = 1800) {
+    if (!beforeNavigateHooks.size) return;
+    const tasks = Array.from(beforeNavigateHooks).map((fn) =>
+      Promise.resolve().then(() => fn()).catch((err) => {
+        console.warn('[TGISPlatform] beforeNavigate hook error:', err);
+      })
+    );
+    await Promise.race([
+      Promise.allSettled(tasks),
+      new Promise((resolve) => setTimeout(resolve, timeoutMs))
+    ]);
+  }
+
   function initStudioSwitcher() {
     const wire = () => {
       const wraps = document.querySelectorAll('.studio-switcher-wrap');
@@ -618,6 +640,29 @@
           const willOpen = menu.classList.contains('hidden');
           setOpen(willOpen);
         });
+        menu.addEventListener('click', async (e) => {
+          const link = e.target && e.target.closest ? e.target.closest('a.studio-switcher-item[href]') : null;
+          if (!link) return;
+          if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          if (link.target && link.target !== '_self') return;
+          if (link.classList.contains('is-current') || link.getAttribute('aria-current') === 'page') {
+            e.preventDefault();
+            setOpen(false);
+            return;
+          }
+          const targetHref = link.href;
+          if (!targetHref) return;
+          e.preventDefault();
+          setOpen(false);
+          if (studioNavInFlight) return;
+          studioNavInFlight = true;
+          try {
+            await runBeforeNavigateHooks();
+          } finally {
+            studioNavInFlight = false;
+          }
+          global.location.href = targetHref;
+        });
         document.addEventListener('click', (e) => {
           if (!wrap.contains(e.target)) setOpen(false);
         });
@@ -626,6 +671,10 @@
             setOpen(false);
             btn.focus();
           }
+        });
+        global.addEventListener('pageshow', () => {
+          studioNavInFlight = false;
+          setOpen(false);
         });
       });
     };
@@ -651,7 +700,9 @@
     showBridgeToast,
     promptText,
     showWebSyncConfigModal,
-    initStudioSwitcher
+    initStudioSwitcher,
+    registerBeforeNavigate,
+    runBeforeNavigateHooks
   };
 
   initPlatformIntegration();

@@ -73,7 +73,28 @@
     return dbPromise;
   }
 
-  function writeLocalFallback(direction, rec) {
+  const MAX_LS_FALLBACK_FEATURES = 1500;
+  const LARGE_IDB_TIMEOUT_MS = 12000;
+
+  function estimatePayloadFeatureCount(payload) {
+    if (!payload || typeof payload !== 'object') return 0;
+    let total = 0;
+    if (Array.isArray(payload.layers)) {
+      for (let i = 0; i < payload.layers.length; i++) {
+        const feats = payload.layers[i] && payload.layers[i].features;
+        if (Array.isArray(feats)) total += feats.length;
+      }
+    }
+    if (Array.isArray(payload.lines)) total += payload.lines.length;
+    if (Array.isArray(payload.uavPoints)) total += payload.uavPoints.length;
+    return total;
+  }
+
+  function writeLocalFallback(direction, rec, featCount) {
+    if ((featCount || 0) > MAX_LS_FALLBACK_FEATURES) {
+      console.warn(`[TGISBridge] Skipping localStorage fallback for large payload (${featCount} features > ${MAX_LS_FALLBACK_FEATURES}).`);
+      return false;
+    }
     try {
       global.localStorage.setItem(LS_FALLBACK_PREFIX + direction, JSON.stringify(rec));
       return true;
@@ -89,14 +110,16 @@
       createdAt: Date.now(),
       payload: payload || {}
     };
-    if (bridgeStore) {
+    const featCount = estimatePayloadFeatureCount(rec.payload);
+    const writeTimeoutMs = featCount > MAX_LS_FALLBACK_FEATURES ? LARGE_IDB_TIMEOUT_MS : IDB_TIMEOUT_MS;
+    if (bridgeStore && featCount <= MAX_LS_FALLBACK_FEATURES) {
       const ok = await bridgeStore.put(rec, rec.direction);
       if (ok) return true;
-      return writeLocalFallback(rec.direction, rec);
+      return writeLocalFallback(rec.direction, rec, featCount);
     }
     const db = await openBridgeDb();
     if (!db) {
-      return writeLocalFallback(rec.direction, rec);
+      return writeLocalFallback(rec.direction, rec, featCount);
     }
     const ok = await withTimeout(new Promise((resolve) => {
       try {
@@ -108,9 +131,9 @@
       } catch (_) {
         resolve(false);
       }
-    }), IDB_TIMEOUT_MS, false);
+    }), writeTimeoutMs, false);
     if (ok) return true;
-    return writeLocalFallback(rec.direction, rec);
+    return writeLocalFallback(rec.direction, rec, featCount);
   }
 
   async function consumeHandoff(direction) {

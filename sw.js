@@ -1,10 +1,11 @@
-const CACHE_NAME = 'tgis-geostudio-pwa-v69';
+const CACHE_NAME = 'tgis-geostudio-pwa-v70';
 const CORE_SHELL_URLS = new Set([
   './index.html',
   './flight-index.html',
   './mission-control.html',
   './css/components.css',
   './css/mission-control.css',
+  './css/mission-control-topbar.css',
   './js/platform-bridge.js',
   './js/app/state-store.js',
   './js/app/ui-controllers.js',
@@ -30,6 +31,7 @@ const APP_SHELL = [
   './css/layout-print.css',
   './css/flight-index.css',
   './css/mission-control.css',
+  './css/mission-control-topbar.css',
   './js/platform-bridge.js',
   './js/spatial-index.js',
   './js/zip-utils.js',
@@ -257,48 +259,57 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Never intercept sw.js itself so update checks always reach the network directly
+  if (url.pathname.endsWith('/sw.js')) return;
+
   // Normalize cache key (strip ?bridge=... query strings so bare app-shell entries are always refreshed)
   const normalizedKey = getNormalizedCacheKey(url);
   const isHtmlNav = req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/');
 
-  // Network-First (2.5s timeout) for HTML navigation so iPad Safari & PC get the latest release immediately when online,
-  // while falling back cleanly to the matching cached page offline or on slow field cellular.
+  // Stale-While-Revalidate for HTML navigation: serve cached app shell immediately (<20ms) for instant
+  // sub-app switching even on weak/high-latency field cellular, while refreshing cache in background.
   if (isHtmlNav) {
     const fallbackShell = url.pathname.endsWith('/flight-index.html')
       ? './flight-index.html'
       : (url.pathname.endsWith('/mission-control.html') ? './mission-control.html' : './index.html');
     event.respondWith(
-      caches.open(CACHE_NAME).then((cache) =>
-        fetchWithTimeout(req, { cache: 'no-cache' }, NAV_NETWORK_TIMEOUT_MS).then((resp) => {
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cachedHit = (await cache.match(normalizedKey))
+          || (await cache.match(req, { ignoreSearch: true }))
+          || (await cache.match(fallbackShell));
+        const networkUpdate = fetchWithTimeout(req, { cache: 'no-cache' }, NAV_NETWORK_TIMEOUT_MS).then((resp) => {
           if (resp && resp.ok) {
             safeCachePut(cache, normalizedKey, resp.clone());
           }
           return resp;
-        }).catch(() =>
-          cache.match(normalizedKey)
-            .then((hit) => hit || cache.match(req, { ignoreSearch: true }))
-            .then((hit) => hit || cache.match(fallbackShell))
-            .then((hit) => hit || Response.error())
-        )
-      ).catch(() => fetch(req).catch(() => Response.error()))
+        });
+        if (cachedHit) {
+          event.waitUntil(networkUpdate.catch(() => {}));
+          return cachedHit;
+        }
+        return networkUpdate.catch(() => Response.error());
+      }).catch(() => fetch(req).catch(() => Response.error()))
     );
     return;
   }
 
-  // Network-First (1.8s timeout) for local JS/CSS so updated HTML NEVER pairs with stale CSS/JS,
-  // while falling back immediately to cache when offline.
+  // Stale-While-Revalidate for local JS/CSS: eliminates sequential timeout waterfalls across 20+ scripts
+  // on weak connections while keeping the cache fresh in the background.
   event.respondWith(
-    caches.open(CACHE_NAME).then((cache) =>
-      fetchWithTimeout(req, { cache: 'no-cache' }, ASSET_NETWORK_TIMEOUT_MS).then((resp) => {
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const cachedHit = (await cache.match(normalizedKey))
+        || (await cache.match(req, { ignoreSearch: true }));
+      const networkUpdate = fetchWithTimeout(req, { cache: 'no-cache' }, ASSET_NETWORK_TIMEOUT_MS).then((resp) => {
         if (resp && resp.ok) {
           safeCachePut(cache, normalizedKey, resp.clone());
         }
         return resp;
-      }).catch(() =>
-        cache.match(normalizedKey)
-          .then((directHit) => directHit || cache.match(req, { ignoreSearch: true }))
-          .then((hit) => hit || Response.error())
-      )
-    ).catch(() => fetch(req).catch(() => Response.error()))
+      });
+      if (cachedHit) {
+        event.waitUntil(networkUpdate.catch(() => {}));
+        return cachedHit;
+      }
+      return networkUpdate.catch(() => Response.error());
+    }).catch(() => fetch(req).catch(() => Response.error()))
   );
 });

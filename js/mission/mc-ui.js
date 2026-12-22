@@ -110,7 +110,15 @@
     else if (kind === 'ok') el.classList.add('is-ok');
   }
 
+  let draftSaveTimer = null;
+  let draftPending = false;
+
   function saveDraft() {
+    if (draftSaveTimer) {
+      clearTimeout(draftSaveTimer);
+      draftSaveTimer = null;
+    }
+    draftPending = false;
     try {
       const payload = {
         mode: state.mode,
@@ -134,6 +142,21 @@
       };
       localStorage.setItem(LS_DRAFT, JSON.stringify(payload));
     } catch (_) {}
+  }
+
+  function scheduleSaveDraft(delayMs = 260) {
+    draftPending = true;
+    if (draftSaveTimer) clearTimeout(draftSaveTimer);
+    draftSaveTimer = setTimeout(() => {
+      draftSaveTimer = null;
+      saveDraft();
+    }, delayMs);
+  }
+
+  function flushSaveDraftIfNeeded() {
+    if (draftPending || draftSaveTimer) {
+      saveDraft();
+    }
   }
 
   function restoreDraft() {
@@ -434,38 +457,92 @@
     const overlap = (b) => !(vp[2] < b[0] || vp[0] > b[2] || vp[3] < b[1] || vp[1] > b[3]);
     const showLabels = state.view.zoom >= 8.6;
 
-    // 1. L7018 Sheet Grid
+    // 1. L7018 Sheet Grid — batch unselected sheets into a single Path draw call for 60–120fps pan/zoom
+    const selectedItems = [];
+    const labelItems = [];
+    let hoverItem = null;
+    let hasBaseGrid = false;
+
+    ctx.beginPath();
     for (let i = 0; i < state.l7018Features.length; i++) {
       const item = state.l7018Features[i];
       if (!overlap(item.bbox)) continue;
       const isSel = selSet.has(item.code);
-      const isHover = state.hoverSheetCode === item.code;
-
-      ctx.beginPath();
-      for (let pi = 0; pi < item.polys.length; pi++) drawRingPath(ctx, item.polys[pi][0]);
-      ctx.closePath();
-
-      ctx.fillStyle = isSel
-        ? 'rgba(14, 165, 233, 0.34)'
-        : (isHover ? 'rgba(59, 130, 246, 0.2)' : 'rgba(37, 99, 235, 0.06)');
-      ctx.strokeStyle = isSel ? '#0284c7' : 'rgba(37, 99, 235, 0.72)';
-      ctx.lineWidth = isSel ? 2.2 : 1;
+      const isHover = !isSel && state.hoverSheetCode === item.code;
+      if (isSel) {
+        selectedItems.push(item);
+        labelItems.push({ item, isSel: true });
+        continue;
+      }
+      if (showLabels) {
+        labelItems.push({ item, isSel: false });
+      }
+      if (isHover) {
+        hoverItem = item;
+        continue;
+      }
+      for (let pi = 0; pi < item.polys.length; pi++) {
+        drawRingPath(ctx, item.polys[pi][0]);
+        ctx.closePath();
+      }
+      hasBaseGrid = true;
+    }
+    if (hasBaseGrid) {
+      ctx.fillStyle = 'rgba(37, 99, 235, 0.06)';
+      ctx.strokeStyle = 'rgba(37, 99, 235, 0.72)';
+      ctx.lineWidth = 1;
       ctx.fill();
       ctx.stroke();
+    }
 
-      if (showLabels || isSel) {
-        const [cx, cy] = lonLatToScreen(item.centroid[0], item.centroid[1]);
-        ctx.save();
-        ctx.font = `${isSel ? '700' : '600'} 11px ui-monospace, Consolas, monospace`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = 'rgba(255,255,255,0.92)';
-        ctx.strokeText(item.code, cx, cy);
-        ctx.fillStyle = isSel ? '#0369a1' : '#1e3a8a';
-        ctx.fillText(item.code, cx, cy);
-        ctx.restore();
+    if (hoverItem) {
+      ctx.beginPath();
+      for (let pi = 0; pi < hoverItem.polys.length; pi++) {
+        drawRingPath(ctx, hoverItem.polys[pi][0]);
+        ctx.closePath();
       }
+      ctx.fillStyle = 'rgba(59, 130, 246, 0.2)';
+      ctx.strokeStyle = 'rgba(37, 99, 235, 0.72)';
+      ctx.lineWidth = 1;
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    if (selectedItems.length) {
+      ctx.beginPath();
+      for (let si = 0; si < selectedItems.length; si++) {
+        const item = selectedItems[si];
+        for (let pi = 0; pi < item.polys.length; pi++) {
+          drawRingPath(ctx, item.polys[pi][0]);
+          ctx.closePath();
+        }
+      }
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.34)';
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 2.2;
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    if (labelItems.length) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      let lastFontSel = null;
+      for (let li = 0; li < labelItems.length; li++) {
+        const { item, isSel } = labelItems[li];
+        if (isSel !== lastFontSel) {
+          ctx.font = `${isSel ? '700' : '600'} 11px ui-monospace, Consolas, monospace`;
+          ctx.fillStyle = isSel ? '#0369a1' : '#1e3a8a';
+          lastFontSel = isSel;
+        }
+        const [cx, cy] = lonLatToScreen(item.centroid[0], item.centroid[1]);
+        ctx.strokeText(item.code, cx, cy);
+        ctx.fillText(item.code, cx, cy);
+      }
+      ctx.restore();
     }
 
     // 2. Generated NOTAM Inner Block (Yellow Merged) & Outer Buffer (Red) + 4 Corner Pins
@@ -680,6 +757,9 @@
     let startCenterWx = 0, startCenterWy = 0;
     let movedDist = 0;
     let pinchStartDist = 0, pinchStartZoom = 6, pinchMidLonLat = [100.5, 13.75];
+    let hoverHitRaf = 0;
+    let pendingHoverLon = 0;
+    let pendingHoverLat = 0;
 
     const getCanvasXY = (e) => {
       const rect = mapCanvas.getBoundingClientRect();
@@ -755,10 +835,18 @@
 
       if (dragMode === 'none') {
         if (state.mode === 'airplane' && state.l7018Features.length) {
-          const code = findSheetAtLonLat(lon, lat);
-          if (code !== state.hoverSheetCode) {
-            state.hoverSheetCode = code;
-            scheduleRender();
+          pendingHoverLon = lon;
+          pendingHoverLat = lat;
+          if (!hoverHitRaf) {
+            hoverHitRaf = requestAnimationFrame(() => {
+              hoverHitRaf = 0;
+              if (dragMode !== 'none' || state.mode !== 'airplane' || !state.l7018Features.length) return;
+              const code = findSheetAtLonLat(pendingHoverLon, pendingHoverLat);
+              if (code !== state.hoverSheetCode) {
+                state.hoverSheetCode = code;
+                scheduleRender();
+              }
+            });
           }
         }
         return;
@@ -805,7 +893,7 @@
         const [sx, sy] = getCanvasXY(e);
         handleMapTap(sx, sy);
       } else if (wasDragMode === 'pan' || wasDragMode === 'pinch') {
-        saveDraft();
+        scheduleSaveDraft(220);
       }
     };
 
@@ -846,7 +934,7 @@
       state.view.centerLon = worldPxToLon(targetWx, nextZ);
       state.view.centerLat = worldPxToLat(targetWy, nextZ);
       scheduleRender();
-      saveDraft();
+      scheduleSaveDraft(280);
     }, { passive: false });
   }
 
@@ -2747,6 +2835,23 @@
   // --------------------------------------------------------------------------
   // Mode Switch & Responsive Sidebar
   // --------------------------------------------------------------------------
+  let tambonPrewarmScheduled = false;
+  function scheduleTambonPrewarmIdle() {
+    if (tambonPrewarmScheduled) return;
+    if (!global.TGISMissionUav || typeof global.TGISMissionUav.loadTambonDataset !== 'function') return;
+    tambonPrewarmScheduled = true;
+    const run = () => {
+      global.TGISMissionUav.loadTambonDataset().catch(() => {
+        tambonPrewarmScheduled = false;
+      });
+    };
+    if (typeof global.requestIdleCallback === 'function') {
+      global.requestIdleCallback(run, { timeout: 2500 });
+    } else {
+      setTimeout(run, 900);
+    }
+  }
+
   function setMode(mode) {
     state.mode = mode === 'uav' ? 'uav' : 'airplane';
     $('btn-mode-airplane')?.classList.toggle('active', state.mode === 'airplane');
@@ -2757,6 +2862,7 @@
     $('panel-airplane')?.classList.toggle('hidden', state.mode !== 'airplane');
     $('panel-uav')?.classList.toggle('hidden', state.mode !== 'uav');
     if (state.mode !== 'uav' && state.losOpen) setLosOpen(false);
+    if (state.mode === 'uav') scheduleTambonPrewarmIdle();
 
     saveDraft();
     scheduleRender();
@@ -3253,15 +3359,31 @@
     // Input live naming sync & auto-draft persistence
     $('inp-air-name')?.addEventListener('input', () => {
       syncAirplaneResultName();
-      saveDraft();
+      scheduleSaveDraft(260);
     });
     $('inp-air-name')?.addEventListener('change', () => {
       syncAirplaneResultName();
       saveDraft();
     });
-    $('inp-uav-name')?.addEventListener('input', saveDraft);
+    $('inp-uav-name')?.addEventListener('input', () => scheduleSaveDraft(260));
     ['inp-air-location', 'inp-air-ns', 'inp-air-we', 'inp-uav-name', 'inp-uav-location', 'inp-uav-buffer'].forEach((id) => {
       $(id)?.addEventListener('change', saveDraft);
+    });
+
+    if (global.TGISPlatform && typeof global.TGISPlatform.registerBeforeNavigate === 'function') {
+      global.TGISPlatform.registerBeforeNavigate(() => {
+        flushSaveDraftIfNeeded();
+      });
+    }
+    window.addEventListener('pagehide', flushSaveDraftIfNeeded);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushSaveDraftIfNeeded();
+    });
+    window.addEventListener('pageshow', (ev) => {
+      if (ev.persisted) {
+        resizeMapCanvas();
+        scheduleRender();
+      }
     });
 
     window.addEventListener('resize', () => {

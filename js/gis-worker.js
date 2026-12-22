@@ -53,6 +53,28 @@ self.onmessage = async (ev) => {
         throw new Error(`Unsupported IO worker method: ${method}`);
       }
       result = await self.TGISIO[method](...(Array.isArray(args) ? args : []));
+    } else if (namespace === 'preset' && method === 'fetchAndNormalizeGeoJson') {
+      const [absUrl, utmZone] = Array.isArray(args) ? args : [];
+      if (!absUrl || typeof absUrl !== 'string') {
+        throw new Error('Invalid preset GeoJSON URL');
+      }
+      const resp = await fetch(absUrl);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const json = await resp.json();
+      const rawFeats = Array.isArray(json && json.features) ? json.features : [];
+      const normFeats = [];
+      const zone = Number(utmZone) === 48 ? 48 : 47;
+      for (let i = 0; i < rawFeats.length; i++) {
+        const rf = rawFeats[i];
+        if (!rf || !rf.geometry) continue;
+        const mp = self.TGISGeo.normalizeGeometry(rf.geometry, zone);
+        if (!mp) continue;
+        const props = { ...(rf.properties || {}) };
+        if (!props.uid) props.uid = 'ref_' + i;
+        props.deleted = false;
+        normFeats.push({ type: 'Feature', properties: props, geometry: mp });
+      }
+      result = normFeats;
     } else {
       throw new Error(`Unknown GIS worker namespace: ${namespace}`);
     }

@@ -164,6 +164,10 @@ html, body {
   .mc-app select {
     min-height: 36px;
     height: 36px;
+    font-size: 16px;
+  }
+  .mc-app textarea {
+    font-size: 16px;
   }
 }
 

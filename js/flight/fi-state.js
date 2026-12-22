@@ -930,9 +930,13 @@ function renderProjectSelect() {
   }
 }
 
+let fiPendingSave = false;
+
 async function flushAutoSaveNow() {
   if (isBooting || !state.projectId) return false;
   clearTimeout(saveTimer);
+  saveTimer = null;
+  fiPendingSave = false;
   const nowIso = new Date().toISOString();
   const rec = {
     id: state.projectId,
@@ -957,11 +961,25 @@ async function flushAutoSaveNow() {
   return false;
 }
 
+async function flushPendingAutoSaveIfNeeded() {
+  if (isBooting || !state.projectId) return false;
+  if (fiPendingSave || saveTimer) {
+    return flushAutoSaveNow();
+  }
+  await idbWriteChain.catch(() => false);
+  return true;
+}
+
 function scheduleAutoSave() {
   if (isBooting) return;
-  document.getElementById('autosave-status').textContent = 'Saving...';
+  fiPendingSave = true;
+  const statusEl = document.getElementById('autosave-status');
+  if (statusEl) statusEl.textContent = 'Saving...';
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => { flushAutoSaveNow(); }, 300);
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    flushAutoSaveNow();
+  }, 300);
 }
 
 function resetStateForBlankProject(opts) {

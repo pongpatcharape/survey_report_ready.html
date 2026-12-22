@@ -644,14 +644,40 @@
     }
   }
 
+  let previewRedrawRaf = 0;
+  let previewRenderInFlight = false;
+  let previewRenderDirty = false;
+
   async function redrawActivePreview() {
+    if (previewRedrawRaf) {
+      cancelAnimationFrame(previewRedrawRaf);
+      previewRedrawRaf = 0;
+    }
     const cvs = $('fp-canvas');
     if (!cvs || !activeSpec) return;
+    if (previewRenderInFlight) {
+      previewRenderDirty = true;
+      return;
+    }
+    previewRenderInFlight = true;
     try {
-      await renderFormToCanvas(cvs, activeSpec, activeValues, activeCal);
+      do {
+        previewRenderDirty = false;
+        await renderFormToCanvas(cvs, activeSpec, activeValues, activeCal);
+      } while (previewRenderDirty && activeSpec);
     } catch (err) {
       setPreviewStatus(`Render error: ${err.message}`, true);
+    } finally {
+      previewRenderInFlight = false;
     }
+  }
+
+  function scheduleRedrawActivePreview() {
+    if (previewRedrawRaf) return;
+    previewRedrawRaf = requestAnimationFrame(() => {
+      previewRedrawRaf = 0;
+      redrawActivePreview();
+    });
   }
 
   function buildDirectEditOverlay(docSpec) {
@@ -702,7 +728,7 @@
 
       el.addEventListener('input', () => {
         activeValues[f.id] = el.value;
-        redrawActivePreview();
+        scheduleRedrawActivePreview();
       });
       el.addEventListener('focus', () => {
         el.classList.add('is-editing');
@@ -761,14 +787,14 @@
       activeCal.dy = Number(e.target.value) || 0;
       updateCalibrateReadout();
       if (activeSpec) saveCalibration(activeSpec.id, activeCal);
-      redrawActivePreview();
+      scheduleRedrawActivePreview();
     });
 
     $('inp-fp-cal-fs')?.addEventListener('input', (e) => {
       activeCal.fontScale = (Number(e.target.value) || 100) / 100;
       updateCalibrateReadout();
       if (activeSpec) saveCalibration(activeSpec.id, activeCal);
-      redrawActivePreview();
+      scheduleRedrawActivePreview();
     });
 
     $('btn-fp-cal-reset')?.addEventListener('click', () => {

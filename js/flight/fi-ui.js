@@ -1871,19 +1871,42 @@ function initListeners() {
     }
   });
 
-  // Flush auto-save before navigating back to TGIS or leaving page
+  // Flush auto-save before switching studio apps, navigating back to TGIS, or leaving page
   let fiNavigatingAway = false;
+  if (window.TGISPlatform && typeof window.TGISPlatform.registerBeforeNavigate === 'function') {
+    window.TGISPlatform.registerBeforeNavigate(async () => {
+      fiNavigatingAway = true;
+      await flushPendingAutoSaveIfNeeded();
+    });
+  }
   document.querySelectorAll('#link-home-tgis, .topbar .brand-link').forEach((linkEl) => {
     linkEl.addEventListener('click', async (ev) => {
       ev.preventDefault();
       fiNavigatingAway = true;
-      clearTimeout(saveTimer);
-      await flushAutoSaveNow();
+      await flushPendingAutoSaveIfNeeded();
       window.location.href = './index.html';
     });
   });
-  window.addEventListener('pagehide', () => { if (!fiNavigatingAway) flushAutoSaveNow(); });
-  document.addEventListener('visibilitychange', () => { if (!fiNavigatingAway && document.visibilityState === 'hidden') flushAutoSaveNow(); });
+  window.addEventListener('pagehide', () => { if (!fiNavigatingAway) flushPendingAutoSaveIfNeeded(); });
+  document.addEventListener('visibilitychange', () => { if (!fiNavigatingAway && document.visibilityState === 'hidden') flushPendingAutoSaveIfNeeded(); });
+  window.addEventListener('pageshow', async (ev) => {
+    fiNavigatingAway = false;
+    if (!ev.persisted || isBooting) return;
+    try {
+      const meta = loadProjectIndexMeta();
+      if (meta && Array.isArray(meta.projects) && meta.projects.length) {
+        const curEntry = state.projectIndex.find((p) => p.id === state.projectId);
+        const targetId = meta.projects.some((p) => p.id === meta.activeProjectId) ? meta.activeProjectId : meta.projects[0].id;
+        const latestEntry = meta.projects.find((p) => p.id === targetId);
+        const curTs = curEntry && curEntry.updatedAt ? Date.parse(curEntry.updatedAt) : 0;
+        const nextTs = latestEntry && latestEntry.updatedAt ? Date.parse(latestEntry.updatedAt) : 0;
+        if (targetId !== state.projectId || (isFinite(nextTs) && nextTs > curTs)) {
+          state.projectIndex = meta.projects;
+          await switchActiveProject(targetId);
+        }
+      }
+    } catch (_) {}
+  });
 
   // Mode Switcher & Sidebar Toggles + Portrait Drawer Backdrops
   document.getElementById('mode-btn-map').addEventListener('click', () => setWorkspaceMode('map'));

@@ -3037,6 +3037,81 @@
       zoomLosChart(e.deltaY < 0 ? 0.8 : 1.25);
     }, { passive: false });
 
+    // LOS chart gestures: drag to pan, two-finger pinch to zoom (touch + mouse drag)
+    (function wireLosChartGestures() {
+      const cvs = $('mc-los-canvas');
+      if (!cvs) return;
+      cvs.style.touchAction = 'none';
+      cvs.style.cursor = 'grab';
+      const pts = new Map();
+      let g = null;
+      let raf = 0;
+
+      // Plot area horizontal bounds; keep in sync with padL/padR in renderLosProfileCanvas
+      const plotBox = () => {
+        const r = cvs.getBoundingClientRect();
+        const padL = state.losUnit === 'ft' ? 60 : 52;
+        return { left: r.left + padL, width: Math.max(40, r.width - padL - 16) };
+      };
+      const snapshot = () => {
+        const tk = Math.max(0.05, state.losResult.totalDistanceM / 1000);
+        const a = state.losView.xMin !== null ? state.losView.xMin : 0;
+        const b = state.losView.xMax !== null ? state.losView.xMax : tk;
+        const p = [...pts.values()];
+        const mid = p.length > 1 ? (p[0].x + p[1].x) / 2 : p[0].x;
+        const dist = p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0;
+        g = { a, b, tk, mid, dist, n: p.length };
+      };
+      const applyGesture = () => {
+        raf = 0;
+        if (!g || !state.losResult || !state.losResult.ok) return;
+        const p = [...pts.values()];
+        if (!p.length) return;
+        const box = plotBox();
+        const range0 = g.b - g.a;
+        const midNow = p.length > 1 ? (p[0].x + p[1].x) / 2 : p[0].x;
+        let range = range0;
+        if (p.length > 1 && g.n > 1 && g.dist > 10) {
+          const dist = Math.max(10, Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y));
+          range = Math.max(0.05, Math.min(g.tk, range0 * (g.dist / dist)));
+        }
+        // keep the km that was under the fingers at the start under the fingers now
+        const anchorKm = g.a + ((g.mid - box.left) / box.width) * range0;
+        let xMin = anchorKm - ((midNow - box.left) / box.width) * range;
+        xMin = Math.max(0, Math.min(g.tk - range, xMin));
+        state.losView.xMin = xMin;
+        state.losView.xMax = Math.min(g.tk, xMin + range);
+        redrawLosChart();
+      };
+      const schedule = () => { if (!raf) raf = requestAnimationFrame(applyGesture); };
+
+      cvs.addEventListener('pointerdown', (e) => {
+        if (!state.losResult || !state.losResult.ok) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        try { cvs.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+        pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        snapshot();
+        cvs.style.cursor = 'grabbing';
+      });
+      cvs.addEventListener('pointermove', (e) => {
+        if (!g || !pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        schedule();
+      });
+      const endPointer = (e) => {
+        if (!pts.delete(e.pointerId)) return;
+        try { cvs.releasePointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+        if (pts.size && state.losResult && state.losResult.ok) {
+          snapshot();
+        } else {
+          g = null;
+          cvs.style.cursor = 'grab';
+        }
+      };
+      cvs.addEventListener('pointerup', endPointer);
+      cvs.addEventListener('pointercancel', endPointer);
+    })();
+
     // Missions Drive Sync
     $('btn-missions-drive-push')?.addEventListener('click', () => {
       syncJsonWithDrive('push', 'TGIS_Mission_Archives.json', { version: 1, missions: state.missions }, $('missions-sync-status'));

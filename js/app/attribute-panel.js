@@ -8,20 +8,56 @@
 // ATTRIBUTE TABLE PRO (FIELD CALCULATOR, SORT, SELECT, EXPORT CSV)
 // =====================================================================
 const FIELD_CALC_PRESETS = {
-  area_km2:     { name: 'Area_SqKm',    expr: 'round($area_km2, 4)',    type: 'float' },
-  area_rai:     { name: 'Area_Rai',     expr: 'round($area_rai, 2)',    type: 'float' },
-  area_m2:      { name: 'Area_SqM',     expr: 'round($area_m2, 2)',     type: 'float' },
+  crs_area:     { name: 'Area_SqM',     expr: 'round($area, 2)',         type: 'float' },
+  crs_length:   { name: 'Length_m',     expr: 'round($length, 2)',       type: 'float' },
+  crs_x:        { name: 'Coord_X',      expr: 'round($x, 4)',            type: 'float' },
+  crs_y:        { name: 'Coord_Y',      expr: 'round($y, 4)',            type: 'float' },
+  area_km2:     { name: 'Area_SqKm',    expr: 'round($area_km2, 4)',     type: 'float' },
+  area_rai:     { name: 'Area_Rai',     expr: 'round($area_rai, 2)',     type: 'float' },
+  area_m2:      { name: 'Area_SqM',     expr: 'round($area_m2, 2)',      type: 'float' },
   perimeter_km: { name: 'Perimeter_km', expr: 'round($perimeter_km, 4)', type: 'float' },
-  lat:          { name: 'Centroid_Lat', expr: 'round($lat, 6)',         type: 'float' },
-  lon:          { name: 'Centroid_Lon', expr: 'round($lon, 6)',         type: 'float' },
-  utm_e:        { name: 'UTM_E',        expr: 'round($utm_e, 2)',       type: 'float' },
-  utm_n:        { name: 'UTM_N',        expr: 'round($utm_n, 2)',       type: 'float' },
-  row_no:       { name: 'Row_No',       expr: '$row',                   type: 'integer' },
-  today:        { name: 'Calc_Date',    expr: '$today',                 type: 'date' },
-  date_th:      { name: 'Date_TH',      expr: '$date_th',               type: 'text' }
+  lat:          { name: 'Centroid_Lat', expr: 'round($lat, 6)',          type: 'float' },
+  lon:          { name: 'Centroid_Lon', expr: 'round($lon, 6)',          type: 'float' },
+  utm_e:        { name: 'UTM_E',        expr: 'round($utm_e, 2)',        type: 'float' },
+  utm_n:        { name: 'UTM_N',        expr: 'round($utm_n, 2)',        type: 'float' },
+  row_no:       { name: 'Row_No',       expr: '$row',                    type: 'integer' },
+  today:        { name: 'Calc_Date',    expr: '$today',                  type: 'date' },
+  date_th:      { name: 'Date_TH',      expr: '$date_th',                type: 'text' }
 };
 
-const ATTR_SUBPANEL_IDS = ['attr-calc-panel', 'attr-edit-col-bar', 'attr-csv-bar', 'attr-add-col-bar', 'attr-del-col-bar'];
+const ATTR_SUBPANEL_IDS = [
+  'attr-calc-panel', 'attr-edit-col-bar', 'attr-csv-bar', 'attr-add-col-bar', 'attr-del-col-bar',
+  'attr-cleanup-panel', 'attr-split-panel', 'attr-merge-panel', 'attr-utils-panel'
+];
+
+// กรอบด้านขวา (#attr-side-drawer) ต้องแสดงเมื่อมีแผงข้างในเปิดอยู่ และซ่อนเมื่อปิดหมด
+(function watchAttrSideDrawer() {
+  const drawer = document.getElementById('attr-side-drawer');
+  if (!drawer) return;
+  const sync = () => {
+    drawer.classList.toggle('hidden', !drawer.querySelector('.attr-drawer-pane:not(.hidden)'));
+  };
+  new MutationObserver(sync).observe(drawer, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  sync();
+})();
+
+function syncAttrRibbonToggleButtons() {
+  const pairs = [
+    ['btn-attr-toggle-cleanup', 'attr-cleanup-panel'],
+    ['btn-attr-toggle-split', 'attr-split-panel'],
+    ['btn-attr-toggle-merge', 'attr-merge-panel'],
+    ['btn-attr-toggle-calc', 'attr-calc-panel'],
+    ['btn-attr-toggle-utils', 'attr-utils-panel'],
+    ['btn-attr-add-col', 'attr-add-col-bar'],
+    ['btn-attr-edit-col', 'attr-edit-col-bar'],
+    ['btn-attr-del-col', 'attr-del-col-bar']
+  ];
+  pairs.forEach(([btnId, panelId]) => {
+    const btn = document.getElementById(btnId);
+    const pnl = document.getElementById(panelId);
+    if (btn) btn.classList.toggle('active', Boolean(pnl && !pnl.classList.contains('hidden')));
+  });
+}
 
 function closeAllAttrSubpanels(exceptId) {
   ATTR_SUBPANEL_IDS.forEach((id) => {
@@ -29,6 +65,47 @@ function closeAllAttrSubpanels(exceptId) {
     const el = document.getElementById(id);
     if (el) el.classList.add('hidden');
   });
+  syncAttrRibbonToggleButtons();
+}
+
+function syncAttrUndoButtonUI() {
+  const btn = document.getElementById('btn-attr-undo');
+  const lbl = document.getElementById('attr-undo-label');
+  if (!btn) return;
+  const proj = typeof currentProject === 'function' ? currentProject() : null;
+  const count = (proj && Array.isArray(undoStack))
+    ? undoStack.filter((e) => e && e.projectId === proj.id).length
+    : 0;
+  btn.disabled = count === 0;
+  if (lbl) lbl.textContent = count > 0 ? `Undo (${count})` : 'Undo';
+}
+
+function undoAttrLayerEdit() {
+  const mainUndo = document.getElementById('btn-undo');
+  if (!mainUndo) return;
+  const proj = currentProject();
+  const hasUndo = Array.isArray(undoStack) && undoStack.some((e) => e && e.projectId === proj.id);
+  if (!hasUndo) {
+    showStatus('Nothing to undo in this project.', true);
+    syncAttrUndoButtonUI();
+    return;
+  }
+  if (attrEditingCell) commitActiveInlineEditor(false);
+  mainUndo.click();
+  const modal = document.getElementById('attr-modal');
+  if (modal && !modal.classList.contains('hidden')) {
+    const lyr = getAttrLayer();
+    if (!lyr) {
+      closeAttrModal();
+      return;
+    }
+    renderAttrModalTable();
+    if (window.TGISAttrTools) {
+      window.TGISAttrTools.syncToolDropdowns(lyr);
+      window.TGISAttrTools.refreshActiveSubpanelPreview();
+    }
+    syncAttrUndoButtonUI();
+  }
 }
 
 function getAttrLayer() {
@@ -107,10 +184,12 @@ function getAttrScopeFeatures(lyr, scope) {
 
 const FIELD_CALC_ALLOWED_FUNCS = new Set([
   'if', 'round', 'floor', 'ceil', 'abs', 'min', 'max', 'num',
-  'str', 'concat', 'upper', 'lower', 'trim', 'replace', 'left', 'right', 'pad', 'coalesce'
+  'str', 'concat', 'upper', 'lower', 'title', 'trim', 'replace', 'left', 'right', 'substr', 'len', 'pad',
+  'coalesce', 'nullif', 'is_null', 'is_empty'
 ]);
 
 const FIELD_CALC_ALLOWED_VARS = new Set([
+  '$area', '$length', '$perimeter', '$x', '$y', '$crs',
   '$area_km2', '$area_rai', '$area_m2', '$perimeter_km', '$length_km', '$length_m',
   '$lat', '$lon', '$utm_e', '$utm_n', '$utm_zone',
   '$row', '$count', '$today', '$date_th', '$layer'
@@ -125,7 +204,7 @@ function tokenizeFieldExpression(rawExpr) {
   let i = 0;
   const n = src.length;
   const multiOps = ['===', '!==', '==', '!=', '<=', '>=', '&&', '||', '??', '**'];
-  const singleOps = new Set(['+', '-', '*', '/', '%', '<', '>', '!', '?', ':', '(', ')', ',']);
+  const singleOps = new Set(['+', '-', '*', '/', '%', '&', '<', '>', '!', '?', ':', '(', ')', ',']);
 
   while (i < n) {
     const ch = src[i];
@@ -307,7 +386,7 @@ function parseFieldExpressionAst(tokens) {
   };
   const parseAdditive = () => {
     let left = parseMultiplicative();
-    while (peek().type === 'op' && (peek().value === '+' || peek().value === '-')) {
+    while (peek().type === 'op' && (peek().value === '+' || peek().value === '-' || peek().value === '&')) {
       const op = consume().value;
       left = { type: 'binary', op, left, right: parseMultiplicative() };
     }
@@ -410,16 +489,19 @@ function evalFieldAstNode(node, env) {
       const l = evalFieldAstNode(node.left, env);
       const r = evalFieldAstNode(node.right, env);
       switch (node.op) {
-        case '+': return l + r;
-        case '-': return l - r;
-        case '*': return l * r;
-        case '/': return l / r;
-        case '%': return l % r;
-        case '**': return Math.pow(l, r);
+        case '&': return String(l ?? '') + String(r ?? '');
+        case '+': return (typeof l === 'string' || typeof r === 'string')
+          ? (String(l ?? '') + String(r ?? ''))
+          : (Number(l ?? 0) + Number(r ?? 0));
+        case '-': return Number(l ?? 0) - Number(r ?? 0);
+        case '*': return Number(l ?? 0) * Number(r ?? 0);
+        case '/': return Number(l ?? 0) / Number(r ?? 0);
+        case '%': return Number(l ?? 0) % Number(r ?? 0);
+        case '**': return Math.pow(Number(l ?? 0), Number(r ?? 0));
         case '===': return l === r;
         case '!==': return l !== r;
-        case '==': return l == r; // eslint-disable-line eqeqeq
-        case '!=': return l != r; // eslint-disable-line eqeqeq
+        case '==': return (l ?? '') == (r ?? ''); // eslint-disable-line eqeqeq
+        case '!=': return (l ?? '') != (r ?? ''); // eslint-disable-line eqeqeq
         case '<': return l < r;
         case '<=': return l <= r;
         case '>': return l > r;
@@ -452,24 +534,42 @@ function compileFieldExpression(rawExpr) {
   return (env) => evalFieldAstNode(ast, env);
 }
 
-function evaluateFieldExpression(compiledFn, feat, rowIdx, totalCount, lyr) {
+function evaluateFieldExpression(compiledFn, feat, rowIdx, totalCount, lyr, crsOverride) {
   const props = (feat && feat.properties) || {};
-  const sqkm = featureAreaSqKm(feat);
-  const rai = sqKmToRai(sqkm);
-  const sqm = sqkm * 1e6;
-  const perimKm = featurePerimeterKm(feat);
-  const lenKm = featureLengthKm(feat);
-  const lenM = lenKm * 1000;
-  const c = featureCentroidWgs84(feat);
-  const zone = store.utmZone || 47;
-  const utm = wgs84ToUtm(c.lon, c.lat, zone);
+  const tools = window.TGISAttrTools;
+  const crsModeReq = crsOverride || ((document.getElementById('attr-calc-crs-mode') || {}).value) || 'auto';
+  const crsInfo = tools
+    ? tools.resolveLayerCrsMode(lyr, store.utmZone || 47, crsModeReq)
+    : { mode: 'geodesic', utmZone: store.utmZone || 47, srsId: 4326, label: 'WGS84 Geodesic' };
+
+  let m;
+  if (tools && typeof tools.computeFeatureCrsMetrics === 'function') {
+    m = tools.computeFeatureCrsMetrics(feat, crsInfo);
+  } else {
+    const sqkm = featureAreaSqKm(feat);
+    const rai = sqKmToRai(sqkm);
+    const sqm = sqkm * 1e6;
+    const perimKm = featurePerimeterKm(feat);
+    const lenKm = featureLengthKm(feat);
+    const c = featureCentroidWgs84(feat);
+    const zone = store.utmZone || 47;
+    const utm = wgs84ToUtm(c.lon, c.lat, zone);
+    m = {
+      areaM2: sqm, areaSqKm: sqkm, areaRai: rai,
+      lengthM: lenKm * 1000, lengthKm: lenKm,
+      perimeterM: perimKm * 1000, perimeterKm: perimKm,
+      x: c.lon, y: c.lat, lon: c.lon, lat: c.lat,
+      utmE: utm.easting, utmN: utm.northing, utmZone: zone
+    };
+  }
+
   const todayIso = new Date().toISOString().slice(0, 10);
   const dateTh = formatThaiDate(todayIso);
 
   const getField = (name) => {
-    if (!Object.prototype.hasOwnProperty.call(props, name)) return '';
+    if (!Object.prototype.hasOwnProperty.call(props, name)) return null;
     const v = props[name];
-    if (v === undefined || v === null) return '';
+    if (v === undefined) return null;
     return v;
   };
   const num = (v) => {
@@ -491,6 +591,7 @@ function evaluateFieldExpression(compiledFn, feat, rowIdx, totalCount, lyr) {
   const concat = (...args) => args.map(str).join('');
   const upper = (v) => str(v).toUpperCase();
   const lower = (v) => str(v).toLowerCase();
+  const title = (v) => str(v).replace(/[A-Za-z]+('[A-Za-z]+)?/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
   const trim = (v) => str(v).trim();
   const replace = (v, find, rep) => str(v).split(str(find)).join(str(rep));
   const left = (v, n) => str(v).slice(0, Math.max(0, Number(n) || 0));
@@ -499,32 +600,49 @@ function evaluateFieldExpression(compiledFn, feat, rowIdx, totalCount, lyr) {
     const k = Math.max(0, Number(n) || 0);
     return k === 0 ? '' : s.slice(-k);
   };
-  const pad = (v, len, ch = '0') => str(v).padStart(Math.max(0, Number(len) || 0), str(ch) || '0');
+  const substr = (v, start1, length) => {
+    const chars = Array.from(str(v));
+    const st = Number(start1) || 1;
+    const idx = st > 0 ? st - 1 : Math.max(0, chars.length + st);
+    return length === undefined ? chars.slice(idx).join('') : chars.slice(idx, idx + Math.max(0, Number(length) || 0)).join('');
+  };
+  const len = (v) => Array.from(str(v)).length;
+  const pad = (v, pLen, ch = '0') => str(v).padStart(Math.max(0, Number(pLen) || 0), str(ch) || '0');
   const coalesce = (...args) => {
     for (let i = 0; i < args.length; i++) {
       if (args[i] !== null && args[i] !== undefined && args[i] !== '') return args[i];
     }
-    return '';
+    return args.length && args[args.length - 1] === null ? null : '';
   };
+  const nullif = (a, b) => ((a ?? '') === (b ?? '') ? null : a);
+  const is_null = (v) => (v === null || v === undefined);
+  const is_empty = (v) => (v === null || v === undefined || String(v) === '');
 
   const env = {
     getField,
     fns: {
       round, floor, ceil, abs, min, max, num,
-      str, concat, upper, lower, trim, replace, left, right, pad, coalesce
+      str, concat, upper, lower, title, trim, replace, left, right, substr, len, pad,
+      coalesce, nullif, is_null, is_empty
     },
     vars: {
-      $area_km2: sqkm,
-      $area_rai: rai,
-      $area_m2: sqm,
-      $perimeter_km: perimKm,
-      $length_km: lenKm,
-      $length_m: lenM,
-      $lat: c.lat,
-      $lon: c.lon,
-      $utm_e: utm.easting,
-      $utm_n: utm.northing,
-      $utm_zone: zone,
+      $area: m.areaM2,
+      $length: m.lengthM,
+      $perimeter: m.perimeterM,
+      $x: m.x,
+      $y: m.y,
+      $crs: `EPSG:${crsInfo.srsId || 4326}`,
+      $area_km2: m.areaSqKm,
+      $area_rai: m.areaRai,
+      $area_m2: m.areaM2,
+      $perimeter_km: m.perimeterKm,
+      $length_km: m.lengthKm,
+      $length_m: m.lengthM,
+      $lat: m.lat,
+      $lon: m.lon,
+      $utm_e: m.utmE,
+      $utm_n: m.utmN,
+      $utm_zone: m.utmZone,
       $row: rowIdx + 1,
       $count: totalCount,
       $today: todayIso,
@@ -534,8 +652,9 @@ function evaluateFieldExpression(compiledFn, feat, rowIdx, totalCount, lyr) {
   };
 
   const val = compiledFn(env);
-  if (val === undefined || val === null) return '';
-  if (typeof val === 'number') return isFinite(val) ? val : '';
+  if (val === null) return null;
+  if (val === undefined) return '';
+  if (typeof val === 'number') return isFinite(val) ? val : null;
   if (typeof val === 'boolean') return val ? 'true' : 'false';
   return String(val);
 }
@@ -601,27 +720,82 @@ function syncAttrSelectionAndScopeUI(lyr) {
 
 function updateAttrCalcPreview() {
   const previewEl = document.getElementById('attr-calc-preview');
+  const warnEl = document.getElementById('attr-calc-warnings');
   const lyr = getAttrLayer();
   if (!previewEl || !lyr) return;
+  const tools = window.TGISAttrTools;
+  const crsMode = ((document.getElementById('attr-calc-crs-mode') || {}).value) || 'auto';
+  const crsInfo = tools
+    ? tools.resolveLayerCrsMode(lyr, store.utmZone || 47, crsMode)
+    : { label: 'WGS84 Geodesic' };
+
   const expr = (document.getElementById('attr-calc-expr').value || '').trim();
   if (!expr) {
-    previewEl.innerHTML = `<span style="color:var(--fg-muted);">Select a Preset or type a formula above to preview results.</span>`;
+    previewEl.innerHTML = `<span style="color:var(--ui-fg-muted);">Enter an expression, e.g. <code>round($area / 1600, 2)</code><br>CRS: <strong>${escapeXml(crsInfo.label)}</strong></span>`;
+    if (warnEl) warnEl.innerHTML = '';
     return;
   }
   const scope = document.getElementById('attr-calc-scope').value || 'all';
   const targetFeats = getAttrScopeFeatures(lyr, scope);
   if (!targetFeats.length) {
     previewEl.innerHTML = `<span style="color:var(--danger);">No rows match the selected scope.</span>`;
+    if (warnEl) warnEl.innerHTML = '';
     return;
   }
+
+  const targetMode = (document.getElementById('attr-calc-target-select') || {}).value || '__new__';
+  const targetCol = targetMode === '__new__'
+    ? ((document.getElementById('attr-calc-new-name') || {}).value || '').trim()
+    : targetMode;
+  const pickedType = targetMode === '__new__'
+    ? (((document.getElementById('attr-calc-new-type') || {}).value) || 'auto')
+    : getFieldSchema(lyr, targetCol).type;
+
   try {
     const fn = compileFieldExpression(expr);
-    const samples = targetFeats.slice(0, 3).map((f, idx) => {
-      const res = evaluateFieldExpression(fn, f, idx, targetFeats.length, lyr);
-      return `<span class="badge" style="background:var(--bg-low);color:var(--fg-main);font-weight:600;">Row ${idx + 1}: <b style="color:var(--accent);">${escapeXml(String(res))}</b></span>`;
-    });
-    previewEl.innerHTML = `<span style="font-weight:700;color:var(--success);">Preview (${targetFeats.length} rows):</span> ${samples.join(' ')}`;
+    const evalLimit = Math.min(targetFeats.length, 2500);
+    const sampleEvaluated = new Array(evalLimit);
+    for (let i = 0; i < evalLimit; i++) {
+      sampleEvaluated[i] = evaluateFieldExpression(fn, targetFeats[i], i, targetFeats.length, lyr, crsMode);
+    }
+
+    if (warnEl && tools) {
+      let nameWarnHtml = '';
+      if (targetMode === '__new__' && targetCol) {
+        const vName = tools.validateColumnName(targetCol, getLayerPropertyKeys(lyr));
+        if (!vName.ok) nameWarnHtml = `<div class="attr-warn-banner is-warn">${escapeXml(vName.error)}</div>`;
+        else nameWarnHtml = vName.warnings.map((w) => `<div class="attr-warn-banner is-info">${escapeXml(w)}</div>`).join('');
+      }
+      const valRep = tools.validateBatchValues(sampleEvaluated, pickedType);
+      warnEl.innerHTML = nameWarnHtml + tools.renderValidationWarningHtml(valRep);
+    }
+
+    const previewCount = Math.min(8, evalLimit);
+    const hasPrevCol = targetMode !== '__new__' && Boolean(targetCol);
+    const schemaForPreview = pickedType !== 'auto' ? { type: pickedType } : null;
+    const rowsHtml = [];
+    for (let idx = 0; idx < previewCount; idx++) {
+      const feat = targetFeats[idx];
+      const rawRes = sampleEvaluated[idx];
+      const coerced = schemaForPreview ? coerceFieldValue(rawRes, schemaForPreview) : rawRes;
+      const fmtCell = (v) => tools ? tools.renderDisplayCellBadge(v) : escapeXml(v === null ? 'NULL' : String(v ?? ''));
+      const oldTd = hasPrevCol ? `<td>${fmtCell(feat.properties ? feat.properties[targetCol] : null)}</td><td>→</td>` : '';
+      rowsHtml.push(`<tr><td class="tabular-stat">#${idx + 1}</td>${oldTd}<td><strong>${fmtCell(coerced)}</strong></td></tr>`);
+    }
+
+    previewEl.innerHTML = `
+      <div style="width:100%;display:flex;flex-direction:column;gap:5px;overflow-x:auto;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span style="font-weight:700;color:var(--ui-accent);">Live Preview (${previewCount} of ${targetFeats.length} rows):</span>
+          <span style="font-size:11px;color:var(--ui-fg-muted);">CRS: <strong>${escapeXml(crsInfo.label)}</strong> · Type: <strong>${escapeXml(pickedType.toUpperCase())}</strong></span>
+        </div>
+        <table class="attr-preview-table">
+          <thead><tr><th>Row</th>${hasPrevCol ? `<th>Current [${escapeXml(targetCol)}]</th><th></th>` : ''}<th>New value</th></tr></thead>
+          <tbody>${rowsHtml.join('')}</tbody>
+        </table>
+      </div>`;
   } catch (err) {
+    if (warnEl) warnEl.innerHTML = '';
     previewEl.innerHTML = `<span style="color:var(--danger);font-weight:600;">Formula error: ${escapeXml(err.message)}</span>`;
   }
 }
@@ -629,6 +803,7 @@ function updateAttrCalcPreview() {
 function runFieldCalculator() {
   const lyr = getAttrLayer();
   if (!lyr) return;
+  const tools = window.TGISAttrTools;
   const targetMode = document.getElementById('attr-calc-target-select').value;
   const colName = targetMode === '__new__'
     ? (document.getElementById('attr-calc-new-name').value || '').trim()
@@ -639,7 +814,13 @@ function runFieldCalculator() {
     if (inp) inp.focus();
     return;
   }
-  if (colName === 'uid' || colName === 'deleted' || colName === 'updated') {
+  if (targetMode === '__new__' && tools) {
+    const check = tools.validateColumnName(colName, getLayerPropertyKeys(lyr));
+    if (!check.ok) {
+      showStatus(check.error, true);
+      return;
+    }
+  } else if (colName === 'uid' || colName === 'deleted' || colName === 'updated') {
     showStatus(`Column name "${colName}" is reserved.`, true);
     return;
   }
@@ -649,6 +830,7 @@ function runFieldCalculator() {
     return;
   }
   const scope = document.getElementById('attr-calc-scope').value || 'all';
+  const crsMode = ((document.getElementById('attr-calc-crs-mode') || {}).value) || 'auto';
   const targetFeats = getAttrScopeFeatures(lyr, scope);
   if (!targetFeats.length) {
     showStatus('No rows in the selected scope to update.', true);
@@ -658,7 +840,7 @@ function runFieldCalculator() {
   try {
     compiledFn = compileFieldExpression(expr);
     // Dry-run validate all rows before mutating
-    const rawResults = targetFeats.map((f, idx) => evaluateFieldExpression(compiledFn, f, idx, targetFeats.length, lyr));
+    const rawResults = targetFeats.map((f, idx) => evaluateFieldExpression(compiledFn, f, idx, targetFeats.length, lyr, crsMode));
     pushUndo({ kind: 'layer-edit', layer: lyr });
     const nowIso = new Date().toISOString();
 
@@ -671,6 +853,7 @@ function runFieldCalculator() {
       }
     }
 
+    const targetSet = new Set(targetFeats);
     targetFeats.forEach((f, idx) => {
       if (!f.properties) f.properties = {};
       const shouldCoerce = targetMode !== '__new__' || (lyr.fieldSchema && lyr.fieldSchema[colName]);
@@ -678,8 +861,18 @@ function runFieldCalculator() {
       f.properties.updated = nowIso;
     });
 
-    if (targetMode === '__new__' && !(lyr.fieldSchema && lyr.fieldSchema[colName])) {
-      setFieldSchema(lyr, colName, inferFieldTypeFromFeatures(targetFeats, colName));
+    if (targetMode === '__new__') {
+      liveFeatures(lyr).forEach((f) => {
+        if (!targetSet.has(f)) {
+          if (!f.properties) f.properties = {};
+          if (!Object.prototype.hasOwnProperty.call(f.properties, colName)) {
+            f.properties[colName] = null;
+          }
+        }
+      });
+      if (!(lyr.fieldSchema && lyr.fieldSchema[colName])) {
+        setFieldSchema(lyr, colName, inferFieldTypeFromFeatures(targetFeats, colName));
+      }
     }
     saveStore();
     // Switch target dropdown to the updated/created column cleanly
@@ -694,6 +887,7 @@ function runFieldCalculator() {
     updateAttrCalcPreview();
     renderMapPage();
     markLayoutDirty();
+    syncAttrUndoButtonUI();
     showStatus(`Field Calculator updated "${colName}" for ${targetFeats.length} rows`, false);
   } catch (err) {
     showStatus(`Field Calculator error: ${err.message}`, true);
@@ -916,6 +1110,20 @@ function openAttrModal(layerId) {
   attrSortKey = null;
   attrSortDir = 1;
   attrCheckedUids = new Set();
+
+  // Auto-sync features currently selected on the Map Canvas into Checked rows
+  const liveUidSet = new Set(liveFeatures(lyr).map((f) => f.properties && f.properties.uid).filter(Boolean));
+  if (Array.isArray(selectedFeatureRefs)) {
+    selectedFeatureRefs.forEach((ref) => {
+      if (ref && ref.layerId === lyr.id && ref.uid && liveUidSet.has(ref.uid)) {
+        attrCheckedUids.add(ref.uid);
+      }
+    });
+  }
+  if (selectedFeatureRef && selectedFeatureRef.layerId === lyr.id && selectedFeatureRef.uid && liveUidSet.has(selectedFeatureRef.uid)) {
+    attrCheckedUids.add(selectedFeatureRef.uid);
+  }
+
   attrCheckedOnly = false;
   attrSelAnchor = null;
   attrSelEnd = null;
@@ -923,8 +1131,12 @@ function openAttrModal(layerId) {
   attrPage = 0;
   const searchInp = document.getElementById('attr-search-input');
   if (searchInp) searchInp.value = '';
+  if (window.TGISAttrTools && typeof window.TGISAttrTools.mountSubpanelsIfNeeded === 'function') {
+    window.TGISAttrTools.mountSubpanelsIfNeeded();
+  }
   closeAllAttrSubpanels(null);
   syncAttrExportFormatUI();
+  syncAttrUndoButtonUI();
   document.getElementById('attr-modal').classList.remove('hidden');
   renderAttrModalTable();
 }
@@ -977,15 +1189,18 @@ function applyAttrSelectionVisuals() {
   bodyEl.querySelectorAll('.sheet-range-handle').forEach((h) => h.remove());
 
   const b = getAttrSelBounds();
+  const fxNullBtn = document.getElementById('btn-attr-fx-null');
   const { lyr, displayFeats, keys } = attrRenderCache;
   if (!b || !lyr || !displayFeats.length || !keys.length) {
     if (fxRef) fxRef.textContent = '—';
     if (fxInp) { fxInp.value = ''; fxInp.disabled = true; }
+    if (fxNullBtn) fxNullBtn.disabled = true;
     if (fxApply) fxApply.classList.add('hidden');
     if (fxCancel) fxCancel.classList.add('hidden');
     if (statsEl) statsEl.innerHTML = `<span>${displayFeats.length} rows</span>`;
     return;
   }
+  if (fxNullBtn) fxNullBtn.disabled = false;
 
   const anchorR = Math.max(0, Math.min(displayFeats.length - 1, attrSelAnchor.r));
   const anchorC = Math.max(0, Math.min(keys.length - 1, attrSelAnchor.c));
@@ -1032,7 +1247,8 @@ function applyAttrSelectionVisuals() {
   const colLetter = studio ? studio.colIndexToLetters(anchorC) : String(anchorC + 1);
   const refLabel = `${colLetter}${anchorR + 1}`;
   const rawFormula = getAttrCellFormula(lyr, actUid, actKey);
-  const cellVal = actFeat && actFeat.properties ? (actFeat.properties[actKey] ?? '') : '';
+  const rawCellProp = actFeat && actFeat.properties ? actFeat.properties[actKey] : undefined;
+  const cellVal = rawCellProp === null || rawCellProp === undefined ? '' : rawCellProp;
 
   if (fxRef) {
     fxRef.textContent = `${refLabel} · ${actKey}`;
@@ -1040,6 +1256,7 @@ function applyAttrSelectionVisuals() {
   }
   if (fxInp) {
     fxInp.disabled = false;
+    fxInp.placeholder = rawCellProp === null ? 'NULL (type value or formula to overwrite)' : 'Select a cell or enter value / formula (=SUM(A1:A5), =A1+B1)';
     if (document.activeElement !== fxInp) {
       fxInp.value = rawFormula || String(cellVal);
     }
@@ -1075,14 +1292,20 @@ function commitAttrCellValue(r, c, rawText, withUndo) {
 
   if (withUndo) pushUndo({ kind: 'layer-edit', layer: lyr });
 
-  const str = String(rawText ?? '');
-  if (str.trim().startsWith('=')) {
-    setAttrCellFormula(lyr, uid, key, str.trim());
-  } else {
+  if (rawText === null || rawText === '__TGIS_NULL__') {
     setAttrCellFormula(lyr, uid, key, '');
-    const sch = getFieldSchema(lyr, key);
-    feat.properties[key] = coerceFieldValue(str, sch);
+    feat.properties[key] = null;
     feat.properties.updated = new Date().toISOString();
+  } else {
+    const str = String(rawText ?? '');
+    if (str.trim().startsWith('=')) {
+      setAttrCellFormula(lyr, uid, key, str.trim());
+    } else {
+      setAttrCellFormula(lyr, uid, key, '');
+      const sch = getFieldSchema(lyr, key);
+      feat.properties[key] = coerceFieldValue(str, sch);
+      feat.properties.updated = new Date().toISOString();
+    }
   }
 
   if (studio && typeof studio.recalculateLayerFormulas === 'function' && lyr._cellFormulas) {
@@ -1127,7 +1350,9 @@ function openInlineCellEditor(r, c, initialChar) {
   const uid = feat.properties && feat.properties.uid;
   const sch = getFieldSchema(lyr, key);
   const rawFormula = getAttrCellFormula(lyr, uid, key);
-  const curVal = rawFormula || String((feat.properties && feat.properties[key]) ?? '');
+  const rawPropVal = feat.properties ? feat.properties[key] : undefined;
+  const isCurNull = !rawFormula && rawPropVal === null;
+  const curVal = rawFormula || String(rawPropVal ?? '');
 
   const catField = lyr.symbology.mode === 'categorized' ? lyr.symbology.categorized.field : '';
   const catOptions = lyr.symbology.mode === 'categorized' ? (lyr.symbology.categorized.categories || []) : [];
@@ -1138,9 +1363,10 @@ function openInlineCellEditor(r, c, initialChar) {
     editor.className = 'sheet-cell-editor';
     const opts = [...sch.options];
     if (curVal && !opts.includes(curVal)) opts.unshift(curVal);
-    editor.innerHTML = `<option value="">—</option>` + opts.map((o) =>
-      `<option value="${escapeXml(o)}" ${o === curVal ? 'selected' : ''}>${escapeXml(o)}</option>`
-    ).join('');
+    editor.innerHTML =
+      `<option value="" ${(!isCurNull && curVal === '') ? 'selected' : ''}>— (empty "") —</option>` +
+      `<option value="__TGIS_NULL__" ${isCurNull ? 'selected' : ''}>NULL</option>` +
+      opts.map((o) => `<option value="${escapeXml(o)}" ${(!isCurNull && o === curVal) ? 'selected' : ''}>${escapeXml(o)}</option>`).join('');
     editor.addEventListener('change', () => commitActiveInlineEditor(true));
   } else if (!initialChar && key === catField && catOptions.length && (!sch || sch.type === 'text')) {
     editor = document.createElement('select');
@@ -1673,6 +1899,16 @@ function ensureAttrTableDelegation() {
       markLayoutDirty();
       return;
     }
+    const pillBtn = e.target.closest('[data-edit-col-schema]');
+    if (pillBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const targetKey = pillBtn.getAttribute('data-edit-col-schema');
+      if (targetKey && typeof window.__openAttrEditColForKey === 'function') {
+        window.__openAttrEditColForKey(targetKey);
+      }
+      return;
+    }
     const sortTh = e.target.closest('[data-tbl-sort]');
     if (sortTh) {
       if (Date.now() < attrSuppressColSortUntil) return;
@@ -1738,6 +1974,10 @@ function ensureAttrTableDelegation() {
       if (!document.getElementById('attr-calc-panel').classList.contains('hidden')) {
         updateAttrCalcPreview();
       }
+      if (window.TGISAttrTools) {
+        window.TGISAttrTools.syncToolDropdowns(lyr);
+        window.TGISAttrTools.refreshActiveSubpanelPreview();
+      }
       return;
     }
     if (e.target.hasAttribute('data-tbl-chk')) {
@@ -1755,6 +1995,10 @@ function ensureAttrTableDelegation() {
       }
       if (!document.getElementById('attr-calc-panel').classList.contains('hidden')) {
         updateAttrCalcPreview();
+      }
+      if (window.TGISAttrTools) {
+        window.TGISAttrTools.syncToolDropdowns(lyr);
+        window.TGISAttrTools.refreshActiveSubpanelPreview();
       }
     }
   });
@@ -1849,13 +2093,10 @@ function renderAttrModalTable() {
   keys.forEach((k, ci) => {
     const letter = studio ? studio.colIndexToLetters(ci) : String(ci + 1);
     const hasExplicit = !!(lyr.fieldSchema && lyr.fieldSchema[k]);
-    const sch = hasExplicit ? getFieldSchema(lyr, k) : null;
-    let pillHtml = '';
-    if (sch) {
-      const meta = FIELD_TYPE_META[sch.type] || FIELD_TYPE_META.text;
-      const pillCls = sch.type === 'dropdown' ? 'is-dropdown' : (sch.type === 'date' ? 'is-date' : ((sch.type === 'integer' || sch.type === 'float') ? 'is-num' : ''));
-      pillHtml = `<span class="field-type-pill ${pillCls}" title="${escapeXml(meta.label)}">${escapeXml(meta.short)}</span>`;
-    }
+    const sch = hasExplicit ? getFieldSchema(lyr, k) : { type: inferFieldTypeFromFeatures(allFeats, k), options: [] };
+    const meta = FIELD_TYPE_META[sch.type] || FIELD_TYPE_META.text;
+    const pillCls = sch.type === 'dropdown' ? 'is-dropdown' : (sch.type === 'date' ? 'is-date' : ((sch.type === 'integer' || sch.type === 'float') ? 'is-num' : ''));
+    const pillHtml = `<span class="field-type-pill ${pillCls} ${hasExplicit ? '' : 'is-inferred'}" data-edit-col-schema="${keyMeta[ci].escKey}" title="${escapeXml(meta.label)} — Click to set type or dropdown list">${escapeXml(meta.short)}</span>`;
     parts.push(`<th class="sortable" data-col-idx="${ci}" data-col-key="${keyMeta[ci].escKey}" data-tbl-sort="${keyMeta[ci].escKey}" title="Click to sort · Drag top bar to reorder column">
       <div class="sheet-th-inner">
         <div class="sheet-th-drag-bar" data-col-drag="${ci}">${COL_GRIP_SVG}<span class="sheet-th-letter">${letter}</span></div>
@@ -1891,12 +2132,16 @@ function renderAttrModalTable() {
     const rowFormulas = lyr._cellFormulas && lyr._cellFormulas[uid];
     for (let ci = 0; ci < keyMeta.length; ci++) {
       const km = keyMeta[ci];
-      const val = props[km.key] ?? '';
+      const rawProp = Object.prototype.hasOwnProperty.call(props, km.key) ? props[km.key] : undefined;
+      const isNullVal = rawProp === null;
+      const val = rawProp ?? '';
       const rawF = rowFormulas && typeof rowFormulas[km.key] === 'string' && rowFormulas[km.key].trim().startsWith('=') ? rowFormulas[km.key].trim() : '';
       const isErr = studio && studio.isFormulaError(val);
-      const isNum = !isErr && (km.isNumCol || typeof val === 'number');
-      const displayStr = val === '' || val === null || val === undefined ? '' : String(val);
-      parts.push(`<td class="sheet-cell ${rawF ? 'has-formula' : ''}" data-r="${visIdx}" data-c="${ci}" data-uid="${escUid}" data-key="${km.escKey}"><div class="sheet-cell-display ${isNum ? 'is-num' : ''} ${isErr ? 'is-err' : ''}">${escapeXml(displayStr)}</div></td>`);
+      const isNum = !isNullVal && !isErr && (km.isNumCol || typeof rawProp === 'number');
+      const cellInnerHtml = isNullVal
+        ? `<span class="cell-null-pill">NULL</span>`
+        : escapeXml(val === '' ? '' : String(val));
+      parts.push(`<td class="sheet-cell ${rawF ? 'has-formula' : ''} ${isNullVal ? 'is-null-cell' : ''}" data-r="${visIdx}" data-c="${ci}" data-uid="${escUid}" data-key="${km.escKey}"><div class="sheet-cell-display ${isNum ? 'is-num' : ''} ${isErr ? 'is-err' : ''}">${cellInnerHtml}</div></td>`);
     }
 
     parts.push(`<td class="sheet-metric-td tabular-stat">${metricStr}</td>
@@ -1910,11 +2155,46 @@ function renderAttrModalTable() {
   bodyEl.scrollTop = prevScrollTop;
 
   applyAttrSelectionVisuals();
+  syncAttrUndoButtonUI();
+  syncAttrRibbonToggleButtons();
 
   if (!document.getElementById('attr-calc-panel').classList.contains('hidden')) {
     updateAttrCalcPreview();
   }
+  if (window.TGISAttrTools) {
+    window.TGISAttrTools.syncToolDropdowns(lyr);
+    window.TGISAttrTools.refreshActiveSubpanelPreview();
+  }
 }
+
+window.__TGIS_ATTR_BRIDGE = {
+  getLayer: getAttrLayer,
+  getLiveFeatures: (layer) => liveFeatures(layer),
+  getComputedRows: (layer) => getAttrComputedRows(layer),
+  getScopeFeatures: (layer, scope) => getAttrScopeFeatures(layer, scope),
+  getCheckedCount: () => attrCheckedUids.size,
+  setCheckedUids: (uids) => {
+    attrCheckedUids = new Set(Array.isArray(uids) ? uids : []);
+    renderAttrModalTable();
+  },
+  hasActiveSearch: () => Boolean((attrSearchQuery || '').trim()),
+  getSelectionBounds: getAttrSelBounds,
+  getFieldSchema: (layer, col) => getFieldSchema(layer, col),
+  setFieldSchema: (layer, col, type, opts) => setFieldSchema(layer, col, type, opts),
+  coerceFieldValue: (val, sch) => coerceFieldValue(val, sch),
+  inferFieldType: (feats, col) => inferFieldTypeFromFeatures(feats, col),
+  pushUndo: (layer) => pushUndo({ kind: 'layer-edit', layer }),
+  closeAllSubpanels: closeAllAttrSubpanels,
+  showStatus: (msg, isErr) => showStatus(msg, isErr),
+  commitAndRefresh: (msg) => {
+    saveStore();
+    renderAttrModalTable();
+    renderMapPage();
+    markLayoutDirty();
+    syncAttrUndoButtonUI();
+    if (msg) showStatus(msg, false);
+  }
+};
 
 function calculateAreaColumnsForLayer(layer) {
   const feats = liveFeatures(layer);

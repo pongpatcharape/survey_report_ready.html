@@ -89,25 +89,29 @@ function setFieldSchema(layer, colName, type, options) {
 }
 
 function coerceFieldValue(rawVal, schema) {
-  if (rawVal === undefined || rawVal === null) return '';
-  const s = String(rawVal).trim();
-  if (s === '') return '';
+  if (rawVal === null) return null;
+  if (rawVal === undefined) return '';
   const type = (schema && schema.type) || 'text';
+  const s = String(rawVal);
+  const trimmed = s.trim();
   if (type === 'integer') {
-    const n = Number(s.replace(/,/g, ''));
-    return isFinite(n) ? Math.round(n) : '';
+    if (trimmed === '') return null;
+    const n = Number(trimmed.replace(/,/g, ''));
+    return isFinite(n) ? Math.round(n) : null;
   }
   if (type === 'float') {
-    const n = Number(s.replace(/,/g, ''));
-    return isFinite(n) ? n : '';
+    if (trimmed === '') return null;
+    const n = Number(trimmed.replace(/,/g, ''));
+    return isFinite(n) ? n : null;
   }
   if (type === 'date') {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-    const d = new Date(s);
+    if (trimmed === '') return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+    const d = new Date(trimmed);
     if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
-    return s;
+    return trimmed;
   }
-  return String(rawVal);
+  return s;
 }
 
 function inferFieldTypeFromFeatures(feats, colName) {

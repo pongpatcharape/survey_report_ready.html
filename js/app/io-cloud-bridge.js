@@ -168,14 +168,25 @@ function buildGpkgDatabaseBytes(SQL, projData, selectedLayers, includeMeta) {
         for (let ci = 0; ci < colDefs.length; ci++) {
           const cd = colDefs[ci];
           const rawV = props[cd.rawKey];
-          if (rawV === undefined || rawV === null || rawV === '') {
+          if (rawV === undefined || rawV === null) {
             vals.push(null);
           } else if (cd.sqlType === 'INTEGER') {
-            const n = Number(String(rawV).replace(/,/g, ''));
-            vals.push(isFinite(n) ? Math.round(n) : null);
+            const trimmed = String(rawV).trim();
+            if (trimmed === '') vals.push(null);
+            else {
+              const n = Number(trimmed.replace(/,/g, ''));
+              vals.push(isFinite(n) ? Math.round(n) : null);
+            }
           } else if (cd.sqlType === 'REAL') {
-            const n = Number(String(rawV).replace(/,/g, ''));
-            vals.push(isFinite(n) ? n : null);
+            const trimmed = String(rawV).trim();
+            if (trimmed === '') vals.push(null);
+            else {
+              const n = Number(trimmed.replace(/,/g, ''));
+              vals.push(isFinite(n) ? n : null);
+            }
+          } else if (cd.sqlType === 'DATE') {
+            const trimmed = String(rawV).trim();
+            vals.push(trimmed === '' ? null : trimmed);
           } else {
             vals.push(String(rawV));
           }
@@ -211,6 +222,7 @@ function buildGpkgDatabaseBytes(SQL, projData, selectedLayers, includeMeta) {
         name: lyr.name,
         group: lyr.group || '',
         geometryType: gType,
+        sourceSrsId: Number(lyr.sourceSrsId || (lyr.localGpkgSource && lyr.localGpkgSource.srsId)) || 4326,
         visible: lyr.visible !== false,
         symbology: lyr.symbology,
         labels: lyr.labels,
@@ -705,8 +717,10 @@ function importGpkgSingleLayerPayload(payload, opts) {
         const low = String(colName || '').toLowerCase();
         if (low === 'fid' || low === 'ogc_fid') continue;
         const v = row[ci];
-        if (v !== null && v !== undefined) {
-          const targetKey = colKeyMap[colName] || colName;
+        const targetKey = colKeyMap[colName] || colName;
+        if (v === null) {
+          props[targetKey] = null;
+        } else if (v !== undefined) {
           props[targetKey] = v;
         }
       }
@@ -744,6 +758,8 @@ function importGpkgSingleLayerPayload(payload, opts) {
       const keys = getLayerPropertyKeys(lyr);
       if (keys.length) lyr.labels.field = keys[0];
     }
+
+    lyr.sourceSrsId = (lyrMeta && Number(lyrMeta.sourceSrsId)) || (Number.isFinite(Number(payload.srsId)) && Number(payload.srsId) > 0 ? Number(payload.srsId) : 4326);
 
     // Remember local PC GeoPackage origin so user can Save edits back to this table
     if (payload.filePath && payload.tableName) {
@@ -819,14 +835,25 @@ function serializeLayerForGpkgWrite(lyr, opts) {
     for (let ci = 0; ci < colDefs.length; ci++) {
       const cd = colDefs[ci];
       const rawV = props[cd.rawKey];
-      if (rawV === undefined || rawV === null || rawV === '') {
+      if (rawV === undefined || rawV === null) {
         values[ci] = null;
       } else if (cd.sqlType === 'INTEGER') {
-        const n = Number(String(rawV).replace(/,/g, ''));
-        values[ci] = isFinite(n) ? Math.round(n) : null;
+        const trimmed = String(rawV).trim();
+        if (trimmed === '') values[ci] = null;
+        else {
+          const n = Number(trimmed.replace(/,/g, ''));
+          values[ci] = isFinite(n) ? Math.round(n) : null;
+        }
       } else if (cd.sqlType === 'REAL') {
-        const n = Number(String(rawV).replace(/,/g, ''));
-        values[ci] = isFinite(n) ? n : null;
+        const trimmed = String(rawV).trim();
+        if (trimmed === '') values[ci] = null;
+        else {
+          const n = Number(trimmed.replace(/,/g, ''));
+          values[ci] = isFinite(n) ? n : null;
+        }
+      } else if (cd.sqlType === 'DATE') {
+        const trimmed = String(rawV).trim();
+        values[ci] = trimmed === '' ? null : trimmed;
       } else {
         values[ci] = String(rawV);
       }
@@ -841,6 +868,7 @@ function serializeLayerForGpkgWrite(lyr, opts) {
     name: lyr.name,
     group: lyr.group || '',
     geometryType: gType,
+    sourceSrsId: Number(lyr.sourceSrsId || (lyr.localGpkgSource && lyr.localGpkgSource.srsId)) || 4326,
     visible: lyr.visible !== false,
     symbology: lyr.symbology,
     labels: lyr.labels,
@@ -1033,8 +1061,10 @@ async function importGpkgArrayBuffer(arrayBuffer, filename) {
           const colName = cols[ci];
           if (colName.toLowerCase() === 'fid' || colName.toLowerCase() === 'ogc_fid') continue;
           const v = row[ci];
-          if (v !== null && v !== undefined) {
-            const targetKey = colKeyMap[colName] || colName;
+          const targetKey = colKeyMap[colName] || colName;
+          if (v === null) {
+            props[targetKey] = null;
+          } else if (v !== undefined) {
             props[targetKey] = v;
           }
         }
@@ -1057,6 +1087,7 @@ async function importGpkgArrayBuffer(arrayBuffer, filename) {
         strokeColor: inferredGeomType === 'point' ? '#ffffff' : color,
         strokeWidth: inferredGeomType === 'line' ? 2.4 : 1.8
       });
+      lyr.sourceSrsId = (lyrMeta && Number(lyrMeta.sourceSrsId)) || layerSrsId || 4326;
       if (lyrMeta) {
         lyr.visible = lyrMeta.visible !== false;
         lyr.group = String(lyrMeta.group || '').trim();

@@ -823,11 +823,13 @@
     }
 
     if (!features.length) throw new Error(`No geometries found in Shapefile "${layerName}".`);
+    const resolvedSrsId = (prjCrs && prjCrs.srsId) || (utmZone ? (32600 + utmZone) : 4326);
     return {
       name: layerName,
       geometryType: detectedKind || 'polygon',
       features,
-      utmConverted: utmZone || null
+      utmConverted: utmZone || null,
+      sourceSrsId: resolvedSrsId
     };
   }
 
@@ -2035,18 +2037,28 @@ ${trks.join('\n')}
         const tableName = sanitizeGpkgIdent(lyr.name || `Layer_${li + 1}`, usedTables, 'layer');
 
         const keySet = new Set();
+        if (lyr.fieldSchema && typeof lyr.fieldSchema === 'object') {
+          Object.keys(lyr.fieldSchema).forEach((k) => {
+            if (k !== 'uid' && k !== 'deleted' && k !== 'updated' && !k.startsWith('_lbl_')) keySet.add(k);
+          });
+        }
         feats.forEach((f) => {
           const p = f.properties || {};
           Object.keys(p).forEach((k) => {
             if (k !== 'uid' && k !== 'deleted' && k !== 'updated' && !k.startsWith('_lbl_')) keySet.add(k);
           });
         });
+        const schemaToSql = { text: 'TEXT', dropdown: 'TEXT', integer: 'INTEGER', float: 'REAL', date: 'DATE' };
         const usedCols = new Set(['fid', 'geom']);
-        const colDefs = [...keySet].map((k) => ({
-          rawKey: k,
-          sqlCol: sanitizeGpkgIdent(k, usedCols, 'col'),
-          sqlType: inferGpkgSqlType(feats, k)
-        }));
+        const colDefs = [...keySet].map((k) => {
+          const rawSch = lyr.fieldSchema && lyr.fieldSchema[k];
+          const explicitSql = rawSch && rawSch.type && schemaToSql[rawSch.type];
+          return {
+            rawKey: k,
+            sqlCol: sanitizeGpkgIdent(k, usedCols, 'col'),
+            sqlType: explicitSql || inferGpkgSqlType(feats, k)
+          };
+        });
 
         const colsSql = colDefs.map((c) => `, ${quoteSqlIdent(c.sqlCol)} ${c.sqlType}`).join('');
         db.run(`CREATE TABLE ${quoteSqlIdent(tableName)} ("fid" INTEGER PRIMARY KEY AUTOINCREMENT, "geom" ${gpkgGeomName}${colsSql});`);
@@ -2072,10 +2084,28 @@ ${trks.join('\n')}
           for (let ci = 0; ci < colDefs.length; ci++) {
             const cd = colDefs[ci];
             const v = props[cd.rawKey];
-            if (v === undefined || v === null || v === '') vals.push(null);
-            else if (cd.sqlType === 'INTEGER') vals.push(Math.round(Number(v)));
-            else if (cd.sqlType === 'REAL') vals.push(Number(v));
-            else vals.push(String(v));
+            if (v === undefined || v === null) {
+              vals.push(null);
+            } else if (cd.sqlType === 'INTEGER') {
+              const t = String(v).trim();
+              if (t === '') vals.push(null);
+              else {
+                const n = Number(t.replace(/,/g, ''));
+                vals.push(isFinite(n) ? Math.round(n) : null);
+              }
+            } else if (cd.sqlType === 'REAL') {
+              const t = String(v).trim();
+              if (t === '') vals.push(null);
+              else {
+                const n = Number(t.replace(/,/g, ''));
+                vals.push(isFinite(n) ? n : null);
+              }
+            } else if (cd.sqlType === 'DATE') {
+              const t = String(v).trim();
+              vals.push(t === '' ? null : t);
+            } else {
+              vals.push(String(v));
+            }
           }
           insStmt.run(vals);
         }

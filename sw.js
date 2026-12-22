@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tgis-geostudio-pwa-v65';
+const CACHE_NAME = 'tgis-geostudio-pwa-v69';
 const CORE_SHELL_URLS = new Set([
   './index.html',
   './flight-index.html',
@@ -49,6 +49,7 @@ const APP_SHELL = [
   './js/app/state-store.js',
   './js/app/map-engine.js',
   './js/app/layout-studio.js',
+  './js/attr-tools.js',
   './js/app/attribute-panel.js',
   './js/app/io-cloud-bridge.js',
   './js/app/ui-controllers.js',

@@ -1656,6 +1656,7 @@ function bindEvents() {
         strokeColor: stOpts.strokeColor || (gKind === 'point' ? '#ffffff' : color),
         strokeWidth: stOpts.strokeWidth !== undefined ? stOpts.strokeWidth : (gKind === 'line' ? 2.4 : 1.8)
       });
+      if (sp.sourceSrsId) lyr.sourceSrsId = Number(sp.sourceSrsId) || 4326;
       const keys = getLayerPropertyKeys(lyr);
       if (keys.length) lyr.labels.field = keys[0];
       proj.layers.unshift(lyr);
@@ -1893,7 +1894,8 @@ function bindEvents() {
       addImportedLayerSpecsToProject([{
         name: lyrName,
         geometryType: 'point',
-        features: built.features
+        features: built.features,
+        sourceSrsId: crs === 'utm48' ? 32648 : (crs === 'utm47' ? 32647 : 4326)
       }], '', pendingCsvImport.filename);
       // Prefer a non-coordinate selected field (e.g. Name / ID / Station) as default label field
       const proj = currentProject();
@@ -2190,6 +2192,48 @@ function bindEvents() {
     });
   }
 
+  function setAttrSelectedRangeToNull() {
+    const { lyr, displayFeats, keys } = attrRenderCache;
+    const b = getAttrSelBounds();
+    if (!lyr || !b || !displayFeats.length || !keys.length) return;
+    pushUndo({ kind: 'layer-edit', layer: lyr });
+    const nowIso = new Date().toISOString();
+    let count = 0;
+    for (let r = b.r1; r <= b.r2; r++) {
+      const feat = displayFeats[r];
+      const uid = feat && feat.properties && feat.properties.uid;
+      if (!uid) continue;
+      for (let c = b.c1; c <= b.c2; c++) {
+        const k = keys[c];
+        setAttrCellFormula(lyr, uid, k, '');
+        feat.properties[k] = null;
+        feat.properties.updated = nowIso;
+        count++;
+      }
+    }
+    if (window.TGISAttrStudio && lyr._cellFormulas) {
+      const ordered = (attrSortKey || (attrSearchQuery || '').trim() || attrCheckedOnly) ? displayFeats : liveFeatures(lyr);
+      window.TGISAttrStudio.recalculateLayerFormulas(lyr, ordered, keys, (val, tLyr, tKey) => coerceFieldValue(val, getFieldSchema(tLyr, tKey)));
+    }
+    saveStore();
+    renderMapVisualsOnly();
+    markLayoutDirty();
+    renderAttrModalTable();
+    showStatus(`Set ${count} cell(s) to NULL.`, false);
+  }
+
+  const attrFxNullBtn = document.getElementById('btn-attr-fx-null');
+  if (attrFxNullBtn) {
+    attrFxNullBtn.addEventListener('pointerdown', (e) => e.preventDefault());
+    attrFxNullBtn.addEventListener('click', setAttrSelectedRangeToNull);
+  }
+  const attrUndoBtn = document.getElementById('btn-attr-undo');
+  if (attrUndoBtn) {
+    attrUndoBtn.addEventListener('click', () => {
+      if (typeof undoAttrLayerEdit === 'function') undoAttrLayerEdit();
+    });
+  }
+
   // Global Pointer Tracking for Desktop & iPad Corner-Handle Range Drag (rAF-throttled)
   let attrRangeRaf = 0;
   let attrRangeLastX = 0;
@@ -2285,9 +2329,14 @@ function bindEvents() {
     if (inInput) return;
 
     const { lyr, displayFeats, keys } = attrRenderCache;
+    const isMod = e.ctrlKey || e.metaKey;
+    if (isMod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (typeof undoAttrLayerEdit === 'function') undoAttrLayerEdit();
+      return;
+    }
     if (!lyr || !displayFeats.length || !keys.length) return;
 
-    const isMod = e.ctrlKey || e.metaKey;
     if (isMod && e.key.toLowerCase() === 'c') {
       e.preventDefault();
       copyAttrSelectionToClipboard();
@@ -2338,18 +2387,24 @@ function bindEvents() {
 
     if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
+      if (e.shiftKey) {
+        setAttrSelectedRangeToNull();
+        return;
+      }
       const b = getAttrSelBounds();
       if (!b) return;
       pushUndo({ kind: 'layer-edit', layer: lyr });
+      const nowIso = new Date().toISOString();
       for (let r = b.r1; r <= b.r2; r++) {
         const feat = displayFeats[r];
         const uid = feat && feat.properties && feat.properties.uid;
         if (!uid) continue;
         for (let c = b.c1; c <= b.c2; c++) {
           const k = keys[c];
+          const sch = getFieldSchema(lyr, k);
           setAttrCellFormula(lyr, uid, k, '');
-          feat.properties[k] = '';
-          feat.properties.updated = new Date().toISOString();
+          feat.properties[k] = (sch.type === 'integer' || sch.type === 'float' || sch.type === 'date') ? null : '';
+          feat.properties.updated = nowIso;
         }
       }
       if (window.TGISAttrStudio && lyr._cellFormulas) {
@@ -2396,12 +2451,32 @@ function bindEvents() {
     renderAttrModalTable();
   });
 
+  // Modular Attribute Tools Subpanels (Cleanup, Split, Merge, Tools)
+  const bindAttrToolBtn = (btnId, panelId) => {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      if (window.TGISAttrTools && typeof window.TGISAttrTools.openSubpanel === 'function') {
+        const anchorCol = (attrSelAnchor && attrRenderCache && attrRenderCache.keys)
+          ? attrRenderCache.keys[attrSelAnchor.c]
+          : '';
+        window.TGISAttrTools.openSubpanel(panelId, { column: anchorCol });
+        if (typeof syncAttrRibbonToggleButtons === 'function') syncAttrRibbonToggleButtons();
+      }
+    });
+  };
+  bindAttrToolBtn('btn-attr-toggle-cleanup', 'attr-cleanup-panel');
+  bindAttrToolBtn('btn-attr-toggle-split', 'attr-split-panel');
+  bindAttrToolBtn('btn-attr-toggle-merge', 'attr-merge-panel');
+  bindAttrToolBtn('btn-attr-toggle-utils', 'attr-utils-panel');
+
   // Field Calculator Panel Toggle & Controls
   document.getElementById('btn-attr-toggle-calc').addEventListener('click', () => {
     const panel = document.getElementById('attr-calc-panel');
     const willOpen = panel.classList.contains('hidden');
     closeAllAttrSubpanels('attr-calc-panel');
     panel.classList.toggle('hidden');
+    if (typeof syncAttrRibbonToggleButtons === 'function') syncAttrRibbonToggleButtons();
     if (willOpen) {
       const lyr = getAttrLayer();
       if (lyr) {
@@ -2415,7 +2490,19 @@ function bindEvents() {
   });
   document.getElementById('btn-attr-calc-close').addEventListener('click', () => {
     document.getElementById('attr-calc-panel').classList.add('hidden');
+    if (typeof syncAttrRibbonToggleButtons === 'function') syncAttrRibbonToggleButtons();
   });
+  const calcHelpersBtn = document.getElementById('btn-attr-calc-helpers');
+  if (calcHelpersBtn) {
+    calcHelpersBtn.addEventListener('click', () => {
+      const wrap = document.getElementById('attr-calc-helpers-wrap');
+      if (!wrap) return;
+      const nowHidden = wrap.classList.toggle('hidden');
+      calcHelpersBtn.classList.toggle('is-preset-active', !nowHidden);
+      calcHelpersBtn.setAttribute('aria-expanded', String(!nowHidden));
+      calcHelpersBtn.textContent = nowHidden ? 'Presets ▾' : 'Hide presets ▴';
+    });
+  }
   document.getElementById('attr-calc-target-select').addEventListener('change', (e) => {
     const isNew = e.target.value === '__new__';
     const newInp = document.getElementById('attr-calc-new-name');
@@ -2423,7 +2510,12 @@ function bindEvents() {
     newInp.classList.toggle('hidden', !isNew);
     if (newTypeSel) newTypeSel.classList.toggle('hidden', !isNew);
     if (isNew) newInp.focus();
+    updateAttrCalcPreview();
   });
+  document.getElementById('attr-calc-new-name').addEventListener('input', updateAttrCalcPreview);
+  document.getElementById('attr-calc-new-type').addEventListener('change', updateAttrCalcPreview);
+  const calcCrsSel = document.getElementById('attr-calc-crs-mode');
+  if (calcCrsSel) calcCrsSel.addEventListener('change', updateAttrCalcPreview);
   document.getElementById('attr-calc-scope').addEventListener('change', updateAttrCalcPreview);
   document.getElementById('attr-calc-expr').addEventListener('input', updateAttrCalcPreview);
   document.getElementById('attr-calc-expr').addEventListener('keydown', (e) => {
@@ -2513,9 +2605,12 @@ function bindEvents() {
     showStatus(`Calculated geodetic area for ${count} features (Area_SqKm & Area_Rai)`, false);
   });
 
-  // Field Type & Dropdown Settings Panel
+  // Field Type & Visual Dropdown List Settings Panel
   function syncEditColTypePanel(lyr, colName) {
     if (!lyr || !colName) return;
+    if (window.TGISAttrTools && typeof window.TGISAttrTools.mountSubpanelsIfNeeded === 'function') {
+      window.TGISAttrTools.mountSubpanelsIfNeeded();
+    }
     const hasExplicit = !!(lyr.fieldSchema && lyr.fieldSchema[colName]);
     const sch = hasExplicit
       ? getFieldSchema(lyr, colName)
@@ -2525,10 +2620,14 @@ function bindEvents() {
     const optsInp = document.getElementById('attr-edit-col-options');
     typeSel.value = sch.type;
     optsRow.classList.toggle('hidden', sch.type !== 'dropdown');
-    optsInp.value = (sch.options || []).join(', ');
+    if (window.TGISAttrTools && typeof window.TGISAttrTools.loadDropdownDraftForColumn === 'function') {
+      window.TGISAttrTools.loadDropdownDraftForColumn(sch.options || []);
+    } else if (optsInp) {
+      optsInp.value = (sch.options || []).join(', ');
+    }
   }
 
-  document.getElementById('btn-attr-edit-col').addEventListener('click', () => {
+  function openEditColPanelForKey(preferredCol) {
     const lyr = getAttrLayer();
     if (!lyr) return;
     const keys = getLayerPropertyKeys(lyr);
@@ -2537,65 +2636,119 @@ function bindEvents() {
       return;
     }
     const bar = document.getElementById('attr-edit-col-bar');
-    const willOpen = bar.classList.contains('hidden');
-    closeAllAttrSubpanels('attr-edit-col-bar');
-    bar.classList.toggle('hidden');
-    if (willOpen) {
-      const sel = document.getElementById('attr-edit-col-select');
-      sel.innerHTML = keys.map((k) => `<option value="${escapeXml(k)}">${escapeXml(k)}</option>`).join('');
-      syncEditColTypePanel(lyr, sel.value);
+    const isAlreadyOpen = !bar.classList.contains('hidden');
+    if (!preferredCol && isAlreadyOpen) {
+      bar.classList.add('hidden');
+      if (typeof syncAttrRibbonToggleButtons === 'function') syncAttrRibbonToggleButtons();
+      return;
     }
-  });
+    closeAllAttrSubpanels('attr-edit-col-bar');
+    bar.classList.remove('hidden');
+    if (typeof syncAttrRibbonToggleButtons === 'function') syncAttrRibbonToggleButtons();
+    const sel = document.getElementById('attr-edit-col-select');
+    sel.innerHTML = keys.map((k) => `<option value="${escapeXml(k)}">${escapeXml(k)}</option>`).join('');
+    const targetCol = (preferredCol && keys.includes(preferredCol))
+      ? preferredCol
+      : ((attrSelAnchor && attrRenderCache && attrRenderCache.keys && attrRenderCache.keys[attrSelAnchor.c]) || keys[0]);
+    if (targetCol && keys.includes(targetCol)) sel.value = targetCol;
+    syncEditColTypePanel(lyr, sel.value);
+  }
+  window.__openAttrEditColForKey = openEditColPanelForKey;
+
+  document.getElementById('btn-attr-edit-col').addEventListener('click', () => openEditColPanelForKey(null));
   document.getElementById('btn-attr-cancel-edit-col').addEventListener('click', () => {
     document.getElementById('attr-edit-col-bar').classList.add('hidden');
+    if (typeof syncAttrRibbonToggleButtons === 'function') syncAttrRibbonToggleButtons();
   });
   document.getElementById('attr-edit-col-select').addEventListener('change', (e) => {
     const lyr = getAttrLayer();
     if (lyr) syncEditColTypePanel(lyr, e.target.value);
   });
   document.getElementById('attr-edit-col-type').addEventListener('change', (e) => {
-    document.getElementById('attr-edit-col-opts-row').classList.toggle('hidden', e.target.value !== 'dropdown');
-  });
-  document.getElementById('btn-attr-autofill-opts').addEventListener('click', () => {
-    const lyr = getAttrLayer();
-    if (!lyr) return;
-    const col = document.getElementById('attr-edit-col-select').value;
-    if (!col) return;
-    const uniq = [];
-    const seen = new Set();
-    liveFeatures(lyr).forEach((f) => {
-      const v = f.properties ? String(f.properties[col] ?? '').trim() : '';
-      if (v && !seen.has(v)) {
-        seen.add(v);
-        uniq.push(v);
+    const isDd = e.target.value === 'dropdown';
+    document.getElementById('attr-edit-col-opts-row').classList.toggle('hidden', !isDd);
+    if (isDd && window.TGISAttrTools) {
+      const payload = window.TGISAttrTools.getDropdownDraftPayload();
+      if (!payload.options.length) {
+        const lyr = getAttrLayer();
+        const col = document.getElementById('attr-edit-col-select').value;
+        if (lyr && col) {
+          const uniq = [];
+          const seen = new Set();
+          liveFeatures(lyr).forEach((f) => {
+            const v = f.properties ? f.properties[col] : null;
+            if (v === null || v === undefined) return;
+            const s = String(v).trim();
+            if (s && !seen.has(s) && uniq.length < 30) { seen.add(s); uniq.push(s); }
+          });
+          window.TGISAttrTools.loadDropdownDraftForColumn(uniq);
+        }
       }
-    });
-    if (!uniq.length) {
-      showStatus(`No existing values found in "${col}"`, true);
-      return;
     }
-    document.getElementById('attr-edit-col-options').value = uniq.join(', ');
-    showStatus(`Extracted ${uniq.length} unique options from "${col}"`, false);
   });
+  const legacyAutofillBtn = document.getElementById('btn-attr-autofill-opts');
+  if (legacyAutofillBtn) {
+    legacyAutofillBtn.addEventListener('click', () => {
+      const lyr = getAttrLayer();
+      if (!lyr) return;
+      const col = document.getElementById('attr-edit-col-select').value;
+      if (!col) return;
+      const uniq = [];
+      const seen = new Set();
+      liveFeatures(lyr).forEach((f) => {
+        const v = f.properties ? String(f.properties[col] ?? '').trim() : '';
+        if (v && !seen.has(v)) { seen.add(v); uniq.push(v); }
+      });
+      const legacyInp = document.getElementById('attr-edit-col-options');
+      if (legacyInp) legacyInp.value = uniq.join(', ');
+    });
+  }
   document.getElementById('btn-attr-confirm-edit-col').addEventListener('click', () => {
     const lyr = getAttrLayer();
     if (!lyr) return;
     const col = document.getElementById('attr-edit-col-select').value;
     const nextType = document.getElementById('attr-edit-col-type').value || 'text';
-    const rawOpts = document.getElementById('attr-edit-col-options').value || '';
     const shouldConvert = document.getElementById('attr-edit-col-convert').checked;
     if (!col) return;
-    const parsedOpts = nextType === 'dropdown' ? parseDropdownOptionsInput(rawOpts) : [];
-    if (nextType === 'dropdown' && !parsedOpts.length) {
-      showStatus('Enter at least one dropdown option (comma-separated) or click "Auto-fill from rows".', true);
-      document.getElementById('attr-edit-col-options').focus();
-      return;
+
+    let parsedOpts = [];
+    let renameMap = null;
+    let syncExistingRows = false;
+    if (nextType === 'dropdown') {
+      if (window.TGISAttrTools && typeof window.TGISAttrTools.getDropdownDraftPayload === 'function') {
+        const draft = window.TGISAttrTools.getDropdownDraftPayload();
+        parsedOpts = draft.options;
+        renameMap = draft.renameMap;
+        syncExistingRows = draft.syncExistingRows;
+      } else {
+        const rawOpts = (document.getElementById('attr-edit-col-options') || {}).value || '';
+        parsedOpts = parseDropdownOptionsInput(rawOpts);
+      }
+      if (!parsedOpts.length) {
+        showStatus('Add at least one dropdown option, or use "Extract Unique".', true);
+        const addInp = document.getElementById('attr-dd-add-input') || document.getElementById('attr-edit-col-options');
+        if (addInp) addInp.focus();
+        return;
+      }
     }
+
     pushUndo({ kind: 'layer-edit', layer: lyr });
     setFieldSchema(lyr, col, nextType, parsedOpts);
-    if (shouldConvert) {
+    const nowIso = new Date().toISOString();
+    let renamedCount = 0;
+
+    if (nextType === 'dropdown' && syncExistingRows && renameMap && renameMap.size > 0) {
+      liveFeatures(lyr).forEach((f) => {
+        if (!f.properties || !(col in f.properties)) return;
+        const cur = f.properties[col];
+        if (cur !== null && cur !== undefined && renameMap.has(String(cur))) {
+          f.properties[col] = renameMap.get(String(cur));
+          f.properties.updated = nowIso;
+          renamedCount++;
+        }
+      });
+    } else if (shouldConvert) {
       const sch = getFieldSchema(lyr, col);
-      const nowIso = new Date().toISOString();
       liveFeatures(lyr).forEach((f) => {
         if (f.properties && col in f.properties) {
           f.properties[col] = coerceFieldValue(f.properties[col], sch);
@@ -2604,12 +2757,14 @@ function bindEvents() {
       });
     }
     document.getElementById('attr-edit-col-bar').classList.add('hidden');
+    if (typeof syncAttrRibbonToggleButtons === 'function') syncAttrRibbonToggleButtons();
     saveStore();
     renderAttrModalTable();
     renderMapPage();
     markLayoutDirty();
     const typeLbl = (FIELD_TYPE_META[nextType] && FIELD_TYPE_META[nextType].label) || nextType;
-    showStatus(`Updated "${col}" type to ${typeLbl}${nextType === 'dropdown' ? ` (${parsedOpts.length} options)` : ''}`, false);
+    const renNote = renamedCount > 0 ? ` · updated ${renamedCount} row(s) to the new option names` : '';
+    showStatus(`Updated "${col}" type to ${typeLbl}${nextType === 'dropdown' ? ` (${parsedOpts.length} options)` : ''}${renNote}`, false);
   });
 
   // Add Column with Field Type & Dropdown Options

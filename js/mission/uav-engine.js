@@ -929,8 +929,8 @@
       const km = xMin + ((xMax - xMin) * i) / xTicks;
       const x = sx(km);
       ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ph); ctx.stroke();
-      ctx.textAlign = 'center';
-      ctx.fillText(`${km.toFixed(2)} km`, x, cssH - 11);
+      ctx.textAlign = i === xTicks ? 'right' : 'center';
+      ctx.fillText(`${km.toFixed(2)} km`, i === xTicks ? Math.min(x + 6, cssW - 2) : x, cssH - 11);
     }
 
     // Compact legend along top bar
@@ -1008,15 +1008,21 @@
       }
     }
 
-    // Base & Target dots
+    ctx.restore(); // end plot clip
+
+    // Base & Target dots — drawn outside the plot clip so end markers are not cut in half
     const bX = sx(0), bY = sy(profile[0].losM);
     const tX = sx(totalKm), tY = sy(profile[profile.length - 1].losM);
-    ctx.fillStyle = '#2563eb';
-    ctx.beginPath(); ctx.arc(bX, bY, 4.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#9333ea';
-    ctx.beginPath(); ctx.arc(tX, tY, 4.5, 0, Math.PI * 2); ctx.fill();
+    const inView = (x) => x >= padL - 0.5 && x <= padL + pw + 0.5;
+    if (inView(bX)) {
+      ctx.fillStyle = '#2563eb';
+      ctx.beginPath(); ctx.arc(bX, bY, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+    if (inView(tX)) {
+      ctx.fillStyle = '#9333ea';
+      ctx.beginPath(); ctx.arc(tX, tY, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
 
-    ctx.restore();
     ctx.restore();
   }
 

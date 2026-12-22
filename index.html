@@ -1500,6 +1500,10 @@
           <span id="attr-modal-checked-badge" class="badge hidden" style="background:#fef3c7;color:#92400e;">0 checked</span>
         </div>
         <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+          <button id="btn-attr-undo" type="button" class="attr-ribbon-btn" title="Undo last layer edit (Ctrl+Z)" aria-label="Undo last edit" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+            <span id="attr-undo-label">Undo</span>
+          </button>
           <button id="btn-attr-fullscreen" type="button" class="attr-ribbon-btn" title="Toggle Fullscreen" aria-label="Toggle Fullscreen" aria-pressed="false" style="width:28px;padding:0;justify-content:center;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
           </button>
@@ -1511,249 +1515,313 @@
         </div>
       </div>
 
-      <!-- ZONE 2: Clean Grouped Tool Ribbon -->
+      <!-- ZONE 2: Soft-Blue Tool Ribbon -->
       <div class="attr-ribbon">
         <div class="attr-ribbon-group">
-          <label class="attr-search-wrap" title="Search attributes">
+          <label class="attr-search-wrap" title="Search rows">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input id="attr-search-input" type="text" placeholder="Search rows..." aria-label="Search attribute rows" autocomplete="off">
           </label>
-          <button id="btn-attr-filter-checked" type="button" class="attr-ribbon-btn" title="Show only checked rows">Checked</button>
-          <button id="btn-attr-clear-checked" type="button" class="attr-ribbon-btn hidden" title="Uncheck all rows">Clear</button>
+          <button id="btn-attr-filter-checked" type="button" class="attr-ribbon-btn" title="Filter selected rows">Checked</button>
+          <button id="btn-attr-clear-checked" type="button" class="attr-ribbon-btn hidden" title="Clear selection">Clear</button>
         </div>
 
         <div class="attr-ribbon-group">
-          <button id="btn-attr-copy-range" type="button" class="attr-ribbon-btn" title="Copy selected cells (Ctrl+C)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-            <span>Copy</span>
+          <button id="btn-attr-toggle-cleanup" type="button" class="attr-ribbon-btn" title="Text Cleanup">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 4 5 5L8 21H3v-5L15 4Z"/><path d="m12 7 5 5"/></svg>
+            <span>Cleanup</span>
           </button>
-          <button id="btn-attr-paste-range" type="button" class="attr-ribbon-btn" title="Paste cells from clipboard (Ctrl+V)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
-            <span>Paste</span>
+          <button id="btn-attr-toggle-split" type="button" class="attr-ribbon-btn" title="Split Column">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"/><path d="m15 9 6-6"/></svg>
+            <span>Split</span>
           </button>
-          <span class="attr-ribbon-sep" aria-hidden="true"></span>
-          <button id="btn-attr-toggle-calc" type="button" class="attr-ribbon-btn" title="Batch Field Calculator">
+          <button id="btn-attr-toggle-merge" type="button" class="attr-ribbon-btn" title="Merge Columns">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 6 4 4 4-4"/><path d="M12 10v11"/><path d="M4 3h4"/><path d="M16 3h4"/></svg>
+            <span>Merge</span>
+          </button>
+          <button id="btn-attr-toggle-calc" type="button" class="attr-ribbon-btn" title="Field Calculator">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8" y2="11.01"/><line x1="12" y1="11" x2="12" y2="11.01"/><line x1="16" y1="11" x2="16" y2="11.01"/><line x1="8" y1="15" x2="8" y2="15.01"/><line x1="12" y1="15" x2="12" y2="15.01"/><line x1="16" y1="15" x2="16" y2="15.01"/></svg>
             <span>Field Calc</span>
           </button>
-          <span class="attr-ribbon-sep" aria-hidden="true"></span>
-          <button id="btn-attr-add-col" type="button" class="attr-ribbon-btn" title="Add New Column">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
-            <span>Col</span>
-          </button>
-          <button id="btn-attr-edit-col" type="button" class="attr-ribbon-btn" title="Configure Field Type &amp; Dropdown Options">
+          <button id="btn-attr-edit-col" type="button" class="attr-ribbon-btn" title="Field Types &amp; Dropdowns">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
             <span>Types</span>
           </button>
+          <button id="btn-attr-toggle-utils" type="button" class="attr-ribbon-btn" title="Fill, Rename, Audit &amp; Stats">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M3 12h12"/><path d="M3 18h8"/><circle cx="18" cy="16" r="3"/></svg>
+            <span>Tools</span>
+          </button>
           <span class="attr-ribbon-sep" aria-hidden="true"></span>
+          <button id="btn-attr-add-col" type="button" class="attr-ribbon-btn" title="Add Column">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+            <span>Col</span>
+          </button>
           <button id="btn-attr-del-col" type="button" class="attr-ribbon-btn danger" title="Delete Column">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-            <span>Del Col</span>
+            <span>Del</span>
+          </button>
+          <span class="attr-ribbon-sep" aria-hidden="true"></span>
+          <button id="btn-attr-copy-range" type="button" class="attr-ribbon-btn" title="Copy cells (Ctrl+C)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span>Copy</span>
+          </button>
+          <button id="btn-attr-paste-range" type="button" class="attr-ribbon-btn" title="Paste cells (Ctrl+V)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+            <span>Paste</span>
           </button>
         </div>
       </div>
 
-      <!-- Collapsible: Field Calculator Panel -->
-      <div id="attr-calc-panel" class="attr-subpanel hidden">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <span style="font-size:12px;font-weight:700;color:var(--ui-accent);">Field Calculator</span>
-            <button id="btn-attr-calc-area" type="button" class="calc-chip" title="Create/Update Area_SqKm &amp; Area_Rai">Quick Area (km² + Rai)</button>
-          </div>
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <span class="field-label" style="margin:0;">Scope</span>
-            <select id="attr-calc-scope" style="width:auto;min-width:120px;padding:3px 8px;font-size:12px;background:var(--bg-panel);">
-              <option value="all">All rows</option>
-              <option value="filtered">Filtered rows</option>
-              <option value="checked">Checked rows</option>
-            </select>
-            <button id="btn-attr-calc-close" type="button" class="touch-btn sm ghost" style="min-height:26px;padding:2px 8px;">Hide</button>
-          </div>
-        </div>
-
-        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-          <select id="attr-calc-target-select" style="width:auto;min-width:146px;background:var(--bg-panel);font-weight:600;font-size:12px;"></select>
-          <input id="attr-calc-new-name" type="text" placeholder="New field name" style="width:136px;background:var(--bg-panel);font-size:12px;">
-          <select id="attr-calc-new-type" aria-label="New Field Type" style="width:auto;min-width:106px;background:var(--bg-panel);font-size:12px;">
-            <option value="auto">Auto</option>
-            <option value="text">Text</option>
-            <option value="integer">Integer</option>
-            <option value="float">Float</option>
-            <option value="date">Date</option>
-          </select>
-          <span style="font-weight:700;color:var(--fg-muted);">=</span>
-          <input id="attr-calc-expr" type="text" placeholder="round($area_rai, 2) or concat([SHEET], '_OK')" style="flex:1;min-width:190px;background:var(--bg-panel);font-family:var(--ui-font-mono);font-size:12px;">
-          <select id="attr-calc-insert-field" aria-label="Insert Field" style="width:auto;min-width:120px;background:var(--bg-panel);font-size:12px;">
-            <option value="">+ Field</option>
-          </select>
-          <button id="btn-attr-calc-run" type="button" class="touch-btn active sm">Apply</button>
-        </div>
-
-        <div class="calc-chip-row">
-          <span style="font-size:10.5px;font-weight:700;color:var(--fg-muted);margin-right:2px;">Presets</span>
-          <button type="button" class="calc-chip" data-calc-preset="area_km2">Area (km²)</button>
-          <button type="button" class="calc-chip" data-calc-preset="area_rai">Area (Rai)</button>
-          <button type="button" class="calc-chip" data-calc-preset="area_m2">Area (m²)</button>
-          <button type="button" class="calc-chip" data-calc-preset="perimeter_km">Perimeter</button>
-          <button type="button" class="calc-chip" data-calc-preset="lat">Lat</button>
-          <button type="button" class="calc-chip" data-calc-preset="lon">Lon</button>
-          <button type="button" class="calc-chip" data-calc-preset="utm_e">UTM E</button>
-          <button type="button" class="calc-chip" data-calc-preset="utm_n">UTM N</button>
-          <button type="button" class="calc-chip" data-calc-preset="row_no">Row #</button>
-          <button type="button" class="calc-chip" data-calc-preset="today">Today</button>
-          <button type="button" class="calc-chip" data-calc-preset="date_th">Thai Date</button>
-        </div>
-
-        <div class="calc-chip-row">
-          <span style="font-size:10.5px;font-weight:700;color:var(--fg-muted);margin-right:2px;">Functions</span>
-          <button type="button" class="calc-chip" data-calc-snip="round(, 2)">round()</button>
-          <button type="button" class="calc-chip" data-calc-snip="concat(, '')">concat()</button>
-          <button type="button" class="calc-chip" data-calc-snip="if( > 0, 'Yes', 'No')">if()</button>
-          <button type="button" class="calc-chip" data-calc-snip="replace(, '', '')">replace()</button>
-          <button type="button" class="calc-chip" data-calc-snip="upper()">upper()</button>
-          <button type="button" class="calc-chip" data-calc-snip="num()">num()</button>
-          <button type="button" class="calc-chip" data-calc-snip="pad($row, 3, '0')">pad()</button>
-        </div>
-
-        <div id="attr-calc-preview" class="calc-preview-box"></div>
-      </div>
-
-      <!-- Collapsible: Multi-Format Table Export Panel (XLSX / CSV / TXT / JSON) -->
-      <div id="attr-csv-bar" class="attr-subpanel hidden">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <span style="font-size:12px;font-weight:700;color:var(--ui-accent);">Export Table</span>
-          <button id="btn-attr-csv-close" type="button" class="touch-btn sm ghost" style="min-height:26px;padding:2px 8px;">Hide</button>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-          <select id="attr-export-format" aria-label="Export Format" style="width:auto;min-width:136px;background:var(--bg-panel);font-size:12px;font-weight:600;">
-            <option value="xlsx">Excel (.xlsx)</option>
-            <option value="csv">CSV (.csv)</option>
-            <option value="txt">Text (.txt)</option>
-            <option value="json">JSON (.json)</option>
-          </select>
-          <select id="attr-txt-delim" aria-label="Text Delimiter" class="hidden" style="width:auto;min-width:118px;background:var(--bg-panel);font-size:12px;">
-            <option value="tab">Tab (TSV)</option>
-            <option value=",">Comma (,)</option>
-            <option value=";">Semicolon (;)</option>
-          </select>
-          <select id="attr-csv-scope" aria-label="Export Scope" style="width:auto;min-width:128px;background:var(--bg-panel);font-size:12px;">
-            <option value="all">All rows</option>
-            <option value="filtered">Filtered rows</option>
-            <option value="checked">Checked rows</option>
-            <option value="selected_range">Selected cells</option>
-          </select>
-          <label class="tb-check-row" id="attr-export-area-wrap">
-            <input id="attr-csv-inc-area" type="checkbox" class="lyr-vis-chk" checked>
-            <span>Area (km² / Rai)</span>
-          </label>
-          <label class="tb-check-row" id="attr-export-centroid-wrap">
-            <input id="attr-csv-inc-centroid" type="checkbox" class="lyr-vis-chk">
-            <span>Centroid</span>
-          </label>
-          <label class="tb-check-row hidden" id="attr-export-bom-wrap">
-            <input id="attr-csv-bom" type="checkbox" class="lyr-vis-chk" checked>
-            <span>UTF-8 BOM</span>
-          </label>
-          <button id="btn-attr-csv-download" type="button" class="touch-btn active sm" style="margin-left:auto;">
-            <span>Download .xlsx</span>
-          </button>
+      <!-- Compact Single-Row Top Bars (+Col, Del Col, Export) -->
+      <div id="attr-csv-bar" class="attr-topbar-strip hidden">
+        <span class="attr-strip-title">Export</span>
+        <select id="attr-export-format" aria-label="Format" class="attr-sp-select is-bold" style="width:auto;min-width:128px;">
+          <option value="xlsx">Excel (.xlsx)</option>
+          <option value="csv">CSV (.csv)</option>
+          <option value="txt">Text (.txt)</option>
+          <option value="json">JSON (.json)</option>
+        </select>
+        <select id="attr-txt-delim" aria-label="Delimiter" class="attr-sp-select hidden" style="width:auto;min-width:110px;">
+          <option value="tab">Tab (TSV)</option>
+          <option value=",">Comma (,)</option>
+          <option value=";">Semicolon (;)</option>
+        </select>
+        <select id="attr-csv-scope" aria-label="Scope" class="attr-sp-select" style="width:auto;min-width:126px;">
+          <option value="all">All rows</option>
+          <option value="filtered">Filtered rows</option>
+          <option value="checked">Checked rows</option>
+          <option value="selected_range">Selected cells</option>
+        </select>
+        <label class="tb-check-row" id="attr-export-area-wrap">
+          <input id="attr-csv-inc-area" type="checkbox" class="lyr-vis-chk" checked>
+          <span>Area</span>
+        </label>
+        <label class="tb-check-row" id="attr-export-centroid-wrap">
+          <input id="attr-csv-inc-centroid" type="checkbox" class="lyr-vis-chk">
+          <span>Centroid</span>
+        </label>
+        <label class="tb-check-row hidden" id="attr-export-bom-wrap">
+          <input id="attr-csv-bom" type="checkbox" class="lyr-vis-chk" checked>
+          <span>UTF-8 BOM</span>
+        </label>
+        <div style="margin-left:auto;display:inline-flex;gap:6px;align-items:center;">
+          <button id="btn-attr-csv-download" type="button" class="touch-btn active sm"><span>Download .xlsx</span></button>
+          <button id="btn-attr-csv-close" type="button" class="touch-btn sm ghost">Close</button>
         </div>
       </div>
 
-      <!-- Collapsible: Field Type & Dropdown Settings Panel -->
-      <div id="attr-edit-col-bar" class="attr-subpanel hidden">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <span style="font-size:12px;font-weight:700;color:var(--ui-accent);">Field Types</span>
-          <button id="btn-attr-cancel-edit-col" type="button" class="touch-btn sm ghost" style="min-height:26px;padding:2px 8px;">Hide</button>
+      <div id="attr-add-col-bar" class="attr-topbar-strip hidden">
+        <span class="attr-strip-title">Add Column</span>
+        <input id="attr-new-col-name" type="text" placeholder="Column name" class="attr-sp-input" style="width:160px;">
+        <select id="attr-new-col-type" aria-label="Column Type" class="attr-sp-select" style="width:auto;min-width:124px;">
+          <option value="text">Text</option>
+          <option value="integer">Integer</option>
+          <option value="float">Float</option>
+          <option value="date">Date</option>
+          <option value="dropdown">Dropdown</option>
+        </select>
+        <input id="attr-new-col-default" type="text" placeholder="Default (optional)" class="attr-sp-input" style="width:145px;">
+        <div id="attr-new-col-opts-row" class="hidden" style="display:inline-flex;align-items:center;gap:6px;flex:1;min-width:180px;">
+          <input id="attr-new-col-options" type="text" placeholder="Options: A, B, C" class="attr-sp-input" style="flex:1;">
         </div>
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
-          <select id="attr-edit-col-select" aria-label="Select Field" style="width:auto;min-width:160px;background:var(--bg-panel);font-weight:600;font-size:12px;"></select>
-          <select id="attr-edit-col-type" aria-label="Field Type" style="width:auto;min-width:142px;background:var(--bg-panel);font-size:12px;">
-            <option value="text">Text</option>
-            <option value="integer">Integer</option>
-            <option value="float">Float</option>
-            <option value="date">Date (YYYY-MM-DD)</option>
-            <option value="dropdown">Dropdown</option>
-          </select>
-          <label class="tb-check-row">
-            <input id="attr-edit-col-convert" type="checkbox" class="lyr-vis-chk" checked>
-            <span>Convert existing</span>
-          </label>
-          <button id="btn-attr-confirm-edit-col" type="button" class="touch-btn active sm" style="margin-left:auto;">Save Type</button>
-        </div>
-        <div id="attr-edit-col-opts-row" class="hidden" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
-          <span class="field-label" style="margin:0;">Options</span>
-          <input id="attr-edit-col-options" type="text" placeholder="Option 1, Option 2, Option 3" style="flex:1;min-width:220px;background:var(--bg-panel);font-size:12px;">
-          <button id="btn-attr-autofill-opts" type="button" class="touch-btn soft-active sm">Auto-fill</button>
-        </div>
-      </div>
-
-      <!-- Collapsible: Add Column Bar -->
-      <div id="attr-add-col-bar" class="attr-subpanel hidden">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <span style="font-size:12px;font-weight:700;color:var(--ui-accent);">Add Column</span>
-          <button id="btn-attr-cancel-col" type="button" class="touch-btn sm ghost" style="min-height:26px;padding:2px 8px;">Hide</button>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
-          <input id="attr-new-col-name" type="text" placeholder="Column name (e.g. Status)" style="flex:1;min-width:160px;background:var(--bg-panel);font-size:12px;">
-          <select id="attr-new-col-type" aria-label="New Column Type" style="width:auto;min-width:136px;background:var(--bg-panel);font-size:12px;">
-            <option value="text">Text</option>
-            <option value="integer">Integer</option>
-            <option value="float">Float</option>
-            <option value="date">Date (YYYY-MM-DD)</option>
-            <option value="dropdown">Dropdown</option>
-          </select>
-          <input id="attr-new-col-default" type="text" placeholder="Default value" style="flex:1;min-width:130px;background:var(--bg-panel);font-size:12px;">
+        <div style="margin-left:auto;display:inline-flex;gap:6px;align-items:center;">
           <button id="btn-attr-confirm-col" type="button" class="touch-btn active sm">Add</button>
-        </div>
-        <div id="attr-new-col-opts-row" class="hidden" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
-          <span class="field-label" style="margin:0;">Options</span>
-          <input id="attr-new-col-options" type="text" placeholder="Option 1, Option 2, Option 3" style="flex:1;min-width:220px;background:var(--bg-panel);font-size:12px;">
+          <button id="btn-attr-cancel-col" type="button" class="touch-btn sm ghost">Close</button>
         </div>
       </div>
 
-      <!-- Collapsible: Delete Column Bar -->
-      <div id="attr-del-col-bar" class="attr-subpanel hidden" style="flex-direction:row;align-items:center;flex-wrap:wrap;gap:6px;">
-        <span style="font-size:12px;font-weight:700;color:var(--danger);">Delete Column</span>
-        <select id="attr-del-col-select" style="flex:1;min-width:170px;background:var(--bg-panel);font-size:12px;"></select>
-        <button id="btn-attr-confirm-del-col" type="button" class="touch-btn danger sm">Delete</button>
-        <button id="btn-attr-cancel-del-col" type="button" class="touch-btn sm ghost">Cancel</button>
+      <div id="attr-del-col-bar" class="attr-topbar-strip hidden">
+        <span class="attr-strip-title is-danger">Delete Column</span>
+        <select id="attr-del-col-select" class="attr-sp-select" style="min-width:180px;width:auto;"></select>
+        <div style="margin-left:auto;display:inline-flex;gap:6px;align-items:center;">
+          <button id="btn-attr-confirm-del-col" type="button" class="touch-btn danger sm">Delete</button>
+          <button id="btn-attr-cancel-del-col" type="button" class="touch-btn sm ghost">Cancel</button>
+        </div>
       </div>
 
-      <!-- ZONE 3: Excel-Style Formula Bar -->
-      <div id="attr-fx-bar" class="attr-fx-bar">
-        <span id="attr-fx-ref" class="attr-fx-ref">—</span>
-        <span class="attr-fx-badge" aria-hidden="true">fx</span>
-        <input id="attr-fx-input" class="attr-fx-input" type="text" placeholder="Select a cell or enter value / formula (=SUM(A1:A5), =A1+B1, =ROUND(...))" aria-label="Formula or cell value" autocomplete="off" disabled>
-        <button id="btn-attr-fx-apply" type="button" class="attr-fx-btn is-apply hidden" title="Apply (Enter)" aria-label="Apply">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-        </button>
-        <button id="btn-attr-fx-cancel" type="button" class="attr-fx-btn hidden" title="Cancel (Esc)" aria-label="Cancel">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
+      <!-- SPLIT WORKSPACE: Left Bright-White Data Zone + Right Soft-Blue Tool Drawer -->
+      <div class="attr-workspace-split">
+        <div class="attr-data-zone">
+          <!-- ZONE 3: Excel-Style Formula Bar -->
+          <div id="attr-fx-bar" class="attr-fx-bar">
+            <span id="attr-fx-ref" class="attr-fx-ref">—</span>
+            <span class="attr-fx-badge" aria-hidden="true">fx</span>
+            <input id="attr-fx-input" class="attr-fx-input" type="text" placeholder="Value or formula (=SUM(A1:A5), =A1+B1)" aria-label="Formula or cell value" autocomplete="off" disabled>
+            <button id="btn-attr-fx-null" type="button" class="attr-fx-null-btn" title="Set cell(s) to NULL (Shift+Delete)" disabled>NULL</button>
+            <button id="btn-attr-fx-apply" type="button" class="attr-fx-btn is-apply hidden" title="Apply (Enter)" aria-label="Apply">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+            </button>
+            <button id="btn-attr-fx-cancel" type="button" class="attr-fx-btn hidden" title="Cancel (Esc)" aria-label="Cancel">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
 
-      <!-- ZONE 4: Crisp Spreadsheet Grid + Status Footer -->
-      <div id="attr-table-body" class="attr-modal-body"></div>
+          <!-- ZONE 4: Crisp White Data Grid + Status Footer -->
+          <div id="attr-table-body" class="attr-modal-body"></div>
 
-      <div id="attr-status-footer" class="attr-status-footer">
-        <div id="attr-range-stats" class="attr-stat-group">
-          <span>Ready</span>
+          <div id="attr-status-footer" class="attr-status-footer">
+            <div id="attr-range-stats" class="attr-stat-group">
+              <span>Ready</span>
+            </div>
+            <div id="attr-pager" class="attr-pager hidden">
+              <button id="btn-attr-page-prev" type="button" class="attr-pager-btn" title="Previous Page" aria-label="Previous Page">‹</button>
+              <span id="attr-page-info" class="tabular-stat" style="font-weight:600;color:var(--ui-fg-secondary);padding:0 3px;">1–100 / 100</span>
+              <button id="btn-attr-page-next" type="button" class="attr-pager-btn" title="Next Page" aria-label="Next Page">›</button>
+              <select id="attr-page-size" class="attr-pager-size" aria-label="Rows per page" title="Rows per page">
+                <option value="100" selected>100 / page</option>
+                <option value="250">250 / page</option>
+                <option value="500">500 / page</option>
+                <option value="0">All rows</option>
+              </select>
+            </div>
+            <div class="attr-stat-group">
+              <span id="attr-footer-hint">Drag ⋮⋮ to reorder</span>
+            </div>
+          </div>
         </div>
-        <div id="attr-pager" class="attr-pager hidden">
-          <button id="btn-attr-page-prev" type="button" class="attr-pager-btn" title="Previous Page" aria-label="Previous Page">‹</button>
-          <span id="attr-page-info" class="tabular-stat" style="font-weight:600;color:var(--ui-fg-secondary);padding:0 3px;">1–100 / 100</span>
-          <button id="btn-attr-page-next" type="button" class="attr-pager-btn" title="Next Page" aria-label="Next Page">›</button>
-          <select id="attr-page-size" class="attr-pager-size" aria-label="Rows per page" title="Rows per page">
-            <option value="100" selected>100 / page</option>
-            <option value="250">250 / page</option>
-            <option value="500">500 / page</option>
-            <option value="0">All rows</option>
-          </select>
-        </div>
-        <div class="attr-stat-group">
-          <span id="attr-footer-hint">Drag ⋮⋮ to reorder</span>
-        </div>
+
+        <!-- ZONE 5: Right Soft-Blue Tool Drawer (Collapsible) -->
+        <aside id="attr-side-drawer" class="attr-side-drawer hidden" aria-label="Attribute Tools">
+          <!-- Drawer Tool: Field Calculator -->
+          <div id="attr-calc-panel" class="attr-drawer-pane hidden">
+            <div class="attr-drawer-header">
+              <span class="attr-drawer-title">Field Calculator</span>
+              <div class="attr-drawer-hbtns">
+                <button id="btn-attr-calc-area" type="button" class="calc-chip" title="Add Area_SqKm &amp; Area_Rai">Quick Area</button>
+                <button id="btn-attr-calc-close" type="button" class="attr-drawer-close" title="Close" aria-label="Close">×</button>
+              </div>
+            </div>
+
+            <div class="attr-drawer-body">
+              <div class="attr-sp-row2">
+                <div class="attr-sp-field">
+                  <label class="field-label" for="attr-calc-scope">Scope</label>
+                  <select id="attr-calc-scope" class="attr-sp-select">
+                    <option value="all">All rows</option>
+                    <option value="checked">Checked rows</option>
+                    <option value="filtered">Filtered rows</option>
+                  </select>
+                </div>
+                <div class="attr-sp-field">
+                  <label class="field-label" for="attr-calc-crs-mode">CRS</label>
+                  <select id="attr-calc-crs-mode" class="attr-sp-select">
+                    <option value="auto">Auto (Layer CRS)</option>
+                    <option value="geodesic">Geodesic WGS84</option>
+                    <option value="utm47">UTM 47N</option>
+                    <option value="utm48">UTM 48N</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="attr-sp-field">
+                <label class="field-label" for="attr-calc-target-select">Target Field</label>
+                <select id="attr-calc-target-select" class="attr-sp-select is-bold"></select>
+              </div>
+
+              <div class="attr-sp-row2" id="attr-calc-new-meta-row">
+                <div class="attr-sp-field">
+                  <input id="attr-calc-new-name" type="text" placeholder="Field name" class="attr-sp-input">
+                </div>
+                <div class="attr-sp-field">
+                  <select id="attr-calc-new-type" aria-label="Field Type" class="attr-sp-select">
+                    <option value="auto">Type: Auto</option>
+                    <option value="text">Text</option>
+                    <option value="integer">Integer</option>
+                    <option value="float">Float</option>
+                    <option value="date">Date</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="attr-sp-field">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                  <label class="field-label" for="attr-calc-expr" style="margin:0;">Expression</label>
+                  <div style="display:inline-flex;gap:4px;align-items:center;">
+                    <select id="attr-calc-insert-field" aria-label="Insert Field" class="attr-sp-select is-compact">
+                      <option value="">+ Field</option>
+                    </select>
+                    <button id="btn-attr-calc-helpers" type="button" class="calc-chip is-compact" aria-expanded="false">Presets ▾</button>
+                  </div>
+                </div>
+                <input id="attr-calc-expr" type="text" placeholder="round($area / 1600, 2)" class="attr-sp-input is-mono">
+              </div>
+
+              <div id="attr-calc-helpers-wrap" class="attr-helpers-box hidden">
+                <div class="calc-chip-row">
+                  <button type="button" class="calc-chip" data-calc-preset="crs_area">Area (m²)</button>
+                  <button type="button" class="calc-chip" data-calc-preset="area_rai">Area (Rai)</button>
+                  <button type="button" class="calc-chip" data-calc-preset="area_km2">Area (km²)</button>
+                  <button type="button" class="calc-chip" data-calc-preset="crs_length">Length (m)</button>
+                  <button type="button" class="calc-chip" data-calc-preset="perimeter_km">Perimeter</button>
+                  <button type="button" class="calc-chip" data-calc-preset="crs_x">$x</button>
+                  <button type="button" class="calc-chip" data-calc-preset="crs_y">$y</button>
+                  <button type="button" class="calc-chip" data-calc-preset="lat">Lat</button>
+                  <button type="button" class="calc-chip" data-calc-preset="lon">Lon</button>
+                  <button type="button" class="calc-chip" data-calc-preset="row_no">Row #</button>
+                  <button type="button" class="calc-chip" data-calc-preset="today">Today</button>
+                </div>
+                <div class="calc-chip-row">
+                  <button type="button" class="calc-chip" data-calc-snip="round(, 2)">round()</button>
+                  <button type="button" class="calc-chip" data-calc-snip="if( > 0, 'Yes', 'No')">if()</button>
+                  <button type="button" class="calc-chip" data-calc-snip="coalesce(, 'N/A')">coalesce()</button>
+                  <button type="button" class="calc-chip" data-calc-snip="nullif(, '')">nullif()</button>
+                  <button type="button" class="calc-chip" data-calc-snip="concat(, '')">concat()</button>
+                  <button type="button" class="calc-chip" data-calc-snip="replace(, '', '')">replace()</button>
+                  <button type="button" class="calc-chip" data-calc-snip="upper()">upper()</button>
+                  <button type="button" class="calc-chip" data-calc-snip="title()">title()</button>
+                  <button type="button" class="calc-chip" data-calc-snip="pad($row, 3, '0')">pad()</button>
+                </div>
+              </div>
+
+              <div id="attr-calc-warnings"></div>
+              <div id="attr-calc-preview" class="calc-preview-box"></div>
+            </div>
+
+            <div class="attr-drawer-footer">
+              <button id="btn-attr-calc-run" type="button" class="touch-btn active sm" style="width:100%;">Apply Expression</button>
+            </div>
+          </div>
+
+          <!-- Drawer Tool: Field Types & Visual Dropdown List -->
+          <div id="attr-edit-col-bar" class="attr-drawer-pane hidden">
+            <div class="attr-drawer-header">
+              <span class="attr-drawer-title">Field Types</span>
+              <button id="btn-attr-cancel-edit-col" type="button" class="attr-drawer-close" title="Close" aria-label="Close">×</button>
+            </div>
+
+            <div class="attr-drawer-body">
+              <div class="attr-sp-field">
+                <label class="field-label" for="attr-edit-col-select">Column</label>
+                <select id="attr-edit-col-select" aria-label="Column" class="attr-sp-select is-bold"></select>
+              </div>
+              <div class="attr-sp-field">
+                <label class="field-label" for="attr-edit-col-type">Data Type</label>
+                <select id="attr-edit-col-type" aria-label="Field Type" class="attr-sp-select">
+                  <option value="text">Text</option>
+                  <option value="integer">Integer</option>
+                  <option value="float">Float</option>
+                  <option value="date">Date (YYYY-MM-DD)</option>
+                  <option value="dropdown">Dropdown List</option>
+                </select>
+              </div>
+              <label class="tb-check-row">
+                <input id="attr-edit-col-convert" type="checkbox" class="lyr-vis-chk" checked>
+                <span>Convert existing values</span>
+              </label>
+              <div id="attr-edit-col-opts-row" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
+                <input id="attr-edit-col-options" type="text" placeholder="Option 1, Option 2" class="attr-sp-input">
+                <button id="btn-attr-autofill-opts" type="button" class="touch-btn soft-active sm">Extract Unique</button>
+              </div>
+            </div>
+
+            <div class="attr-drawer-footer">
+              <button id="btn-attr-confirm-edit-col" type="button" class="touch-btn active sm" style="width:100%;">Save Type</button>
+            </div>
+          </div>
+
+          <!-- Dynamic Mount Point for Cleanup / Split / Merge / Tools -->
+          <div id="attr-tools-subpanels-host" style="display:contents;"></div>
+        </aside>
       </div>
     </div>
   </div>
@@ -2740,6 +2808,7 @@
   <script src="./js/app/state-store.js"></script>
   <script src="./js/app/map-engine.js"></script>
   <script src="./js/app/layout-studio.js"></script>
+  <script src="./js/attr-tools.js"></script>
   <script src="./js/app/attribute-panel.js"></script>
   <script src="./js/app/io-cloud-bridge.js"></script>
   <script src="./js/app/ui-controllers.js"></script>
